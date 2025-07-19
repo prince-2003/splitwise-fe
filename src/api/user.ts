@@ -7,3 +7,6 @@ export async function createUser(email: string, name: string): Promise<Response>
         body: JSON.stringify({ email, name }),
     });
 }
+
+
+

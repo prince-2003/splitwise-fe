@@ -3,6 +3,7 @@ import TbBackground from "@/assets/bgHero.png";
 import { createUser } from "@/api/user";
 import { UseUserStore } from "@/utils/store";
 import { useNavigate } from "react-router-dom";
+import Button from "@/components/button";
 
 
 const Home = () => {
@@ -14,7 +15,7 @@ const Home = () => {
   useEffect(() => {
     if (user) {
       document.title = `Welcome, ${user.name} - Splitr`;
-      navigate("/dashboard"); // Redirect to dashboard if user exists
+      navigate("/dashboard"); 
     } else {
       document.title = "Home - Splitr";
     }
@@ -54,7 +55,6 @@ const Home = () => {
         </p>
       </div>
       <form
-        onSubmit={submitHandler}
         className="flex flex-col items-center text-center w-full max-w-sm md:w-[30%] z-10 gap-4"
       >
         <input
@@ -71,9 +71,10 @@ const Home = () => {
           placeholder="Enter Your Email"
           className="p-2 w-full rounded-xl bg-white border border-[#DEE0E3] placeholder:text-[#6B7582] text-black"
         />
-        <button className="bg-[#DBE8F2] text-black px-6 py-2 rounded-xl hover:bg-[#1A1D23] hover:text-white transition-colors">
-          Get Started
-        </button>
+        <Button
+          text="Get Started"
+          onClick={submitHandler}
+        />
       </form>
     </div>
   );
