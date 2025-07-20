@@ -10,7 +10,7 @@ A modern React application built with TypeScript, Vite, and Zustand for state ma
 - **Zustand** - Lightweight state management with persistence
 - **React Router** - Client-side routing
 - **Tailwind CSS** - Utility-first CSS framework
-- **Lucide React** - Beautiful icon library
+- **React Icons** - Beautiful icon library
 
 ## 📁 Project Structure
 
@@ -144,30 +144,6 @@ interface GroupStore {
 - **Modern ES targets** (ES2022)
 - **JSX support** for React
 
-### ESLint Configuration (Optional Enhancement)
-
-For production applications, consider enabling type-aware lint rules:
-
-```js
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      ...tseslint.configs.recommendedTypeChecked,
-      ...tseslint.configs.strictTypeChecked,
-      ...tseslint.configs.stylisticTypeChecked,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-  },
-])
-```
-
 ## 🎨 Styling
 
 ### Tailwind CSS
@@ -223,17 +199,3 @@ VITE_APP_NAME=DevDynamics
 4. **Push to branch** (`git push origin feature/AmazingFeature`)
 5. **Open a Pull Request**
 
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🛟 Support
-
-For support and questions:
-- Create an [issue](issues) on GitHub
-- Check the [documentation](docs)
-- Review existing [discussions](discussions)
-
----
-
-Built with ❤️ using modern

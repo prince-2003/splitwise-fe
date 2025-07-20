@@ -87,7 +87,7 @@ const GroupDetailsPage = () => {
     };
 
     fetchGroupData();
-  }, [groupId]);
+  }, [groupId, group]);
 
   
 
