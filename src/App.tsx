@@ -3,6 +3,7 @@ import Home from "@/pages/home";
 import Header from "@/components/header";
 import ProtectedRoute from "./protectedRoute";
 import Dashboard from "@/pages/dashboard";
+import GroupDetailsPage from "./pages/group";
 
 function App() {
   return (
@@ -13,6 +14,7 @@ function App() {
           <Route path="/" element={<Home />} />
           <Route path="/*" element={<ProtectedRoute />}>
             <Route path="dashboard" element={<Dashboard />} />
+            <Route path="group/:groupId" element={<GroupDetailsPage />} />
           </Route>
         </Routes>
       </BrowserRouter>

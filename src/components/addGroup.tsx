@@ -109,6 +109,7 @@ export default function NewGroupModal({ isOpen, onClose } : {
     if (validateForm()) {
       createGroup(formData);
     console.log('Group Data:', formData);
+    window.location.reload();
       handleClose();
     }
   };

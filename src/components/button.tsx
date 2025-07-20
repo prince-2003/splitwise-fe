@@ -3,6 +3,7 @@ import React from 'react';
 
 interface ButtonProps {
     text: string;
+    // eslint-disable-next-line
     onClick: (e?: any) => void;
     icon?: React.ReactNode;
     showIcon?: boolean;

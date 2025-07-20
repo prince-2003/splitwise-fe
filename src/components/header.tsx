@@ -49,6 +49,9 @@ export default function Header() {
                   icon={<PiPlus />}
                 />
               )}
+              {location.pathname.startsWith("/group") && (
+                <h1 className="cursor-pointer font-medium" onClick={() => Navigate("/dashboard")}>Dashboard</h1>
+              )}
             </div>
             
             <div className="flex items-center relative group">
