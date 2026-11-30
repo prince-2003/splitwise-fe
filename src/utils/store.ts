@@ -135,6 +135,9 @@ interface AppStore {
   incomingApprovals: { _id: string; code: string; deviceLabel: string; createdAt: string }[];
   dismissOutgoingApproval: () => void;
   pollOutgoingApproval: () => Promise<void>;
+  applyApprovedGroups: (groups: { groupId: string; groupSecret: string }[]) => Promise<void>;
+  handleApprovalOutcome: (status: "denied" | "expired") => void;
+  setIncomingApprovals: (list: { _id: string; code: string; deviceLabel: string; createdAt: string }[]) => void;
   checkIncomingApprovals: () => Promise<void>;
   respondIncomingApproval: (requestId: string, action: "approve" | "deny") => Promise<void>;
   generateAccountLinkUrl: () => Promise<string>;
@@ -1317,6 +1320,32 @@ export const useAppStore = create<AppStore>()(
 
       dismissOutgoingApproval: () => set({ pendingApprovalRequest: null }),
 
+      applyApprovedGroups: async (groups) => {
+        const user = get().currentUser;
+        if (!user || !get().pendingApprovalRequest) return;
+        set({ pendingApprovalRequest: null });
+        for (const g of groups) {
+          await bindAccountKeyToGroup(g.groupId);
+          get().setGroupTokens(g.groupId, {
+            groupSecret: g.groupSecret,
+            keyRegistered: true,
+            personId: user.id,
+          });
+        }
+        await get().syncAll();
+        get().pushToast("Device approved — full access unlocked", "success");
+      },
+
+      handleApprovalOutcome: (status) => {
+        if (!get().pendingApprovalRequest) return;
+        set({ pendingApprovalRequest: null });
+        if (status === "denied") {
+          get().pushToast("Sign-in request was denied on your other device", "error");
+        }
+      },
+
+      setIncomingApprovals: (list) => set({ incomingApprovals: list }),
+
       pollOutgoingApproval: async () => {
         const req = get().pendingApprovalRequest;
         const user = get().currentUser;
@@ -1324,22 +1353,9 @@ export const useAppStore = create<AppStore>()(
         try {
           const res = await api.getDeviceApprovalStatus(req.requestId);
           if (res.status === "approved" && res.groups) {
-            for (const g of res.groups) {
-              await bindAccountKeyToGroup(g.groupId);
-              get().setGroupTokens(g.groupId, {
-                groupSecret: g.groupSecret,
-                keyRegistered: true,
-                personId: user.id,
-              });
-            }
-            set({ pendingApprovalRequest: null });
-            await get().syncAll();
-            get().pushToast("Device approved — full access unlocked", "success");
-          } else if (res.status === "denied") {
-            set({ pendingApprovalRequest: null });
-            get().pushToast("Sign-in request was denied on your other device", "error");
-          } else if (res.status === "expired") {
-            set({ pendingApprovalRequest: null });
+            await get().applyApprovedGroups(res.groups);
+          } else if (res.status === "denied" || res.status === "expired") {
+            get().handleApprovalOutcome(res.status);
           }
         } catch {
           // Ignore transient poll errors
@@ -1369,6 +1385,13 @@ export const useAppStore = create<AppStore>()(
       },
 
       respondIncomingApproval: async (requestId, action) => {
+        if (!navigator.onLine) {
+          get().pushToast(
+            "You are offline — reconnect to approve or deny this sign-in.",
+            "error"
+          );
+          return;
+        }
         const user = get().currentUser;
         const entry = Object.entries(get().tokens).find(
           ([, t]) => !!t.groupSecret && !!t.keyRegistered

@@ -436,7 +436,7 @@ export function MainFeed({
     };
 
     return (
-      <div className="flex-1 min-w-0 space-y-5">
+      <div className="w-full flex-1 min-w-0 space-y-5">
         {/* Top Bar */}
         <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4E4E7]">
           <div>
@@ -507,7 +507,7 @@ export function MainFeed({
                 <div
                   key={g.id}
                   onClick={() => setActiveNav("group", g.id)}
-                  className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-4 hover:bg-[#FAFAFA] transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                  className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-4 hover:bg-[#FAFAFA] transition-colors cursor-pointer flex flex-col justify-between gap-4 min-w-0"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">

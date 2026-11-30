@@ -17,6 +17,7 @@ import {
 } from "@/components/QuickModals";
 import { useAppStore } from "@/utils/store";
 import { api } from "@/api/client";
+import { connectDeviceAuthWs } from "@/utils/deviceAuthWs";
 import type { DebtEdge, Expense } from "@/types";
 
 export default function App() {
@@ -36,6 +37,9 @@ export default function App() {
     completeAccountLink,
     dismissOutgoingApproval,
     pollOutgoingApproval,
+    applyApprovedGroups,
+    handleApprovalOutcome,
+    setIncomingApprovals,
     checkIncomingApprovals,
     respondIncomingApproval,
     setOnlineStatus,
@@ -290,36 +294,72 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [setActiveNav]);
 
-  // Automatic background polling for Device Sign-In Approval (non-blocking)
-  useEffect(() => {
-    if (!pendingApprovalRequest || !isOnline) return;
-    void pollOutgoingApproval();
-    const timer = window.setInterval(() => {
-      void pollOutgoingApproval();
-    }, 3000);
-    return () => window.clearInterval(timer);
-  }, [pendingApprovalRequest, isOnline, pollOutgoingApproval]);
-
-  const hasVerifiedGroup = Object.values(tokens).some(
-    (t) => !!t.groupSecret && !!t.keyRegistered
+  // Real-time WebSocket (with ACK + Replay) for Device Approval, plus 15s HTTP fallback poll
+  const verifiedEntry = Object.entries(tokens).find(
+    ([, t]) => !!t.groupSecret && !!t.keyRegistered
   );
+  const verifiedGroupId = verifiedEntry?.[0] ?? null;
+  const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
+  const verifiedPersonId = verifiedEntry?.[1]?.personId || currentUser?.id || null;
+  const pendingReqId = pendingApprovalRequest?.requestId ?? null;
+
   useEffect(() => {
-    if (!currentUser || !hasVerifiedGroup || !isOnline) return;
-    void checkIncomingApprovals();
+    if (!currentUser || !isOnline || (!verifiedGroupId && !pendingReqId)) return;
+
+    const disconnect = connectDeviceAuthWs({
+      personId: verifiedPersonId || currentUser.id,
+      proof:
+        verifiedGroupId && verifiedGroupSecret
+          ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret }
+          : undefined,
+      watchRequestId: pendingReqId ?? undefined,
+      onPendingApprovals: (requests) => {
+        setIncomingApprovals(requests);
+      },
+      onResolved: (status, groups) => {
+        if (status === "approved" && groups) {
+          void applyApprovedGroups(groups);
+        } else if (status === "denied" || status === "expired") {
+          handleApprovalOutcome(status);
+        }
+      },
+    });
+
+    // Fallback HTTP check on mount / focus / 15s interval in case a proxy blocks WebSockets
+    if (verifiedGroupId) void checkIncomingApprovals();
+    if (pendingReqId) void pollOutgoingApproval();
     const onFocus = () => {
-      if (document.visibilityState === "visible") void checkIncomingApprovals();
+      if (document.visibilityState === "visible") {
+        if (verifiedGroupId) void checkIncomingApprovals();
+        if (pendingReqId) void pollOutgoingApproval();
+      }
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
-    const timer = window.setInterval(() => {
-      void checkIncomingApprovals();
-    }, 6000);
+    const fallbackTimer = window.setInterval(() => {
+      if (verifiedGroupId) void checkIncomingApprovals();
+      if (pendingReqId) void pollOutgoingApproval();
+    }, 15000);
+
     return () => {
+      disconnect();
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
-      window.clearInterval(timer);
+      window.clearInterval(fallbackTimer);
     };
-  }, [currentUser, hasVerifiedGroup, isOnline, checkIncomingApprovals]);
+  }, [
+    currentUser,
+    isOnline,
+    verifiedGroupId,
+    verifiedGroupSecret,
+    verifiedPersonId,
+    pendingReqId,
+    setIncomingApprovals,
+    applyApprovedGroups,
+    handleApprovalOutcome,
+    checkIncomingApprovals,
+    pollOutgoingApproval,
+  ]);
 
   // Global keyboard shortcuts: N for New Expense, Esc to close modals
   useEffect(() => {
@@ -415,10 +455,18 @@ export default function App() {
             <div className="flex items-center gap-2.5 min-w-0">
               <Smartphone size={16} className="text-[#09090B] flex-shrink-0" />
               <p className="text-[12px] text-[#09090B]">
-                Waiting for approval on your other device · Verification code:{" "}
-                <span className="font-mono-nums font-semibold tracking-wider">
-                  {pendingApprovalRequest.code}
-                </span>
+                {isOnline ? (
+                  <>
+                    Waiting for approval on your other device · Verification code:{" "}
+                    <span className="font-mono-nums font-semibold tracking-wider">
+                      {pendingApprovalRequest.code}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[#F43F5E] font-medium">
+                    You are offline — approval sync paused. Reconnect to finish linking this device.
+                  </span>
+                )}
               </p>
             </div>
             <button
