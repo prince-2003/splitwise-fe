@@ -105,6 +105,7 @@ export default function App() {
     groupId: activeGroupId,
   });
   const isPoppingRef = useRef(false);
+  const skipNextPopRef = useRef(false);
   const historyReadyRef = useRef(false);
 
   const anyOverlayOpen =
@@ -192,12 +193,24 @@ export default function App() {
         "",
         window.location.href
       );
+    } else if (
+      !anyOverlayOpen &&
+      prevOverlayOpenRef.current &&
+      window.history.state?.splitrModal
+    ) {
+      skipNextPopRef.current = true;
+      window.history.back();
     }
     prevOverlayOpenRef.current = anyOverlayOpen;
   }, [anyOverlayOpen, activeNav, activeGroupId]);
 
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
+      if (skipNextPopRef.current) {
+        skipNextPopRef.current = false;
+        return;
+      }
+
       if (anyOverlayOpenRef.current) {
         closeAllOverlays();
         return;
