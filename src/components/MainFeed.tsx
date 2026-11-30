@@ -158,7 +158,7 @@ export function MainFeed({
   // If user is not signed in and not viewing a shared group
   if (!currentUser && activeNav !== "group") {
     return (
-      <div className="flex-1 min-w-0">
+      <div className="w-full flex-1 min-w-0">
         <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-8 text-center space-y-4">
           <div className="w-10 h-10 rounded-lg bg-[#09090B] text-white flex items-center justify-center mx-auto font-bold">
             S
@@ -233,7 +233,7 @@ export function MainFeed({
     const friends = people.filter((p) => p.id !== currentUserId);
 
     return (
-      <div className="flex-1 min-w-0 space-y-4">
+      <div className="w-full flex-1 min-w-0 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E4E4E7]">
           <div>
             <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
@@ -318,7 +318,7 @@ export function MainFeed({
     ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
     return (
-      <div className="flex-1 min-w-0 space-y-4">
+      <div className="w-full flex-1 min-w-0 space-y-4">
         <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
           <div>
             <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
@@ -620,7 +620,7 @@ export function MainFeed({
 
   // ── GROUP EXPENSE LEDGER ─────────────────────────────────────────────────────
   return (
-    <div className="flex-1 min-w-0 space-y-4">
+    <div className="w-full flex-1 min-w-0 space-y-4">
       {/* Top Bar */}
       <div className="flex flex-col gap-3 pb-3 border-b border-[#E4E4E7]">
         <div className="flex flex-wrap items-center justify-between gap-3">

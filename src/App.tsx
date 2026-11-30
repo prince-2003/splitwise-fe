@@ -370,7 +370,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#09090B] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#FAFAFA] text-[#09090B] flex flex-col lg:flex-row overflow-x-hidden">
       {/* Mobile Header Bar */}
       <header className="lg:hidden sticky top-0 z-30 h-12 px-4 bg-[#FFFFFF] border-b border-[#E4E4E7] flex items-center justify-between">
         <div className="flex items-center gap-2.5">
