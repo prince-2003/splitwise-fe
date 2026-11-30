@@ -9,6 +9,7 @@ import {
   AccountDeviceLinkModal,
   FriendFormModal,
   GroupFormModal,
+  GroupMembersModal,
   IdentityModal,
   JoinGroupModal,
   SettleConfirmModal,
@@ -60,6 +61,7 @@ export default function App() {
   const [identityModalOpen, setIdentityModalOpen] = useState(false);
   const [joinGroupId, setJoinGroupId] = useState<string | null>(null);
   const [shareGroupId, setShareGroupId] = useState<string | null>(null);
+  const [membersGroupId, setMembersGroupId] = useState<string | null>(null);
   const [settleTarget, setSettleTarget] = useState<{
     edge: DebtEdge;
     groupId: string;
@@ -183,6 +185,7 @@ export default function App() {
     !!shareGroupId ||
     !!settleTarget ||
     accountLinkOpen ||
+    !!membersGroupId ||
     mobileSidebarOpen;
 
   const anyOverlayOpenRef = useRef(anyOverlayOpen);
@@ -196,6 +199,7 @@ export default function App() {
     setIdentityModalOpen(false);
     setJoinGroupId(null);
     setShareGroupId(null);
+    setMembersGroupId(null);
     setSettleTarget(null);
     setAccountLinkOpen(false);
     setMobileSidebarOpen(false);
@@ -567,6 +571,7 @@ export default function App() {
             onOpenIdentity={() => setIdentityModalOpen(true)}
             onJoinGroup={(gId) => setJoinGroupId(gId)}
             onShareGroup={(gId) => setShareGroupId(gId)}
+            onViewMembers={(gId) => setMembersGroupId(gId)}
           />
 
           <div className="w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0">
@@ -616,6 +621,15 @@ export default function App() {
         groupId={shareGroupId}
         groupName={groups.find((g) => g.id === shareGroupId)?.name}
         onClose={() => setShareGroupId(null)}
+      />
+
+      <GroupMembersModal
+        groupId={membersGroupId}
+        onClose={() => setMembersGroupId(null)}
+        onAddMember={(gId) => {
+          setTargetGroupForMember(gId);
+          setFriendModalOpen(true);
+        }}
       />
 
       <SettleConfirmModal

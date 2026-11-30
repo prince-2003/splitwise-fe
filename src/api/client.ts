@@ -316,6 +316,27 @@ export const api = {
     return handleJson<{ linkToken: string; expiresAt: string }>(res);
   },
 
+  async kickGroupMember(
+    groupId: string,
+    targetPersonId: string,
+    groupSecret: string,
+    ownerPersonId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/members/${targetPersonId}`;
+    const headers = await buildSignedHeaders(
+      groupId,
+      "DELETE",
+      apiPath,
+      "",
+      groupSecret,
+      ownerPersonId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "DELETE", headers });
+    return handleJson<void>(res);
+  },
+
   // Expenses
   async getGroupExpenses(groupId: string, groupSecret?: string) {
     const res = await fetch(`${BASE}/groups/${groupId}/expenses`, {
@@ -552,6 +573,49 @@ export const api = {
     return handleJson<{ status: string; groupCount?: number }>(res);
   },
 
+  async listAccountDevices(
+    proofGroupId: string,
+    groupSecret: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${proofGroupId}/device-auth/devices`;
+    const headers = await buildSignedHeaders(
+      proofGroupId,
+      "GET",
+      apiPath,
+      "",
+      groupSecret,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers, cache: "no-store" });
+    return handleJson<
+      { kid: string; legacyKid?: string; label: string; addedAt: string | null; groupCount?: number }[]
+    >(res);
+  },
+
+  async revokeAccountDevice(
+    proofGroupId: string,
+    kid: string,
+    groupSecret: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${proofGroupId}/device-auth/devices/${kid}`;
+    const headers = await buildSignedHeaders(
+      proofGroupId,
+      "DELETE",
+      apiPath,
+      "",
+      groupSecret,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "DELETE", headers });
+    return handleJson<void>(res);
+  },
+
   async createAccountLink(
     proofGroupId: string,
     groupSecret: string,
@@ -575,6 +639,33 @@ export const api = {
       body: bodyString,
     });
     return handleJson<{ accountLinkToken: string }>(res);
+  },
+
+  async unlockInvitedGroups(
+    proofGroupId: string,
+    publicKeyJwk: JsonWebKey,
+    deviceLabel: string,
+    groupSecret: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${proofGroupId}/device-auth/unlock-invited`;
+    const bodyString = JSON.stringify({ publicKeyJwk, deviceLabel });
+    const headers = await buildSignedHeaders(
+      proofGroupId,
+      "POST",
+      apiPath,
+      bodyString,
+      groupSecret,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ groups: { groupId: string; groupSecret: string }[] }>(res);
   },
 
   async completeAccountLink(

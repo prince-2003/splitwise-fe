@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
-import { Check, Copy, RefreshCw, ShieldAlert, Smartphone, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Check, Copy, RefreshCw, ShieldAlert, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { useAppStore } from "@/utils/store";
+import { getActiveVerifiedToken, useAppStore } from "@/utils/store";
 import { getCurrentGroupKeyKid } from "@/utils/deviceAuth";
-import { formatINR } from "@/utils/ledger";
+import { computeGroupBalances, formatINR } from "@/utils/ledger";
 import type { DebtEdge, LinkedDevice } from "@/types";
 
 // ── IDENTITY MODAL (Sign in / Identify yourself) ──────────────────────────────
@@ -541,37 +541,17 @@ export function ShareGroupModal({
   onClose: () => void;
 }) {
   const {
-    currentUser,
-    groups,
-    people,
     tokens,
     fetchInviteLink,
     rotateInviteLink,
-    generateDeviceLinkUrl,
-    fetchMyDevices,
-    revokeDevice,
-    generateMemberRecoveryUrl,
     pushToast,
   } = useAppStore();
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [rotating, setRotating] = useState(false);
-  const [linkingDevice, setLinkingDevice] = useState(false);
-  const [deviceLinkCopied, setDeviceLinkCopied] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [devices, setDevices] = useState<LinkedDevice[]>([]);
-  const [currentKid, setCurrentKid] = useState<string | null>(null);
-  const [recoverTargetId, setRecoverTargetId] = useState("");
-  const [recovering, setRecovering] = useState(false);
 
   const canRotate = !!(groupId && tokens[groupId]?.keyRegistered);
-  const group = groups.find((g) => g.id === groupId);
-  const currentUserId = currentUser?.id || (groupId ? tokens[groupId]?.personId : "") || "";
-  const isOwner = !!(group && currentUserId && (group.owner === currentUserId || group.memberIds[0] === currentUserId));
-  const otherMembers = (group?.memberIds ?? [])
-    .filter((id) => id !== currentUserId)
-    .map((id) => people.find((p) => p.id === id))
-    .filter(Boolean) as typeof people;
 
   useEffect(() => {
     if (!groupId) return;
@@ -580,14 +560,7 @@ export function ShareGroupModal({
       .then((url) => setLink(url))
       .catch(() => setLink(`${window.location.origin}/?group=${groupId}`))
       .finally(() => setLoading(false));
-
-    if (tokens[groupId]?.keyRegistered) {
-      getCurrentGroupKeyKid(groupId).then(setCurrentKid);
-      fetchMyDevices(groupId).then(setDevices).catch(() => setDevices([]));
-    } else {
-      setDevices([]);
-    }
-  }, [groupId, fetchInviteLink, fetchMyDevices, tokens]);
+  }, [groupId, fetchInviteLink]);
 
   if (!groupId) return null;
 
@@ -628,15 +601,28 @@ export function ShareGroupModal({
 
         <div className="p-5 space-y-4">
           <p className="text-[12px] text-[#71717A]">
-            Anyone with this link can join <strong>{groupName}</strong> and start splitting expenses.
+            Anyone with this link or QR code can join <strong>{groupName}</strong> and start splitting expenses.
           </p>
+
+          <div className="flex justify-center py-1">
+            {loading || !link ? (
+              <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#71717A]">
+                Loading QR...
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-white border border-[#E4E4E7] inline-block">
+                <QRCodeSVG value={link} size={152} fgColor="#09090B" bgColor="#FFFFFF" />
+              </div>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             <input
               type="text"
               readOnly
               value={loading ? "Loading invite link..." : link}
-              className="flex-1 px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[12px] font-mono-nums text-[#09090B] focus:outline-none"
+              onClick={(e) => e.currentTarget.select()}
+              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[12px] font-mono-nums text-[#09090B] focus:outline-none"
             />
             <button
               onClick={handleCopy}
@@ -649,141 +635,18 @@ export function ShareGroupModal({
           </div>
 
           {canRotate && (
-            <div className="pt-3 border-t border-[#E4E4E7] space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-[#71717A]">
-                  Opening on another phone/laptop? Generate a 5-min personal link.
-                </span>
-                <button
-                  onClick={async () => {
-                    setLinkingDevice(true);
-                    try {
-                      const url = await generateDeviceLinkUrl(groupId);
-                      await navigator.clipboard.writeText(url);
-                      setDeviceLinkCopied(true);
-                      pushToast("5-min personal device link copied", "success");
-                      setTimeout(() => setDeviceLinkCopied(false), 2500);
-                    } catch (err) {
-                      pushToast(
-                        err instanceof Error ? err.message : "Could not generate link",
-                        "error"
-                      );
-                    } finally {
-                      setLinkingDevice(false);
-                    }
-                  }}
-                  disabled={linkingDevice}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
-                >
-                  {deviceLinkCopied ? <Check size={12} /> : <Smartphone size={12} />}
-                  {deviceLinkCopied ? "Copied!" : "Link My Device"}
-                </button>
-              </div>
-
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-[#71717A]">
-                  Link leaked? Reset to invalidate old invite links.
-                </span>
-                <button
-                  onClick={handleRotate}
-                  disabled={rotating}
-                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer flex-shrink-0"
-                >
-                  <RefreshCw size={12} className={rotating ? "animate-spin" : ""} />
-                  Reset Link
-                </button>
-              </div>
-
-              {/* Linked Devices List + Revoke */}
-              {devices.length > 0 && (
-                <div className="pt-3 border-t border-[#E4E4E7] space-y-2">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
-                    Your Linked Devices ({devices.length}/5)
-                  </p>
-                  <div className="border border-[#E4E4E7] rounded-lg divide-y divide-[#E4E4E7] max-h-32 overflow-y-auto">
-                    {devices.map((d) => {
-                      const isCurrent = currentKid === d.kid;
-                      return (
-                        <div
-                          key={d.kid}
-                          className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[12px]"
-                        >
-                          <div className="min-w-0">
-                            <span className="font-medium text-[#09090B] truncate block">
-                              {d.label}
-                              {isCurrent && (
-                                <span className="ml-1.5 text-[10px] text-[#10B981] font-medium">
-                                  (This device)
-                                </span>
-                              )}
-                            </span>
-                            <span className="text-[10px] font-mono-nums text-[#71717A]">
-                              {d.kid}
-                            </span>
-                          </div>
-                          {!isCurrent && (
-                            <button
-                              onClick={async () => {
-                                await revokeDevice(groupId, d.kid);
-                                setDevices((prev) => prev.filter((x) => x.kid !== d.kid));
-                              }}
-                              className="p-1 text-[#71717A] hover:text-[#F43F5E] cursor-pointer"
-                              title="Revoke device"
-                            >
-                              <Trash2 size={13} />
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {/* Owner Recovery for Member Who Lost All Devices */}
-              {isOwner && otherMembers.length > 0 && (
-                <div className="pt-3 border-t border-[#E4E4E7] space-y-2">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#71717A] flex items-center gap-1">
-                    <ShieldAlert size={12} /> Owner Recovery (Lost Phone)
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <select
-                      value={recoverTargetId || otherMembers[0]?.id || ""}
-                      onChange={(e) => setRecoverTargetId(e.target.value)}
-                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[12px] bg-white focus:outline-none"
-                    >
-                      {otherMembers.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      onClick={async () => {
-                        const target = recoverTargetId || otherMembers[0]?.id;
-                        if (!target) return;
-                        setRecovering(true);
-                        try {
-                          const url = await generateMemberRecoveryUrl(groupId, target);
-                          await navigator.clipboard.writeText(url);
-                          pushToast("5-min member recovery link copied", "success");
-                        } catch (err) {
-                          pushToast(
-                            err instanceof Error ? err.message : "Failed to create recovery link",
-                            "error"
-                          );
-                        } finally {
-                          setRecovering(false);
-                        }
-                      }}
-                      disabled={recovering}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
-                    >
-                      {recovering ? "..." : "Copy Recovery Link"}
-                    </button>
-                  </div>
-                </div>
-              )}
+            <div className="pt-3 border-t border-[#E4E4E7] flex items-center justify-between gap-3">
+              <span className="text-[11px] text-[#71717A]">
+                Link leaked? Reset to invalidate old invite links.
+              </span>
+              <button
+                onClick={handleRotate}
+                disabled={rotating}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer flex-shrink-0"
+              >
+                <RefreshCw size={12} className={rotating ? "animate-spin" : ""} />
+                Reset Link
+              </button>
             </div>
           )}
         </div>
@@ -792,7 +655,248 @@ export function ShareGroupModal({
   );
 }
 
-// ── ACCOUNT-WIDE DEVICE LINK MODAL (QR + 5-min URL) ──────────────────────────
+// ── GROUP MEMBERS MODAL (View all members, Owner Kick & Owner Recovery) ───────
+export function GroupMembersModal({
+  groupId,
+  onClose,
+  onAddMember,
+}: {
+  groupId: string | null;
+  onClose: () => void;
+  onAddMember?: (groupId: string) => void;
+}) {
+  const {
+    currentUser,
+    groups,
+    people,
+    expenses,
+    settlements,
+    tokens,
+    generateMemberRecoveryUrl,
+    kickMember,
+    pushToast,
+  } = useAppStore();
+
+  const [recoveringId, setRecoveringId] = useState<string | null>(null);
+  const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
+  const [kickingId, setKickingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    setConfirmKickId(null);
+    setKickingId(null);
+    setRecoveringId(null);
+  }, [groupId]);
+
+  const group = groups.find((g) => g.id === groupId);
+
+  const memberRows = useMemo(() => {
+    if (!group) return [];
+    const groupExpenses = expenses.filter((e) => e.groupId === group.id);
+    const groupSettlements = settlements.filter((s) => s.groupId === group.id);
+    const netMap = computeGroupBalances(
+      group.memberIds,
+      groupExpenses,
+      groupSettlements
+    );
+    const ownerId = group.owner || group.memberIds[0];
+    return group.memberIds.map((id) => {
+      const person = people.find((p) => p.id === id);
+      const balance = netMap[id] ?? 0;
+      return {
+        id,
+        name: person?.name || "Unknown member",
+        email: person?.email || "",
+        isOwner: id === ownerId,
+        net: balance,
+      };
+    });
+  }, [group, people, expenses, settlements]);
+
+  if (!groupId || !group) return null;
+
+  const currentUserId = currentUser?.id || tokens[groupId]?.personId || "";
+  const ownerId = group.owner || group.memberIds[0];
+  const isOwner = !!(currentUserId && ownerId === currentUserId && tokens[groupId]?.keyRegistered);
+  const hasSecret = !!tokens[groupId]?.groupSecret;
+
+  const handleRecover = async (targetPersonId: string, name: string) => {
+    setRecoveringId(targetPersonId);
+    try {
+      const url = await generateMemberRecoveryUrl(groupId, targetPersonId);
+      await navigator.clipboard.writeText(url);
+      pushToast(`5-min recovery link copied for ${name}`, "success");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Failed to create recovery link",
+        "error"
+      );
+    } finally {
+      setRecoveringId(null);
+    }
+  };
+
+  const handleKick = async (targetPersonId: string) => {
+    setKickingId(targetPersonId);
+    try {
+      await kickMember(groupId, targetPersonId);
+      setConfirmKickId(null);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not remove member",
+        "error"
+      );
+      setConfirmKickId(null);
+    } finally {
+      setKickingId(null);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-md rounded-t-2xl sm:rounded-xl overflow-hidden max-h-[85vh] flex flex-col">
+        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <Users size={16} className="text-[#71717A] flex-shrink-0" />
+            <h2 className="text-[15px] font-semibold text-[#09090B] truncate">
+              Members ({memberRows.length})
+            </h2>
+          </div>
+          <div className="flex items-center gap-1.5">
+            {hasSecret && onAddMember && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onAddMember(groupId);
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+              >
+                <UserPlus size={12} /> Add
+              </button>
+            )}
+            <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 overflow-y-auto divide-y divide-[#E4E4E7]">
+          {memberRows.map((m) => {
+            const isSelf = m.id === currentUserId;
+            const settled = Math.abs(m.net) < 0.01;
+            const isConfirming = confirmKickId === m.id;
+            const isKicking = kickingId === m.id;
+            const isRecovering = recoveringId === m.id;
+
+            return (
+              <div
+                key={m.id}
+                className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[13px] font-medium text-[#09090B] truncate">
+                      {m.name}
+                    </span>
+                    {m.isOwner && (
+                      <span className="px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[10px] font-medium text-[#09090B]">
+                        Owner
+                      </span>
+                    )}
+                    {isSelf && (
+                      <span className="text-[11px] text-[#71717A]">(You)</span>
+                    )}
+                  </div>
+                  {m.email && (
+                    <p className="text-[11px] text-[#71717A] truncate">{m.email}</p>
+                  )}
+                  <p
+                    className={`text-[11px] font-mono-nums mt-0.5 ${
+                      settled
+                        ? "text-[#71717A]"
+                        : m.net > 0
+                        ? "text-[#10B981]"
+                        : "text-[#F43F5E]"
+                    }`}
+                  >
+                    {settled
+                      ? "Settled up"
+                      : m.net > 0
+                      ? `Gets back ${formatINR(m.net)}`
+                      : `Owes ${formatINR(Math.abs(m.net))}`}
+                  </p>
+                </div>
+
+                {isOwner && !m.isOwner && !isSelf && (
+                  <div className="flex items-center gap-1.5 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleRecover(m.id, m.name)}
+                      disabled={isRecovering}
+                      title="Copy 5-min lost-device recovery link"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer"
+                    >
+                      <ShieldAlert size={11} />
+                      {isRecovering ? "..." : "Recover"}
+                    </button>
+
+                    {isConfirming ? (
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleKick(m.id)}
+                          disabled={isKicking}
+                          className="px-2 py-1 rounded-md bg-[#F43F5E] text-white text-[11px] font-medium hover:bg-[#E11D48] disabled:opacity-50 cursor-pointer"
+                        >
+                          {isKicking ? "..." : "Confirm"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmKickId(null)}
+                          className="px-1.5 py-1 rounded-md border border-[#E4E4E7] text-[11px] text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!settled) {
+                            pushToast("Settle this member's balance before removing them.", "error");
+                            return;
+                          }
+                          setConfirmKickId(m.id);
+                        }}
+                        title={
+                          settled
+                            ? "Remove member from group"
+                            : "Cannot remove member with unsettled balance"
+                        }
+                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${
+                          settled
+                            ? "border-[#E4E4E7] text-[#F43F5E] hover:bg-[#FFF1F2]"
+                            : "border-[#E4E4E7] text-[#A1A1AA] hover:bg-[#FAFAFA]"
+                        }`}
+                      >
+                        <UserMinus size={11} />
+                        Kick
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── ACCOUNT-WIDE DEVICE LINK MODAL (QR + 5-min URL + Linked Devices) ─────────
 export function AccountDeviceLinkModal({
   isOpen,
   onClose,
@@ -800,16 +904,29 @@ export function AccountDeviceLinkModal({
   isOpen: boolean;
   onClose: () => void;
 }) {
-  const { generateAccountLinkUrl, pushToast } = useAppStore();
+  const {
+    groups,
+    tokens,
+    generateAccountLinkUrl,
+    fetchAccountDevices,
+    revokeAccountDevice,
+    pushToast,
+  } = useAppStore();
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [devices, setDevices] = useState<(LinkedDevice & { legacyKid?: string; groupCount?: number })[]>([]);
+  const [devicesLoading, setDevicesLoading] = useState(false);
+  const [revokingKid, setRevokingKid] = useState<string | null>(null);
+  const [currentKid, setCurrentKid] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
     setLoading(true);
+    setDevicesLoading(true);
     setUrl("");
+
     generateAccountLinkUrl()
       .then((u) => {
         if (active) setUrl(u);
@@ -821,6 +938,25 @@ export function AccountDeviceLinkModal({
       .finally(() => {
         if (active) setLoading(false);
       });
+
+    const proofEntry = getActiveVerifiedToken(groups, tokens);
+    if (proofEntry) {
+      getCurrentGroupKeyKid(proofEntry[0]).then((kid) => {
+        if (active) setCurrentKid(kid);
+      });
+    }
+
+    fetchAccountDevices()
+      .then((list) => {
+        if (active) setDevices(list);
+      })
+      .catch(() => {
+        if (active) setDevices([]);
+      })
+      .finally(() => {
+        if (active) setDevicesLoading(false);
+      });
+
     return () => {
       active = false;
     };
@@ -837,12 +973,24 @@ export function AccountDeviceLinkModal({
     setTimeout(() => setCopied(false), 2500);
   };
 
+  const handleRevoke = async (kid: string) => {
+    setRevokingKid(kid);
+    try {
+      await revokeAccountDevice(kid);
+      setDevices((prev) => prev.filter((x) => x.kid !== kid));
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Could not revoke device", "error");
+    } finally {
+      setRevokingKid(null);
+    }
+  };
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
+      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden max-h-[85vh] flex flex-col">
         <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
           <h2 className="text-[15px] font-semibold text-[#09090B]">
             Link Another Device
@@ -851,11 +999,11 @@ export function AccountDeviceLinkModal({
             <X size={16} />
           </button>
         </div>
-        <div className="p-5 space-y-4 text-center">
-          <p className="text-[12px] text-[#71717A]">
+        <div className="p-5 space-y-4 overflow-y-auto">
+          <p className="text-[12px] text-[#71717A] text-center">
             Scan this QR code or open the 5-minute single-use link on your other device to unlock all your groups at once.
           </p>
-          <div className="flex justify-center py-2">
+          <div className="flex justify-center py-1">
             {loading || !url ? (
               <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#71717A]">
                 Generating...
@@ -873,7 +1021,7 @@ export function AccountDeviceLinkModal({
                 readOnly
                 value={url}
                 onClick={(e) => e.currentTarget.select()}
-                className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-mono-nums text-[#09090B] focus:outline-none"
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-mono-nums text-[#09090B] focus:outline-none"
               />
               <button
                 onClick={handleCopy}
@@ -884,6 +1032,60 @@ export function AccountDeviceLinkModal({
               </button>
             </div>
           )}
+
+          {/* Account-Wide Linked Devices List + Revoke */}
+          <div className="pt-3 border-t border-[#E4E4E7] space-y-2 text-left">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+              Your Linked Devices ({devices.length}/5)
+            </p>
+            {devicesLoading ? (
+              <p className="text-[11px] text-[#71717A]">Loading devices...</p>
+            ) : devices.length === 0 ? (
+              <p className="text-[11px] text-[#71717A]">No linked devices found.</p>
+            ) : (
+              <div className="border border-[#E4E4E7] rounded-lg divide-y divide-[#E4E4E7] max-h-40 overflow-y-auto">
+                {devices.map((d) => {
+                  const isCurrent =
+                    !!currentKid && (currentKid === d.kid || currentKid === d.legacyKid);
+                  const isRevoking = revokingKid === d.kid;
+                  return (
+                    <div
+                      key={d.kid}
+                      className="px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-medium text-[#09090B] truncate block">
+                          {d.label}
+                          {isCurrent && (
+                            <span className="ml-1.5 text-[10px] text-[#10B981] font-medium">
+                              (This device)
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-[10px] font-mono-nums text-[#71717A]">
+                          {d.kid}
+                          {typeof d.groupCount === "number" && d.groupCount > 0
+                            ? ` · ${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
+                            : ""}
+                        </span>
+                      </div>
+                      {!isCurrent && (
+                        <button
+                          type="button"
+                          onClick={() => handleRevoke(d.kid)}
+                          disabled={isRevoking}
+                          className="p-1 text-[#71717A] hover:text-[#F43F5E] disabled:opacity-40 cursor-pointer"
+                          title="Revoke device"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

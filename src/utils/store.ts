@@ -146,6 +146,9 @@ interface AppStore {
   fetchMyDevices: (groupId: string) => Promise<LinkedDevice[]>;
   revokeDevice: (groupId: string, kid: string) => Promise<void>;
   generateMemberRecoveryUrl: (groupId: string, targetPersonId: string) => Promise<string>;
+  kickMember: (groupId: string, targetPersonId: string) => Promise<void>;
+  fetchAccountDevices: () => Promise<LinkedDevice[]>;
+  revokeAccountDevice: (kid: string) => Promise<void>;
   pendingApprovalRequest: { requestId: string; code: string } | null;
   approvalStatus: "waiting" | "expired" | "denied" | null;
   incomingApprovals: { _id: string; code: string; deviceLabel: string; createdAt: string }[];
@@ -348,6 +351,42 @@ export const useAppStore = create<AppStore>()(
               createdAt: g.createdAt,
             };
           });
+
+          // Auto-unlock any newly invited groups when this device is already verified on at least one group
+          const lockedGroups = groups.filter(
+            (g) => !get().tokens[g.id]?.groupSecret || !get().tokens[g.id]?.keyRegistered
+          );
+          if (lockedGroups.length > 0) {
+            const proofEntry = getActiveVerifiedToken(groups, get().tokens);
+            if (proofEntry) {
+              const [proofGroupId, proofToken] = proofEntry;
+              const personId = proofToken.personId || user.id;
+              try {
+                const publicKeyJwk = await exportAccountPublicKeyJwk();
+                const unlocked = await api.unlockInvitedGroups(
+                  proofGroupId,
+                  publicKeyJwk,
+                  getDeviceLabel(),
+                  proofToken.groupSecret,
+                  personId,
+                  generateNonce()
+                );
+                for (const g of unlocked.groups) {
+                  const existingTok = get().tokens[g.groupId];
+                  if (!existingTok?.groupSecret || !existingTok?.keyRegistered) {
+                    await bindAccountKeyToGroup(g.groupId);
+                    get().setGroupTokens(g.groupId, {
+                      groupSecret: g.groupSecret,
+                      keyRegistered: true,
+                      personId,
+                    });
+                  }
+                }
+              } catch {
+                // Silent fallback: view-only mode remains until invite link or approval
+              }
+            }
+          }
 
           const groupDetails = await Promise.all(
             groups.map(async (g) => {
@@ -1336,6 +1375,51 @@ export const useAppStore = create<AppStore>()(
           generateNonce()
         );
         return `${window.location.origin}/?group=${groupId}&secret=${t.groupSecret}&link=${res.linkToken}`;
+      },
+
+      kickMember: async (groupId, targetPersonId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to remove a member.");
+        }
+        const t = get().tokens[groupId];
+        const ownerId = t?.personId || get().currentUser?.id;
+        if (!t?.groupSecret || !t?.keyRegistered || !ownerId) {
+          throw new Error("Only the group owner can remove members.");
+        }
+        await api.kickGroupMember(groupId, targetPersonId, t.groupSecret, ownerId, generateNonce());
+        set((s) => ({
+          groups: s.groups.map((g) =>
+            g.id === groupId
+              ? { ...g, memberIds: g.memberIds.filter((id) => id !== targetPersonId) }
+              : g
+          ),
+        }));
+        get().pushToast("Member removed from group", "info");
+        void get().syncAll();
+      },
+
+      fetchAccountDevices: async () => {
+        const user = get().currentUser;
+        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        if (!user || !entry) return [];
+        const [proofGroupId, t] = entry;
+        const personId = t.personId || user.id;
+        return api.listAccountDevices(proofGroupId, t.groupSecret, personId, generateNonce());
+      },
+
+      revokeAccountDevice: async (kid) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to revoke a device.");
+        }
+        const user = get().currentUser;
+        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        if (!user || !entry) {
+          throw new Error("Please verify this device first.");
+        }
+        const [proofGroupId, t] = entry;
+        const personId = t.personId || user.id;
+        await api.revokeAccountDevice(proofGroupId, kid, t.groupSecret, personId, generateNonce());
+        get().pushToast("Device revoked", "info");
       },
 
       dismissOutgoingApproval: () =>

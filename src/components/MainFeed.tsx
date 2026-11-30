@@ -7,6 +7,7 @@ import {
   Trash2,
   Plus,
   UserPlus,
+  Users,
   CheckCircle2,
   Receipt,
   SlidersHorizontal,
@@ -39,6 +40,7 @@ interface MainFeedProps {
   onOpenIdentity: () => void;
   onJoinGroup: (groupId: string) => void;
   onShareGroup: (groupId: string) => void;
+  onViewMembers: (groupId: string) => void;
 }
 
 export function MainFeed({
@@ -51,6 +53,7 @@ export function MainFeed({
   onOpenIdentity,
   onJoinGroup,
   onShareGroup,
+  onViewMembers,
 }: MainFeedProps) {
   const {
     currentUser,
@@ -640,6 +643,13 @@ export function MainFeed({
                 >
                   <Share2 size={13} />
                   Share Link
+                </button>
+                <button
+                  onClick={() => onViewMembers(activeGroup.id)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
+                >
+                  <Users size={13} />
+                  Members ({activeGroup.memberIds.length})
                 </button>
                 {activeGroupTokens?.groupSecret && (
                   <button
