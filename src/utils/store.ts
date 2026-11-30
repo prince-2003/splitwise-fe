@@ -147,8 +147,10 @@ interface AppStore {
   revokeDevice: (groupId: string, kid: string) => Promise<void>;
   generateMemberRecoveryUrl: (groupId: string, targetPersonId: string) => Promise<string>;
   pendingApprovalRequest: { requestId: string; code: string } | null;
+  approvalStatus: "waiting" | "expired" | "denied" | null;
   incomingApprovals: { _id: string; code: string; deviceLabel: string; createdAt: string }[];
   dismissOutgoingApproval: () => void;
+  resendOutgoingApproval: () => Promise<void>;
   pollOutgoingApproval: () => Promise<void>;
   applyApprovedGroups: (groups: { groupId: string; groupSecret: string }[]) => Promise<void>;
   handleApprovalOutcome: (status: "denied" | "expired") => void;
@@ -185,6 +187,7 @@ export const useAppStore = create<AppStore>()(
       isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
       toasts: [],
       pendingApprovalRequest: null,
+      approvalStatus: null,
       incomingApprovals: [],
 
       setActiveNav: (nav, groupId = null) =>
@@ -242,7 +245,10 @@ export const useAppStore = create<AppStore>()(
               const pubJwk = await exportAccountPublicKeyJwk();
               const res = await api.requestDeviceApproval(u.email, pubJwk, getDeviceLabel());
               if (res.requiresApproval && res.requestId && res.code) {
-                set({ pendingApprovalRequest: { requestId: res.requestId, code: res.code } });
+                set({
+                  pendingApprovalRequest: { requestId: res.requestId, code: res.code },
+                  approvalStatus: "waiting",
+                });
               }
             } catch {
               // Non-blocking: never fail sign-in if approval request fails
@@ -299,6 +305,7 @@ export const useAppStore = create<AppStore>()(
           settlements: [],
           pendingQueue: [],
           pendingApprovalRequest: null,
+          approvalStatus: null,
           incomingApprovals: [],
           activeNav: "dashboard",
           activeGroupId: null,
@@ -1331,12 +1338,40 @@ export const useAppStore = create<AppStore>()(
         return `${window.location.origin}/?group=${groupId}&secret=${t.groupSecret}&link=${res.linkToken}`;
       },
 
-      dismissOutgoingApproval: () => set({ pendingApprovalRequest: null }),
+      dismissOutgoingApproval: () =>
+        set({ pendingApprovalRequest: null, approvalStatus: null }),
+
+      resendOutgoingApproval: async () => {
+        const user = get().currentUser;
+        if (!user) return;
+        if (!navigator.onLine) {
+          get().pushToast("You are offline — reconnect to resend approval request.", "error");
+          return;
+        }
+        try {
+          const pubJwk = await exportAccountPublicKeyJwk();
+          const res = await api.requestDeviceApproval(user.email, pubJwk, getDeviceLabel());
+          if (res.requiresApproval && res.requestId && res.code) {
+            set({
+              pendingApprovalRequest: { requestId: res.requestId, code: res.code },
+              approvalStatus: "waiting",
+            });
+            get().pushToast(`Approval code ${res.code} sent to your other device`, "success");
+          } else {
+            get().pushToast("No other registered device found for this account", "info");
+          }
+        } catch (err) {
+          get().pushToast(
+            err instanceof Error ? err.message : "Could not resend approval request",
+            "error"
+          );
+        }
+      },
 
       applyApprovedGroups: async (groups) => {
         const user = get().currentUser;
         if (!user || !get().pendingApprovalRequest) return;
-        set({ pendingApprovalRequest: null });
+        set({ pendingApprovalRequest: null, approvalStatus: null });
         for (const g of groups) {
           await bindAccountKeyToGroup(g.groupId);
           get().setGroupTokens(g.groupId, {
@@ -1351,9 +1386,11 @@ export const useAppStore = create<AppStore>()(
 
       handleApprovalOutcome: (status) => {
         if (!get().pendingApprovalRequest) return;
-        set({ pendingApprovalRequest: null });
+        set({ pendingApprovalRequest: null, approvalStatus: status });
         if (status === "denied") {
           get().pushToast("Sign-in request was denied on your other device", "error");
+        } else if (status === "expired") {
+          get().pushToast("Approval code expired — tap Resend to try again", "info");
         }
       },
 

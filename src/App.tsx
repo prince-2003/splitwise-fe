@@ -28,6 +28,7 @@ export default function App() {
     pendingQueue,
     tokens,
     pendingApprovalRequest,
+    approvalStatus,
     incomingApprovals,
     activeNav,
     activeGroupId,
@@ -36,6 +37,8 @@ export default function App() {
     openInviteGroup,
     completeAccountLink,
     dismissOutgoingApproval,
+    resendOutgoingApproval,
+    logoutUser,
     pollOutgoingApproval,
     applyApprovedGroups,
     handleApprovalOutcome,
@@ -447,33 +450,63 @@ export default function App() {
 
       {/* Columns 2 & 3: Main Feed + Right Context Panel */}
       <main className="flex-1 min-w-0 max-w-[1280px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
-        {/* Non-blocking Device Approval Banners */}
-        {pendingApprovalRequest && (
-          <div className="mb-4 px-4 py-3 rounded-xl bg-[#FFFFFF] border border-[#09090B]/20 flex items-center justify-between gap-3">
+        {/* Non-blocking Device Approval / Half-Login Banners */}
+        {(pendingApprovalRequest ||
+          approvalStatus === "expired" ||
+          approvalStatus === "denied" ||
+          (currentUser && groups.length > 0 && !verifiedGroupId)) && (
+          <div className="mb-4 px-4 py-3 rounded-xl bg-[#FFFFFF] border border-[#09090B]/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <Smartphone size={16} className="text-[#09090B] flex-shrink-0" />
               <p className="text-[12px] text-[#09090B]">
-                {isOnline ? (
+                {!isOnline ? (
+                  <span className="text-[#F43F5E] font-medium">
+                    You are offline — approval sync paused. Reconnect to finish linking this device.
+                  </span>
+                ) : pendingApprovalRequest ? (
                   <>
-                    Waiting for approval on your other device · Verification code:{" "}
+                    Approve this device on your other device · Verification code:{" "}
                     <span className="font-mono-nums font-semibold tracking-wider">
                       {pendingApprovalRequest.code}
                     </span>
                   </>
+                ) : approvalStatus === "expired" ? (
+                  <span>Approval code expired. Resend a new code to your other device.</span>
+                ) : approvalStatus === "denied" ? (
+                  <span className="text-[#F43F5E]">
+                    Sign-in request was denied. You can resend or log out.
+                  </span>
                 ) : (
-                  <span className="text-[#F43F5E] font-medium">
-                    You are offline — approval sync paused. Reconnect to finish linking this device.
+                  <span>
+                    Approval needed on your other device to add or edit expenses here.
                   </span>
                 )}
               </p>
             </div>
-            <button
-              onClick={dismissOutgoingApproval}
-              className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer flex-shrink-0"
-              title="Dismiss"
-            >
-              <X size={14} />
-            </button>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button
+                onClick={() => void resendOutgoingApproval()}
+                disabled={!isOnline}
+                className="px-2.5 py-1 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-40 cursor-pointer"
+              >
+                Resend
+              </button>
+              <button
+                onClick={logoutUser}
+                className="px-2.5 py-1 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#71717A] hover:text-[#09090B] cursor-pointer"
+              >
+                Log out
+              </button>
+              {pendingApprovalRequest && (
+                <button
+                  onClick={dismissOutgoingApproval}
+                  className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                  title="Dismiss"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
           </div>
         )}
 

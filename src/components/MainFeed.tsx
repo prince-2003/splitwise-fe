@@ -684,7 +684,9 @@ export function MainFeed({
           <div className="px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center gap-2 text-[12px] text-[#71717A]">
             <Lock size={13} className="flex-shrink-0" />
             <span>
-              View-only mode. Ask a group member for the invite link to join or add expenses.
+              {activeGroup.memberIds.includes(currentUserId)
+                ? "View-only on this device. Approve this sign-in on your other device (or scan Link Another Device) to add expenses."
+                : "View-only mode. Ask a group member for the invite link to join or add expenses."}
             </span>
           </div>
         )}
