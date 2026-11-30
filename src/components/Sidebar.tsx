@@ -67,6 +67,12 @@ export function Sidebar({
   const [nameInput, setNameInput] = useState("");
 
   const currentUserId = currentUser?.id ?? "";
+  const visibleGroups = groups.filter((g) => !!tokens[g.id]?.groupSecret);
+  const canCreateExpense =
+    !!currentUser &&
+    visibleGroups.some(
+      (g) => !!tokens[g.id]?.groupSecret && !!tokens[g.id]?.keyRegistered
+    );
 
   const handleNav = (
     nav: "dashboard" | "activity" | "friends" | "group",
@@ -117,7 +123,7 @@ export function Sidebar({
             onNewExpense();
             onCloseMobile();
           }}
-          disabled={!currentUser || groups.length === 0}
+          disabled={!canCreateExpense}
           className="w-full flex items-center justify-between px-3 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium hover:bg-[#18181B] active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
         >
           <span className="flex items-center gap-2">
@@ -175,13 +181,13 @@ export function Sidebar({
             </button>
           </div>
 
-          {groups.length === 0 ? (
+          {visibleGroups.length === 0 ? (
             <p className="px-2.5 py-2 text-[12px] text-[#71717A]">
-              No groups yet
+              {groups.length > 0 ? "Verify device to unlock groups" : "No groups yet"}
             </p>
           ) : (
             <div className="space-y-1">
-              {groups.map((group) => {
+              {visibleGroups.map((group) => {
                 const gExpenses = expenses.filter((e) => e.groupId === group.id);
                 const gSettlements = settlements.filter((s) => s.groupId === group.id);
                 const balances = computeGroupBalances(

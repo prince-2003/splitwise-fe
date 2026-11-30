@@ -93,8 +93,19 @@ export function MainFeed({
   const personById = (id: string) => people.find((p) => p.id === id);
   const groupById = (id: string) => groups.find((g) => g.id === id);
 
+  const accessibleGroups = useMemo(
+    () => groups.filter((g) => !!tokens[g.id]?.groupSecret),
+    [groups, tokens]
+  );
+  const hasUnverifiedDevice =
+    !!currentUser && groups.length > 0 && accessibleGroups.length === 0;
   const activeGroup = activeNav === "group" && activeGroupId ? groupById(activeGroupId) : null;
   const activeGroupTokens = activeGroup ? tokens[activeGroup.id] : undefined;
+  const canAddExpenseInActiveGroup = !!(
+    activeGroup &&
+    activeGroupTokens?.groupSecret &&
+    activeGroupTokens?.keyRegistered
+  );
 
   // Scope Payer dropdown strictly to members of the active group
   const activeGroupMembers = useMemo(() => {
@@ -201,7 +212,7 @@ export function MainFeed({
       ? "Chronological ledger of expenses and settlements"
       : activeNav === "friends"
       ? "Net balances across all shared groups"
-      : `All expenses across ${groups.length} groups`;
+      : `All expenses across ${accessibleGroups.length} ${accessibleGroups.length === 1 ? "group" : "groups"}`;
 
   // ── FRIENDS VIEW ─────────────────────────────────────────────────────────────
   if (activeNav === "friends") {
@@ -477,7 +488,27 @@ export function MainFeed({
         </div>
 
         {/* Groups Grid */}
-        {groups.length === 0 ? (
+        {hasUnverifiedDevice ? (
+          <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl py-12 px-4 text-center space-y-3">
+            <div className="w-10 h-10 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center mx-auto text-[#71717A]">
+              <Lock size={18} />
+            </div>
+            <p className="text-[14px] font-semibold text-[#09090B]">
+              Device verification required
+            </p>
+            <p className="text-[12px] text-[#71717A] max-w-sm mx-auto">
+              Your existing groups stay locked until you approve this browser from a verified device or open a group&apos;s invite/recovery link.
+            </p>
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+              <button
+                onClick={onNewGroup}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] cursor-pointer"
+              >
+                <Plus size={14} /> Create New Group
+              </button>
+            </div>
+          </div>
+        ) : accessibleGroups.length === 0 ? (
           <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl py-14 px-4 text-center space-y-3">
             <div className="w-10 h-10 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center mx-auto text-[#71717A]">
               <Receipt size={18} />
@@ -497,7 +528,7 @@ export function MainFeed({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {groups.map((g) => {
+            {accessibleGroups.map((g) => {
               const gExp = expenses.filter((e) => e.groupId === g.id);
               const gSet = settlements.filter((s) => s.groupId === g.id);
               const bal = computeGroupBalances(g.memberIds, gExp, gSet);
@@ -678,7 +709,7 @@ export function MainFeed({
               </span>
             </button>
 
-            {groups.length > 0 && (
+            {canAddExpenseInActiveGroup && (
               <button
                 onClick={onNewExpense}
                 className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] transition-colors cursor-pointer"

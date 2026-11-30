@@ -307,6 +307,15 @@ export default function App() {
   const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
   const verifiedPersonId = verifiedEntry?.[1]?.personId || currentUser?.id || null;
   const pendingReqId = pendingApprovalRequest?.requestId ?? null;
+  const canAddExpense =
+    !!currentUser &&
+    !!verifiedGroupId &&
+    (activeNav !== "group" ||
+      !!(
+        activeGroupId &&
+        tokens[activeGroupId]?.groupSecret &&
+        tokens[activeGroupId]?.keyRegistered
+      ));
 
   useEffect(() => {
     if (!currentUser || !isOnline || (!verifiedGroupId && !pendingReqId)) return;
@@ -393,7 +402,7 @@ export default function App() {
         !e.ctrlKey &&
         !e.altKey
       ) {
-        if (!currentUser || groups.length === 0) return;
+        if (!canAddExpense) return;
         e.preventDefault();
         setEditingExpense(null);
         setExpenseModalOpen(true);
@@ -402,9 +411,13 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentUser, groups.length]);
+  }, [canAddExpense]);
 
   const openNewExpense = () => {
+    if (!canAddExpense) {
+      pushToast("Verify this device or join the group before adding expenses.", "info");
+      return;
+    }
     setEditingExpense(null);
     setExpenseModalOpen(true);
   };
@@ -432,7 +445,7 @@ export default function App() {
           </div>
         </div>
 
-        {currentUser && groups.length > 0 && (
+        {canAddExpense && (
           <button
             onClick={openNewExpense}
             className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium"
@@ -574,11 +587,13 @@ export default function App() {
             onViewMembers={(gId) => setMembersGroupId(gId)}
           />
 
-          <div className="w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0">
-            <RightPanel
-              onSettleEdge={(edge, groupId) => setSettleTarget({ edge, groupId })}
-            />
-          </div>
+          {(verifiedGroupId || groups.length === 0) && (
+            <div className="w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0">
+              <RightPanel
+                onSettleEdge={(edge, groupId) => setSettleTarget({ edge, groupId })}
+              />
+            </div>
+          )}
         </div>
       </main>
 
