@@ -117,7 +117,7 @@ export default function App() {
     if (inviteGroupId) {
       openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink).then(() => {
         const t = useAppStore.getState().tokens[inviteGroupId];
-        if (t?.groupSecret && !t?.keyRegistered) {
+        if (!inviteClaim && !inviteLink && t?.groupSecret && !t?.keyRegistered) {
           setJoinGroupId(inviteGroupId);
         }
       });

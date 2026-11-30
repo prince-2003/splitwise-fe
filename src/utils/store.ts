@@ -503,16 +503,17 @@ export const useAppStore = create<AppStore>()(
       },
 
       openInviteGroup: async (groupId, groupSecret, claimToken, linkToken) => {
-        if (groupSecret) {
-          get().setGroupTokens(groupId, { groupSecret });
-        }
         if (!navigator.onLine) {
+          if (groupSecret && !claimToken && !linkToken) {
+            get().setGroupTokens(groupId, { groupSecret });
+          }
           set({ activeNav: "group", activeGroupId: groupId });
           return;
         }
         set({ isLoading: true });
         try {
           const activeSecret = groupSecret || get().tokens[groupId]?.groupSecret;
+          let claimedPersonId: string | undefined;
           if (linkToken && activeSecret) {
             try {
               const pubJwk = await exportGroupPublicKeyJwk(groupId);
@@ -531,6 +532,7 @@ export const useAppStore = create<AppStore>()(
                 },
               });
               get().setGroupTokens(groupId, {
+                groupSecret: activeSecret,
                 keyRegistered: true,
                 personId: linked.personId,
               });
@@ -540,6 +542,7 @@ export const useAppStore = create<AppStore>()(
                 err instanceof Error ? err.message : "Device link expired or invalid",
                 "error"
               );
+              return;
             }
           } else if (claimToken && activeSecret) {
             try {
@@ -551,7 +554,9 @@ export const useAppStore = create<AppStore>()(
                 pubJwk,
                 getDeviceLabel()
               );
+              claimedPersonId = claimed.personId;
               get().setGroupTokens(groupId, {
+                groupSecret: activeSecret,
                 keyRegistered: true,
                 personId: claimed.personId,
               });
@@ -561,7 +566,10 @@ export const useAppStore = create<AppStore>()(
                 err instanceof Error ? err.message : "Invite link already used or invalid",
                 "error"
               );
+              return;
             }
+          } else if (groupSecret) {
+            get().setGroupTokens(groupId, { groupSecret });
           }
 
           const [g, rawExps, rawHist] = await Promise.all([
@@ -622,7 +630,20 @@ export const useAppStore = create<AppStore>()(
               note: st.note,
             }));
 
+            const claimedMember = claimedPersonId
+              ? g.members.find((m) => m._id === claimedPersonId)
+              : undefined;
+
             return {
+              ...(claimedMember
+                ? {
+                    currentUser: {
+                      id: claimedMember._id,
+                      name: claimedMember.name,
+                      email: claimedMember.email || "",
+                    },
+                  }
+                : {}),
               people: Array.from(peopleMap.values()),
               groups: [...otherGroups, newGroup],
               expenses: [...mappedExps, ...otherExps],
