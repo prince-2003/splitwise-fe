@@ -465,4 +465,13 @@ export const api = {
     });
     return handleJson(res);
   },
+
+  async pingHealth(): Promise<boolean> {
+    try {
+      const res = await fetch(`${BASE}/health`, { cache: "no-store" });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
 };

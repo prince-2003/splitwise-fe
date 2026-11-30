@@ -15,12 +15,15 @@ import {
   ToastStack,
 } from "@/components/QuickModals";
 import { useAppStore } from "@/utils/store";
+import { api } from "@/api/client";
 import type { DebtEdge, Expense } from "@/types";
 
 export default function App() {
   const {
     currentUser,
     groups,
+    isOnline,
+    pendingQueue,
     activeNav,
     activeGroupId,
     setActiveNav,
@@ -45,10 +48,29 @@ export default function App() {
     groupId: string;
   } | null>(null);
 
-  // Listen to browser online/offline events + cross-tab localStorage sync
+  // Listen to browser online/offline events, foreground resume, and cross-tab storage sync
   useEffect(() => {
+    const tryReconnectFlush = async () => {
+      const state = useAppStore.getState();
+      if (!navigator.onLine) {
+        if (state.isOnline) setOnlineStatus(false);
+        return;
+      }
+      if (!state.isOnline || state.pendingQueue.length > 0) {
+        const reachable = await api.pingHealth();
+        if (reachable) {
+          setOnlineStatus(true);
+        }
+      }
+    };
+
     const onOnline = () => setOnlineStatus(true);
     const onOffline = () => setOnlineStatus(false);
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void tryReconnectFlush();
+      }
+    };
     const onStorage = (e: StorageEvent) => {
       if (e.key === "splitr-backend-v1") {
         useAppStore.persist.rehydrate();
@@ -56,13 +78,30 @@ export default function App() {
     };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
+    window.addEventListener("focus", onVisibilityOrFocus);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
     window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
       window.removeEventListener("storage", onStorage);
     };
   }, [setOnlineStatus]);
+
+  // Lightweight reconnect probe ONLY when offline or items are queued (handles mobile browsers where 'online' event doesn't fire)
+  useEffect(() => {
+    if (isOnline && pendingQueue.length === 0) return;
+    const timer = window.setInterval(async () => {
+      if (!navigator.onLine) return;
+      const reachable = await api.pingHealth();
+      if (reachable) {
+        setOnlineStatus(true);
+      }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [isOnline, pendingQueue.length, setOnlineStatus]);
 
   // On boot: check for ?group=...&secret=...&claim=...&link=... invite/device link, or sync user's groups
   const bootHandledRef = useRef(false);

@@ -159,10 +159,14 @@ export const useAppStore = create<AppStore>()(
       setOnlineStatus: (online) => {
         const wasOffline = !get().isOnline;
         set({ isOnline: online });
-        if (online && wasOffline) {
-          get().pushToast("Back online — syncing changes...", "info");
-          get().flushQueue();
-        } else if (!online) {
+        if (online) {
+          if (wasOffline) {
+            get().pushToast("Back online — syncing changes...", "info");
+          }
+          if (wasOffline || get().pendingQueue.length > 0) {
+            get().flushQueue();
+          }
+        } else if (!wasOffline) {
           get().pushToast("You are offline — changes will queue locally", "info");
         }
       },
