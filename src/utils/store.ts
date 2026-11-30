@@ -470,6 +470,9 @@ export const useAppStore = create<AppStore>()(
                 get().pushToast("Sync conflict needs your review", "error");
                 continue;
               }
+              if (err instanceof ApiError && err.status >= 500) {
+                break;
+              }
               // Non-recoverable 4xx error: drop item and notify
               set((s) => ({
                 pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
