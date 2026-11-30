@@ -23,6 +23,21 @@ import type {
 
 export type NavSection = "dashboard" | "activity" | "friends" | "group";
 
+export function getActiveVerifiedToken(
+  groups: Group[],
+  tokens: Record<string, GroupTokens>
+): [string, GroupTokens] | undefined {
+  const activeIds = new Set(groups.map((g) => g.id));
+  return (
+    Object.entries(tokens).find(
+      ([gid, t]) => activeIds.has(gid) && !!t.groupSecret && !!t.keyRegistered
+    ) ??
+    Object.entries(tokens).find(
+      ([, t]) => !!t.groupSecret && !!t.keyRegistered
+    )
+  );
+}
+
 function inferCategory(description: string): ExpenseCategory {
   const d = description.toLowerCase();
   if (/(grocer|milk|veggie|fruit|blinkit|zepto|instamart|supermarket)/.test(d))
@@ -247,9 +262,7 @@ export const useAppStore = create<AppStore>()(
       renameCurrentUser: async (name) => {
         const user = get().currentUser;
         if (!user) return;
-        const entry = Object.entries(get().tokens).find(
-          ([, t]) => !!t.groupSecret && !!t.keyRegistered
-        );
+        const entry = getActiveVerifiedToken(get().groups, get().tokens);
         if (!entry) {
           get().pushToast(
             "Join or create a group first before updating your name.",
@@ -1365,9 +1378,7 @@ export const useAppStore = create<AppStore>()(
       checkIncomingApprovals: async () => {
         const user = get().currentUser;
         if (!user || !navigator.onLine) return;
-        const entry = Object.entries(get().tokens).find(
-          ([, t]) => !!t.groupSecret && !!t.keyRegistered
-        );
+        const entry = getActiveVerifiedToken(get().groups, get().tokens);
         if (!entry) return;
         const [proofGroupId, t] = entry;
         const personId = t.personId || user.id;
@@ -1393,9 +1404,7 @@ export const useAppStore = create<AppStore>()(
           return;
         }
         const user = get().currentUser;
-        const entry = Object.entries(get().tokens).find(
-          ([, t]) => !!t.groupSecret && !!t.keyRegistered
-        );
+        const entry = getActiveVerifiedToken(get().groups, get().tokens);
         if (!user || !entry) return;
         const [proofGroupId, t] = entry;
         const personId = t.personId || user.id;
@@ -1418,9 +1427,7 @@ export const useAppStore = create<AppStore>()(
 
       generateAccountLinkUrl: async () => {
         const user = get().currentUser;
-        const entry = Object.entries(get().tokens).find(
-          ([, t]) => !!t.groupSecret && !!t.keyRegistered
-        );
+        const entry = getActiveVerifiedToken(get().groups, get().tokens);
         if (!user || !entry) {
           throw new Error("Join or create a group first before linking another device.");
         }

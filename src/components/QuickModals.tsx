@@ -824,7 +824,8 @@ export function AccountDeviceLinkModal({
     return () => {
       active = false;
     };
-  }, [isOpen, generateAccountLinkUrl, pushToast, onClose]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
