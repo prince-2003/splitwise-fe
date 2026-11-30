@@ -1,5 +1,5 @@
 import { ArrowRight, CheckCircle2 } from "lucide-react";
-import { useAppStore } from "@/utils/store";
+import { isTokenForUser, useAppStore } from "@/utils/store";
 import {
   computeDirectDebts,
   computeGroupBalances,
@@ -158,7 +158,7 @@ export function RightPanel({ onSettleEdge }: RightPanelProps) {
 
               const fromLabel = fromYou ? "You" : fromPerson?.name.split(" ")[0] ?? "?";
               const toLabel = toYou ? "You" : toPerson?.name.split(" ")[0] ?? "?";
-              const canSettle = fromYou && !!tokens[groupId]?.groupSecret && !!tokens[groupId]?.keyRegistered;
+              const canSettle = fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
 
               return (
                 <div

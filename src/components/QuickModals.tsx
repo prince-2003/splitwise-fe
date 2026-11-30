@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, RefreshCw, ShieldAlert, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { getActiveVerifiedToken, useAppStore } from "@/utils/store";
+import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
 import { getCurrentGroupKeyKid } from "@/utils/deviceAuth";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
 import type { DebtEdge, LinkedDevice } from "@/types";
@@ -551,7 +551,7 @@ export function ShareGroupModal({
   const [rotating, setRotating] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const canRotate = !!(groupId && tokens[groupId]?.keyRegistered);
+  const canRotate = !!(groupId && isTokenForUser(tokens[groupId], useAppStore.getState().currentUser?.id, true));
 
   useEffect(() => {
     if (!groupId) return;
@@ -905,6 +905,7 @@ export function AccountDeviceLinkModal({
   onClose: () => void;
 }) {
   const {
+    currentUser,
     groups,
     tokens,
     generateAccountLinkUrl,
@@ -939,7 +940,7 @@ export function AccountDeviceLinkModal({
         if (active) setLoading(false);
       });
 
-    const proofEntry = getActiveVerifiedToken(groups, tokens);
+    const proofEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
     if (proofEntry) {
       getCurrentGroupKeyKid(proofEntry[0]).then((kid) => {
         if (active) setCurrentKid(kid);

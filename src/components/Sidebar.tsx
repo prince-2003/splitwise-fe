@@ -16,7 +16,7 @@ import {
   Check,
   Smartphone,
 } from "lucide-react";
-import { useAppStore } from "@/utils/store";
+import { isTokenForUser, useAppStore } from "@/utils/store";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
 
 function getGroupIcon(category: string) {
@@ -67,12 +67,10 @@ export function Sidebar({
   const [nameInput, setNameInput] = useState("");
 
   const currentUserId = currentUser?.id ?? "";
-  const visibleGroups = groups.filter((g) => !!tokens[g.id]?.groupSecret);
+  const visibleGroups = groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId));
   const canCreateExpense =
     !!currentUser &&
-    visibleGroups.some(
-      (g) => !!tokens[g.id]?.groupSecret && !!tokens[g.id]?.keyRegistered
-    );
+    visibleGroups.some((g) => isTokenForUser(tokens[g.id], currentUserId, true));
 
   const handleNav = (
     nav: "dashboard" | "activity" | "friends" | "group",

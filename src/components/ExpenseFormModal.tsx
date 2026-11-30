@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, X } from "lucide-react";
-import { useAppStore } from "@/utils/store";
+import { isTokenForUser, useAppStore } from "@/utils/store";
 import { formatINR } from "@/utils/ledger";
 import type { Expense, SplitMethod } from "@/types";
 
@@ -33,8 +33,8 @@ export function ExpenseFormModal({
   } = useAppStore();
 
   const currentUserId = currentUser?.id ?? "";
-  const writableGroups = groups.filter(
-    (g) => !!tokens[g.id]?.groupSecret && !!tokens[g.id]?.keyRegistered
+  const writableGroups = groups.filter((g) =>
+    isTokenForUser(tokens[g.id], currentUserId, true)
   );
 
   const [groupId, setGroupId] = useState(

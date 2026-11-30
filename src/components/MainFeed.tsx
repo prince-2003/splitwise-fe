@@ -20,7 +20,7 @@ import {
   Utensils,
   Folder,
 } from "lucide-react";
-import { useAppStore } from "@/utils/store";
+import { isTokenForUser, useAppStore } from "@/utils/store";
 import {
   computeGroupBalances,
   formatINR,
@@ -94,17 +94,18 @@ export function MainFeed({
   const groupById = (id: string) => groups.find((g) => g.id === id);
 
   const accessibleGroups = useMemo(
-    () => groups.filter((g) => !!tokens[g.id]?.groupSecret),
-    [groups, tokens]
+    () => groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId)),
+    [groups, tokens, currentUserId]
   );
   const hasUnverifiedDevice =
     !!currentUser && groups.length > 0 && accessibleGroups.length === 0;
   const activeGroup = activeNav === "group" && activeGroupId ? groupById(activeGroupId) : null;
-  const activeGroupTokens = activeGroup ? tokens[activeGroup.id] : undefined;
+  const activeGroupTokens = activeGroup && isTokenForUser(tokens[activeGroup.id], currentUserId)
+    ? tokens[activeGroup.id]
+    : undefined;
   const canAddExpenseInActiveGroup = !!(
     activeGroup &&
-    activeGroupTokens?.groupSecret &&
-    activeGroupTokens?.keyRegistered
+    isTokenForUser(tokens[activeGroup.id], currentUserId, true)
   );
 
   // Scope Payer dropdown strictly to members of the active group

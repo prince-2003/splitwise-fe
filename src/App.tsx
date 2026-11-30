@@ -16,7 +16,7 @@ import {
   ShareGroupModal,
   ToastStack,
 } from "@/components/QuickModals";
-import { getActiveVerifiedToken, useAppStore } from "@/utils/store";
+import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
 import { api } from "@/api/client";
 import { connectDeviceAuthWs } from "@/utils/deviceAuthWs";
 import type { DebtEdge, Expense } from "@/types";
@@ -302,7 +302,7 @@ export default function App() {
   }, [setActiveNav]);
 
   // Real-time WebSocket (with ACK + Replay) for Device Approval, plus 15s HTTP fallback poll
-  const verifiedEntry = getActiveVerifiedToken(groups, tokens);
+  const verifiedEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
   const verifiedGroupId = verifiedEntry?.[0] ?? null;
   const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
   const verifiedPersonId = verifiedEntry?.[1]?.personId || currentUser?.id || null;
@@ -313,8 +313,7 @@ export default function App() {
     (activeNav !== "group" ||
       !!(
         activeGroupId &&
-        tokens[activeGroupId]?.groupSecret &&
-        tokens[activeGroupId]?.keyRegistered
+        isTokenForUser(tokens[activeGroupId], currentUser.id, true)
       ));
 
   useEffect(() => {

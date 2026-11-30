@@ -23,18 +23,30 @@ import type {
 
 export type NavSection = "dashboard" | "activity" | "friends" | "group";
 
+export function isTokenForUser(
+  t: GroupTokens | undefined,
+  personId?: string | null,
+  requireKey = false
+): boolean {
+  if (!t?.groupSecret) return false;
+  if (requireKey && !t.keyRegistered) return false;
+  if (!personId) return false;
+  return t.personId === personId;
+}
+
 export function getActiveVerifiedToken(
   groups: Group[],
-  tokens: Record<string, GroupTokens>
+  tokens: Record<string, GroupTokens>,
+  personId?: string | null
 ): [string, GroupTokens] | undefined {
+  if (!personId) return undefined;
   const activeIds = new Set(groups.map((g) => g.id));
-  return (
-    Object.entries(tokens).find(
-      ([gid, t]) => activeIds.has(gid) && !!t.groupSecret && !!t.keyRegistered
-    ) ??
-    Object.entries(tokens).find(
-      ([, t]) => !!t.groupSecret && !!t.keyRegistered
-    )
+  return Object.entries(tokens).find(
+    ([gid, t]) =>
+      activeIds.has(gid) &&
+      !!t.groupSecret &&
+      !!t.keyRegistered &&
+      t.personId === personId
   );
 }
 
@@ -242,7 +254,9 @@ export const useAppStore = create<AppStore>()(
           // If this account already has registered devices elsewhere and this device lacks keys,
           // automatically send a non-blocking approval request to the user's other device.
           const currentTokens = get().tokens;
-          const needsDeviceApproval = get().groups.some((g) => !currentTokens[g.id]?.keyRegistered);
+          const needsDeviceApproval = get().groups.some(
+            (g) => !isTokenForUser(currentTokens[g.id], u._id, true)
+          );
           if (needsDeviceApproval || get().groups.length === 0) {
             try {
               const pubJwk = await exportAccountPublicKeyJwk();
@@ -271,7 +285,7 @@ export const useAppStore = create<AppStore>()(
       renameCurrentUser: async (name) => {
         const user = get().currentUser;
         if (!user) return;
-        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        const entry = getActiveVerifiedToken(get().groups, get().tokens, user.id);
         if (!entry) {
           get().pushToast(
             "Join or create a group first before updating your name.",
@@ -354,10 +368,10 @@ export const useAppStore = create<AppStore>()(
 
           // Auto-unlock any newly invited groups when this device is already verified on at least one group
           const lockedGroups = groups.filter(
-            (g) => !get().tokens[g.id]?.groupSecret || !get().tokens[g.id]?.keyRegistered
+            (g) => !isTokenForUser(get().tokens[g.id], user.id, true)
           );
           if (lockedGroups.length > 0) {
-            const proofEntry = getActiveVerifiedToken(groups, get().tokens);
+            const proofEntry = getActiveVerifiedToken(groups, get().tokens, user.id);
             if (proofEntry) {
               const [proofGroupId, proofToken] = proofEntry;
               const personId = proofToken.personId || user.id;
@@ -373,7 +387,7 @@ export const useAppStore = create<AppStore>()(
                 );
                 for (const g of unlocked.groups) {
                   const existingTok = get().tokens[g.groupId];
-                  if (!existingTok?.groupSecret || !existingTok?.keyRegistered) {
+                  if (!isTokenForUser(existingTok, user.id, true)) {
                     await bindAccountKeyToGroup(g.groupId);
                     get().setGroupTokens(g.groupId, {
                       groupSecret: g.groupSecret,
@@ -382,15 +396,19 @@ export const useAppStore = create<AppStore>()(
                     });
                   }
                 }
-              } catch {
-                // Silent fallback: view-only mode remains until invite link or approval
+              } catch (unlockErr) {
+                // If the proof device key was revoked on server, demote its local verified state immediately
+                if (unlockErr instanceof ApiError && unlockErr.status === 403) {
+                  get().setGroupTokens(proofGroupId, { keyRegistered: false });
+                }
               }
             }
           }
 
           const groupDetails = await Promise.all(
             groups.map(async (g) => {
-              const secret = get().tokens[g.id]?.groupSecret;
+              const tok = get().tokens[g.id];
+              const secret = isTokenForUser(tok, user.id) ? tok.groupSecret : undefined;
               if (!secret) {
                 return { groupId: g.id, rawExps: [], rawHist: [] };
               }
@@ -1400,7 +1418,7 @@ export const useAppStore = create<AppStore>()(
 
       fetchAccountDevices: async () => {
         const user = get().currentUser;
-        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        const entry = getActiveVerifiedToken(get().groups, get().tokens, user?.id);
         if (!user || !entry) return [];
         const [proofGroupId, t] = entry;
         const personId = t.personId || user.id;
@@ -1412,7 +1430,7 @@ export const useAppStore = create<AppStore>()(
           throw new Error("You are offline — reconnect to revoke a device.");
         }
         const user = get().currentUser;
-        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        const entry = getActiveVerifiedToken(get().groups, get().tokens, user?.id);
         if (!user || !entry) {
           throw new Error("Please verify this device first.");
         }
@@ -1499,7 +1517,7 @@ export const useAppStore = create<AppStore>()(
       checkIncomingApprovals: async () => {
         const user = get().currentUser;
         if (!user || !navigator.onLine) return;
-        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        const entry = getActiveVerifiedToken(get().groups, get().tokens, user.id);
         if (!entry) return;
         const [proofGroupId, t] = entry;
         const personId = t.personId || user.id;
@@ -1525,7 +1543,7 @@ export const useAppStore = create<AppStore>()(
           return;
         }
         const user = get().currentUser;
-        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        const entry = getActiveVerifiedToken(get().groups, get().tokens, user?.id);
         if (!user || !entry) return;
         const [proofGroupId, t] = entry;
         const personId = t.personId || user.id;
@@ -1548,7 +1566,7 @@ export const useAppStore = create<AppStore>()(
 
       generateAccountLinkUrl: async () => {
         const user = get().currentUser;
-        const entry = getActiveVerifiedToken(get().groups, get().tokens);
+        const entry = getActiveVerifiedToken(get().groups, get().tokens, user?.id);
         if (!user || !entry) {
           throw new Error("Join or create a group first before linking another device.");
         }
