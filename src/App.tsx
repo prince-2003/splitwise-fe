@@ -1,25 +1,233 @@
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import Home from "@/pages/home";
-import Header from "@/components/header";
-import ProtectedRoute from "./protectedRoute";
-import Dashboard from "@/pages/dashboard";
-import GroupDetailsPage from "./pages/group";
+import { useEffect, useState } from "react";
+import { Menu, Plus } from "lucide-react";
+import { Sidebar } from "@/components/Sidebar";
+import { MainFeed } from "@/components/MainFeed";
+import { RightPanel } from "@/components/RightPanel";
+import { ExpenseFormModal } from "@/components/ExpenseFormModal";
+import {
+  FriendFormModal,
+  GroupFormModal,
+  IdentityModal,
+  JoinGroupModal,
+  SettleConfirmModal,
+  ToastStack,
+} from "@/components/QuickModals";
+import { useAppStore } from "@/utils/store";
+import type { DebtEdge, Expense } from "@/types";
 
-function App() {
+export default function App() {
+  const { currentUser, groups, syncAll, openInviteGroup, setOnlineStatus } = useAppStore();
+
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [friendModalOpen, setFriendModalOpen] = useState(false);
+  const [targetGroupForMember, setTargetGroupForMember] = useState<string | null>(null);
+  const [identityModalOpen, setIdentityModalOpen] = useState(false);
+  const [joinGroupId, setJoinGroupId] = useState<string | null>(null);
+  const [settleTarget, setSettleTarget] = useState<{
+    edge: DebtEdge;
+    groupId: string;
+  } | null>(null);
+
+  // Listen to browser online/offline events for automatic offline-queue sync
+  useEffect(() => {
+    const onOnline = () => setOnlineStatus(true);
+    const onOffline = () => setOnlineStatus(false);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+    };
+  }, [setOnlineStatus]);
+
+  // On boot: check for ?group=...&secret=...&claim=... invite link, or sync user's groups
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const inviteGroupId = params.get("group");
+    const inviteSecret = params.get("secret") || undefined;
+    const inviteClaim = params.get("claim") || undefined;
+
+    if (inviteGroupId) {
+      openInviteGroup(inviteGroupId, inviteSecret, inviteClaim).then(() => {
+        // If user has the groupSecret but no personToken yet, prompt them to join & claim their own token
+        const t = useAppStore.getState().tokens[inviteGroupId];
+        if (t?.groupSecret && !t?.personToken) {
+          setJoinGroupId(inviteGroupId);
+        }
+      });
+      if (inviteClaim) {
+        params.delete("claim");
+        const cleanQuery = params.toString();
+        window.history.replaceState(
+          {},
+          "",
+          `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
+        );
+      }
+    } else if (currentUser) {
+      syncAll();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Global keyboard shortcuts: N for New Expense, Esc to close modals
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName?.toLowerCase();
+      const isTyping =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        (e.target as HTMLElement)?.isContentEditable;
+
+      if (e.key === "Escape") {
+        setExpenseModalOpen(false);
+        setGroupModalOpen(false);
+        setFriendModalOpen(false);
+        setIdentityModalOpen(false);
+        setSettleTarget(null);
+        setMobileSidebarOpen(false);
+        return;
+      }
+
+      if (
+        !isTyping &&
+        (e.key === "n" || e.key === "N") &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        if (!currentUser || groups.length === 0) return;
+        e.preventDefault();
+        setEditingExpense(null);
+        setExpenseModalOpen(true);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [currentUser, groups.length]);
+
+  const openNewExpense = () => {
+    setEditingExpense(null);
+    setExpenseModalOpen(true);
+  };
+
+  const openEditExpense = (expense: Expense) => {
+    setEditingExpense(expense);
+    setExpenseModalOpen(true);
+  };
+
   return (
-    <div className="h-screen flex flex-col bg-[#E5E8EB]">
-      <BrowserRouter>
-        <Header />
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/*" element={<ProtectedRoute />}>
-            <Route path="dashboard" element={<Dashboard />} />
-            <Route path="group/:groupId" element={<GroupDetailsPage />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
+    <div className="min-h-screen bg-[#FAFAFA] text-[#09090B] flex flex-col lg:flex-row">
+      {/* Mobile Header Bar */}
+      <header className="lg:hidden sticky top-0 z-30 h-12 px-4 bg-[#FFFFFF] border-b border-[#E4E4E7] flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <button
+            onClick={() => setMobileSidebarOpen(true)}
+            className="p-1.5 -ml-1.5 rounded-md text-[#09090B] hover:bg-[#FAFAFA]"
+            aria-label="Open menu"
+          >
+            <Menu size={18} />
+          </button>
+          <div className="flex items-center gap-1.5">
+            <div className="w-5 h-5 rounded bg-[#09090B] text-white flex items-center justify-center text-[11px] font-bold">
+              S
+            </div>
+            <span className="font-semibold text-[14px] tracking-tight">Splitr</span>
+          </div>
+        </div>
+
+        {currentUser && groups.length > 0 && (
+          <button
+            onClick={openNewExpense}
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium"
+          >
+            <Plus size={14} /> New
+          </button>
+        )}
+      </header>
+
+      {/* Column 1: Left Sidebar (240px) */}
+      <Sidebar
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
+        onNewExpense={openNewExpense}
+        onNewGroup={() => setGroupModalOpen(true)}
+        onOpenIdentity={() => setIdentityModalOpen(true)}
+      />
+
+      {/* Columns 2 & 3: Main Feed + Right Context Panel */}
+      <main className="flex-1 min-w-0 max-w-[1280px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
+        <div className="flex flex-col xl:flex-row items-start gap-6">
+          <MainFeed
+            onNewExpense={openNewExpense}
+            onEditExpense={openEditExpense}
+            onNewGroup={() => setGroupModalOpen(true)}
+            onAddFriend={() => {
+              setTargetGroupForMember(null);
+              setFriendModalOpen(true);
+            }}
+            onAddMemberToGroup={(gId) => {
+              setTargetGroupForMember(gId);
+              setFriendModalOpen(true);
+            }}
+            onOpenIdentity={() => setIdentityModalOpen(true)}
+            onJoinGroup={(gId) => setJoinGroupId(gId)}
+          />
+
+          <div className="w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0">
+            <RightPanel
+              onSettleEdge={(edge, groupId) => setSettleTarget({ edge, groupId })}
+            />
+          </div>
+        </div>
+      </main>
+
+      {/* Modals */}
+      <IdentityModal
+        isOpen={identityModalOpen}
+        onClose={() => setIdentityModalOpen(false)}
+      />
+
+      <ExpenseFormModal
+        isOpen={expenseModalOpen}
+        onClose={() => {
+          setExpenseModalOpen(false);
+          setEditingExpense(null);
+        }}
+        editingExpense={editingExpense}
+      />
+
+      <GroupFormModal
+        isOpen={groupModalOpen}
+        onClose={() => setGroupModalOpen(false)}
+      />
+
+      <FriendFormModal
+        isOpen={friendModalOpen}
+        onClose={() => {
+          setFriendModalOpen(false);
+          setTargetGroupForMember(null);
+        }}
+        targetGroupId={targetGroupForMember}
+      />
+
+      <JoinGroupModal
+        groupId={joinGroupId}
+        groupName={groups.find((g) => g.id === joinGroupId)?.name}
+        onClose={() => setJoinGroupId(null)}
+      />
+
+      <SettleConfirmModal
+        target={settleTarget}
+        onClose={() => setSettleTarget(null)}
+      />
+
+      <ToastStack />
     </div>
   );
 }
-
-export default App;

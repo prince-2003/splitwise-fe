@@ -1,6 +1,6 @@
-# DevDynamics Frontend
+# Splitr - Expense Splitting Application
 
-A modern React application built with TypeScript, Vite, and Zustand for state management. This project provides a clean, scalable architecture for building dynamic web applications.
+A modern expense splitting application built with React, TypeScript, and Vite. Split bills and track expenses with friends, roommates, or travel groups with ease.
 
 ## 🚀 Tech Stack
 
@@ -10,57 +10,68 @@ A modern React application built with TypeScript, Vite, and Zustand for state ma
 - **Zustand** - Lightweight state management with persistence
 - **React Router** - Client-side routing
 - **Tailwind CSS** - Utility-first CSS framework
-- **React Icons** - Beautiful icon library
+- **React Icons** - Icon library (FaUsers, MdGroup, etc.)
 
 ## 📁 Project Structure
 
 ```
 src/
 ├── api/                    # API calls and endpoints
-├── assets/                 # Static assets (images, fonts, etc.)
+│   └── group.ts           # Group-related API calls
+├── assets/                 # Static assets
+│   └── bgHero.png         # Hero background image
 ├── components/            # Reusable UI components
-│   ├── cards/            # Card components (GroupCard, etc.)
-│   ├── ui/               # Base UI components
+│   ├── cards/            # Card components
+│   │   ├── GroupCard.tsx # Individual group display card
+│   │   ├── GroupCardSkeleton.tsx # Loading skeleton
+│   │   ├── EmptyGroupsState.tsx # Empty state component
+│   │   └── index.ts      # Card components exports
+│   ├── header.tsx        # Navigation header
+│   └── ui/               # Base UI components
+├── pages/                # Page components
+│   ├── dashboard.tsx     # Main dashboard with groups
+│   ├── home.tsx         # Landing page
 │   └── ...
-├── pages/                # Page components (Dashboard, Home, etc.)
 ├── utils/                # Utilities and stores
-│   ├── store.ts         # Zustand stores (User, Group)
-│   └── ...
-└── App.tsx              # Main app component
+│   └── store.ts         # Zustand stores (User, Group)
+├── App.tsx              # Main app component with routing
+└── main.tsx             # Application entry point
 ```
 
-## 🛠️ Features
+## 🛠️ Core Features
 
-### State Management
-- **Zustand stores** with TypeScript support
-- **Persistent storage** using localStorage
-- **User authentication** state management
-- **Group management** with CRUD operations
+### Expense Splitting
+- **Group Management** - Create and manage expense groups
+- **Member Tracking** - Add/remove group members
+- **Category Organization** - Organize expenses by categories:
+  - Travel & Trip expenses
+  - Rent & Housing costs
+  - Food & Restaurant bills
+  - Shopping & Entertainment
+  - Utilities & Office expenses
 
-### Module Aliases
-Configured path aliases for cleaner imports:
-```typescript
-// Instead of: import Component from '../../components/Component'
-import Component from '@/components/Component'
-```
+### State Management (Zustand)
+- **Persistent User Authentication** - Login state preserved across sessions
+- **Group Data Management** - Real-time group updates with localStorage persistence
+- **Type-Safe Store Operations** - Full TypeScript support for all store actions
 
-### TypeScript Configuration
-- **Strict type checking** enabled
-- **Path mapping** configured for aliases
-- **ESLint integration** for code quality
-- **Module resolution** optimized for bundlers
+### User Interface
+- **Responsive Design** - Mobile-first approach with Tailwind CSS
+- **Loading States** - Skeleton components for better UX
+- **Empty States** - Helpful guidance for new users
+- **Modern Icons** - React Icons integration
 
 ## 🏃‍♂️ Getting Started
 
 ### Prerequisites
-- Node.js 18+ 
+- Node.js 18+
 - npm or yarn package manager
 
 ### Installation
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
+   git clone https://github.com/prince-2003/splitwise-fe.git
    cd DevDynamics-fe
    ```
 
@@ -79,11 +90,6 @@ import Component from '@/components/Component'
    npm run build
    ```
 
-5. **Preview production build**
-   ```bash
-   npm run preview
-   ```
-
 ## 📝 Available Scripts
 
 | Command | Description |
@@ -92,11 +98,10 @@ import Component from '@/components/Component'
 | `npm run build` | Build for production |
 | `npm run preview` | Preview production build locally |
 | `npm run lint` | Run ESLint for code quality |
-| `npm run type-check` | Run TypeScript compiler check |
 
-## 🏗️ Architecture
+## 🏗️ Application Architecture
 
-### Store Management (Zustand)
+### Store Management (Zustand with Persistence)
 
 **User Store**
 ```typescript
@@ -105,6 +110,9 @@ interface UserStore {
   setUser: (user: User) => void;
   clearUser: () => void;
 }
+
+// Usage
+const { user, setUser, clearUser } = UseUserStore();
 ```
 
 **Group Store**
@@ -117,85 +125,147 @@ interface GroupStore {
   removeGroup: (groupId: string) => void;
   clearGroups: () => void;
 }
+
+// Usage
+const { groups, setGroups, addGroup } = UseGroupStore();
 ```
 
-### API Layer
-- Centralized API calls in the `api/` directory
-- Type-safe response handling
-- Error handling and loading states
+### API Layer Architecture
+```typescript
+// Centralized API calls with error handling
+export const getGroups = async (userId: string) => {
+  try {
+    const response = await fetch(`/api/groups/${userId}`);
+    return response;
+  } catch (error) {
+    console.error('Failed to fetch groups:', error);
+    throw error;
+  }
+};
+```
 
 ### Component Architecture
-- **Functional components** with hooks
-- **TypeScript props** with strict typing
-- **Responsive design** with Tailwind CSS
-- **Reusable components** in dedicated directories
 
-## 🔧 Configuration
+**Reusable Card Components**
+- `GroupCard` - Displays group information with click handling
+- `GroupCardSkeleton` - Loading state placeholder
+- `EmptyGroupsState` - Onboarding for new users
 
-### Vite Configuration
-- **Path aliases** configured for `@/` → `src/`
-- **Fast refresh** enabled for React
-- **TypeScript** integration
-- **Asset optimization**
+**Page Components**
+- `Dashboard` - Main app interface with group overview
+- `Home` - Landing page with hero section
+
+## 🔧 Technical Configuration
+
+### Module Aliases Setup
+Clean import paths using TypeScript path mapping:
+
+```typescript
+// tsconfig.app.json & tsconfig.node.json
+{
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  }
+}
+
+// vite.config.ts
+export default defineConfig({
+  resolve: {
+    alias: {
+      '@': path.resolve(__dirname, 'src')
+    }
+  }
+})
+
+// Usage in components
+import { GroupCard } from '@/components/cards';
+import { UseUserStore } from '@/utils/store';
+```
 
 ### TypeScript Configuration
-- **Strict mode** enabled
-- **Path mapping** for module aliases
-- **Modern ES targets** (ES2022)
-- **JSX support** for React
+- **Strict Mode** - Enhanced type safety
+- **Path Mapping** - Clean import aliases
+- **Modern ES Targets** - ES2022/ES2023 support
+- **JSX** - React JSX transform
 
-## 🎨 Styling
-
-### Tailwind CSS
-- **Utility-first** approach
-- **Responsive design** built-in
-- **Custom configuration** in `tailwind.config.js`
-- **Dark mode** support ready
 
 ### Component Styling Patterns
-- **Conditional classes** with template literals
-- **Responsive breakpoints** (sm, md, lg, xl)
-- **State-based styling** (hover, focus, active)
+- **Mobile-First** responsive breakpoints
+- **Consistent Spacing** using Tailwind utilities
+- **Loading States** with pulse animations
+- **Interactive Elements** with hover/focus states
 
-## 📱 Features in Detail
+## 📱 Application Flow
 
-### Dashboard
-- **Group overview** with loading states
-- **Empty state handling** for new users
-- **Responsive grid layout**
-- **Click navigation** to group details
+### User Journey
+1. **Landing Page** (`/`) - Hero section with app introduction
+2. **Authentication** - User login/registration flow
+3. **Dashboard** (`/dashboard`) - Group overview and management
+4. **Group Details** (`/group/:id`) - Individual group expense tracking
 
-### User Management
-- **Persistent authentication** state
-- **Automatic session restoration**
-- **Secure logout** functionality
+### State Persistence
+- **User Session** - Maintained across browser sessions
+- **Group Data** - Cached locally for offline functionality
+- **Navigation State** - React Router handles client-side routing
 
-### Group Management
-- **CRUD operations** for groups
-- **Member management**
-- **Category-based organization**
-- **Real-time updates**
+### Loading & Error States
+```typescript
+// Dashboard implementation example
+const [isLoading, setIsLoading] = useState(true);
+
+// Loading skeleton while fetching data
+if (isLoading) {
+  return (
+    <div className="flex items-center justify-center p-4 sm:p-6">
+      {[...Array(3)].map((_, index) => (
+        <GroupCardSkeleton key={index} />
+      ))}
+    </div>
+  );
+}
+
+// Empty state for new users
+{groups.length === 0 ? (
+  <EmptyGroupsState />
+) : (
+  <GroupsList groups={groups} />
+)}
+```
 
 ## 🚀 Deployment
 
 ### Build Process
 ```bash
 npm run build
+# Generates optimized files in dist/
 ```
-Generates optimized production files in the `dist/` directory.
 
-### Environment Variables
-Create a `.env` file for environment-specific configuration:
+### Environment Configuration
 ```env
-VITE_API_BASE_URL=https://your-api-url.com
-VITE_APP_NAME=DevDynamics
+# .env file
+VITE_API_BASE_URL=https://your-api-endpoint.com
+VITE_APP_NAME=Splitr
 ```
 
-## 🤝 Contributing
+## 🔍 Development Guidelines
 
-1. **Fork the repository**
-2. **Create a feature branch** (`git checkout -b feature/AmazingFeature`)
-3. **Commit changes** (`git commit -m 'Add some AmazingFeature'`)
-4. **Push to branch** (`git push origin feature/AmazingFeature`)
-5. **Open a Pull Request**
+### Code Organization
+- **Feature-based** component organization
+- **Consistent naming** conventions
+- **Type definitions** co-located with components
+- **API calls** centralized in dedicated files
 
+### Best Practices Implemented
+- **TypeScript strict mode** for type safety
+- **Responsive design** mobile-first approach
+- **Error boundaries** for graceful error handling
+- **Loading states** for better user experience
+- **Accessibility** considerations in component design
+
+
+---
+
+**Splitr** - Making expense splitting simple and transparent 💰✨

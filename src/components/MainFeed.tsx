@@ -1,0 +1,764 @@
+import { useState, useMemo } from "react";
+import {
+  Search,
+  ChevronDown,
+  ChevronRight,
+  Pencil,
+  Trash2,
+  Plus,
+  UserPlus,
+  CheckCircle2,
+  Receipt,
+  SlidersHorizontal,
+  Share2,
+  Check,
+  Lock,
+} from "lucide-react";
+import { useAppStore } from "@/utils/store";
+import {
+  computeGroupBalances,
+  formatINR,
+  formatShortDate,
+  getUserImpactOnExpense,
+} from "@/utils/ledger";
+import { CATEGORY_META, CategoryIcon } from "./CategoryIcon";
+import type { Expense, ExpenseCategory } from "@/types";
+
+interface MainFeedProps {
+  onNewExpense: () => void;
+  onEditExpense: (expense: Expense) => void;
+  onNewGroup: () => void;
+  onAddFriend: () => void;
+  onAddMemberToGroup: (groupId: string) => void;
+  onOpenIdentity: () => void;
+  onJoinGroup: (groupId: string) => void;
+}
+
+export function MainFeed({
+  onNewExpense,
+  onEditExpense,
+  onNewGroup,
+  onAddFriend,
+  onAddMemberToGroup,
+  onOpenIdentity,
+  onJoinGroup,
+}: MainFeedProps) {
+  const {
+    currentUser,
+    people,
+    groups,
+    expenses,
+    settlements,
+    tokens,
+    activeNav,
+    activeGroupId,
+    simplifyDebts,
+    isLoading,
+    toggleSimplifyDebts,
+    deleteExpense,
+    pushToast,
+  } = useAppStore();
+
+  const currentUserId = currentUser?.id ?? "";
+
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<ExpenseCategory | "all">("all");
+  const [payerFilter, setPayerFilter] = useState<string>("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "unsettled" | "settled">("all");
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  const personById = (id: string) => people.find((p) => p.id === id);
+  const groupById = (id: string) => groups.find((g) => g.id === id);
+
+  const activeGroup = activeNav === "group" && activeGroupId ? groupById(activeGroupId) : null;
+  const activeGroupTokens = activeGroup ? tokens[activeGroup.id] : undefined;
+
+  const settledGroupMap = useMemo(() => {
+    const map: Record<string, boolean> = {};
+    for (const g of groups) {
+      const bal = computeGroupBalances(
+        g.memberIds,
+        expenses.filter((e) => e.groupId === g.id),
+        settlements.filter((s) => s.groupId === g.id)
+      );
+      map[g.id] = Object.values(bal).every((v) => Math.abs(v) < 0.01);
+    }
+    return map;
+  }, [groups, expenses, settlements]);
+
+  const filteredExpenses = useMemo(() => {
+    return expenses
+      .filter((e) => {
+        if (activeNav === "group" && activeGroupId && e.groupId !== activeGroupId) {
+          return false;
+        }
+        if (categoryFilter !== "all" && e.category !== categoryFilter) return false;
+        if (payerFilter !== "all" && e.paidBy !== payerFilter) return false;
+
+        const isGroupSettled = settledGroupMap[e.groupId] ?? false;
+        if (statusFilter === "settled" && !isGroupSettled) return false;
+        if (statusFilter === "unsettled" && isGroupSettled) return false;
+
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          const payerName = personById(e.paidBy)?.name.toLowerCase() ?? "";
+          const grpName = groupById(e.groupId)?.name.toLowerCase() ?? "";
+          if (
+            !e.title.toLowerCase().includes(q) &&
+            !payerName.includes(q) &&
+            !grpName.includes(q)
+          ) {
+            return false;
+          }
+        }
+        return true;
+      })
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  }, [
+    expenses,
+    activeNav,
+    activeGroupId,
+    categoryFilter,
+    payerFilter,
+    statusFilter,
+    search,
+    settledGroupMap,
+    people,
+    groups,
+  ]);
+
+  const handleShareInvite = async () => {
+    if (!activeGroup) return;
+    const secret = activeGroupTokens?.groupSecret;
+    const url = secret
+      ? `${window.location.origin}/?group=${activeGroup.id}&secret=${secret}`
+      : `${window.location.origin}/?group=${activeGroup.id}`;
+    await navigator.clipboard.writeText(url);
+    setCopiedInvite(true);
+    pushToast("Invite link copied to clipboard", "success");
+    setTimeout(() => setCopiedInvite(false), 2000);
+  };
+
+  // If user is not signed in and not viewing a shared group
+  if (!currentUser && activeNav !== "group") {
+    return (
+      <div className="flex-1 min-w-0">
+        <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-8 text-center space-y-4">
+          <div className="w-10 h-10 rounded-lg bg-[#09090B] text-white flex items-center justify-center mx-auto font-bold">
+            S
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-[18px] font-semibold text-[#09090B]">
+              Connect to your Splitr workspace
+            </h1>
+            <p className="text-[13px] text-[#71717A] max-w-sm mx-auto">
+              Enter your name and email to load your groups, expenses, and balances from the server.
+            </p>
+          </div>
+          <button
+            onClick={onOpenIdentity}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium hover:bg-[#18181B] cursor-pointer"
+          >
+            Enter Name &amp; Email
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const viewTitle =
+    activeNav === "group" && activeGroup
+      ? activeGroup.name
+      : activeNav === "activity"
+      ? "Activity"
+      : activeNav === "friends"
+      ? "Friends"
+      : "Dashboard";
+
+  const viewSubtitle =
+    activeNav === "group" && activeGroup
+      ? `${activeGroup.memberIds.length} members · ${filteredExpenses.length} expenses`
+      : activeNav === "activity"
+      ? "Chronological ledger of expenses and settlements"
+      : activeNav === "friends"
+      ? "Net balances across all shared groups"
+      : `All expenses across ${groups.length} groups`;
+
+  // ── FRIENDS VIEW ─────────────────────────────────────────────────────────────
+  if (activeNav === "friends") {
+    const friendBalances: Record<string, number> = {};
+    for (const p of people) {
+      if (p.id !== currentUserId) friendBalances[p.id] = 0;
+    }
+
+    for (const e of expenses) {
+      if (e.paidBy === currentUserId) {
+        for (const s of e.splits) {
+          if (s.personId !== currentUserId) {
+            friendBalances[s.personId] = (friendBalances[s.personId] ?? 0) + s.share;
+          }
+        }
+      } else {
+        const mySplit = e.splits.find((s) => s.personId === currentUserId);
+        if (mySplit) {
+          friendBalances[e.paidBy] = (friendBalances[e.paidBy] ?? 0) - mySplit.share;
+        }
+      }
+    }
+
+    for (const st of settlements) {
+      if (st.from === currentUserId) {
+        friendBalances[st.to] = (friendBalances[st.to] ?? 0) + st.amount;
+      } else if (st.to === currentUserId) {
+        friendBalances[st.from] = (friendBalances[st.from] ?? 0) - st.amount;
+      }
+    }
+
+    const friends = people.filter((p) => p.id !== currentUserId);
+
+    return (
+      <div className="flex-1 min-w-0 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#E4E4E7]">
+          <div>
+            <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
+              {viewTitle}
+            </h1>
+            <p className="text-[12px] text-[#71717A]">{viewSubtitle}</p>
+          </div>
+          <button
+            onClick={onAddFriend}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] transition-colors cursor-pointer self-start sm:self-auto"
+          >
+            <UserPlus size={14} /> Add Friend
+          </button>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl divide-y divide-[#E4E4E7]">
+          {friends.length === 0 ? (
+            <div className="py-12 text-center text-[13px] text-[#71717A]">
+              No other people found yet. Create a group or add a friend.
+            </div>
+          ) : (
+            friends.map((f) => {
+              const net = Math.round((friendBalances[f.id] ?? 0) * 100) / 100;
+              return (
+                <div
+                  key={f.id}
+                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-8 h-8 rounded-full bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] font-semibold text-[#09090B] flex-shrink-0">
+                      {f.name[0]?.toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#09090B] truncate">
+                        {f.name}
+                      </p>
+                      <p className="text-[11px] text-[#71717A] truncate">
+                        {f.email}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right flex-shrink-0">
+                    {net > 0.01 ? (
+                      <span className="text-[13px] font-semibold font-mono-nums text-[#10B981]">
+                        owes you {formatINR(net)}
+                      </span>
+                    ) : net < -0.01 ? (
+                      <span className="text-[13px] font-semibold font-mono-nums text-[#F43F5E]">
+                        you owe {formatINR(Math.abs(net))}
+                      </span>
+                    ) : (
+                      <span className="text-[12px] text-[#71717A]">Settled</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── ACTIVITY VIEW ────────────────────────────────────────────────────────────
+  if (activeNav === "activity") {
+    type ActivityItem =
+      | { kind: "expense"; date: string; data: Expense }
+      | { kind: "settlement"; date: string; data: (typeof settlements)[0] };
+
+    const items: ActivityItem[] = [
+      ...expenses.map((e) => ({ kind: "expense" as const, date: e.date, data: e })),
+      ...settlements.map((s) => ({ kind: "settlement" as const, date: s.date, data: s })),
+    ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+
+    return (
+      <div className="flex-1 min-w-0 space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#E4E4E7]">
+          <div>
+            <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
+              {viewTitle}
+            </h1>
+            <p className="text-[12px] text-[#71717A]">{viewSubtitle}</p>
+          </div>
+        </div>
+
+        <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl divide-y divide-[#E4E4E7]">
+          {items.length === 0 ? (
+            <div className="py-12 text-center text-[13px] text-[#71717A]">
+              No activity recorded yet.
+            </div>
+          ) : (
+            items.map((item) => {
+              if (item.kind === "settlement") {
+                const s = item.data;
+                const fromName =
+                  s.from === currentUserId ? "You" : personById(s.from)?.name.split(" ")[0] ?? "?";
+                const toName =
+                  s.to === currentUserId ? "You" : personById(s.to)?.name.split(" ")[0] ?? "?";
+                const grp = groupById(s.groupId);
+
+                return (
+                  <div
+                    key={s.id}
+                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
+                        {formatShortDate(s.date)}
+                      </span>
+                      <div className="w-7 h-7 rounded-md bg-[#10B981]/10 border border-[#10B981]/25 flex items-center justify-center flex-shrink-0">
+                        <CheckCircle2 size={14} className="text-[#10B981]" />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13px] text-[#09090B] truncate">
+                          <span className="font-medium">{fromName}</span> settled with{" "}
+                          <span className="font-medium">{toName}</span>
+                        </p>
+                        <p className="text-[11px] text-[#71717A] truncate">
+                          {grp?.name}
+                          {s.note ? ` · ${s.note}` : ""}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-[13px] font-semibold font-mono-nums text-[#10B981] flex-shrink-0">
+                      {formatINR(s.amount)}
+                    </span>
+                  </div>
+                );
+              }
+
+              const e = item.data;
+              const impact = getUserImpactOnExpense(e, currentUserId);
+              const payerName =
+                e.paidBy === currentUserId ? "You" : personById(e.paidBy)?.name.split(" ")[0] ?? "?";
+              const grp = groupById(e.groupId);
+
+              return (
+                <div
+                  key={e.id}
+                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
+                      {formatShortDate(e.date)}
+                    </span>
+                    <div className="w-7 h-7 rounded-md bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
+                      <CategoryIcon category={e.category} size={14} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#09090B] truncate">
+                        {e.title}
+                      </p>
+                      <p className="text-[11px] text-[#71717A] truncate">
+                        {grp?.name} · Paid by {payerName} ({formatINR(e.amount)})
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`text-[13px] font-semibold font-mono-nums flex-shrink-0 ${
+                      impact > 0.01
+                        ? "text-[#10B981]"
+                        : impact < -0.01
+                        ? "text-[#F43F5E]"
+                        : "text-[#71717A]"
+                    }`}
+                  >
+                    {Math.abs(impact) < 0.01 ? "—" : formatINR(impact, true)}
+                  </span>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // ── DASHBOARD & GROUP EXPENSE LEDGER ─────────────────────────────────────────
+  return (
+    <div className="flex-1 min-w-0 space-y-4">
+      {/* Top Bar */}
+      <div className="flex flex-col gap-3 pb-3 border-b border-[#E4E4E7]">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
+              {viewTitle}
+            </h1>
+            <p className="text-[12px] text-[#71717A]">{viewSubtitle}</p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {activeGroup && (
+              <>
+                <button
+                  onClick={handleShareInvite}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
+                >
+                  {copiedInvite ? (
+                    <Check size={13} className="text-[#10B981]" />
+                  ) : (
+                    <Share2 size={13} />
+                  )}
+                  {copiedInvite ? "Copied" : "Share Link"}
+                </button>
+                {activeGroupTokens?.groupSecret && (
+                  <button
+                    onClick={() => onAddMemberToGroup(activeGroup.id)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
+                  >
+                    <UserPlus size={13} /> Member
+                  </button>
+                )}
+              </>
+            )}
+
+            {/* Simplify Debts Toggle */}
+            <button
+              type="button"
+              onClick={toggleSimplifyDebts}
+              className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+            >
+              <span className="text-[#71717A]">Simplify Debts</span>
+              <span
+                className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
+                  simplifyDebts ? "bg-[#09090B] justify-end" : "bg-[#E4E4E7] justify-start"
+                }`}
+              >
+                <span className="w-3 h-3 rounded-full bg-white" />
+              </span>
+            </button>
+
+            {groups.length > 0 && (
+              <button
+                onClick={onNewExpense}
+                className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] transition-colors cursor-pointer"
+              >
+                <Plus size={14} /> Add Expense
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Access / Join banners for active group */}
+        {activeGroup && !activeGroupTokens?.groupSecret && (
+          <div className="px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center gap-2 text-[12px] text-[#71717A]">
+            <Lock size={13} className="flex-shrink-0" />
+            <span>
+              View-only mode. Open this group with its invite link (<code className="font-mono-nums">?secret=...</code>) to join or add expenses.
+            </span>
+          </div>
+        )}
+
+        {activeGroup && activeGroupTokens?.groupSecret && !activeGroupTokens?.personToken && (
+          <div className="px-3 py-2.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3">
+            <span className="text-[12px] text-[#09090B]">
+              Join <strong>{activeGroup.name}</strong> to claim your private rotating token and log expenses.
+            </span>
+            <button
+              onClick={() => onJoinGroup(activeGroup.id)}
+              className="px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] flex-shrink-0 cursor-pointer"
+            >
+              Join Group
+            </button>
+          </div>
+        )}
+
+        {/* Search & Filter Row */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative flex-1 min-w-[180px]">
+            <Search
+              size={14}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#71717A]"
+            />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search expenses, payers, groups..."
+              className="w-full pl-8 pr-3 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] text-[#09090B] placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B]"
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <SlidersHorizontal size={13} className="text-[#71717A] hidden sm:block mr-0.5" />
+
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value as ExpenseCategory | "all")}
+              className="px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
+            >
+              <option value="all">All categories</option>
+              {Object.entries(CATEGORY_META).map(([key, { label }]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={payerFilter}
+              onChange={(e) => setPayerFilter(e.target.value)}
+              className="px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
+            >
+              <option value="all">All payers</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.id === currentUserId ? "You" : p.name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as "all" | "unsettled" | "settled")
+              }
+              className="px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
+            >
+              <option value="all">All statuses</option>
+              <option value="unsettled">Unsettled groups</option>
+              <option value="settled">Settled groups</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Expense Ledger Table */}
+      <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl overflow-hidden">
+        <div className="hidden sm:grid grid-cols-[64px_1fr_130px_110px] gap-3 px-4 py-2 bg-[#FAFAFA] border-b border-[#E4E4E7] text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+          <span>Date</span>
+          <span>Expense</span>
+          <span className="text-right">Total</span>
+          <span className="text-right">Your Share</span>
+        </div>
+
+        {isLoading && filteredExpenses.length === 0 ? (
+          <div className="divide-y divide-[#E4E4E7]">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="px-4 py-3 flex items-center justify-between animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="w-7 h-7 rounded-md bg-[#FAFAFA] border border-[#E4E4E7]" />
+                  <div className="space-y-1.5">
+                    <div className="h-3.5 w-36 bg-[#E4E4E7] rounded" />
+                    <div className="h-2.5 w-24 bg-[#FAFAFA] rounded" />
+                  </div>
+                </div>
+                <div className="h-3.5 w-14 bg-[#E4E4E7] rounded" />
+              </div>
+            ))}
+          </div>
+        ) : groups.length === 0 ? (
+          <div className="py-14 px-4 text-center space-y-3">
+            <div className="w-10 h-10 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center mx-auto text-[#71717A]">
+              <Receipt size={18} />
+            </div>
+            <p className="text-[13px] font-medium text-[#09090B]">
+              No groups on your account yet
+            </p>
+            <p className="text-[12px] text-[#71717A] max-w-xs mx-auto">
+              Create your first trip or flat group to start splitting expenses.
+            </p>
+            <button
+              onClick={onNewGroup}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] cursor-pointer"
+            >
+              <Plus size={14} /> Create Group
+            </button>
+          </div>
+        ) : filteredExpenses.length === 0 ? (
+          <div className="py-14 px-4 text-center space-y-2.5">
+            <div className="w-10 h-10 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center mx-auto text-[#71717A]">
+              <Receipt size={18} />
+            </div>
+            <p className="text-[13px] font-medium text-[#09090B]">
+              No expenses found
+            </p>
+            <p className="text-[12px] text-[#71717A] max-w-xs mx-auto">
+              Press{" "}
+              <kbd className="px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] font-mono-nums text-[10px]">
+                N
+              </kbd>{" "}
+              to add an expense.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#E4E4E7]">
+            {filteredExpenses.map((expense) => {
+              const isExpanded = expandedId === expense.id;
+              const impact = currentUserId
+                ? getUserImpactOnExpense(expense, currentUserId)
+                : 0;
+              const payer = personById(expense.paidBy);
+              const payerLabel =
+                expense.paidBy === currentUserId
+                  ? "You"
+                  : payer?.name.split(" ")[0] ?? "?";
+              const grp = groupById(expense.groupId);
+              const grpTokens = tokens[expense.groupId];
+              const canMutate =
+                expense.paidBy === currentUserId &&
+                !!grpTokens?.groupSecret &&
+                !!grpTokens?.personToken;
+
+              return (
+                <div key={expense.id} className="transition-colors">
+                  <div
+                    onClick={() => setExpandedId(isExpanded ? null : expense.id)}
+                    className={`px-4 py-2.5 grid grid-cols-[1fr_auto] sm:grid-cols-[64px_1fr_130px_110px] gap-3 items-center cursor-pointer transition-colors ${
+                      isExpanded ? "bg-[#FAFAFA]" : "hover:bg-[#FAFAFA]"
+                    }`}
+                  >
+                    <span className="hidden sm:block text-[12px] font-mono-nums text-[#71717A]">
+                      {formatShortDate(expense.date)}
+                    </span>
+
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-7 h-7 rounded-md bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
+                        <CategoryIcon category={expense.category} size={14} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[13px] font-medium text-[#09090B] truncate">
+                            {expense.title}
+                          </span>
+                          {activeNav !== "group" && grp && (
+                            <span className="hidden md:inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[#71717A] flex-shrink-0">
+                              {grp.name}
+                            </span>
+                          )}
+                          {isExpanded ? (
+                            <ChevronDown size={13} className="text-[#71717A] flex-shrink-0" />
+                          ) : (
+                            <ChevronRight size={13} className="text-[#71717A]/60 flex-shrink-0" />
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#71717A] truncate">
+                          <span className="sm:hidden font-mono-nums mr-1.5">
+                            {formatShortDate(expense.date)} ·
+                          </span>
+                          Paid by {payerLabel} · {expense.splits.length} split
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="hidden sm:block text-right text-[12px] font-mono-nums text-[#71717A]">
+                      {formatINR(expense.amount)}
+                    </span>
+
+                    <div className="text-right">
+                      <span
+                        className={`text-[13px] font-semibold font-mono-nums ${
+                          impact > 0.01
+                            ? "text-[#10B981]"
+                            : impact < -0.01
+                            ? "text-[#F43F5E]"
+                            : "text-[#71717A]"
+                        }`}
+                      >
+                        {Math.abs(impact) < 0.01 ? "—" : formatINR(impact, true)}
+                      </span>
+                      <p className="sm:hidden text-[10px] font-mono-nums text-[#71717A]">
+                        of {formatINR(expense.amount)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div className="px-4 pb-3.5 pt-1 bg-[#FAFAFA] border-t border-[#E4E4E7]/70">
+                      <div className="sm:pl-[76px] space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                          <div className="flex items-center gap-2 text-[11px] text-[#71717A]">
+                            <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#E4E4E7] font-medium text-[#09090B]">
+                              {CATEGORY_META[expense.category]?.label}
+                            </span>
+                            <span>{expense.splits.length} participants</span>
+                          </div>
+
+                          {canMutate && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  onEditExpense(expense);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+                              >
+                                <Pencil size={11} /> Edit
+                              </button>
+                              <button
+                                onClick={(ev) => {
+                                  ev.stopPropagation();
+                                  deleteExpense(expense.groupId, expense.id);
+                                  setExpandedId(null);
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#F43F5E] hover:bg-[#F43F5E]/5 transition-colors cursor-pointer"
+                              >
+                                <Trash2 size={11} /> Delete
+                              </button>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                          {expense.splits.map((s) => {
+                            const member = personById(s.personId);
+                            const displayName =
+                              s.personId === currentUserId
+                                ? "You"
+                                : s.name || member?.name.split(" ")[0] || "?";
+                            const isPayer = s.personId === expense.paidBy;
+                            return (
+                              <div
+                                key={s.personId}
+                                className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px]"
+                              >
+                                <span className="truncate text-[#09090B]">
+                                  {displayName}
+                                  {isPayer && (
+                                    <span className="ml-1 text-[10px] text-[#71717A]">
+                                      (paid)
+                                    </span>
+                                  )}
+                                </span>
+                                <span className="font-mono-nums font-medium text-[#09090B] flex-shrink-0 ml-2">
+                                  {formatINR(s.share)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
