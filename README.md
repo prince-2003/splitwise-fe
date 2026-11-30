@@ -1,271 +1,94 @@
-# Splitr - Expense Splitting Application
+# Splitr Frontend (`splitwise-fe`)
 
-A modern expense splitting application built with React, TypeScript, and Vite. Split bills and track expenses with friends, roommates, or travel groups with ease.
-
-## 🚀 Tech Stack
-
-- **React 18** - Modern React with hooks and concurrent features
-- **TypeScript** - Type safety and enhanced developer experience
-- **Vite** - Lightning-fast build tool and dev server
-- **Zustand** - Lightweight state management with persistence
-- **React Router** - Client-side routing
-- **Tailwind CSS** - Utility-first CSS framework
-- **React Icons** - Icon library (FaUsers, MdGroup, etc.)
-
-## 📁 Project Structure
-
-```
-src/
-├── api/                    # API calls and endpoints
-│   └── group.ts           # Group-related API calls
-├── assets/                 # Static assets
-│   └── bgHero.png         # Hero background image
-├── components/            # Reusable UI components
-│   ├── cards/            # Card components
-│   │   ├── GroupCard.tsx # Individual group display card
-│   │   ├── GroupCardSkeleton.tsx # Loading skeleton
-│   │   ├── EmptyGroupsState.tsx # Empty state component
-│   │   └── index.ts      # Card components exports
-│   ├── header.tsx        # Navigation header
-│   └── ui/               # Base UI components
-├── pages/                # Page components
-│   ├── dashboard.tsx     # Main dashboard with groups
-│   ├── home.tsx         # Landing page
-│   └── ...
-├── utils/                # Utilities and stores
-│   └── store.ts         # Zustand stores (User, Group)
-├── App.tsx              # Main app component with routing
-└── main.tsx             # Application entry point
-```
-
-## 🛠️ Core Features
-
-### Expense Splitting
-- **Group Management** - Create and manage expense groups
-- **Member Tracking** - Add/remove group members
-- **Category Organization** - Organize expenses by categories:
-  - Travel & Trip expenses
-  - Rent & Housing costs
-  - Food & Restaurant bills
-  - Shopping & Entertainment
-  - Utilities & Office expenses
-
-### State Management (Zustand)
-- **Persistent User Authentication** - Login state preserved across sessions
-- **Group Data Management** - Real-time group updates with localStorage persistence
-- **Type-Safe Store Operations** - Full TypeScript support for all store actions
-
-### User Interface
-- **Responsive Design** - Mobile-first approach with Tailwind CSS
-- **Loading States** - Skeleton components for better UX
-- **Empty States** - Helpful guidance for new users
-- **Modern Icons** - React Icons integration
-
-## 🏃‍♂️ Getting Started
-
-### Prerequisites
-- Node.js 18+
-- npm or yarn package manager
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone https://github.com/prince-2003/splitwise-fe.git
-   cd DevDynamics-fe
-   ```
-
-2. **Install dependencies**
-   ```bash
-   npm install
-   ```
-
-3. **Start development server**
-   ```bash
-   npm run dev
-   ```
-
-4. **Build for production**
-   ```bash
-   npm run build
-   ```
-
-## 📝 Available Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start development server with HMR |
-| `npm run build` | Build for production |
-| `npm run preview` | Preview production build locally |
-| `npm run lint` | Run ESLint for code quality |
-
-## 🏗️ Application Architecture
-
-### Store Management (Zustand with Persistence)
-
-**User Store**
-```typescript
-interface UserStore {
-  user: User | null;
-  setUser: (user: User) => void;
-  clearUser: () => void;
-}
-
-// Usage
-const { user, setUser, clearUser } = UseUserStore();
-```
-
-**Group Store**
-```typescript
-interface GroupStore {
-  groups: Group[];
-  setGroups: (groups: Group[]) => void;
-  addGroup: (group: Group) => void;
-  updateGroup: (groupId: string, updatedGroup: Partial<Group>) => void;
-  removeGroup: (groupId: string) => void;
-  clearGroups: () => void;
-}
-
-// Usage
-const { groups, setGroups, addGroup } = UseGroupStore();
-```
-
-### API Layer Architecture
-```typescript
-// Centralized API calls with error handling
-export const getGroups = async (userId: string) => {
-  try {
-    const response = await fetch(`/api/groups/${userId}`);
-    return response;
-  } catch (error) {
-    console.error('Failed to fetch groups:', error);
-    throw error;
-  }
-};
-```
-
-### Component Architecture
-
-**Reusable Card Components**
-- `GroupCard` - Displays group information with click handling
-- `GroupCardSkeleton` - Loading state placeholder
-- `EmptyGroupsState` - Onboarding for new users
-
-**Page Components**
-- `Dashboard` - Main app interface with group overview
-- `Home` - Landing page with hero section
-
-## 🔧 Technical Configuration
-
-### Module Aliases Setup
-Clean import paths using TypeScript path mapping:
-
-```typescript
-// tsconfig.app.json & tsconfig.node.json
-{
-  "compilerOptions": {
-    "baseUrl": ".",
-    "paths": {
-      "@/*": ["src/*"]
-    }
-  }
-}
-
-// vite.config.ts
-export default defineConfig({
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src')
-    }
-  }
-})
-
-// Usage in components
-import { GroupCard } from '@/components/cards';
-import { UseUserStore } from '@/utils/store';
-```
-
-### TypeScript Configuration
-- **Strict Mode** - Enhanced type safety
-- **Path Mapping** - Clean import aliases
-- **Modern ES Targets** - ES2022/ES2023 support
-- **JSX** - React JSX transform
-
-
-### Component Styling Patterns
-- **Mobile-First** responsive breakpoints
-- **Consistent Spacing** using Tailwind utilities
-- **Loading States** with pulse animations
-- **Interactive Elements** with hover/focus states
-
-## 📱 Application Flow
-
-### User Journey
-1. **Landing Page** (`/`) - Hero section with app introduction
-2. **Authentication** - User login/registration flow
-3. **Dashboard** (`/dashboard`) - Group overview and management
-4. **Group Details** (`/group/:id`) - Individual group expense tracking
-
-### State Persistence
-- **User Session** - Maintained across browser sessions
-- **Group Data** - Cached locally for offline functionality
-- **Navigation State** - React Router handles client-side routing
-
-### Loading & Error States
-```typescript
-// Dashboard implementation example
-const [isLoading, setIsLoading] = useState(true);
-
-// Loading skeleton while fetching data
-if (isLoading) {
-  return (
-    <div className="flex items-center justify-center p-4 sm:p-6">
-      {[...Array(3)].map((_, index) => (
-        <GroupCardSkeleton key={index} />
-      ))}
-    </div>
-  );
-}
-
-// Empty state for new users
-{groups.length === 0 ? (
-  <EmptyGroupsState />
-) : (
-  <GroupsList groups={groups} />
-)}
-```
-
-## 🚀 Deployment
-
-### Build Process
-```bash
-npm run build
-# Generates optimized files in dist/
-```
-
-### Environment Configuration
-```env
-# .env file
-VITE_API_BASE_URL=https://your-api-endpoint.com
-VITE_APP_NAME=Splitr
-```
-
-## 🔍 Development Guidelines
-
-### Code Organization
-- **Feature-based** component organization
-- **Consistent naming** conventions
-- **Type definitions** co-located with components
-- **API calls** centralized in dedicated files
-
-### Best Practices Implemented
-- **TypeScript strict mode** for type safety
-- **Responsive design** mobile-first approach
-- **Error boundaries** for graceful error handling
-- **Loading states** for better user experience
-- **Accessibility** considerations in component design
-
+Offline-first expense splitting and group ledger web app built with **React 19**, **TypeScript**, **Vite 7**, **Tailwind CSS v4**, **Zustand 5**, and **vite-plugin-pwa**.
 
 ---
 
-**Splitr** - Making expense splitting simple and transparent 💰✨
+## Key Features
+
+- **3-Column Monochrome Ledger UI:** Minimalist high-contrast layout (`#FAFAFA` / `#FFFFFF` / `#09090B` with `#10B981` and `#F43F5E` balance accents) featuring:
+  - **Left Sidebar:** Workspace navigation (`Dashboard`, `Activity`, `Friends`), Groups list with net badges, sync status indicator, inline display-name rename, and account switcher.
+  - **Center Main Feed:** Groups Overview Hub on Dashboard, chronological Activity feed, cross-group Friends balances with 1-on-1 **`Split Expense`**, and Group Expense Ledger with search, category, and group-scoped payer filters.
+  - **Right Context Panel:** Live Net Position summary and actionable **Simplified Settlements** (`Settle Up` with optional notes).
+- **Flexible Split Modes:**
+  - **Equal**, **Exact Amounts**, **Percentages**, and **Shares** (`2x`, `1x`, etc.) with selective participant checkboxes, live allocation validation, and exact paisa rounding.
+- **1-on-1 Direct Friend Splits:** Adding a friend or clicking **`Split Expense`** on the Friends tab automatically creates/reuses a 2-person direct group and copies their personal `?claim=` invite link.
+- **Offline-First PWA & Conflict Resolution:**
+  - App shell cached via `vite-plugin-pwa` (`sw.js`) for offline reloads.
+  - Offline mutations queue locally in a FIFO `pendingQueue` and auto-flush on reconnect with `Idempotency-Key` headers.
+  - `409` version/deletion conflicts surface a **Sync Conflict** banner with **`Re-create as New`** or **`Discard`**.
+  - Cross-tab `storage` listener keeps open browser tabs in sync.
+- **Passwordless ECDSA P-256 Device Security:**
+  - Per-group non-extractable ECDSA P-256 keypairs stored in **IndexedDB** (`splitr-device-auth`).
+  - Google Drive-style **Share Group** modal: copy invite link, reset leaked link (`Reset Link`), link a 2nd device (`Link My Device`), view/revoke linked devices (`up to 5`), and issue owner recovery links (`Owner Recovery`).
+  - Sensitive query params (`?secret=`, `?claim=`, `?link=`) are stripped from the URL bar immediately after processing.
+
+---
+
+## Project Structure
+
+```text
+src/
+├── api/
+│   └── client.ts              # Fetch client + ECDSA request signing headers
+├── components/
+│   ├── BrandLogo.tsx          # Custom geometric Splitr SVG mark
+│   ├── CategoryIcon.tsx       # Category badges & icons
+│   ├── ExpenseFormModal.tsx   # Add/Edit expense modal (Equal/Exact/Percent/Shares)
+│   ├── MainFeed.tsx           # Dashboard, Friends, Activity & Group Ledger views
+│   ├── QuickModals.tsx        # Sign-In, Create Group, Add Friend/Member, Join, Share & Settle modals
+│   ├── RightPanel.tsx         # Net Position & Simplified Settlements panel
+│   └── Sidebar.tsx            # Navigation, group list, sync status & inline rename
+├── utils/
+│   ├── deviceAuth.ts          # IndexedDB ECDSA P-256 key management & request signing
+│   ├── ledger.ts              # Client-side balance & debt-simplification math
+│   └── store.ts               # Zustand persisted store, offline queue & sync engine
+├── App.tsx                    # Boot invite/link handling, shortcuts (N / Esc), responsive shell
+├── index.css                  # Tailwind CSS v4 styles
+├── main.tsx                   # App entry point
+└── types.ts                   # Shared TypeScript interfaces
+```
+
+---
+
+## Local Development Setup
+
+### Prerequisites
+
+- **Node.js** v18+ (v20+ recommended)
+- Running instance of the [Splitr Backend](https://github.com/prince-2003/SplitWise-be)
+
+### Setup
+
+1. **Clone & install:**
+   ```bash
+   git clone https://github.com/prince-2003/splitwise-fe.git
+   cd DevDynamics-fe
+   npm install
+   ```
+
+2. **Configure `.env`:**
+   ```env
+   VITE_API_URL=http://localhost:3000
+   ```
+
+3. **Run:**
+   ```bash
+   # Development server (http://localhost:5173)
+   npm run dev
+
+   # Production build & local PWA preview
+   npm run build
+   npm run preview
+   ```
+
+---
+
+## Available Scripts
+
+| Command | Description |
+| :--- | :--- |
+| `npm run dev` | Start Vite development server with HMR |
+| `npm run build` | Type-check (`tsc -b`) and build production bundle + PWA service worker |
+| `npm run preview` | Serve production `dist/` locally (for testing `sw.js` offline reload) |
+| `npm run lint` | Run ESLint across the project |
