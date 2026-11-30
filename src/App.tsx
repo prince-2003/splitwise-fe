@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Menu, Plus } from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
 import { MainFeed } from "@/components/MainFeed";
@@ -53,7 +53,10 @@ export default function App() {
   }, [setOnlineStatus]);
 
   // On boot: check for ?group=...&secret=...&claim=...&link=... invite/device link, or sync user's groups
+  const bootHandledRef = useRef(false);
   useEffect(() => {
+    if (bootHandledRef.current) return;
+    bootHandledRef.current = true;
     const params = new URLSearchParams(window.location.search);
     const inviteGroupId = params.get("group");
     const inviteSecret = params.get("secret") || undefined;

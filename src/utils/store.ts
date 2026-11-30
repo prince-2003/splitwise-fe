@@ -640,7 +640,25 @@ export const useAppStore = create<AppStore>()(
         if (!secret) {
           throw new Error("Please open the group using a valid invite link.");
         }
-        const user = await api.createOrFindUser(name.trim(), email.trim());
+        const trimmedName = name.trim();
+        const trimmedEmail = email.trim();
+        const group = get().groups.find((g) => g.id === groupId);
+        if (group) {
+          const dup = group.memberIds
+            .map((id) => get().people.find((p) => p.id === id))
+            .find(
+              (p) =>
+                p &&
+                p.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+                p.email?.trim().toLowerCase() !== trimmedEmail.toLowerCase()
+            );
+          if (dup) {
+            throw new Error(
+              `A member named "${trimmedName}" is already in this group. Please use a distinct name.`
+            );
+          }
+        }
+        const user = await api.createOrFindUser(trimmedName, trimmedEmail);
         set({ currentUser: { id: user._id, name: user.name, email: user.email } });
 
         const res = await api.addMemberToGroup(
