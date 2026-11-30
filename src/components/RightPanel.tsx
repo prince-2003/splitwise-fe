@@ -158,7 +158,7 @@ export function RightPanel({ onSettleEdge }: RightPanelProps) {
 
               const fromLabel = fromYou ? "You" : fromPerson?.name.split(" ")[0] ?? "?";
               const toLabel = toYou ? "You" : toPerson?.name.split(" ")[0] ?? "?";
-              const canSettle = fromYou && !!tokens[groupId]?.groupSecret && !!tokens[groupId]?.personToken;
+              const canSettle = fromYou && !!tokens[groupId]?.groupSecret && !!tokens[groupId]?.keyRegistered;
 
               return (
                 <div

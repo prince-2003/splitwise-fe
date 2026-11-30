@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   LayoutGrid,
   Activity,
@@ -10,6 +11,8 @@ import {
   Plane,
   Utensils,
   Folder,
+  Pencil,
+  Check,
 } from "lucide-react";
 import { useAppStore } from "@/utils/store";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
@@ -51,8 +54,12 @@ export function Sidebar({
     setActiveNav,
     syncAll,
     flushQueue,
+    renameCurrentUser,
     logoutUser,
   } = useAppStore();
+
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
 
   const currentUserId = currentUser?.id ?? "";
 
@@ -261,9 +268,48 @@ export function Sidebar({
                 {currentUser.name[0]?.toUpperCase()}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-[12px] font-medium text-[#09090B] truncate">
-                  {currentUser.name}
-                </p>
+                {editingName ? (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (!nameInput.trim()) return;
+                      await renameCurrentUser(nameInput);
+                      setEditingName(false);
+                    }}
+                    className="flex items-center gap-1"
+                  >
+                    <input
+                      type="text"
+                      autoFocus
+                      value={nameInput}
+                      onChange={(e) => setNameInput(e.target.value)}
+                      className="w-full px-1.5 py-0.5 rounded border border-[#E4E4E7] text-[12px] focus:outline-none focus:border-[#09090B]"
+                    />
+                    <button
+                      type="submit"
+                      className="p-0.5 text-[#10B981] cursor-pointer"
+                      title="Save"
+                    >
+                      <Check size={12} />
+                    </button>
+                  </form>
+                ) : (
+                  <div className="flex items-center gap-1">
+                    <p className="text-[12px] font-medium text-[#09090B] truncate">
+                      {currentUser.name}
+                    </p>
+                    <button
+                      onClick={() => {
+                        setNameInput(currentUser.name);
+                        setEditingName(true);
+                      }}
+                      className="p-0.5 text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                      title="Edit your display name"
+                    >
+                      <Pencil size={10} />
+                    </button>
+                  </div>
+                )}
                 <p className="text-[11px] text-[#71717A] truncate">
                   {currentUser.email}
                 </p>

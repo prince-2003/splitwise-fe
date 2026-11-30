@@ -20,7 +20,14 @@ export interface Group {
   name: string;
   category: string;
   memberIds: string[];
+  owner?: string;
   createdAt?: string;
+}
+
+export interface LinkedDevice {
+  kid: string;
+  label: string;
+  addedAt: string | null;
 }
 
 export interface ExpenseSplit {
@@ -41,6 +48,7 @@ export interface Expense {
   splitMethod: SplitMethod;
   splits: ExpenseSplit[];
   notes?: string;
+  version?: number;
   createdAt: string;
 }
 
@@ -62,7 +70,8 @@ export interface DebtEdge {
 
 export interface GroupTokens {
   groupSecret: string;
-  personToken: string;
+  keyRegistered?: boolean;
+  personId?: string;
 }
 
 export interface ToastMessage {
@@ -74,6 +83,7 @@ export interface ToastMessage {
 export type QueuedMutation =
   | {
       id: string;
+      nonce: string;
       type: "ADD_EXPENSE";
       tempId: string;
       groupId: string;
@@ -81,12 +91,14 @@ export type QueuedMutation =
         description: string;
         amount: number;
         paid_by: string;
+        expectedVersion?: number;
         split_details: { id: string; share: number }[];
       };
       createdAt: string;
     }
   | {
       id: string;
+      nonce: string;
       type: "UPDATE_EXPENSE";
       groupId: string;
       expenseId: string;
@@ -94,12 +106,14 @@ export type QueuedMutation =
         description: string;
         amount: number;
         paid_by: string;
+        expectedVersion?: number;
         split_details: { id: string; share: number }[];
       };
       createdAt: string;
     }
   | {
       id: string;
+      nonce: string;
       type: "DELETE_EXPENSE";
       groupId: string;
       expenseId: string;
@@ -107,9 +121,26 @@ export type QueuedMutation =
     }
   | {
       id: string;
+      nonce: string;
       type: "RECORD_SETTLEMENT";
       tempId: string;
       groupId: string;
       payload: { to: string; amount: number; note?: string };
       createdAt: string;
     };
+
+export interface SyncConflict {
+  id: string;
+  groupId: string;
+  expenseId: string;
+  reason: "deleted" | "version_mismatch" | "not_found";
+  message: string;
+  localPayload: {
+    description: string;
+    amount: number;
+    paid_by: string;
+    split_details: { id: string; share: number }[];
+  };
+  currentVersion?: number;
+  createdAt: string;
+}

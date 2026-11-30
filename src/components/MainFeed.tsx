@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Search,
   ChevronDown,
@@ -11,8 +11,13 @@ import {
   Receipt,
   SlidersHorizontal,
   Share2,
-  Check,
   Lock,
+  AlertTriangle,
+  ArrowRight,
+  Home,
+  Plane,
+  Utensils,
+  Folder,
 } from "lucide-react";
 import { useAppStore } from "@/utils/store";
 import {
@@ -32,6 +37,7 @@ interface MainFeedProps {
   onAddMemberToGroup: (groupId: string) => void;
   onOpenIdentity: () => void;
   onJoinGroup: (groupId: string) => void;
+  onShareGroup: (groupId: string) => void;
 }
 
 export function MainFeed({
@@ -42,6 +48,7 @@ export function MainFeed({
   onAddMemberToGroup,
   onOpenIdentity,
   onJoinGroup,
+  onShareGroup,
 }: MainFeedProps) {
   const {
     currentUser,
@@ -50,13 +57,15 @@ export function MainFeed({
     expenses,
     settlements,
     tokens,
+    conflicts,
     activeNav,
     activeGroupId,
     simplifyDebts,
     isLoading,
+    setActiveNav,
     toggleSimplifyDebts,
     deleteExpense,
-    pushToast,
+    resolveConflict,
   } = useAppStore();
 
   const currentUserId = currentUser?.id ?? "";
@@ -66,13 +75,29 @@ export function MainFeed({
   const [payerFilter, setPayerFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "unsettled" | "settled">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  // Reset filters when switching between groups or views
+  useEffect(() => {
+    setSearch("");
+    setCategoryFilter("all");
+    setPayerFilter("all");
+    setStatusFilter("all");
+    setExpandedId(null);
+  }, [activeNav, activeGroupId]);
 
   const personById = (id: string) => people.find((p) => p.id === id);
   const groupById = (id: string) => groups.find((g) => g.id === id);
 
   const activeGroup = activeNav === "group" && activeGroupId ? groupById(activeGroupId) : null;
   const activeGroupTokens = activeGroup ? tokens[activeGroup.id] : undefined;
+
+  // Scope Payer dropdown strictly to members of the active group
+  const activeGroupMembers = useMemo(() => {
+    if (!activeGroup) return [];
+    return activeGroup.memberIds
+      .map((id) => personById(id))
+      .filter(Boolean) as typeof people;
+  }, [activeGroup, people]);
 
   const settledGroupMap = useMemo(() => {
     const map: Record<string, boolean> = {};
@@ -127,18 +152,6 @@ export function MainFeed({
     people,
     groups,
   ]);
-
-  const handleShareInvite = async () => {
-    if (!activeGroup) return;
-    const secret = activeGroupTokens?.groupSecret;
-    const url = secret
-      ? `${window.location.origin}/?group=${activeGroup.id}&secret=${secret}`
-      : `${window.location.origin}/?group=${activeGroup.id}`;
-    await navigator.clipboard.writeText(url);
-    setCopiedInvite(true);
-    pushToast("Invite link copied to clipboard", "success");
-    setTimeout(() => setCopiedInvite(false), 2000);
-  };
 
   // If user is not signed in and not viewing a shared group
   if (!currentUser && activeNav !== "group") {
@@ -397,7 +410,205 @@ export function MainFeed({
     );
   }
 
-  // ── DASHBOARD & GROUP EXPENSE LEDGER ─────────────────────────────────────────
+  // ── DASHBOARD: GROUPS OVERVIEW HUB ───────────────────────────────────────────
+  if (activeNav === "dashboard") {
+    const recentExpenses = expenses
+      .slice()
+      .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+      .slice(0, 5);
+
+    const getGroupIcon = (cat: string) => {
+      const c = cat.toLowerCase();
+      if (["trip", "travel", "vacation"].includes(c)) return Plane;
+      if (["rent", "apartment", "house", "home"].includes(c)) return Home;
+      if (["food", "restaurant", "groceries"].includes(c)) return Utensils;
+      return Folder;
+    };
+
+    return (
+      <div className="flex-1 min-w-0 space-y-5">
+        {/* Top Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#E4E4E7]">
+          <div>
+            <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
+              Dashboard
+            </h1>
+            <p className="text-[12px] text-[#71717A]">
+              {groups.length} {groups.length === 1 ? "group" : "groups"} · Select a group to view &amp; filter its ledger
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleSimplifyDebts}
+              className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+            >
+              <span className="text-[#71717A]">Simplify Debts</span>
+              <span
+                className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
+                  simplifyDebts ? "bg-[#09090B] justify-end" : "bg-[#E4E4E7] justify-start"
+                }`}
+              >
+                <span className="w-3 h-3 rounded-full bg-white" />
+              </span>
+            </button>
+
+            <button
+              onClick={onNewGroup}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] transition-colors cursor-pointer"
+            >
+              <Plus size={14} /> New Group
+            </button>
+          </div>
+        </div>
+
+        {/* Groups Grid */}
+        {groups.length === 0 ? (
+          <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl py-14 px-4 text-center space-y-3">
+            <div className="w-10 h-10 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center mx-auto text-[#71717A]">
+              <Receipt size={18} />
+            </div>
+            <p className="text-[13px] font-medium text-[#09090B]">
+              No groups on your account yet
+            </p>
+            <p className="text-[12px] text-[#71717A] max-w-xs mx-auto">
+              Create your first trip or flat group to start splitting expenses.
+            </p>
+            <button
+              onClick={onNewGroup}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] cursor-pointer"
+            >
+              <Plus size={14} /> Create Group
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {groups.map((g) => {
+              const gExp = expenses.filter((e) => e.groupId === g.id);
+              const gSet = settlements.filter((s) => s.groupId === g.id);
+              const bal = computeGroupBalances(g.memberIds, gExp, gSet);
+              const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
+              const totalSpend = gExp.reduce((sum, e) => sum + e.amount, 0);
+              const GIcon = getGroupIcon(g.category);
+              const hasAccess = !!tokens[g.id]?.groupSecret;
+
+              return (
+                <div
+                  key={g.id}
+                  onClick={() => setActiveNav("group", g.id)}
+                  className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-4 hover:bg-[#FAFAFA] transition-colors cursor-pointer flex flex-col justify-between gap-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
+                        <GIcon size={15} className="text-[#09090B]" />
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-[14px] font-semibold text-[#09090B] truncate">
+                          {g.name}
+                        </h3>
+                        <p className="text-[11px] text-[#71717A]">
+                          {g.memberIds.length} {g.memberIds.length === 1 ? "member" : "members"} ·{" "}
+                          <span className="capitalize">{g.category}</span>
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`text-[13px] font-semibold font-mono-nums flex-shrink-0 ${
+                        net > 0.01
+                          ? "text-[#10B981]"
+                          : net < -0.01
+                          ? "text-[#F43F5E]"
+                          : "text-[#71717A]"
+                      }`}
+                    >
+                      {Math.abs(net) < 0.01 ? "Settled" : formatINR(net, true)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-[#E4E4E7]/70 text-[11px] text-[#71717A]">
+                    <span className="font-mono-nums">
+                      {hasAccess ? `${gExp.length} expenses · ${formatINR(totalSpend)}` : "Invite link needed to view"}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-medium text-[#09090B]">
+                      Open <ArrowRight size={12} />
+                    </span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {/* Recent Expenses Preview */}
+        {recentExpenses.length > 0 && (
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h2 className="text-[12px] font-medium uppercase tracking-wider text-[#71717A]">
+                Recent Expenses
+              </h2>
+              <button
+                onClick={() => setActiveNav("activity")}
+                className="text-[11px] font-medium text-[#09090B] hover:underline cursor-pointer"
+              >
+                View all activity
+              </button>
+            </div>
+
+            <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl divide-y divide-[#E4E4E7]">
+              {recentExpenses.map((e) => {
+                const impact = currentUserId ? getUserImpactOnExpense(e, currentUserId) : 0;
+                const payer = personById(e.paidBy);
+                const payerLabel =
+                  e.paidBy === currentUserId ? "You" : payer?.name.split(" ")[0] ?? "?";
+                const grp = groupById(e.groupId);
+
+                return (
+                  <div
+                    key={e.id}
+                    onClick={() => setActiveNav("group", e.groupId)}
+                    className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] cursor-pointer transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
+                        {formatShortDate(e.date)}
+                      </span>
+                      <div className="w-7 h-7 rounded-md bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
+                        <CategoryIcon category={e.category} size={14} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-medium text-[#09090B] truncate">
+                          {e.title}
+                        </p>
+                        <p className="text-[11px] text-[#71717A] truncate">
+                          {grp?.name} · Paid by {payerLabel} ({formatINR(e.amount)})
+                        </p>
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[13px] font-semibold font-mono-nums flex-shrink-0 ${
+                        impact > 0.01
+                          ? "text-[#10B981]"
+                          : impact < -0.01
+                          ? "text-[#F43F5E]"
+                          : "text-[#71717A]"
+                      }`}
+                    >
+                      {Math.abs(impact) < 0.01 ? "—" : formatINR(impact, true)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ── GROUP EXPENSE LEDGER ─────────────────────────────────────────────────────
   return (
     <div className="flex-1 min-w-0 space-y-4">
       {/* Top Bar */}
@@ -414,15 +625,11 @@ export function MainFeed({
             {activeGroup && (
               <>
                 <button
-                  onClick={handleShareInvite}
+                  onClick={() => onShareGroup(activeGroup.id)}
                   className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
                 >
-                  {copiedInvite ? (
-                    <Check size={13} className="text-[#10B981]" />
-                  ) : (
-                    <Share2 size={13} />
-                  )}
-                  {copiedInvite ? "Copied" : "Share Link"}
+                  <Share2 size={13} />
+                  Share Link
                 </button>
                 {activeGroupTokens?.groupSecret && (
                   <button
@@ -467,15 +674,15 @@ export function MainFeed({
           <div className="px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center gap-2 text-[12px] text-[#71717A]">
             <Lock size={13} className="flex-shrink-0" />
             <span>
-              View-only mode. Open this group with its invite link (<code className="font-mono-nums">?secret=...</code>) to join or add expenses.
+              View-only mode. Ask a group member for the invite link to join or add expenses.
             </span>
           </div>
         )}
 
-        {activeGroup && activeGroupTokens?.groupSecret && !activeGroupTokens?.personToken && (
+        {activeGroup && activeGroupTokens?.groupSecret && !activeGroupTokens?.keyRegistered && (
           <div className="px-3 py-2.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3">
             <span className="text-[12px] text-[#09090B]">
-              Join <strong>{activeGroup.name}</strong> to claim your private rotating token and log expenses.
+              Join <strong>{activeGroup.name}</strong> to add expenses and track your balance.
             </span>
             <button
               onClick={() => onJoinGroup(activeGroup.id)}
@@ -483,6 +690,61 @@ export function MainFeed({
             >
               Join Group
             </button>
+          </div>
+        )}
+
+        {/* Confluence-style Offline Sync Conflict Resolution Banner */}
+        {conflicts.length > 0 && (
+          <div className="rounded-xl bg-[#FFFFFF] border border-[#F43F5E]/40 p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#F43F5E]">
+              <AlertTriangle size={14} />
+              <span>
+                {conflicts.length} Offline Sync {conflicts.length === 1 ? "Conflict" : "Conflicts"}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {conflicts.map((c) => {
+                const grp = groupById(c.groupId);
+                return (
+                  <div
+                    key={c.id}
+                    className="p-2.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#09090B] truncate">
+                        {c.localPayload.description}{" "}
+                        <span className="font-mono-nums">({formatINR(c.localPayload.amount)})</span>
+                        {grp ? <span className="text-[#71717A] font-normal"> · {grp.name}</span> : null}
+                      </p>
+                      <p className="text-[11px] text-[#71717A]">{c.message}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {c.reason === "version_mismatch" ? (
+                        <button
+                          onClick={() => resolveConflict(c.id, "overwrite")}
+                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+                        >
+                          Keep Mine
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => resolveConflict(c.id, "recreate")}
+                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+                        >
+                          Re-create as New
+                        </button>
+                      )}
+                      <button
+                        onClick={() => resolveConflict(c.id, "discard")}
+                        className="px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                      >
+                        Discard
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
         )}
 
@@ -524,7 +786,7 @@ export function MainFeed({
               className="px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
             >
               <option value="all">All payers</option>
-              {people.map((p) => (
+              {activeGroupMembers.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.id === currentUserId ? "You" : p.name}
                 </option>
@@ -621,7 +883,7 @@ export function MainFeed({
               const canMutate =
                 expense.paidBy === currentUserId &&
                 !!grpTokens?.groupSecret &&
-                !!grpTokens?.personToken;
+                !!grpTokens?.keyRegistered;
 
               return (
                 <div key={expense.id} className="transition-colors">

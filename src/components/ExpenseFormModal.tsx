@@ -34,7 +34,7 @@ export function ExpenseFormModal({
 
   const currentUserId = currentUser?.id ?? "";
   const writableGroups = groups.filter(
-    (g) => !!tokens[g.id]?.groupSecret && !!tokens[g.id]?.personToken
+    (g) => !!tokens[g.id]?.groupSecret && !!tokens[g.id]?.keyRegistered
   );
 
   const [groupId, setGroupId] = useState(

@@ -10,6 +10,7 @@ import {
   IdentityModal,
   JoinGroupModal,
   SettleConfirmModal,
+  ShareGroupModal,
   ToastStack,
 } from "@/components/QuickModals";
 import { useAppStore } from "@/utils/store";
@@ -26,40 +27,50 @@ export default function App() {
   const [targetGroupForMember, setTargetGroupForMember] = useState<string | null>(null);
   const [identityModalOpen, setIdentityModalOpen] = useState(false);
   const [joinGroupId, setJoinGroupId] = useState<string | null>(null);
+  const [shareGroupId, setShareGroupId] = useState<string | null>(null);
   const [settleTarget, setSettleTarget] = useState<{
     edge: DebtEdge;
     groupId: string;
   } | null>(null);
 
-  // Listen to browser online/offline events for automatic offline-queue sync
+  // Listen to browser online/offline events + cross-tab localStorage sync
   useEffect(() => {
     const onOnline = () => setOnlineStatus(true);
     const onOffline = () => setOnlineStatus(false);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === "splitr-backend-v1") {
+        useAppStore.persist.rehydrate();
+      }
+    };
     window.addEventListener("online", onOnline);
     window.addEventListener("offline", onOffline);
+    window.addEventListener("storage", onStorage);
     return () => {
       window.removeEventListener("online", onOnline);
       window.removeEventListener("offline", onOffline);
+      window.removeEventListener("storage", onStorage);
     };
   }, [setOnlineStatus]);
 
-  // On boot: check for ?group=...&secret=...&claim=... invite link, or sync user's groups
+  // On boot: check for ?group=...&secret=...&claim=...&link=... invite/device link, or sync user's groups
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const inviteGroupId = params.get("group");
     const inviteSecret = params.get("secret") || undefined;
     const inviteClaim = params.get("claim") || undefined;
+    const inviteLink = params.get("link") || undefined;
 
     if (inviteGroupId) {
-      openInviteGroup(inviteGroupId, inviteSecret, inviteClaim).then(() => {
-        // If user has the groupSecret but no personToken yet, prompt them to join & claim their own token
+      openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink).then(() => {
         const t = useAppStore.getState().tokens[inviteGroupId];
-        if (t?.groupSecret && !t?.personToken) {
+        if (t?.groupSecret && !t?.keyRegistered) {
           setJoinGroupId(inviteGroupId);
         }
       });
-      if (inviteClaim) {
+      if (inviteSecret || inviteClaim || inviteLink) {
+        params.delete("secret");
         params.delete("claim");
+        params.delete("link");
         const cleanQuery = params.toString();
         window.history.replaceState(
           {},
@@ -177,6 +188,7 @@ export default function App() {
             }}
             onOpenIdentity={() => setIdentityModalOpen(true)}
             onJoinGroup={(gId) => setJoinGroupId(gId)}
+            onShareGroup={(gId) => setShareGroupId(gId)}
           />
 
           <div className="w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0">
@@ -220,6 +232,12 @@ export default function App() {
         groupId={joinGroupId}
         groupName={groups.find((g) => g.id === joinGroupId)?.name}
         onClose={() => setJoinGroupId(null)}
+      />
+
+      <ShareGroupModal
+        groupId={shareGroupId}
+        groupName={groups.find((g) => g.id === shareGroupId)?.name}
+        onClose={() => setShareGroupId(null)}
       />
 
       <SettleConfirmModal

@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Check, Copy, RefreshCw, ShieldAlert, Smartphone, Trash2, X } from "lucide-react";
 import { useAppStore } from "@/utils/store";
+import { getCurrentGroupKeyKid } from "@/utils/deviceAuth";
 import { formatINR } from "@/utils/ledger";
-import type { DebtEdge } from "@/types";
+import type { DebtEdge, LinkedDevice } from "@/types";
 
 // ── IDENTITY MODAL (Sign in / Identify yourself) ──────────────────────────────
 export function IdentityModal({
@@ -183,7 +184,7 @@ export function GroupFormModal({
           </div>
 
           <p className="text-[11px] text-[#71717A] bg-[#FAFAFA] border border-[#E4E4E7] rounded-lg px-3 py-2">
-            You&apos;ll be added as the creator. Share the group&apos;s invite link afterward so friends can join and claim their own rotating token.
+            You&apos;ll be added as the group creator. Share the invite link afterward so friends can join.
           </p>
 
           {error && <p className="text-[12px] text-[#F43F5E]">{error}</p>}
@@ -260,7 +261,7 @@ export function JoinGroupModal({
 
         <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
           <p className="text-[12px] text-[#71717A]">
-            Enter your name and email to join this group and receive your private rotating token.
+            Enter your name and email to join this group and start splitting expenses.
           </p>
           <div>
             <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
@@ -523,6 +524,268 @@ export function SettleConfirmModal({
             </button>
           </div>
         </form>
+      </div>
+    </div>
+  );
+}
+
+// ── GOOGLE DRIVE-STYLE SHARE / INVITE LINK MODAL ──────────────────────────────
+export function ShareGroupModal({
+  groupId,
+  groupName,
+  onClose,
+}: {
+  groupId: string | null;
+  groupName?: string;
+  onClose: () => void;
+}) {
+  const {
+    currentUser,
+    groups,
+    people,
+    tokens,
+    fetchInviteLink,
+    rotateInviteLink,
+    generateDeviceLinkUrl,
+    fetchMyDevices,
+    revokeDevice,
+    generateMemberRecoveryUrl,
+    pushToast,
+  } = useAppStore();
+  const [link, setLink] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [rotating, setRotating] = useState(false);
+  const [linkingDevice, setLinkingDevice] = useState(false);
+  const [deviceLinkCopied, setDeviceLinkCopied] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [devices, setDevices] = useState<LinkedDevice[]>([]);
+  const [currentKid, setCurrentKid] = useState<string | null>(null);
+  const [recoverTargetId, setRecoverTargetId] = useState("");
+  const [recovering, setRecovering] = useState(false);
+
+  const canRotate = !!(groupId && tokens[groupId]?.keyRegistered);
+  const group = groups.find((g) => g.id === groupId);
+  const currentUserId = currentUser?.id || (groupId ? tokens[groupId]?.personId : "") || "";
+  const isOwner = !!(group && currentUserId && (group.owner === currentUserId || group.memberIds[0] === currentUserId));
+  const otherMembers = (group?.memberIds ?? [])
+    .filter((id) => id !== currentUserId)
+    .map((id) => people.find((p) => p.id === id))
+    .filter(Boolean) as typeof people;
+
+  useEffect(() => {
+    if (!groupId) return;
+    setLoading(true);
+    fetchInviteLink(groupId)
+      .then((url) => setLink(url))
+      .catch(() => setLink(`${window.location.origin}/?group=${groupId}`))
+      .finally(() => setLoading(false));
+
+    if (tokens[groupId]?.keyRegistered) {
+      getCurrentGroupKeyKid(groupId).then(setCurrentKid);
+      fetchMyDevices(groupId).then(setDevices).catch(() => setDevices([]));
+    } else {
+      setDevices([]);
+    }
+  }, [groupId, fetchInviteLink, fetchMyDevices, tokens]);
+
+  if (!groupId) return null;
+
+  const handleCopy = async () => {
+    if (!link) return;
+    await navigator.clipboard.writeText(link);
+    setCopied(true);
+    pushToast("Invite link copied", "success");
+    setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleRotate = async () => {
+    setRotating(true);
+    try {
+      const nextUrl = await rotateInviteLink(groupId);
+      setLink(nextUrl);
+    } catch (err) {
+      pushToast(err instanceof Error ? err.message : "Failed to reset link", "error");
+    } finally {
+      setRotating(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-md rounded-t-2xl sm:rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold text-[#09090B]">
+            Share {groupName || "Group"}
+          </h2>
+          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
+            <X size={16} />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-4">
+          <p className="text-[12px] text-[#71717A]">
+            Anyone with this link can join <strong>{groupName}</strong> and start splitting expenses.
+          </p>
+
+          <div className="flex items-center gap-2">
+            <input
+              type="text"
+              readOnly
+              value={loading ? "Loading invite link..." : link}
+              className="flex-1 px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[12px] font-mono-nums text-[#09090B] focus:outline-none"
+            />
+            <button
+              onClick={handleCopy}
+              disabled={loading || !link}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />}
+              {copied ? "Copied" : "Copy"}
+            </button>
+          </div>
+
+          {canRotate && (
+            <div className="pt-3 border-t border-[#E4E4E7] space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-[#71717A]">
+                  Opening on another phone/laptop? Generate a 5-min personal link.
+                </span>
+                <button
+                  onClick={async () => {
+                    setLinkingDevice(true);
+                    try {
+                      const url = await generateDeviceLinkUrl(groupId);
+                      await navigator.clipboard.writeText(url);
+                      setDeviceLinkCopied(true);
+                      pushToast("5-min personal device link copied", "success");
+                      setTimeout(() => setDeviceLinkCopied(false), 2500);
+                    } catch (err) {
+                      pushToast(
+                        err instanceof Error ? err.message : "Could not generate link",
+                        "error"
+                      );
+                    } finally {
+                      setLinkingDevice(false);
+                    }
+                  }}
+                  disabled={linkingDevice}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
+                >
+                  {deviceLinkCopied ? <Check size={12} /> : <Smartphone size={12} />}
+                  {deviceLinkCopied ? "Copied!" : "Link My Device"}
+                </button>
+              </div>
+
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-[#71717A]">
+                  Link leaked? Reset to invalidate old invite links.
+                </span>
+                <button
+                  onClick={handleRotate}
+                  disabled={rotating}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer flex-shrink-0"
+                >
+                  <RefreshCw size={12} className={rotating ? "animate-spin" : ""} />
+                  Reset Link
+                </button>
+              </div>
+
+              {/* Linked Devices List + Revoke */}
+              {devices.length > 0 && (
+                <div className="pt-3 border-t border-[#E4E4E7] space-y-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+                    Your Linked Devices ({devices.length}/5)
+                  </p>
+                  <div className="border border-[#E4E4E7] rounded-lg divide-y divide-[#E4E4E7] max-h-32 overflow-y-auto">
+                    {devices.map((d) => {
+                      const isCurrent = currentKid === d.kid;
+                      return (
+                        <div
+                          key={d.kid}
+                          className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[12px]"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium text-[#09090B] truncate block">
+                              {d.label}
+                              {isCurrent && (
+                                <span className="ml-1.5 text-[10px] text-[#10B981] font-medium">
+                                  (This device)
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[10px] font-mono-nums text-[#71717A]">
+                              {d.kid}
+                            </span>
+                          </div>
+                          {!isCurrent && (
+                            <button
+                              onClick={async () => {
+                                await revokeDevice(groupId, d.kid);
+                                setDevices((prev) => prev.filter((x) => x.kid !== d.kid));
+                              }}
+                              className="p-1 text-[#71717A] hover:text-[#F43F5E] cursor-pointer"
+                              title="Revoke device"
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Owner Recovery for Member Who Lost All Devices */}
+              {isOwner && otherMembers.length > 0 && (
+                <div className="pt-3 border-t border-[#E4E4E7] space-y-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-[#71717A] flex items-center gap-1">
+                    <ShieldAlert size={12} /> Owner Recovery (Lost Phone)
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <select
+                      value={recoverTargetId || otherMembers[0]?.id || ""}
+                      onChange={(e) => setRecoverTargetId(e.target.value)}
+                      className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[12px] bg-white focus:outline-none"
+                    >
+                      {otherMembers.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      onClick={async () => {
+                        const target = recoverTargetId || otherMembers[0]?.id;
+                        if (!target) return;
+                        setRecovering(true);
+                        try {
+                          const url = await generateMemberRecoveryUrl(groupId, target);
+                          await navigator.clipboard.writeText(url);
+                          pushToast("5-min member recovery link copied", "success");
+                        } catch (err) {
+                          pushToast(
+                            err instanceof Error ? err.message : "Failed to create recovery link",
+                            "error"
+                          );
+                        } finally {
+                          setRecovering(false);
+                        }
+                      }}
+                      disabled={recovering}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
+                    >
+                      {recovering ? "..." : "Copy Recovery Link"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
