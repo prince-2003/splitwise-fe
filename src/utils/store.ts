@@ -113,6 +113,7 @@ interface AppStore {
   }) => Promise<string>;
 
   addFriend: (name: string, email: string) => Promise<void>;
+  ensureDirectGroup: (friendId: string) => Promise<string>;
   addMemberToGroup: (groupId: string, name: string, email: string) => Promise<void>;
   resolveConflict: (
     conflictId: string,
@@ -1040,15 +1041,66 @@ export const useAppStore = create<AppStore>()(
         return groupId;
       },
 
+      ensureDirectGroup: async (friendId) => {
+        const me = get().currentUser;
+        if (!me) throw new Error("Please sign in first.");
+        if (friendId === me.id) throw new Error("You cannot split with yourself.");
+        const friend = get().people.find((p) => p.id === friendId);
+        if (!friend) throw new Error("Friend not found.");
+
+        const existing = get().groups.find(
+          (g) =>
+            g.memberIds.length === 2 &&
+            g.memberIds.includes(me.id) &&
+            g.memberIds.includes(friendId) &&
+            !!get().tokens[g.id]?.groupSecret
+        );
+        if (existing) {
+          set({ activeNav: "group", activeGroupId: existing.id });
+          return existing.id;
+        }
+
+        const groupId = await get().createGroup({
+          name: `${me.name} & ${friend.name}`,
+          category: "default",
+          members: [{ name: me.name, email: me.email }],
+        });
+        const secret = get().tokens[groupId]?.groupSecret;
+        if (secret && friend.email) {
+          const res = await api.addMemberToGroup(
+            groupId,
+            { name: friend.name, email: friend.email },
+            secret
+          );
+          await get().openInviteGroup(groupId, secret);
+          if (res.claimToken && navigator.clipboard) {
+            const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${secret}&claim=${res.claimToken}`;
+            await navigator.clipboard.writeText(personalUrl).catch(() => {});
+            get().pushToast(
+              `1-on-1 ledger created & personal link copied for ${friend.name}`,
+              "success"
+            );
+          }
+        }
+        return groupId;
+      },
+
       addFriend: async (name, email) => {
+        const me = get().currentUser;
+        if (!me) {
+          throw new Error("Please sign in first.");
+        }
         const p = await api.createOrFindUser(name.trim(), email.trim());
+        if (p._id === me.id) {
+          throw new Error("You cannot add yourself as a friend.");
+        }
         set((s) => {
           if (s.people.some((x) => x.id === p._id)) return s;
           return {
             people: [...s.people, { id: p._id, name: p.name, email: p.email }],
           };
         });
-        get().pushToast(`${p.name} added`, "success");
+        await get().ensureDirectGroup(p._id);
       },
 
       addMemberToGroup: async (groupId, name, email) => {

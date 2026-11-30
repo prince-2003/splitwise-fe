@@ -18,7 +18,7 @@ import { useAppStore } from "@/utils/store";
 import type { DebtEdge, Expense } from "@/types";
 
 export default function App() {
-  const { currentUser, groups, syncAll, openInviteGroup, setOnlineStatus } = useAppStore();
+  const { currentUser, groups, syncAll, openInviteGroup, setOnlineStatus, ensureDirectGroup, pushToast } = useAppStore();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -183,6 +183,17 @@ export default function App() {
             onAddFriend={() => {
               setTargetGroupForMember(null);
               setFriendModalOpen(true);
+            }}
+            onSplitWithFriend={async (friendId) => {
+              try {
+                await ensureDirectGroup(friendId);
+                openNewExpense();
+              } catch (err) {
+                pushToast(
+                  err instanceof Error ? err.message : "Could not start 1-on-1 split",
+                  "error"
+                );
+              }
             }}
             onAddMemberToGroup={(gId) => {
               setTargetGroupForMember(gId);
