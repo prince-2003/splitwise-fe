@@ -509,6 +509,7 @@ export const api = {
     });
     return handleJson<{
       requiresApproval: boolean;
+      hasRegisteredDevices?: boolean;
       requestId?: string;
       code?: string;
     }>(res);

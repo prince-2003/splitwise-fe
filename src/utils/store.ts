@@ -162,7 +162,8 @@ interface AppStore {
   fetchAccountDevices: () => Promise<LinkedDevice[]>;
   revokeAccountDevice: (kid: string) => Promise<void>;
   pendingApprovalRequest: { requestId: string; code: string } | null;
-  approvalStatus: "waiting" | "expired" | "denied" | null;
+  approvalStatus: "waiting" | "expired" | "denied" | "no_device" | null;
+  unlockWithLinkUrl: (rawUrl: string) => Promise<void>;
   incomingApprovals: { _id: string; code: string; deviceLabel: string; createdAt: string }[];
   dismissOutgoingApproval: () => void;
   resendOutgoingApproval: () => Promise<void>;
@@ -265,6 +266,11 @@ export const useAppStore = create<AppStore>()(
                 set({
                   pendingApprovalRequest: { requestId: res.requestId, code: res.code },
                   approvalStatus: "waiting",
+                });
+              } else if (res.hasRegisteredDevices === false && needsDeviceApproval) {
+                set({
+                  pendingApprovalRequest: null,
+                  approvalStatus: "no_device",
                 });
               }
             } catch {
@@ -1459,6 +1465,9 @@ export const useAppStore = create<AppStore>()(
               approvalStatus: "waiting",
             });
             get().pushToast(`Approval code ${res.code} sent to your other device`, "success");
+          } else if (res.hasRegisteredDevices === false) {
+            set({ pendingApprovalRequest: null, approvalStatus: "no_device" });
+            get().pushToast("No verified device found yet — open your group invite link to verify.", "info");
           } else {
             get().pushToast("No other registered device found for this account", "info");
           }
@@ -1468,6 +1477,40 @@ export const useAppStore = create<AppStore>()(
             "error"
           );
         }
+      },
+
+      unlockWithLinkUrl: async (rawUrl) => {
+        const trimmed = rawUrl.trim();
+        if (!trimmed) {
+          throw new Error("Please paste an invite or recovery link.");
+        }
+        let params: URLSearchParams;
+        try {
+          const parsed = new URL(
+            trimmed.startsWith("http")
+              ? trimmed
+              : `${window.location.origin}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`
+          );
+          params = parsed.searchParams;
+        } catch {
+          throw new Error("That does not look like a valid Splitr link.");
+        }
+
+        const accountLink = params.get("accountLink") || undefined;
+        const groupId = params.get("group") || undefined;
+        const secret = params.get("secret") || undefined;
+        const claim = params.get("claim") || undefined;
+        const link = params.get("link") || undefined;
+
+        if (accountLink) {
+          await get().completeAccountLink(accountLink);
+          return;
+        }
+        if (groupId && (secret || claim || link)) {
+          await get().openInviteGroup(groupId, secret, claim, link);
+          return;
+        }
+        throw new Error("Link is missing invite or recovery parameters.");
       },
 
       applyApprovedGroups: async (groups) => {

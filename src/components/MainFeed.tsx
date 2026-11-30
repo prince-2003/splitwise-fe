@@ -66,11 +66,14 @@ export function MainFeed({
     activeNav,
     activeGroupId,
     simplifyDebts,
+    approvalStatus,
     isLoading,
     setActiveNav,
     toggleSimplifyDebts,
     deleteExpense,
     resolveConflict,
+    unlockWithLinkUrl,
+    pushToast,
   } = useAppStore();
 
   const currentUserId = currentUser?.id ?? "";
@@ -80,6 +83,8 @@ export function MainFeed({
   const [payerFilter, setPayerFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "unsettled" | "settled">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [pastedLink, setPastedLink] = useState("");
+  const [unlockingLink, setUnlockingLink] = useState(false);
 
   // Reset filters when switching between groups or views
   useEffect(() => {
@@ -490,20 +495,61 @@ export function MainFeed({
 
         {/* Groups Grid */}
         {hasUnverifiedDevice ? (
-          <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl py-12 px-4 text-center space-y-3">
+          <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl py-10 px-4 text-center space-y-4">
             <div className="w-10 h-10 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center mx-auto text-[#71717A]">
               <Lock size={18} />
             </div>
-            <p className="text-[14px] font-semibold text-[#09090B]">
-              Device verification required
-            </p>
-            <p className="text-[12px] text-[#71717A] max-w-sm mx-auto">
-              Your existing groups stay locked until you approve this browser from a verified device or open a group&apos;s invite/recovery link.
-            </p>
+            <div className="space-y-1">
+              <p className="text-[14px] font-semibold text-[#09090B]">
+                {approvalStatus === "no_device"
+                  ? "Open your invite link to get started"
+                  : "Device verification required"}
+              </p>
+              <p className="text-[12px] text-[#71717A] max-w-md mx-auto">
+                {approvalStatus === "no_device"
+                  ? "This is your first device for this account, so no OTP device is available yet. Open or paste the group invite link from your group creator to unlock your groups."
+                  : "Your existing groups stay locked until you approve this browser from a verified device or paste a group invite / recovery link below."}
+              </p>
+            </div>
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setUnlockingLink(true);
+                try {
+                  await unlockWithLinkUrl(pastedLink);
+                  setPastedLink("");
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not unlock with that link",
+                    "error"
+                  );
+                } finally {
+                  setUnlockingLink(false);
+                }
+              }}
+              className="max-w-md mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+            >
+              <input
+                type="text"
+                value={pastedLink}
+                onChange={(e) => setPastedLink(e.target.value)}
+                placeholder="Paste invite or recovery link (?group=... or ?accountLink=...)"
+                className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[12px] text-[#09090B] placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B]"
+              />
+              <button
+                type="submit"
+                disabled={unlockingLink || !pastedLink.trim()}
+                className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
+              >
+                {unlockingLink ? "Unlocking..." : "Unlock"}
+              </button>
+            </form>
+
             <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
               <button
                 onClick={onNewGroup}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-[#E4E4E7] bg-white text-[#09090B] text-[12px] font-medium hover:bg-[#FAFAFA] cursor-pointer"
               >
                 <Plus size={14} /> Create New Group
               </button>

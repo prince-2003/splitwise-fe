@@ -492,6 +492,10 @@ export default function App() {
                   <span className="text-[#F43F5E]">
                     Sign-in request was denied. You can resend or log out.
                   </span>
+                ) : approvalStatus === "no_device" ? (
+                  <span>
+                    First-time setup: open or paste your group invite link below to unlock your groups.
+                  </span>
                 ) : (
                   <span>
                     Approval needed on your other device to add or edit expenses here.
@@ -500,13 +504,15 @@ export default function App() {
               </p>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
-              <button
-                onClick={() => void resendOutgoingApproval()}
-                disabled={!isOnline}
-                className="px-2.5 py-1 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-40 cursor-pointer"
-              >
-                Resend
-              </button>
+              {approvalStatus !== "no_device" && (
+                <button
+                  onClick={() => void resendOutgoingApproval()}
+                  disabled={!isOnline}
+                  className="px-2.5 py-1 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-40 cursor-pointer"
+                >
+                  Resend
+                </button>
+              )}
               <button
                 onClick={logoutUser}
                 className="px-2.5 py-1 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#71717A] hover:text-[#09090B] cursor-pointer"
