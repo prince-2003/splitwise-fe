@@ -18,7 +18,18 @@ import { useAppStore } from "@/utils/store";
 import type { DebtEdge, Expense } from "@/types";
 
 export default function App() {
-  const { currentUser, groups, syncAll, openInviteGroup, setOnlineStatus, ensureDirectGroup, pushToast } = useAppStore();
+  const {
+    currentUser,
+    groups,
+    activeNav,
+    activeGroupId,
+    setActiveNav,
+    syncAll,
+    openInviteGroup,
+    setOnlineStatus,
+    ensureDirectGroup,
+    pushToast,
+  } = useAppStore();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
@@ -87,6 +98,123 @@ export default function App() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Sync browser/PWA History API so device Back button navigates views & closes modals instead of exiting
+  const lastNavRef = useRef<{ nav: string; groupId: string | null }>({
+    nav: activeNav,
+    groupId: activeGroupId,
+  });
+  const isPoppingRef = useRef(false);
+  const historyReadyRef = useRef(false);
+
+  const anyOverlayOpen =
+    expenseModalOpen ||
+    groupModalOpen ||
+    friendModalOpen ||
+    identityModalOpen ||
+    !!joinGroupId ||
+    !!shareGroupId ||
+    !!settleTarget ||
+    mobileSidebarOpen;
+
+  const anyOverlayOpenRef = useRef(anyOverlayOpen);
+  anyOverlayOpenRef.current = anyOverlayOpen;
+  const prevOverlayOpenRef = useRef(false);
+
+  const closeAllOverlays = () => {
+    setExpenseModalOpen(false);
+    setGroupModalOpen(false);
+    setFriendModalOpen(false);
+    setIdentityModalOpen(false);
+    setJoinGroupId(null);
+    setShareGroupId(null);
+    setSettleTarget(null);
+    setMobileSidebarOpen(false);
+  };
+
+  useEffect(() => {
+    if (!historyReadyRef.current) {
+      historyReadyRef.current = true;
+      // Ensure Dashboard sits at the base of the history stack in standalone PWA mode
+      if (activeNav !== "dashboard") {
+        window.history.replaceState(
+          { splitrNav: "dashboard", splitrGroupId: null },
+          "",
+          window.location.pathname
+        );
+        const currentUrl =
+          activeNav === "group" && activeGroupId
+            ? `${window.location.pathname}?group=${activeGroupId}`
+            : window.location.pathname;
+        window.history.pushState(
+          { splitrNav: activeNav, splitrGroupId: activeGroupId },
+          "",
+          currentUrl
+        );
+      } else {
+        window.history.replaceState(
+          { splitrNav: "dashboard", splitrGroupId: null },
+          "",
+          window.location.pathname
+        );
+      }
+      lastNavRef.current = { nav: activeNav, groupId: activeGroupId };
+      return;
+    }
+
+    if (isPoppingRef.current) {
+      isPoppingRef.current = false;
+      lastNavRef.current = { nav: activeNav, groupId: activeGroupId };
+      return;
+    }
+
+    if (
+      lastNavRef.current.nav !== activeNav ||
+      lastNavRef.current.groupId !== activeGroupId
+    ) {
+      lastNavRef.current = { nav: activeNav, groupId: activeGroupId };
+      const nextUrl =
+        activeNav === "group" && activeGroupId
+          ? `${window.location.pathname}?group=${activeGroupId}`
+          : window.location.pathname;
+      window.history.pushState(
+        { splitrNav: activeNav, splitrGroupId: activeGroupId },
+        "",
+        nextUrl
+      );
+    }
+  }, [activeNav, activeGroupId]);
+
+  useEffect(() => {
+    if (anyOverlayOpen && !prevOverlayOpenRef.current) {
+      window.history.pushState(
+        { splitrModal: true, splitrNav: activeNav, splitrGroupId: activeGroupId },
+        "",
+        window.location.href
+      );
+    }
+    prevOverlayOpenRef.current = anyOverlayOpen;
+  }, [anyOverlayOpen, activeNav, activeGroupId]);
+
+  useEffect(() => {
+    const onPopState = (e: PopStateEvent) => {
+      if (anyOverlayOpenRef.current) {
+        closeAllOverlays();
+        return;
+      }
+
+      const targetNav =
+        (e.state?.splitrNav as "dashboard" | "activity" | "friends" | "group") ||
+        "dashboard";
+      const targetGroupId = (e.state?.splitrGroupId as string | null) ?? null;
+      isPoppingRef.current = true;
+      lastNavRef.current = { nav: targetNav, groupId: targetGroupId };
+      setActiveNav(targetNav, targetGroupId);
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [setActiveNav]);
 
   // Global keyboard shortcuts: N for New Expense, Esc to close modals
   useEffect(() => {
