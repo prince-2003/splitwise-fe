@@ -474,4 +474,122 @@ export const api = {
       return false;
     }
   },
+
+  // Account-wide Device Sign-In Approval & Account Link
+  async requestDeviceApproval(
+    email: string,
+    publicKeyJwk: JsonWebKey,
+    deviceLabel?: string
+  ) {
+    const res = await fetch(`${BASE}/users/device-auth/request`, {
+      method: "POST",
+      headers: buildHeaders(),
+      body: JSON.stringify({ email, publicKeyJwk, deviceLabel }),
+    });
+    return handleJson<{
+      requiresApproval: boolean;
+      requestId?: string;
+      code?: string;
+    }>(res);
+  },
+
+  async getDeviceApprovalStatus(requestId: string) {
+    const res = await fetch(`${BASE}/users/device-auth/${requestId}/status`, {
+      cache: "no-store",
+    });
+    return handleJson<{
+      status: "pending" | "approved" | "denied" | "expired" | "completed";
+      groups?: { groupId: string; groupSecret: string }[];
+    }>(res);
+  },
+
+  async listPendingDeviceApprovals(
+    proofGroupId: string,
+    groupSecret: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${proofGroupId}/device-auth/pending`;
+    const headers = await buildSignedHeaders(
+      proofGroupId,
+      "GET",
+      apiPath,
+      "",
+      groupSecret,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { headers, cache: "no-store" });
+    return handleJson<
+      { _id: string; code: string; deviceLabel: string; createdAt: string }[]
+    >(res);
+  },
+
+  async respondToDeviceApproval(
+    proofGroupId: string,
+    requestId: string,
+    action: "approve" | "deny",
+    groupSecret: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${proofGroupId}/device-auth/${requestId}/respond`;
+    const bodyString = JSON.stringify({ action });
+    const headers = await buildSignedHeaders(
+      proofGroupId,
+      "POST",
+      apiPath,
+      bodyString,
+      groupSecret,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ status: string; groupCount?: number }>(res);
+  },
+
+  async createAccountLink(
+    proofGroupId: string,
+    groupSecret: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${proofGroupId}/device-auth/account-link`;
+    const bodyString = "{}";
+    const headers = await buildSignedHeaders(
+      proofGroupId,
+      "POST",
+      apiPath,
+      bodyString,
+      groupSecret,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ accountLinkToken: string }>(res);
+  },
+
+  async completeAccountLink(
+    accountLinkToken: string,
+    publicKeyJwk: JsonWebKey,
+    deviceLabel?: string
+  ) {
+    const res = await fetch(`${BASE}/users/device-auth/account-link/complete`, {
+      method: "POST",
+      headers: buildHeaders(),
+      body: JSON.stringify({ accountLinkToken, publicKeyJwk, deviceLabel }),
+    });
+    return handleJson<{
+      person: { _id: string; name: string; email: string };
+      groups: { groupId: string; groupSecret: string }[];
+    }>(res);
+  },
 };

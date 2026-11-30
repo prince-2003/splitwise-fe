@@ -14,6 +14,7 @@ import {
   Folder,
   Pencil,
   Check,
+  Smartphone,
 } from "lucide-react";
 import { useAppStore } from "@/utils/store";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
@@ -32,6 +33,7 @@ interface SidebarProps {
   onNewExpense: () => void;
   onNewGroup: () => void;
   onOpenIdentity: () => void;
+  onOpenAccountLink: () => void;
 }
 
 export function Sidebar({
@@ -40,10 +42,12 @@ export function Sidebar({
   onNewExpense,
   onNewGroup,
   onOpenIdentity,
+  onOpenAccountLink,
 }: SidebarProps) {
   const {
     currentUser,
     groups,
+    tokens,
     expenses,
     settlements,
     pendingQueue,
@@ -314,6 +318,18 @@ export function Sidebar({
                 </p>
               </div>
             </div>
+            {Object.values(tokens).some((t) => t.groupSecret && t.keyRegistered) && (
+              <button
+                onClick={() => {
+                  onOpenAccountLink();
+                  onCloseMobile();
+                }}
+                className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] text-[#09090B] font-medium hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+              >
+                <Smartphone size={12} />
+                Link Another Device
+              </button>
+            )}
             <button
               onClick={logoutUser}
               className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-md text-[11px] text-[#71717A] hover:text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"

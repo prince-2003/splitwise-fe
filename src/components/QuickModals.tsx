@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, RefreshCw, ShieldAlert, Smartphone, Trash2, X } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { useAppStore } from "@/utils/store";
 import { getCurrentGroupKeyKid } from "@/utils/deviceAuth";
 import { formatINR } from "@/utils/ledger";
@@ -783,6 +784,103 @@ export function ShareGroupModal({
                   </div>
                 </div>
               )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── ACCOUNT-WIDE DEVICE LINK MODAL (QR + 5-min URL) ──────────────────────────
+export function AccountDeviceLinkModal({
+  isOpen,
+  onClose,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+}) {
+  const { generateAccountLinkUrl, pushToast } = useAppStore();
+  const [url, setUrl] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let active = true;
+    setLoading(true);
+    setUrl("");
+    generateAccountLinkUrl()
+      .then((u) => {
+        if (active) setUrl(u);
+      })
+      .catch((err) => {
+        pushToast(err instanceof Error ? err.message : "Could not create account link", "error");
+        onClose();
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, generateAccountLinkUrl, pushToast, onClose]);
+
+  if (!isOpen) return null;
+
+  const handleCopy = async () => {
+    if (!url) return;
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    pushToast("5-min account link copied", "success");
+    setTimeout(() => setCopied(false), 2500);
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
+      onClick={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
+          <h2 className="text-[15px] font-semibold text-[#09090B]">
+            Link Another Device
+          </h2>
+          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="p-5 space-y-4 text-center">
+          <p className="text-[12px] text-[#71717A]">
+            Scan this QR code or open the 5-minute single-use link on your other device to unlock all your groups at once.
+          </p>
+          <div className="flex justify-center py-2">
+            {loading || !url ? (
+              <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#71717A]">
+                Generating...
+              </div>
+            ) : (
+              <div className="p-3 rounded-xl bg-white border border-[#E4E4E7] inline-block">
+                <QRCodeSVG value={url} size={152} fgColor="#09090B" bgColor="#FFFFFF" />
+              </div>
+            )}
+          </div>
+          {url && (
+            <div className="flex items-center gap-2">
+              <input
+                type="text"
+                readOnly
+                value={url}
+                onClick={(e) => e.currentTarget.select()}
+                className="flex-1 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-mono-nums text-[#09090B] focus:outline-none"
+              />
+              <button
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] cursor-pointer flex-shrink-0"
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />}
+                {copied ? "Copied" : "Copy"}
+              </button>
             </div>
           )}
         </div>

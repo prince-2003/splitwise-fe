@@ -1,7 +1,13 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { api, ApiError } from "@/api/client";
-import { exportGroupPublicKeyJwk, generateNonce, getDeviceLabel } from "@/utils/deviceAuth";
+import {
+  bindAccountKeyToGroup,
+  exportAccountPublicKeyJwk,
+  exportGroupPublicKeyJwk,
+  generateNonce,
+  getDeviceLabel,
+} from "@/utils/deviceAuth";
 import type {
   Expense,
   ExpenseCategory,
@@ -125,6 +131,14 @@ interface AppStore {
   fetchMyDevices: (groupId: string) => Promise<LinkedDevice[]>;
   revokeDevice: (groupId: string, kid: string) => Promise<void>;
   generateMemberRecoveryUrl: (groupId: string, targetPersonId: string) => Promise<string>;
+  pendingApprovalRequest: { requestId: string; code: string } | null;
+  incomingApprovals: { _id: string; code: string; deviceLabel: string; createdAt: string }[];
+  dismissOutgoingApproval: () => void;
+  pollOutgoingApproval: () => Promise<void>;
+  checkIncomingApprovals: () => Promise<void>;
+  respondIncomingApproval: (requestId: string, action: "approve" | "deny") => Promise<void>;
+  generateAccountLinkUrl: () => Promise<string>;
+  completeAccountLink: (accountLinkToken: string) => Promise<void>;
 
   pushToast: (message: string, type?: ToastMessage["type"]) => void;
   dismissToast: (id: string) => void;
@@ -152,6 +166,8 @@ export const useAppStore = create<AppStore>()(
       isSyncingQueue: false,
       isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
       toasts: [],
+      pendingApprovalRequest: null,
+      incomingApprovals: [],
 
       setActiveNav: (nav, groupId = null) =>
         set({ activeNav: nav, activeGroupId: groupId }),
@@ -198,6 +214,22 @@ export const useAppStore = create<AppStore>()(
           });
           await get().syncAll();
           get().pushToast(`Signed in as ${u.name}`, "success");
+
+          // If this account already has registered devices elsewhere and this device lacks keys,
+          // automatically send a non-blocking approval request to the user's other device.
+          const currentTokens = get().tokens;
+          const needsDeviceApproval = get().groups.some((g) => !currentTokens[g.id]?.keyRegistered);
+          if (needsDeviceApproval || get().groups.length === 0) {
+            try {
+              const pubJwk = await exportAccountPublicKeyJwk();
+              const res = await api.requestDeviceApproval(u.email, pubJwk, getDeviceLabel());
+              if (res.requiresApproval && res.requestId && res.code) {
+                set({ pendingApprovalRequest: { requestId: res.requestId, code: res.code } });
+              }
+            } catch {
+              // Non-blocking: never fail sign-in if approval request fails
+            }
+          }
         } catch (err) {
           get().pushToast(
             err instanceof Error ? err.message : "Failed to sign in",
@@ -250,6 +282,8 @@ export const useAppStore = create<AppStore>()(
           expenses: [],
           settlements: [],
           pendingQueue: [],
+          pendingApprovalRequest: null,
+          incomingApprovals: [],
           activeNav: "dashboard",
           activeGroupId: null,
         });
@@ -1279,6 +1313,140 @@ export const useAppStore = create<AppStore>()(
           generateNonce()
         );
         return `${window.location.origin}/?group=${groupId}&secret=${t.groupSecret}&link=${res.linkToken}`;
+      },
+
+      dismissOutgoingApproval: () => set({ pendingApprovalRequest: null }),
+
+      pollOutgoingApproval: async () => {
+        const req = get().pendingApprovalRequest;
+        const user = get().currentUser;
+        if (!req || !user || !navigator.onLine) return;
+        try {
+          const res = await api.getDeviceApprovalStatus(req.requestId);
+          if (res.status === "approved" && res.groups) {
+            for (const g of res.groups) {
+              await bindAccountKeyToGroup(g.groupId);
+              get().setGroupTokens(g.groupId, {
+                groupSecret: g.groupSecret,
+                keyRegistered: true,
+                personId: user.id,
+              });
+            }
+            set({ pendingApprovalRequest: null });
+            await get().syncAll();
+            get().pushToast("Device approved — full access unlocked", "success");
+          } else if (res.status === "denied") {
+            set({ pendingApprovalRequest: null });
+            get().pushToast("Sign-in request was denied on your other device", "error");
+          } else if (res.status === "expired") {
+            set({ pendingApprovalRequest: null });
+          }
+        } catch {
+          // Ignore transient poll errors
+        }
+      },
+
+      checkIncomingApprovals: async () => {
+        const user = get().currentUser;
+        if (!user || !navigator.onLine) return;
+        const entry = Object.entries(get().tokens).find(
+          ([, t]) => !!t.groupSecret && !!t.keyRegistered
+        );
+        if (!entry) return;
+        const [proofGroupId, t] = entry;
+        const personId = t.personId || user.id;
+        try {
+          const list = await api.listPendingDeviceApprovals(
+            proofGroupId,
+            t.groupSecret,
+            personId,
+            generateNonce()
+          );
+          set({ incomingApprovals: list });
+        } catch {
+          // Silent background poll
+        }
+      },
+
+      respondIncomingApproval: async (requestId, action) => {
+        const user = get().currentUser;
+        const entry = Object.entries(get().tokens).find(
+          ([, t]) => !!t.groupSecret && !!t.keyRegistered
+        );
+        if (!user || !entry) return;
+        const [proofGroupId, t] = entry;
+        const personId = t.personId || user.id;
+        await api.respondToDeviceApproval(
+          proofGroupId,
+          requestId,
+          action,
+          t.groupSecret,
+          personId,
+          generateNonce()
+        );
+        set((s) => ({
+          incomingApprovals: s.incomingApprovals.filter((r) => r._id !== requestId),
+        }));
+        get().pushToast(
+          action === "approve" ? "New device approved" : "Sign-in request denied",
+          action === "approve" ? "success" : "info"
+        );
+      },
+
+      generateAccountLinkUrl: async () => {
+        const user = get().currentUser;
+        const entry = Object.entries(get().tokens).find(
+          ([, t]) => !!t.groupSecret && !!t.keyRegistered
+        );
+        if (!user || !entry) {
+          throw new Error("Join or create a group first before linking another device.");
+        }
+        const [proofGroupId, t] = entry;
+        const personId = t.personId || user.id;
+        const res = await api.createAccountLink(
+          proofGroupId,
+          t.groupSecret,
+          personId,
+          generateNonce()
+        );
+        return `${window.location.origin}/?accountLink=${res.accountLinkToken}`;
+      },
+
+      completeAccountLink: async (accountLinkToken) => {
+        set({ isLoading: true });
+        try {
+          const pubJwk = await exportAccountPublicKeyJwk();
+          const res = await api.completeAccountLink(
+            accountLinkToken,
+            pubJwk,
+            getDeviceLabel()
+          );
+          set({
+            currentUser: {
+              id: res.person._id,
+              name: res.person.name,
+              email: res.person.email,
+            },
+            pendingApprovalRequest: null,
+          });
+          for (const g of res.groups) {
+            await bindAccountKeyToGroup(g.groupId);
+            get().setGroupTokens(g.groupId, {
+              groupSecret: g.groupSecret,
+              keyRegistered: true,
+              personId: res.person._id,
+            });
+          }
+          await get().syncAll();
+          get().pushToast(`All groups linked for ${res.person.name}`, "success");
+        } catch (err) {
+          get().pushToast(
+            err instanceof Error ? err.message : "Account link expired or invalid",
+            "error"
+          );
+        } finally {
+          set({ isLoading: false });
+        }
       },
 
       pushToast: (message, type = "success") => {

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { Menu, Plus } from "lucide-react";
+import { Check, Menu, Plus, ShieldCheck, Smartphone, X } from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
 import { BrandLogo } from "@/components/BrandLogo";
 import { MainFeed } from "@/components/MainFeed";
 import { RightPanel } from "@/components/RightPanel";
 import { ExpenseFormModal } from "@/components/ExpenseFormModal";
 import {
+  AccountDeviceLinkModal,
   FriendFormModal,
   GroupFormModal,
   IdentityModal,
@@ -24,17 +25,26 @@ export default function App() {
     groups,
     isOnline,
     pendingQueue,
+    tokens,
+    pendingApprovalRequest,
+    incomingApprovals,
     activeNav,
     activeGroupId,
     setActiveNav,
     syncAll,
     openInviteGroup,
+    completeAccountLink,
+    dismissOutgoingApproval,
+    pollOutgoingApproval,
+    checkIncomingApprovals,
+    respondIncomingApproval,
     setOnlineStatus,
     ensureDirectGroup,
     pushToast,
   } = useAppStore();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [accountLinkOpen, setAccountLinkOpen] = useState(false);
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
@@ -113,8 +123,18 @@ export default function App() {
     const inviteSecret = params.get("secret") || undefined;
     const inviteClaim = params.get("claim") || undefined;
     const inviteLink = params.get("link") || undefined;
+    const accountLinkToken = params.get("accountLink") || undefined;
 
-    if (inviteGroupId) {
+    if (accountLinkToken) {
+      params.delete("accountLink");
+      const cleanQuery = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
+      );
+      void completeAccountLink(accountLinkToken);
+    } else if (inviteGroupId) {
       openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink).then(() => {
         const t = useAppStore.getState().tokens[inviteGroupId];
         if (!inviteClaim && !inviteLink && t?.groupSecret && !t?.keyRegistered) {
@@ -155,6 +175,7 @@ export default function App() {
     !!joinGroupId ||
     !!shareGroupId ||
     !!settleTarget ||
+    accountLinkOpen ||
     mobileSidebarOpen;
 
   const anyOverlayOpenRef = useRef(anyOverlayOpen);
@@ -169,6 +190,7 @@ export default function App() {
     setJoinGroupId(null);
     setShareGroupId(null);
     setSettleTarget(null);
+    setAccountLinkOpen(false);
     setMobileSidebarOpen(false);
   };
 
@@ -268,6 +290,37 @@ export default function App() {
     return () => window.removeEventListener("popstate", onPopState);
   }, [setActiveNav]);
 
+  // Automatic background polling for Device Sign-In Approval (non-blocking)
+  useEffect(() => {
+    if (!pendingApprovalRequest || !isOnline) return;
+    void pollOutgoingApproval();
+    const timer = window.setInterval(() => {
+      void pollOutgoingApproval();
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [pendingApprovalRequest, isOnline, pollOutgoingApproval]);
+
+  const hasVerifiedGroup = Object.values(tokens).some(
+    (t) => !!t.groupSecret && !!t.keyRegistered
+  );
+  useEffect(() => {
+    if (!currentUser || !hasVerifiedGroup || !isOnline) return;
+    void checkIncomingApprovals();
+    const onFocus = () => {
+      if (document.visibilityState === "visible") void checkIncomingApprovals();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const timer = window.setInterval(() => {
+      void checkIncomingApprovals();
+    }, 6000);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      window.clearInterval(timer);
+    };
+  }, [currentUser, hasVerifiedGroup, isOnline, checkIncomingApprovals]);
+
   // Global keyboard shortcuts: N for New Expense, Esc to close modals
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -351,10 +404,63 @@ export default function App() {
         onNewExpense={openNewExpense}
         onNewGroup={() => setGroupModalOpen(true)}
         onOpenIdentity={() => setIdentityModalOpen(true)}
+        onOpenAccountLink={() => setAccountLinkOpen(true)}
       />
 
       {/* Columns 2 & 3: Main Feed + Right Context Panel */}
       <main className="flex-1 min-w-0 max-w-[1280px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-6">
+        {/* Non-blocking Device Approval Banners */}
+        {pendingApprovalRequest && (
+          <div className="mb-4 px-4 py-3 rounded-xl bg-[#FFFFFF] border border-[#09090B]/20 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <Smartphone size={16} className="text-[#09090B] flex-shrink-0" />
+              <p className="text-[12px] text-[#09090B]">
+                Waiting for approval on your other device · Verification code:{" "}
+                <span className="font-mono-nums font-semibold tracking-wider">
+                  {pendingApprovalRequest.code}
+                </span>
+              </p>
+            </div>
+            <button
+              onClick={dismissOutgoingApproval}
+              className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer flex-shrink-0"
+              title="Dismiss"
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
+        {incomingApprovals.map((req) => (
+          <div
+            key={req._id}
+            className="mb-4 px-4 py-3 rounded-xl bg-[#09090B] text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck size={16} className="text-[#10B981] flex-shrink-0" />
+              <p className="text-[12px]">
+                Approve sign-in from <strong>{req.deviceLabel}</strong>? Code:{" "}
+                <span className="font-mono-nums font-semibold tracking-wider text-[#10B981]">
+                  {req.code}
+                </span>
+              </p>
+            </div>
+            <div className="flex items-center gap-2 flex-shrink-0">
+              <button
+                onClick={() => respondIncomingApproval(req._id, "deny")}
+                className="px-2.5 py-1 rounded-lg border border-white/20 text-[11px] font-medium hover:bg-white/10 cursor-pointer"
+              >
+                Deny
+              </button>
+              <button
+                onClick={() => respondIncomingApproval(req._id, "approve")}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-[#10B981] text-[#09090B] text-[11px] font-semibold hover:opacity-90 cursor-pointer"
+              >
+                <Check size={12} /> Approve
+              </button>
+            </div>
+          </div>
+        ))}
         <div className="flex flex-col xl:flex-row items-start gap-6">
           <MainFeed
             onNewExpense={openNewExpense}
@@ -436,6 +542,11 @@ export default function App() {
       <SettleConfirmModal
         target={settleTarget}
         onClose={() => setSettleTarget(null)}
+      />
+
+      <AccountDeviceLinkModal
+        isOpen={accountLinkOpen}
+        onClose={() => setAccountLinkOpen(false)}
       />
 
       <ToastStack />

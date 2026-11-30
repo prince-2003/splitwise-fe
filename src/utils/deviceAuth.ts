@@ -81,6 +81,19 @@ export async function exportGroupPublicKeyJwk(
   return crypto.subtle.exportKey("jwk", kp.publicKey);
 }
 
+const ACCOUNT_KEY_SLOT = "__account__";
+
+/** Exports a device-level account public key JWK for approval or account-link flows. */
+export async function exportAccountPublicKeyJwk(): Promise<JsonWebKey> {
+  return exportGroupPublicKeyJwk(ACCOUNT_KEY_SLOT);
+}
+
+/** Copies the device-level account keypair into a specific group slot after approval. */
+export async function bindAccountKeyToGroup(groupId: string): Promise<void> {
+  const kp = await getOrCreateGroupKeyPair(ACCOUNT_KEY_SLOT);
+  await idbPut(groupId, kp);
+}
+
 /**
  * Signs an API request with the device's private ECDSA P-256 key.
  * Canonical format: `${METHOD}:${apiPath}:${nonce}:${sha256Hex(bodyString)}`
