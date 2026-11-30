@@ -43,6 +43,9 @@ export default defineConfig({
         // Precache full App Shell for instant offline cold-start
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         navigateFallback: "/index.html",
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         // Never intercept API calls in the Service Worker; Zustand handles offline queue + ECDSA signing
         navigateFallbackDenylist: [/^\/api/],
         runtimeCaching: [
