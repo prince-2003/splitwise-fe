@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   LayoutGrid,
   Activity,
@@ -77,9 +78,7 @@ export function Sidebar({
         {/* Top Brand Row */}
         <div className="flex items-center justify-between px-1.5 pt-0.5">
           <div className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-md bg-[#09090B] text-white flex items-center justify-center text-xs font-bold tracking-tight">
-              S
-            </div>
+            <BrandLogo size={24} />
             <span className="font-semibold text-[14px] tracking-tight text-[#09090B]">
               Splitr
             </span>

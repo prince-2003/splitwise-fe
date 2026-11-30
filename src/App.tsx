@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Menu, Plus } from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
+import { BrandLogo } from "@/components/BrandLogo";
 import { MainFeed } from "@/components/MainFeed";
 import { RightPanel } from "@/components/RightPanel";
 import { ExpenseFormModal } from "@/components/ExpenseFormModal";
@@ -147,10 +148,8 @@ export default function App() {
           >
             <Menu size={18} />
           </button>
-          <div className="flex items-center gap-1.5">
-            <div className="w-5 h-5 rounded bg-[#09090B] text-white flex items-center justify-center text-[11px] font-bold">
-              S
-            </div>
+          <div className="flex items-center gap-2">
+            <BrandLogo size={20} />
             <span className="font-semibold text-[14px] tracking-tight">Splitr</span>
           </div>
         </div>
