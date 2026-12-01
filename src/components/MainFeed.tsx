@@ -14,6 +14,7 @@ import {
   Share2,
   Lock,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Home,
   Plane,
@@ -62,7 +63,8 @@ export function MainFeed({
     expenses,
     settlements,
     tokens,
-    conflicts,
+    pendingQueue,
+    groupErrors,
     activeNav,
     activeGroupId,
     simplifyDebts,
@@ -71,7 +73,6 @@ export function MainFeed({
     setActiveNav,
     toggleSimplifyDebts,
     deleteExpense,
-    resolveConflict,
     unlockWithLinkUrl,
     pushToast,
   } = useAppStore();
@@ -83,6 +84,7 @@ export function MainFeed({
   const [payerFilter, setPayerFilter] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "unsettled" | "settled">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [pastedLink, setPastedLink] = useState("");
   const [unlockingLink, setUnlockingLink] = useState(false);
 
@@ -93,6 +95,7 @@ export function MainFeed({
     setPayerFilter("all");
     setStatusFilter("all");
     setExpandedId(null);
+    setConfirmDeleteId(null);
   }, [activeNav, activeGroupId]);
 
   const personById = (id: string) => people.find((p) => p.id === id);
@@ -102,6 +105,18 @@ export function MainFeed({
     () => groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId)),
     [groups, tokens, currentUserId]
   );
+  const accessibleGroupIds = useMemo(
+    () => new Set(accessibleGroups.map((g) => g.id)),
+    [accessibleGroups]
+  );
+  const pendingExpenseIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const q of pendingQueue) {
+      if (q.type === "ADD_EXPENSE") ids.add(q.tempId);
+      if (q.type === "UPDATE_EXPENSE") ids.add(q.expenseId);
+    }
+    return ids;
+  }, [pendingQueue]);
   const hasUnverifiedDevice =
     !!currentUser && groups.length > 0 && accessibleGroups.length === 0;
   const activeGroup = activeNav === "group" && activeGroupId ? groupById(activeGroupId) : null;
@@ -228,6 +243,7 @@ export function MainFeed({
     }
 
     for (const e of expenses) {
+      if (!accessibleGroupIds.has(e.groupId)) continue;
       if (e.paidBy === currentUserId) {
         for (const s of e.splits) {
           if (s.personId !== currentUserId) {
@@ -243,6 +259,7 @@ export function MainFeed({
     }
 
     for (const st of settlements) {
+      if (!accessibleGroupIds.has(st.groupId)) continue;
       if (st.from === currentUserId) {
         friendBalances[st.to] = (friendBalances[st.to] ?? 0) + st.amount;
       } else if (st.to === currentUserId) {
@@ -299,15 +316,15 @@ export function MainFeed({
                   <div className="flex items-center gap-3 flex-shrink-0">
                     <div className="text-right">
                       {net > 0.01 ? (
-                        <span className="text-[13px] font-semibold font-mono-nums text-[#10B981]">
+                        <span className="text-[13px] font-semibold font-mono-nums text-[#047857]">
                           owes you {formatINR(net)}
                         </span>
                       ) : net < -0.01 ? (
-                        <span className="text-[13px] font-semibold font-mono-nums text-[#F43F5E]">
+                        <span className="text-[13px] font-semibold font-mono-nums text-[#BE123C]">
                           you owe {formatINR(Math.abs(net))}
                         </span>
                       ) : (
-                        <span className="text-[12px] text-[#71717A]">Settled</span>
+                        <span className="text-[12px] text-[#52525B]">Settled</span>
                       )}
                     </div>
                     <button
@@ -333,8 +350,12 @@ export function MainFeed({
       | { kind: "settlement"; date: string; data: (typeof settlements)[0] };
 
     const items: ActivityItem[] = [
-      ...expenses.map((e) => ({ kind: "expense" as const, date: e.date, data: e })),
-      ...settlements.map((s) => ({ kind: "settlement" as const, date: s.date, data: s })),
+      ...expenses
+        .filter((e) => accessibleGroupIds.has(e.groupId))
+        .map((e) => ({ kind: "expense" as const, date: e.date, data: e })),
+      ...settlements
+        .filter((s) => accessibleGroupIds.has(s.groupId))
+        .map((s) => ({ kind: "settlement" as const, date: s.date, data: s })),
     ].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
     return (
@@ -376,17 +397,24 @@ export function MainFeed({
                         <CheckCircle2 size={14} className="text-[#10B981]" />
                       </div>
                       <div className="min-w-0">
-                        <p className="text-[13px] text-[#09090B] truncate">
-                          <span className="font-medium">{fromName}</span> settled with{" "}
-                          <span className="font-medium">{toName}</span>
-                        </p>
-                        <p className="text-[11px] text-[#71717A] truncate">
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-[13px] text-[#09090B] truncate">
+                            <span className="font-medium">{fromName}</span> settled with{" "}
+                            <span className="font-medium">{toName}</span>
+                          </p>
+                          {s.id.startsWith("offline_") && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-medium text-amber-800 flex-shrink-0">
+                              Pending sync
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-[#52525B] truncate">
                           {grp?.name}
                           {s.note ? ` · ${s.note}` : ""}
                         </p>
                       </div>
                     </div>
-                    <span className="text-[13px] font-semibold font-mono-nums text-[#10B981] flex-shrink-0">
+                    <span className="text-[13px] font-semibold font-mono-nums text-[#047857] flex-shrink-0">
                       {formatINR(s.amount)}
                     </span>
                   </div>
@@ -398,6 +426,7 @@ export function MainFeed({
               const payerName =
                 e.paidBy === currentUserId ? "You" : personById(e.paidBy)?.name.split(" ")[0] ?? "?";
               const grp = groupById(e.groupId);
+              const isPendingSync = e.id.startsWith("offline_") || pendingExpenseIds.has(e.id);
 
               return (
                 <div
@@ -405,17 +434,24 @@ export function MainFeed({
                   className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
+                    <span className="w-12 text-[11px] font-mono-nums text-[#52525B] flex-shrink-0">
                       {formatShortDate(e.date)}
                     </span>
                     <div className="w-7 h-7 rounded-md bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
                       <CategoryIcon category={e.category} size={14} />
                     </div>
                     <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-[#09090B] truncate">
-                        {e.title}
-                      </p>
-                      <p className="text-[11px] text-[#71717A] truncate">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-[13px] font-medium text-[#09090B] truncate">
+                          {e.title}
+                        </p>
+                        {isPendingSync && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-medium text-amber-800 flex-shrink-0">
+                            Pending sync
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-[#52525B] truncate">
                         {grp?.name} · Paid by {payerName} ({formatINR(e.amount)})
                       </p>
                     </div>
@@ -423,10 +459,10 @@ export function MainFeed({
                   <span
                     className={`text-[13px] font-semibold font-mono-nums flex-shrink-0 ${
                       impact > 0.01
-                        ? "text-[#10B981]"
+                        ? "text-[#047857]"
                         : impact < -0.01
-                        ? "text-[#F43F5E]"
-                        : "text-[#71717A]"
+                        ? "text-[#BE123C]"
+                        : "text-[#52525B]"
                     }`}
                   >
                     {Math.abs(impact) < 0.01 ? "—" : formatINR(impact, true)}
@@ -443,6 +479,7 @@ export function MainFeed({
   // ── DASHBOARD: GROUPS OVERVIEW HUB ───────────────────────────────────────────
   if (activeNav === "dashboard") {
     const recentExpenses = expenses
+      .filter((e) => accessibleGroupIds.has(e.groupId))
       .slice()
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
       .slice(0, 5);
@@ -463,18 +500,20 @@ export function MainFeed({
             <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
               Dashboard
             </h1>
-            <p className="text-[12px] text-[#71717A]">
-              {groups.length} {groups.length === 1 ? "group" : "groups"} · Select a group to view &amp; filter its ledger
+            <p className="text-[12px] text-[#52525B]">
+              {accessibleGroups.length} {accessibleGroups.length === 1 ? "group" : "groups"} · Select a group to view &amp; filter its ledger
             </p>
           </div>
 
           <div className="flex items-center gap-2">
             <button
               type="button"
+              role="switch"
+              aria-checked={simplifyDebts}
               onClick={toggleSimplifyDebts}
               className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
             >
-              <span className="text-[#71717A]">Simplify Debts</span>
+              <span className="text-[#52525B]">Simplify Debts</span>
               <span
                 className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
                   simplifyDebts ? "bg-[#09090B] justify-end" : "bg-[#E4E4E7] justify-start"
@@ -505,10 +544,10 @@ export function MainFeed({
                   ? "Open your invite link to get started"
                   : "Device verification required"}
               </p>
-              <p className="text-[12px] text-[#71717A] max-w-md mx-auto">
+              <p className="text-[12px] text-[#52525B] max-w-md mx-auto">
                 {approvalStatus === "no_device"
-                  ? "This is your first device for this account, so no OTP device is available yet. Open or paste the group invite link from your group creator to unlock your groups."
-                  : "Your existing groups stay locked until you approve this browser from a verified device or paste a group invite / recovery link below."}
+                  ? "This is your first device for this account, so no verified device is available yet. Open or paste the group invite link from your group creator to unlock your groups."
+                  : "Your existing groups stay locked until you approve this browser from a verified device or paste a Splitr invite or device link below."}
               </p>
             </div>
 
@@ -534,8 +573,8 @@ export function MainFeed({
                 type="text"
                 value={pastedLink}
                 onChange={(e) => setPastedLink(e.target.value)}
-                placeholder="Paste invite or recovery link (?group=... or ?accountLink=...)"
-                className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[12px] text-[#09090B] placeholder:text-[#71717A] focus:outline-none focus:border-[#09090B]"
+                placeholder="Paste your Splitr invite or device link"
+                className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[12px] text-[#09090B] placeholder:text-[#52525B] focus:outline-none focus:border-[#09090B]"
               />
               <button
                 type="submit"
@@ -585,12 +624,13 @@ export function MainFeed({
               const hasAccess = !!tokens[g.id]?.groupSecret;
 
               return (
-                <div
+                <button
+                  type="button"
                   key={g.id}
                   onClick={() => setActiveNav("group", g.id)}
-                  className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-4 hover:bg-[#FAFAFA] transition-colors cursor-pointer flex flex-col justify-between gap-4 min-w-0"
+                  className="w-full text-left bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl p-4 hover:bg-[#FAFAFA] transition-colors cursor-pointer flex flex-col justify-between gap-4 min-w-0"
                 >
-                  <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start justify-between gap-3 w-full">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
                         <GIcon size={15} className="text-[#09090B]" />
@@ -599,7 +639,7 @@ export function MainFeed({
                         <h3 className="text-[14px] font-semibold text-[#09090B] truncate">
                           {g.name}
                         </h3>
-                        <p className="text-[11px] text-[#71717A]">
+                        <p className="text-[11px] text-[#52525B]">
                           {g.memberIds.length} {g.memberIds.length === 1 ? "member" : "members"} ·{" "}
                           <span className="capitalize">{g.category}</span>
                         </p>
@@ -609,17 +649,17 @@ export function MainFeed({
                     <span
                       className={`text-[13px] font-semibold font-mono-nums flex-shrink-0 ${
                         net > 0.01
-                          ? "text-[#10B981]"
+                          ? "text-[#047857]"
                           : net < -0.01
-                          ? "text-[#F43F5E]"
-                          : "text-[#71717A]"
+                          ? "text-[#BE123C]"
+                          : "text-[#52525B]"
                       }`}
                     >
                       {Math.abs(net) < 0.01 ? "Settled" : formatINR(net, true)}
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between pt-3 border-t border-[#E4E4E7]/70 text-[11px] text-[#71717A]">
+                  <div className="flex items-center justify-between w-full pt-3 border-t border-[#E4E4E7]/70 text-[11px] text-[#52525B]">
                     <span className="font-mono-nums">
                       {hasAccess ? `${gExp.length} expenses · ${formatINR(totalSpend)}` : "Invite link needed to view"}
                     </span>
@@ -627,7 +667,7 @@ export function MainFeed({
                       Open <ArrowRight size={12} />
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })}
           </div>
@@ -657,13 +697,14 @@ export function MainFeed({
                 const grp = groupById(e.groupId);
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     key={e.id}
                     onClick={() => setActiveNav("group", e.groupId)}
-                    className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] cursor-pointer transition-colors"
+                    className="w-full text-left px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] cursor-pointer transition-colors"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
+                      <span className="w-12 text-[11px] font-mono-nums text-[#52525B] flex-shrink-0">
                         {formatShortDate(e.date)}
                       </span>
                       <div className="w-7 h-7 rounded-md bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center flex-shrink-0">
@@ -673,7 +714,7 @@ export function MainFeed({
                         <p className="text-[13px] font-medium text-[#09090B] truncate">
                           {e.title}
                         </p>
-                        <p className="text-[11px] text-[#71717A] truncate">
+                        <p className="text-[11px] text-[#52525B] truncate">
                           {grp?.name} · Paid by {payerLabel} ({formatINR(e.amount)})
                         </p>
                       </div>
@@ -681,15 +722,15 @@ export function MainFeed({
                     <span
                       className={`text-[13px] font-semibold font-mono-nums flex-shrink-0 ${
                         impact > 0.01
-                          ? "text-[#10B981]"
+                          ? "text-[#047857]"
                           : impact < -0.01
-                          ? "text-[#F43F5E]"
-                          : "text-[#71717A]"
+                          ? "text-[#BE123C]"
+                          : "text-[#52525B]"
                       }`}
                     >
                       {Math.abs(impact) < 0.01 ? "—" : formatINR(impact, true)}
                     </span>
-                  </div>
+                  </button>
                 );
               })}
             </div>
@@ -706,10 +747,19 @@ export function MainFeed({
       <div className="flex flex-col gap-3 pb-3 border-b border-[#E4E4E7]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
+            {currentUser && (
+              <button
+                type="button"
+                onClick={() => setActiveNav("dashboard")}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-[#52525B] hover:text-[#09090B] mb-1 cursor-pointer"
+              >
+                <ArrowLeft size={12} /> All Groups
+              </button>
+            )}
             <h1 className="text-[18px] font-semibold tracking-tight text-[#09090B]">
               {viewTitle}
             </h1>
-            <p className="text-[12px] text-[#71717A]">{viewSubtitle}</p>
+            <p className="text-[12px] text-[#52525B]">{viewSubtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -743,10 +793,12 @@ export function MainFeed({
             {/* Simplify Debts Toggle */}
             <button
               type="button"
+              role="switch"
+              aria-checked={simplifyDebts}
               onClick={toggleSimplifyDebts}
               className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
             >
-              <span className="text-[#71717A]">Simplify Debts</span>
+              <span className="text-[#52525B]">Simplify Debts</span>
               <span
                 className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
                   simplifyDebts ? "bg-[#09090B] justify-end" : "bg-[#E4E4E7] justify-start"
@@ -793,58 +845,10 @@ export function MainFeed({
           </div>
         )}
 
-        {/* Confluence-style Offline Sync Conflict Resolution Banner */}
-        {conflicts.length > 0 && (
-          <div className="rounded-xl bg-[#FFFFFF] border border-[#F43F5E]/40 p-3.5 space-y-2.5">
-            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#F43F5E]">
-              <AlertTriangle size={14} />
-              <span>
-                {conflicts.length} Offline Sync {conflicts.length === 1 ? "Conflict" : "Conflicts"}
-              </span>
-            </div>
-            <div className="space-y-2">
-              {conflicts.map((c) => {
-                const grp = groupById(c.groupId);
-                return (
-                  <div
-                    key={c.id}
-                    className="p-2.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-[13px] font-medium text-[#09090B] truncate">
-                        {c.localPayload.description}{" "}
-                        <span className="font-mono-nums">({formatINR(c.localPayload.amount)})</span>
-                        {grp ? <span className="text-[#71717A] font-normal"> · {grp.name}</span> : null}
-                      </p>
-                      <p className="text-[11px] text-[#71717A]">{c.message}</p>
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {c.reason === "version_mismatch" ? (
-                        <button
-                          onClick={() => resolveConflict(c.id, "overwrite")}
-                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
-                        >
-                          Keep Mine
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => resolveConflict(c.id, "recreate")}
-                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
-                        >
-                          Re-create as New
-                        </button>
-                      )}
-                      <button
-                        onClick={() => resolveConflict(c.id, "discard")}
-                        className="px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#71717A] hover:text-[#09090B] cursor-pointer"
-                      >
-                        Discard
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+        {activeGroup && groupErrors[activeGroup.id] && (
+          <div className="px-3.5 py-2.5 rounded-xl bg-[#FFF1F2] border border-[#BE123C]/30 flex items-center gap-2 text-[12px] text-[#BE123C]">
+            <AlertTriangle size={14} className="flex-shrink-0" />
+            <span>{groupErrors[activeGroup.id]}</span>
           </div>
         )}
 
@@ -972,16 +976,24 @@ export function MainFeed({
                 expense.paidBy === currentUserId &&
                 !!grpTokens?.groupSecret &&
                 !!grpTokens?.keyRegistered;
+              const isPendingSync =
+                expense.id.startsWith("offline_") || pendingExpenseIds.has(expense.id);
+              const isConfirmingDelete = confirmDeleteId === expense.id;
 
               return (
                 <div key={expense.id} className="transition-colors">
-                  <div
-                    onClick={() => setExpandedId(isExpanded ? null : expense.id)}
-                    className={`px-4 py-2.5 grid grid-cols-[1fr_auto] sm:grid-cols-[64px_1fr_130px_110px] gap-3 items-center cursor-pointer transition-colors ${
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    onClick={() => {
+                      setConfirmDeleteId(null);
+                      setExpandedId(isExpanded ? null : expense.id);
+                    }}
+                    className={`w-full text-left px-4 py-2.5 grid grid-cols-[1fr_auto] sm:grid-cols-[64px_1fr_130px_110px] gap-3 items-center cursor-pointer transition-colors ${
                       isExpanded ? "bg-[#FAFAFA]" : "hover:bg-[#FAFAFA]"
                     }`}
                   >
-                    <span className="hidden sm:block text-[12px] font-mono-nums text-[#71717A]">
+                    <span className="hidden sm:block text-[12px] font-mono-nums text-[#52525B]">
                       {formatShortDate(expense.date)}
                     </span>
 
@@ -994,18 +1006,23 @@ export function MainFeed({
                           <span className="text-[13px] font-medium text-[#09090B] truncate">
                             {expense.title}
                           </span>
+                          {isPendingSync && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-medium text-amber-800 flex-shrink-0">
+                              Pending sync
+                            </span>
+                          )}
                           {activeNav !== "group" && grp && (
-                            <span className="hidden md:inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[#71717A] flex-shrink-0">
+                            <span className="hidden md:inline-flex text-[10px] font-medium px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[#52525B] flex-shrink-0">
                               {grp.name}
                             </span>
                           )}
                           {isExpanded ? (
-                            <ChevronDown size={13} className="text-[#71717A] flex-shrink-0" />
+                            <ChevronDown size={13} className="text-[#52525B] flex-shrink-0" />
                           ) : (
-                            <ChevronRight size={13} className="text-[#71717A]/60 flex-shrink-0" />
+                            <ChevronRight size={13} className="text-[#52525B]/70 flex-shrink-0" />
                           )}
                         </div>
-                        <p className="text-[11px] text-[#71717A] truncate">
+                        <p className="text-[11px] text-[#52525B] truncate">
                           <span className="sm:hidden font-mono-nums mr-1.5">
                             {formatShortDate(expense.date)} ·
                           </span>
@@ -1014,7 +1031,7 @@ export function MainFeed({
                       </div>
                     </div>
 
-                    <span className="hidden sm:block text-right text-[12px] font-mono-nums text-[#71717A]">
+                    <span className="hidden sm:block text-right text-[12px] font-mono-nums text-[#52525B]">
                       {formatINR(expense.amount)}
                     </span>
 
@@ -1022,25 +1039,25 @@ export function MainFeed({
                       <span
                         className={`text-[13px] font-semibold font-mono-nums ${
                           impact > 0.01
-                            ? "text-[#10B981]"
+                            ? "text-[#047857]"
                             : impact < -0.01
-                            ? "text-[#F43F5E]"
-                            : "text-[#71717A]"
+                            ? "text-[#BE123C]"
+                            : "text-[#52525B]"
                         }`}
                       >
                         {Math.abs(impact) < 0.01 ? "—" : formatINR(impact, true)}
                       </span>
-                      <p className="sm:hidden text-[10px] font-mono-nums text-[#71717A]">
+                      <p className="sm:hidden text-[10px] font-mono-nums text-[#52525B]">
                         of {formatINR(expense.amount)}
                       </p>
                     </div>
-                  </div>
+                  </button>
 
                   {isExpanded && (
                     <div className="px-4 pb-3.5 pt-1 bg-[#FAFAFA] border-t border-[#E4E4E7]/70">
                       <div className="sm:pl-[76px] space-y-3">
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                          <div className="flex items-center gap-2 text-[11px] text-[#71717A]">
+                          <div className="flex items-center gap-2 text-[11px] text-[#52525B]">
                             <span className="px-2 py-0.5 rounded bg-[#FFFFFF] border border-[#E4E4E7] font-medium text-[#09090B]">
                               {CATEGORY_META[expense.category]?.label}
                             </span>
@@ -1050,6 +1067,7 @@ export function MainFeed({
                           {canMutate && (
                             <div className="flex items-center gap-1.5">
                               <button
+                                type="button"
                                 onClick={(ev) => {
                                   ev.stopPropagation();
                                   onEditExpense(expense);
@@ -1058,16 +1076,43 @@ export function MainFeed({
                               >
                                 <Pencil size={11} /> Edit
                               </button>
-                              <button
-                                onClick={(ev) => {
-                                  ev.stopPropagation();
-                                  deleteExpense(expense.groupId, expense.id);
-                                  setExpandedId(null);
-                                }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#F43F5E] hover:bg-[#F43F5E]/5 transition-colors cursor-pointer"
-                              >
-                                <Trash2 size={11} /> Delete
-                              </button>
+                              {isConfirmingDelete ? (
+                                <div className="flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={(ev) => {
+                                      ev.stopPropagation();
+                                      deleteExpense(expense.groupId, expense.id);
+                                      setConfirmDeleteId(null);
+                                      setExpandedId(null);
+                                    }}
+                                    className="px-2.5 py-1 rounded-md bg-[#BE123C] text-white text-[11px] font-medium hover:bg-[#9F1239] cursor-pointer"
+                                  >
+                                    Confirm Delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={(ev) => {
+                                      ev.stopPropagation();
+                                      setConfirmDeleteId(null);
+                                    }}
+                                    className="px-2 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    setConfirmDeleteId(expense.id);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#BE123C] hover:bg-[#FFF1F2] transition-colors cursor-pointer"
+                                >
+                                  <Trash2 size={11} /> Delete
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>

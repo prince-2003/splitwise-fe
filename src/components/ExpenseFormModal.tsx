@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, X } from "lucide-react";
+import { Check } from "lucide-react";
+import { ModalShell } from "@/components/ModalShell";
 import { isTokenForUser, useAppStore } from "@/utils/store";
 import { formatINR } from "@/utils/ledger";
 import type { Expense, SplitMethod } from "@/types";
@@ -120,18 +121,22 @@ export function ExpenseFormModal({
   const handleGroupChange = (newGrpId: string) => {
     setGroupId(newGrpId);
     const grp = groups.find((g) => g.id === newGrpId);
+    const mIds = grp?.memberIds ?? [];
+    const eqPct = mIds.length > 0 ? (100 / mIds.length).toFixed(2) : "0";
     const inc: Record<string, boolean> = {};
+    const pc: Record<string, string> = {};
     const sh: Record<string, string> = {};
-    for (const mId of grp?.memberIds ?? []) {
+    for (const mId of mIds) {
       inc[mId] = true;
+      pc[mId] = eqPct;
       sh[mId] = "1";
     }
     setIncluded(inc);
     setExactValues({});
-    setPctValues({});
+    setPctValues(pc);
     setShareValues(sh);
     if (grp && !grp.memberIds.includes(paidBy)) {
-      setPaidBy(grp.memberIds[0] ?? currentUserId);
+      setPaidBy(grp.memberIds.includes(currentUserId) ? currentUserId : grp.memberIds[0] ?? currentUserId);
     }
   };
 
@@ -236,6 +241,16 @@ export function ExpenseFormModal({
     };
   }, [splitMethod, activeMembers, amountNum, exactValues, pctValues, shareValues]);
 
+  const myShare = useMemo(
+    () => splitPreview.splits.find((s) => s.personId === currentUserId)?.share ?? 0,
+    [splitPreview.splits, currentUserId]
+  );
+  const myNetImpact = useMemo(() => {
+    if (!currentUserId || amountNum <= 0) return 0;
+    const paid = paidBy === currentUserId ? amountNum : 0;
+    return Math.round((paid - myShare) * 100) / 100;
+  }, [currentUserId, paidBy, amountNum, myShare]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
@@ -271,248 +286,274 @@ export function ExpenseFormModal({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={editingExpense ? "Edit Expense" : "New Expense"}
+      maxWidthClass="max-w-lg"
     >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-lg rounded-t-2xl sm:rounded-xl max-h-[92vh] flex flex-col overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">
-            {editingExpense ? "Edit Expense" : "New Expense"}
-          </h2>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-md text-[#71717A] hover:text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
-          >
-            <X size={16} />
-          </button>
+      <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-5 space-y-4">
+        <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center gap-2">
+          <span className="text-2xl font-semibold text-[#52525B] font-mono-nums">₹</span>
+          <input
+            type="number"
+            step="0.01"
+            min="0"
+            autoFocus
+            onWheel={(e) => e.currentTarget.blur()}
+            value={amountStr}
+            onChange={(e) => setAmountStr(e.target.value)}
+            placeholder="0.00"
+            className="w-full bg-transparent text-3xl font-semibold font-mono-nums text-[#09090B] placeholder:text-[#71717A]/50 focus:outline-none"
+          />
         </div>
 
-        <form onSubmit={handleSubmit} className="overflow-y-auto flex-1 p-5 space-y-4">
-          <div className="p-4 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center gap-2">
-            <span className="text-2xl font-semibold text-[#71717A] font-mono-nums">₹</span>
-            <input
-              type="number"
-              step="0.01"
-              min="0"
-              autoFocus
-              value={amountStr}
-              onChange={(e) => setAmountStr(e.target.value)}
-              placeholder="0.00"
-              className="w-full bg-transparent text-3xl font-semibold font-mono-nums text-[#09090B] placeholder:text-[#71717A]/40 focus:outline-none"
-            />
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Description
+          </label>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="e.g. Groceries, Electricity bill, Cab fare"
+            className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+              Group
+            </label>
+            <select
+              value={groupId}
+              onChange={(e) => handleGroupChange(e.target.value)}
+              disabled={!!editingExpense}
+              className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] text-[#09090B] focus:outline-none focus:border-[#09090B] disabled:opacity-60"
+            >
+              {groups.map((g) => {
+                const canWrite = isTokenForUser(tokens[g.id], currentUserId, true);
+                return (
+                  <option key={g.id} value={g.id} disabled={!canWrite}>
+                    {g.name} {!canWrite ? "(View-only)" : ""}
+                  </option>
+                );
+              })}
+            </select>
           </div>
 
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Description
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+              Paid By
             </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. Groceries, Electricity bill, Cab fare"
+            <select
+              value={paidBy}
+              onChange={(e) => setPaidBy(e.target.value)}
               className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
-            />
+            >
+              {groupMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.id === currentUserId ? `${m.name} (You)` : m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="space-y-2.5 pt-1">
+          <div className="flex items-center justify-between">
+            <label className="text-[11px] font-medium uppercase tracking-wider text-[#52525B]">
+              Split Method
+            </label>
+            <span
+              className={`text-[11px] font-mono-nums font-medium ${
+                splitPreview.remainingOk ? "text-[#047857]" : "text-[#BE123C]"
+              }`}
+            >
+              {splitPreview.statusLabel}
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-                Group
-              </label>
-              <select
-                value={groupId}
-                onChange={(e) => handleGroupChange(e.target.value)}
-                disabled={!!editingExpense}
-                className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] text-[#09090B] focus:outline-none focus:border-[#09090B] disabled:opacity-60"
-              >
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name} {!tokens[g.id]?.groupSecret ? "(Read-only)" : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-                Paid By
-              </label>
-              <div className="w-full px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[13px] text-[#09090B]">
-                {currentUser ? `${currentUser.name} (You)` : "You"}
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2.5 pt-1">
-            <div className="flex items-center justify-between">
-              <label className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
-                Split Method
-              </label>
-              <span
-                className={`text-[11px] font-mono-nums font-medium ${
-                  splitPreview.remainingOk ? "text-[#10B981]" : "text-[#F43F5E]"
+          <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7]">
+            {SPLIT_TABS.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setSplitMethod(tab.id)}
+                className={`py-1.5 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
+                  splitMethod === tab.id
+                    ? "bg-[#09090B] text-white"
+                    : "text-[#52525B] hover:text-[#09090B]"
                 }`}
               >
-                {splitPreview.statusLabel}
-              </span>
-            </div>
+                {tab.label}
+              </button>
+            ))}
+          </div>
 
-            <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7]">
-              {SPLIT_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setSplitMethod(tab.id)}
-                  className={`py-1.5 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                    splitMethod === tab.id
-                      ? "bg-[#09090B] text-white"
-                      : "text-[#71717A] hover:text-[#09090B]"
+          <div className="border border-[#E4E4E7] rounded-xl divide-y divide-[#E4E4E7] max-h-48 overflow-y-auto">
+            {groupMembers.map((m) => {
+              const isInc = !!included[m.id];
+              const computed = splitPreview.splits.find((s) => s.personId === m.id);
+
+              return (
+                <div
+                  key={m.id}
+                  className={`px-3 py-2 flex items-center justify-between gap-3 ${
+                    isInc ? "bg-[#FFFFFF]" : "bg-[#FAFAFA] opacity-65"
                   }`}
                 >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="border border-[#E4E4E7] rounded-xl divide-y divide-[#E4E4E7] max-h-48 overflow-y-auto">
-              {groupMembers.map((m) => {
-                const isInc = !!included[m.id];
-                const computed = splitPreview.splits.find((s) => s.personId === m.id);
-
-                return (
-                  <div
-                    key={m.id}
-                    className={`px-3 py-2 flex items-center justify-between gap-3 ${
-                      isInc ? "bg-[#FFFFFF]" : "bg-[#FAFAFA] opacity-60"
-                    }`}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setIncluded((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
+                    }
+                    className="flex items-center gap-2.5 min-w-0 min-h-[28px] cursor-pointer"
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setIncluded((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
-                      }
-                      className="flex items-center gap-2.5 min-w-0 cursor-pointer"
+                    <span
+                      className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
+                        isInc
+                          ? "bg-[#09090B] border-[#09090B] text-white"
+                          : "bg-white border-[#E4E4E7]"
+                      }`}
                     >
-                      <span
-                        className={`w-4 h-4 rounded border flex items-center justify-center flex-shrink-0 ${
-                          isInc
-                            ? "bg-[#09090B] border-[#09090B] text-white"
-                            : "bg-white border-[#E4E4E7]"
-                        }`}
-                      >
-                        {isInc && <Check size={11} strokeWidth={2.5} />}
-                      </span>
-                      <span className="text-[13px] font-medium text-[#09090B] truncate">
-                        {m.id === currentUserId ? "You" : m.name}
-                      </span>
-                    </button>
+                      {isInc && <Check size={11} strokeWidth={2.5} />}
+                    </span>
+                    <span className="text-[13px] font-medium text-[#09090B] truncate">
+                      {m.id === currentUserId ? "You" : m.name}
+                    </span>
+                  </button>
 
-                    {isInc && (
-                      <div className="flex items-center gap-2 flex-shrink-0">
-                        {splitMethod === "equal" && (
-                          <span className="text-[12px] font-mono-nums text-[#09090B]">
+                  {isInc && (
+                    <div className="flex items-center gap-2 flex-shrink-0">
+                      {splitMethod === "equal" && (
+                        <span className="text-[12px] font-mono-nums text-[#09090B]">
+                          {computed ? formatINR(computed.share) : "₹0"}
+                        </span>
+                      )}
+
+                      {splitMethod === "exact" && (
+                        <div className="flex items-center gap-1">
+                          <span className="text-[11px] text-[#52525B]">₹</span>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            onWheel={(e) => e.currentTarget.blur()}
+                            value={exactValues[m.id] ?? ""}
+                            onChange={(e) =>
+                              setExactValues((p) => ({ ...p, [m.id]: e.target.value }))
+                            }
+                            placeholder="0"
+                            className="w-20 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
+                          />
+                        </div>
+                      )}
+
+                      {splitMethod === "percentage" && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono-nums text-[#52525B]">
                             {computed ? formatINR(computed.share) : "₹0"}
                           </span>
-                        )}
-
-                        {splitMethod === "exact" && (
-                          <div className="flex items-center gap-1">
-                            <span className="text-[11px] text-[#71717A]">₹</span>
+                          <div className="flex items-center gap-0.5">
                             <input
                               type="number"
-                              step="0.01"
+                              step="0.1"
                               min="0"
-                              value={exactValues[m.id] ?? ""}
+                              max="100"
+                              onWheel={(e) => e.currentTarget.blur()}
+                              value={pctValues[m.id] ?? ""}
                               onChange={(e) =>
-                                setExactValues((p) => ({ ...p, [m.id]: e.target.value }))
+                                setPctValues((p) => ({ ...p, [m.id]: e.target.value }))
                               }
                               placeholder="0"
-                              className="w-20 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
+                              className="w-16 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
                             />
+                            <span className="text-[11px] text-[#52525B]">%</span>
                           </div>
-                        )}
+                        </div>
+                      )}
 
-                        {splitMethod === "percentage" && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-mono-nums text-[#71717A]">
-                              {computed ? formatINR(computed.share) : "₹0"}
-                            </span>
-                            <div className="flex items-center gap-0.5">
-                              <input
-                                type="number"
-                                step="0.1"
-                                min="0"
-                                max="100"
-                                value={pctValues[m.id] ?? ""}
-                                onChange={(e) =>
-                                  setPctValues((p) => ({ ...p, [m.id]: e.target.value }))
-                                }
-                                placeholder="0"
-                                className="w-16 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
-                              />
-                              <span className="text-[11px] text-[#71717A]">%</span>
-                            </div>
+                      {splitMethod === "shares" && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-[11px] font-mono-nums text-[#52525B]">
+                            {computed ? formatINR(computed.share) : "₹0"}
+                          </span>
+                          <div className="flex items-center gap-1">
+                            <input
+                              type="number"
+                              step="0.5"
+                              min="0"
+                              onWheel={(e) => e.currentTarget.blur()}
+                              value={shareValues[m.id] ?? "1"}
+                              onChange={(e) =>
+                                setShareValues((p) => ({ ...p, [m.id]: e.target.value }))
+                              }
+                              className="w-14 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
+                            />
+                            <span className="text-[11px] text-[#52525B]">x</span>
                           </div>
-                        )}
-
-                        {splitMethod === "shares" && (
-                          <div className="flex items-center gap-2">
-                            <span className="text-[11px] font-mono-nums text-[#71717A]">
-                              {computed ? formatINR(computed.share) : "₹0"}
-                            </span>
-                            <div className="flex items-center gap-1">
-                              <input
-                                type="number"
-                                step="0.5"
-                                min="0"
-                                value={shareValues[m.id] ?? "1"}
-                                onChange={(e) =>
-                                  setShareValues((p) => ({ ...p, [m.id]: e.target.value }))
-                                }
-                                className="w-14 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
-                              />
-                              <span className="text-[11px] text-[#71717A]">x</span>
-                            </div>
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
+        </div>
 
-          {error && (
-            <p className="text-[12px] text-[#F43F5E] bg-[#F43F5E]/5 border border-[#F43F5E]/20 px-3 py-2 rounded-lg">
-              {error}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
+        {amountNum > 0 && splitPreview.isValid && currentUserId && (
+          <div className="px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between text-[12px]">
+            <span className="text-[#52525B]">
+              Your share: <strong className="font-mono-nums text-[#09090B]">{formatINR(myShare)}</strong>
+            </span>
+            <span
+              className={`font-mono-nums font-semibold ${
+                myNetImpact > 0.01
+                  ? "text-[#047857]"
+                  : myNetImpact < -0.01
+                  ? "text-[#BE123C]"
+                  : "text-[#52525B]"
+              }`}
             >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer"
-            >
-              {submitting
-                ? "Saving..."
-                : editingExpense
-                ? "Save Changes"
-                : "Add Expense"}
-            </button>
+              {myNetImpact > 0.01
+                ? `You get back ${formatINR(myNetImpact)}`
+                : myNetImpact < -0.01
+                ? `You owe ${formatINR(Math.abs(myNetImpact))}`
+                : "Settled"}
+            </span>
           </div>
-        </form>
-      </div>
-    </div>
+        )}
+
+        {error && (
+          <p className="text-[12px] text-[#BE123C] bg-[#FFF1F2] border border-[#BE123C]/20 px-3 py-2 rounded-lg">
+            {error}
+          </p>
+        )}
+
+        <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer"
+          >
+            {submitting
+              ? "Saving..."
+              : editingExpense
+              ? "Save Changes"
+              : "Add Expense"}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
   );
 }

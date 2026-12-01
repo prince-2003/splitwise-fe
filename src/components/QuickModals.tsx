@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Copy, RefreshCw, ShieldAlert, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { ModalShell } from "@/components/ModalShell";
 import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
 import { getCurrentGroupKeyKid } from "@/utils/deviceAuth";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
@@ -38,66 +39,55 @@ export function IdentityModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">Sign in to Splitr</h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Sign in to Splitr">
+      <form onSubmit={handleSubmit} className="p-5 space-y-3.5 overflow-y-auto">
+        <p className="text-[12px] text-[#52525B]">
+          No password required. Your email loads your groups and balances.
+        </p>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Name
+          </label>
+          <input
+            type="text"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Prince"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Email
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="prince@example.com"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+        {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+          >
+            {submitting ? "Loading..." : "Continue"}
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-          <p className="text-[12px] text-[#71717A]">
-            No password required. Your email loads your groups and balances.
-          </p>
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Name
-            </label>
-            <input
-              type="text"
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Prince"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="prince@example.com"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
-          {error && <p className="text-[12px] text-[#F43F5E]">{error}</p>}
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? "Loading..." : "Continue"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ModalShell>
   );
 }
 
@@ -140,75 +130,63 @@ export function GroupFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">Create Group</h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
-          </button>
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Create Group">
+      <form onSubmit={handleSubmit} className="p-5 space-y-4 overflow-y-auto">
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Group Name
+          </label>
+          <input
+            type="text"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Goa Trip"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-4">
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Group Name
-            </label>
-            <input
-              type="text"
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Goa Trip"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Category
+          </label>
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] bg-white focus:outline-none focus:border-[#09090B]"
+          >
+            <option value="trip">Trip</option>
+            <option value="travel">Travel</option>
+            <option value="rent">Rent / Flat</option>
+            <option value="food">Food</option>
+            <option value="default">General</option>
+          </select>
+        </div>
 
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Category
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] bg-white focus:outline-none focus:border-[#09090B]"
-            >
-              <option value="trip">Trip</option>
-              <option value="travel">Travel</option>
-              <option value="rent">Rent / Flat</option>
-              <option value="food">Food</option>
-              <option value="default">General</option>
-            </select>
-          </div>
+        <p className="text-[11px] text-[#52525B] bg-[#FAFAFA] border border-[#E4E4E7] rounded-lg px-3 py-2">
+          You&apos;ll be added as the group creator. Share the invite link afterward so friends can join.
+        </p>
 
-          <p className="text-[11px] text-[#71717A] bg-[#FAFAFA] border border-[#E4E4E7] rounded-lg px-3 py-2">
-            You&apos;ll be added as the group creator. Share the invite link afterward so friends can join.
-          </p>
+        {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
 
-          {error && <p className="text-[12px] text-[#F43F5E]">{error}</p>}
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? "Creating..." : "Create Group"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+          >
+            {submitting ? "Creating..." : "Create Group"}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
   );
 }
 
@@ -222,13 +200,49 @@ export function JoinGroupModal({
   groupName?: string;
   onClose: () => void;
 }) {
-  const { currentUser, joinGroupViaInvite } = useAppStore();
+  const {
+    currentUser,
+    groups,
+    people,
+    joinGroupViaInvite,
+    claimGroupIdentity,
+  } = useAppStore();
   const [name, setName] = useState(currentUser?.name || "");
   const [email, setEmail] = useState(currentUser?.email || "");
   const [submitting, setSubmitting] = useState(false);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    setError("");
+    setName(currentUser?.name || "");
+    setEmail(currentUser?.email || "");
+    setClaimingId(null);
+  }, [groupId, currentUser]);
+
+  const group = groups.find((g) => g.id === groupId);
+  const existingMembers = useMemo(
+    () =>
+      (group?.memberIds ?? [])
+        .map((id) => people.find((p) => p.id === id))
+        .filter((p): p is NonNullable<typeof p> => !!p),
+    [group, people]
+  );
+
   if (!groupId) return null;
+
+  const handleClaimSeat = async (member: (typeof existingMembers)[number]) => {
+    setError("");
+    setClaimingId(member.id);
+    try {
+      await claimGroupIdentity(groupId, member);
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not claim member seat.");
+    } finally {
+      setClaimingId(null);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -246,31 +260,53 @@ export function JoinGroupModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <ModalShell
+      isOpen={!!groupId}
+      onClose={onClose}
+      title={`Join ${groupName || "Group"}`}
     >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">
-            Join {groupName || "Group"}
-          </h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
-          </button>
-        </div>
+      <div className="p-5 space-y-4 overflow-y-auto">
+        {existingMembers.length > 0 && (
+          <div className="space-y-2">
+            <p className="text-[11px] font-medium uppercase tracking-wider text-[#52525B]">
+              Already in this group? Tap your name
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {existingMembers.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  disabled={!!claimingId || submitting}
+                  onClick={() => void handleClaimSeat(m)}
+                  className="px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] hover:bg-[#09090B] hover:text-white text-[12px] font-medium text-[#09090B] transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {claimingId === m.id ? "Joining…" : `I'm ${m.name}`}
+                </button>
+              ))}
+            </div>
+            <div className="relative py-1 flex items-center">
+              <div className="flex-grow border-t border-[#E4E4E7]" />
+              <span className="mx-2.5 text-[10px] uppercase tracking-wider text-[#52525B]">
+                or join as someone new
+              </span>
+              <div className="flex-grow border-t border-[#E4E4E7]" />
+            </div>
+          </div>
+        )}
 
-        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-          <p className="text-[12px] text-[#71717A]">
-            Enter your name and email to join this group and start splitting expenses.
-          </p>
+        <form onSubmit={handleSubmit} className="space-y-3.5">
+          {existingMembers.length === 0 && (
+            <p className="text-[12px] text-[#52525B]">
+              Enter your name and email to join this group and start splitting expenses.
+            </p>
+          )}
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
               Your Name
             </label>
             <input
               type="text"
-              autoFocus
+              autoFocus={existingMembers.length === 0}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Rahul Sharma"
@@ -278,7 +314,7 @@ export function JoinGroupModal({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
+            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
               Email
             </label>
             <input
@@ -289,7 +325,7 @@ export function JoinGroupModal({
               className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
             />
           </div>
-          {error && <p className="text-[12px] text-[#F43F5E]">{error}</p>}
+          {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
           <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
             <button
               type="button"
@@ -300,7 +336,7 @@ export function JoinGroupModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !!claimingId}
               className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
             >
               {submitting ? "Joining..." : "Join Group"}
@@ -308,7 +344,7 @@ export function JoinGroupModal({
           </div>
         </form>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -352,65 +388,56 @@ export function FriendFormModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <ModalShell
+      isOpen={isOpen}
+      onClose={onClose}
+      title={targetGroupId ? "Add Member to Group" : "Add Friend"}
     >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">
-            {targetGroupId ? "Add Member to Group" : "Add Friend"}
-          </h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
+      <form onSubmit={handleSubmit} className="p-5 space-y-3.5 overflow-y-auto">
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Name
+          </label>
+          <input
+            type="text"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Kabir Mehta"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Email
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="kabir@example.com"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+        {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+          >
+            {submitting ? "Adding..." : "Add"}
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-5 space-y-3.5">
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Name
-            </label>
-            <input
-              type="text"
-              autoFocus
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Kabir Mehta"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="kabir@example.com"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
-          {error && <p className="text-[12px] text-[#F43F5E]">{error}</p>}
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? "Adding..." : "Add"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </ModalShell>
   );
 }
 
@@ -426,6 +453,14 @@ export function SettleConfirmModal({
   const [note, setNote] = useState("");
   const [customAmt, setCustomAmt] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setNote("");
+    setCustomAmt("");
+    setError("");
+    setSubmitting(false);
+  }, [target]);
 
   if (!target) return null;
 
@@ -434,11 +469,15 @@ export function SettleConfirmModal({
   const fromPerson = people.find((p) => p.id === edge.from);
   const toPerson = people.find((p) => p.id === edge.to);
   const group = groups.find((g) => g.id === groupId);
-  const amt = customAmt ? parseFloat(customAmt) || edge.amount : edge.amount;
+  const amt = customAmt ? parseFloat(customAmt) || 0 : edge.amount;
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (amt <= 0) return;
+    setError("");
+    if (amt <= 0) {
+      setError("Amount must be greater than ₹0.");
+      return;
+    }
     setSubmitting(true);
     try {
       await recordSettlement({
@@ -451,82 +490,75 @@ export function SettleConfirmModal({
       setNote("");
       setCustomAmt("");
       onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not record settlement.");
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">Record Settlement</h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
-          </button>
+    <ModalShell isOpen={!!target} onClose={onClose} title="Record Settlement">
+      <form onSubmit={handleConfirm} className="p-5 space-y-4 overflow-y-auto">
+        <div className="p-3.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] space-y-1">
+          <p className="text-[12px] text-[#52525B]">{group?.name}</p>
+          <p className="text-[14px] font-medium text-[#09090B]">
+            {edge.from === currentUserId ? "You" : fromPerson?.name} →{" "}
+            {edge.to === currentUserId ? "You" : toPerson?.name}
+          </p>
+          <p className="text-xl font-semibold font-mono-nums text-[#09090B]">
+            {formatINR(amt)}
+          </p>
         </div>
 
-        <form onSubmit={handleConfirm} className="p-5 space-y-4">
-          <div className="p-3.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] space-y-1">
-            <p className="text-[12px] text-[#71717A]">{group?.name}</p>
-            <p className="text-[14px] font-medium text-[#09090B]">
-              {edge.from === currentUserId ? "You" : fromPerson?.name} →{" "}
-              {edge.to === currentUserId ? "You" : toPerson?.name}
-            </p>
-            <p className="text-xl font-semibold font-mono-nums text-[#09090B]">
-              {formatINR(amt)}
-            </p>
-          </div>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Amount (₹)
+          </label>
+          <input
+            type="number"
+            step="0.01"
+            min="0.01"
+            onWheel={(e) => e.currentTarget.blur()}
+            value={customAmt || String(edge.amount)}
+            onChange={(e) => setCustomAmt(e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-mono-nums focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
 
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Amount (₹)
-            </label>
-            <input
-              type="number"
-              step="0.01"
-              min="0.01"
-              value={customAmt || String(edge.amount)}
-              onChange={(e) => setCustomAmt(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-mono-nums focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Payment Note (Optional)
+          </label>
+          <input
+            type="text"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="e.g. Settled via GPay"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
 
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#71717A] mb-1">
-              Payment Note (Optional)
-            </label>
-            <input
-              type="text"
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="e.g. Settled via GPay"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
+        {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={submitting}
-              className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? "Recording..." : "Mark as Settled"}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+          >
+            {submitting ? "Recording..." : "Mark as Settled"}
+          </button>
+        </div>
+      </form>
+    </ModalShell>
   );
 }
 
@@ -549,12 +581,14 @@ export function ShareGroupModal({
   const [link, setLink] = useState("");
   const [loading, setLoading] = useState(false);
   const [rotating, setRotating] = useState(false);
+  const [confirmRotate, setConfirmRotate] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const canRotate = !!(groupId && isTokenForUser(tokens[groupId], useAppStore.getState().currentUser?.id, true));
 
   useEffect(() => {
     if (!groupId) return;
+    setConfirmRotate(false);
     setLoading(true);
     fetchInviteLink(groupId)
       .then((url) => setLink(url))
@@ -577,6 +611,7 @@ export function ShareGroupModal({
     try {
       const nextUrl = await rotateInviteLink(groupId);
       setLink(nextUrl);
+      setConfirmRotate(false);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Failed to reset link", "error");
     } finally {
@@ -585,73 +620,86 @@ export function ShareGroupModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <ModalShell
+      isOpen={!!groupId}
+      onClose={onClose}
+      title={`Share ${groupName || "Group"}`}
+      maxWidthClass="max-w-md"
     >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-md rounded-t-2xl sm:rounded-xl overflow-hidden">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">
-            Share {groupName || "Group"}
-          </h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
-          </button>
-        </div>
+      <div className="p-5 space-y-4 overflow-y-auto">
+        <p className="text-[12px] text-[#52525B]">
+          Anyone with this link or QR code can join <strong>{groupName}</strong> and start splitting expenses.
+        </p>
 
-        <div className="p-5 space-y-4">
-          <p className="text-[12px] text-[#71717A]">
-            Anyone with this link or QR code can join <strong>{groupName}</strong> and start splitting expenses.
-          </p>
-
-          <div className="flex justify-center py-1">
-            {loading || !link ? (
-              <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#71717A]">
-                Loading QR...
-              </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-white border border-[#E4E4E7] inline-block">
-                <QRCodeSVG value={link} size={152} fgColor="#09090B" bgColor="#FFFFFF" />
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              readOnly
-              value={loading ? "Loading invite link..." : link}
-              onClick={(e) => e.currentTarget.select()}
-              className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[12px] font-mono-nums text-[#09090B] focus:outline-none"
-            />
-            <button
-              onClick={handleCopy}
-              disabled={loading || !link}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
-            >
-              {copied ? <Check size={13} /> : <Copy size={13} />}
-              {copied ? "Copied" : "Copy"}
-            </button>
-          </div>
-
-          {canRotate && (
-            <div className="pt-3 border-t border-[#E4E4E7] flex items-center justify-between gap-3">
-              <span className="text-[11px] text-[#71717A]">
-                Link leaked? Reset to invalidate old invite links.
-              </span>
-              <button
-                onClick={handleRotate}
-                disabled={rotating}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer flex-shrink-0"
-              >
-                <RefreshCw size={12} className={rotating ? "animate-spin" : ""} />
-                Reset Link
-              </button>
+        <div className="flex justify-center py-1">
+          {loading || !link ? (
+            <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#52525B]">
+              Loading QR...
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-white border border-[#E4E4E7] inline-block">
+              <QRCodeSVG value={link} size={152} fgColor="#09090B" bgColor="#FFFFFF" />
             </div>
           )}
         </div>
+
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            readOnly
+            value={loading ? "Loading invite link..." : link}
+            onClick={(e) => e.currentTarget.select()}
+            className="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[12px] font-mono-nums text-[#09090B] focus:outline-none"
+          />
+          <button
+            onClick={handleCopy}
+            disabled={loading || !link}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer flex-shrink-0"
+          >
+            {copied ? <Check size={13} /> : <Copy size={13} />}
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+
+        {canRotate && (
+          <div className="pt-3 border-t border-[#E4E4E7] flex items-center justify-between gap-3">
+            <span className="text-[11px] text-[#52525B]">
+              {confirmRotate
+                ? "Old invite links will stop working immediately."
+                : "Link leaked? Reset to invalidate old invite links."}
+            </span>
+            {confirmRotate ? (
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={handleRotate}
+                  disabled={rotating}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#BE123C] text-white text-[11px] font-medium hover:bg-[#9F1239] disabled:opacity-50 cursor-pointer"
+                >
+                  {rotating ? "Resetting..." : "Confirm"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmRotate(false)}
+                  className="px-2 py-1.5 rounded-lg border border-[#E4E4E7] text-[11px] text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmRotate(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer flex-shrink-0"
+              >
+                <RefreshCw size={12} />
+                Reset Link
+              </button>
+            )}
+          </div>
+        )}
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -752,147 +800,141 @@ export function GroupMembersModal({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
+    <ModalShell
+      isOpen={!!(groupId && group)}
+      onClose={onClose}
+      maxWidthClass="max-w-md"
+      title={
+        <span className="inline-flex items-center gap-2">
+          <Users size={16} className="text-[#52525B] flex-shrink-0" />
+          Members ({memberRows.length})
+        </span>
+      }
+      headerActions={
+        hasSecret && onAddMember ? (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onAddMember(groupId);
+            }}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+          >
+            <UserPlus size={12} /> Add
+          </button>
+        ) : undefined
+      }
     >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-md rounded-t-2xl sm:rounded-xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Users size={16} className="text-[#71717A] flex-shrink-0" />
-            <h2 className="text-[15px] font-semibold text-[#09090B] truncate">
-              Members ({memberRows.length})
-            </h2>
-          </div>
-          <div className="flex items-center gap-1.5">
-            {hasSecret && onAddMember && (
-              <button
-                onClick={() => {
-                  onClose();
-                  onAddMember(groupId);
-                }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
-              >
-                <UserPlus size={12} /> Add
-              </button>
-            )}
-            <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-              <X size={16} />
-            </button>
-          </div>
-        </div>
+      <div className="p-4 overflow-y-auto divide-y divide-[#E4E4E7]">
+        {memberRows.map((m) => {
+          const isSelf = m.id === currentUserId;
+          const settled = Math.abs(m.net) < 0.01;
+          const isConfirming = confirmKickId === m.id;
+          const isKicking = kickingId === m.id;
+          const isRecovering = recoveringId === m.id;
 
-        <div className="p-4 overflow-y-auto divide-y divide-[#E4E4E7]">
-          {memberRows.map((m) => {
-            const isSelf = m.id === currentUserId;
-            const settled = Math.abs(m.net) < 0.01;
-            const isConfirming = confirmKickId === m.id;
-            const isKicking = kickingId === m.id;
-            const isRecovering = recoveringId === m.id;
-
-            return (
-              <div
-                key={m.id}
-                className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[13px] font-medium text-[#09090B] truncate">
-                      {m.name}
+          return (
+            <div
+              key={m.id}
+              className="py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[13px] font-medium text-[#09090B] truncate">
+                    {m.name}
+                  </span>
+                  {m.isOwner && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[10px] font-medium text-[#09090B]">
+                      Owner
                     </span>
-                    {m.isOwner && (
-                      <span className="px-1.5 py-0.5 rounded bg-[#FAFAFA] border border-[#E4E4E7] text-[10px] font-medium text-[#09090B]">
-                        Owner
-                      </span>
-                    )}
-                    {isSelf && (
-                      <span className="text-[11px] text-[#71717A]">(You)</span>
-                    )}
-                  </div>
-                  {m.email && (
-                    <p className="text-[11px] text-[#71717A] truncate">{m.email}</p>
                   )}
-                  <p
-                    className={`text-[11px] font-mono-nums mt-0.5 ${
-                      settled
-                        ? "text-[#71717A]"
-                        : m.net > 0
-                        ? "text-[#10B981]"
-                        : "text-[#F43F5E]"
-                    }`}
-                  >
-                    {settled
-                      ? "Settled up"
-                      : m.net > 0
-                      ? `Gets back ${formatINR(m.net)}`
-                      : `Owes ${formatINR(Math.abs(m.net))}`}
-                  </p>
+                  {isSelf && (
+                    <span className="text-[11px] text-[#52525B]">(You)</span>
+                  )}
                 </div>
+                {m.email && (
+                  <p className="text-[11px] text-[#52525B] truncate">{m.email}</p>
+                )}
+                <p
+                  className={`text-[11px] font-mono-nums mt-0.5 ${
+                    settled
+                      ? "text-[#52525B]"
+                      : m.net > 0
+                      ? "text-[#047857]"
+                      : "text-[#BE123C]"
+                  }`}
+                >
+                  {settled
+                    ? "Settled up"
+                    : m.net > 0
+                    ? `Gets back ${formatINR(m.net)}`
+                    : `Owes ${formatINR(Math.abs(m.net))}`}
+                </p>
+              </div>
 
-                {isOwner && !m.isOwner && !isSelf && (
-                  <div className="flex items-center gap-1.5 flex-shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleRecover(m.id, m.name)}
-                      disabled={isRecovering}
-                      title="Copy 5-min lost-device recovery link"
-                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer"
-                    >
-                      <ShieldAlert size={11} />
-                      {isRecovering ? "..." : "Recover"}
-                    </button>
+              {isOwner && !m.isOwner && !isSelf && (
+                <div className="flex items-center gap-1.5 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => handleRecover(m.id, m.name)}
+                    disabled={isRecovering}
+                    title="Copy 5-min lost-device recovery link"
+                    className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer"
+                  >
+                    <ShieldAlert size={11} />
+                    {isRecovering ? "..." : "Recover"}
+                  </button>
 
-                    {isConfirming ? (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => handleKick(m.id)}
-                          disabled={isKicking}
-                          className="px-2 py-1 rounded-md bg-[#F43F5E] text-white text-[11px] font-medium hover:bg-[#E11D48] disabled:opacity-50 cursor-pointer"
-                        >
-                          {isKicking ? "..." : "Confirm"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmKickId(null)}
-                          className="px-1.5 py-1 rounded-md border border-[#E4E4E7] text-[11px] text-[#71717A] hover:text-[#09090B] cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    ) : (
+                  {isConfirming ? (
+                    <div className="flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => {
-                          if (!settled) {
-                            pushToast("Settle this member's balance before removing them.", "error");
-                            return;
-                          }
-                          setConfirmKickId(m.id);
-                        }}
-                        title={
-                          settled
-                            ? "Remove member from group"
-                            : "Cannot remove member with unsettled balance"
-                        }
-                        className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${
-                          settled
-                            ? "border-[#E4E4E7] text-[#F43F5E] hover:bg-[#FFF1F2]"
-                            : "border-[#E4E4E7] text-[#A1A1AA] hover:bg-[#FAFAFA]"
-                        }`}
+                        onClick={() => handleKick(m.id)}
+                        disabled={isKicking}
+                        className="px-2 py-1 rounded-md bg-[#BE123C] text-white text-[11px] font-medium hover:bg-[#9F1239] disabled:opacity-50 cursor-pointer"
                       >
-                        <UserMinus size={11} />
-                        Kick
+                        {isKicking ? "..." : "Confirm"}
                       </button>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmKickId(null)}
+                        className="px-1.5 py-1 rounded-md border border-[#E4E4E7] text-[11px] text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (!settled) {
+                          pushToast("Settle this member's balance before removing them.", "error");
+                          return;
+                        }
+                        setConfirmKickId(m.id);
+                      }}
+                      title={
+                        settled
+                          ? "Remove member from group"
+                          : "Cannot remove member with unsettled balance"
+                      }
+                      className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium cursor-pointer ${
+                        settled
+                          ? "border-[#E4E4E7] text-[#BE123C] hover:bg-[#FFF1F2]"
+                          : "border-[#E4E4E7] text-[#52525B] hover:bg-[#FAFAFA]"
+                      }`}
+                    >
+                      <UserMinus size={11} />
+                      Kick
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -919,14 +961,31 @@ export function AccountDeviceLinkModal({
   const [devices, setDevices] = useState<(LinkedDevice & { legacyKid?: string; groupCount?: number })[]>([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [revokingKid, setRevokingKid] = useState<string | null>(null);
+  const [confirmRevokeKid, setConfirmRevokeKid] = useState<string | null>(null);
   const [currentKid, setCurrentKid] = useState<string | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(300);
+
+  const loadLink = () => {
+    setLoading(true);
+    setUrl("");
+    setSecondsLeft(300);
+    generateAccountLinkUrl()
+      .then((u) => setUrl(u))
+      .catch((err) => {
+        pushToast(err instanceof Error ? err.message : "Could not create account link", "error");
+        onClose();
+      })
+      .finally(() => setLoading(false));
+  };
 
   useEffect(() => {
     if (!isOpen) return;
     let active = true;
     setLoading(true);
     setDevicesLoading(true);
+    setConfirmRevokeKid(null);
     setUrl("");
+    setSecondsLeft(300);
 
     generateAccountLinkUrl()
       .then((u) => {
@@ -958,8 +1017,13 @@ export function AccountDeviceLinkModal({
         if (active) setDevicesLoading(false);
       });
 
+    const countdown = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
     return () => {
       active = false;
+      window.clearInterval(countdown);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -970,7 +1034,7 @@ export function AccountDeviceLinkModal({
     if (!url) return;
     await navigator.clipboard.writeText(url);
     setCopied(true);
-    pushToast("5-min account link copied", "success");
+    pushToast("Device link copied", "success");
     setTimeout(() => setCopied(false), 2500);
   };
 
@@ -979,6 +1043,7 @@ export function AccountDeviceLinkModal({
     try {
       await revokeAccountDevice(kid);
       setDevices((prev) => prev.filter((x) => x.kid !== kid));
+      setConfirmRevokeKid(null);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Could not revoke device", "error");
     } finally {
@@ -986,36 +1051,39 @@ export function AccountDeviceLinkModal({
     }
   };
 
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = String(secondsLeft % 60).padStart(2, "0");
+
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/30 p-0 sm:p-4"
-      onClick={(e) => e.target === e.currentTarget && onClose()}
-    >
-      <div className="bg-[#FFFFFF] border border-[#E4E4E7] w-full max-w-sm rounded-t-2xl sm:rounded-xl overflow-hidden max-h-[85vh] flex flex-col">
-        <div className="px-5 py-3.5 border-b border-[#E4E4E7] flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold text-[#09090B]">
-            Link Another Device
-          </h2>
-          <button onClick={onClose} className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer">
-            <X size={16} />
-          </button>
+    <ModalShell isOpen={isOpen} onClose={onClose} title="Link Another Device">
+      <div className="p-5 space-y-4 overflow-y-auto">
+        <p className="text-[12px] text-[#52525B] text-center">
+          Scan this QR code or open the single-use link on your other device to unlock your groups.
+        </p>
+        <div className="flex justify-center py-1">
+          {loading || !url ? (
+            <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#52525B]">
+              Generating...
+            </div>
+          ) : secondsLeft === 0 ? (
+            <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex flex-col items-center justify-center gap-2 p-3 text-center">
+              <span className="text-[12px] text-[#52525B]">Link expired</span>
+              <button
+                type="button"
+                onClick={loadLink}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[11px] font-medium cursor-pointer"
+              >
+                <RefreshCw size={12} /> Generate new
+              </button>
+            </div>
+          ) : (
+            <div className="p-3 rounded-xl bg-white border border-[#E4E4E7] inline-block">
+              <QRCodeSVG value={url} size={152} fgColor="#09090B" bgColor="#FFFFFF" />
+            </div>
+          )}
         </div>
-        <div className="p-5 space-y-4 overflow-y-auto">
-          <p className="text-[12px] text-[#71717A] text-center">
-            Scan this QR code or open the 5-minute single-use link on your other device to unlock all your groups at once.
-          </p>
-          <div className="flex justify-center py-1">
-            {loading || !url ? (
-              <div className="w-40 h-40 rounded-xl bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-center text-[12px] text-[#71717A]">
-                Generating...
-              </div>
-            ) : (
-              <div className="p-3 rounded-xl bg-white border border-[#E4E4E7] inline-block">
-                <QRCodeSVG value={url} size={152} fgColor="#09090B" bgColor="#FFFFFF" />
-              </div>
-            )}
-          </div>
-          {url && (
+        {url && secondsLeft > 0 && (
+          <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <input
                 type="text"
@@ -1025,6 +1093,7 @@ export function AccountDeviceLinkModal({
                 className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] text-[11px] font-mono-nums text-[#09090B] focus:outline-none"
               />
               <button
+                type="button"
                 onClick={handleCopy}
                 className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] cursor-pointer flex-shrink-0"
               >
@@ -1032,64 +1101,87 @@ export function AccountDeviceLinkModal({
                 {copied ? "Copied" : "Copy"}
               </button>
             </div>
-          )}
-
-          {/* Account-Wide Linked Devices List + Revoke */}
-          <div className="pt-3 border-t border-[#E4E4E7] space-y-2 text-left">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
-              Your Linked Devices ({devices.length}/5)
+            <p className="text-[11px] text-[#52525B] text-center font-mono-nums">
+              Expires in {mins}:{secs}
             </p>
-            {devicesLoading ? (
-              <p className="text-[11px] text-[#71717A]">Loading devices...</p>
-            ) : devices.length === 0 ? (
-              <p className="text-[11px] text-[#71717A]">No linked devices found.</p>
-            ) : (
-              <div className="border border-[#E4E4E7] rounded-lg divide-y divide-[#E4E4E7] max-h-40 overflow-y-auto">
-                {devices.map((d) => {
-                  const isCurrent =
-                    !!currentKid && (currentKid === d.kid || currentKid === d.legacyKid);
-                  const isRevoking = revokingKid === d.kid;
-                  return (
-                    <div
-                      key={d.kid}
-                      className="px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
-                    >
-                      <div className="min-w-0">
-                        <span className="font-medium text-[#09090B] truncate block">
-                          {d.label}
-                          {isCurrent && (
-                            <span className="ml-1.5 text-[10px] text-[#10B981] font-medium">
-                              (This device)
-                            </span>
-                          )}
+          </div>
+        )}
+
+        {/* Account-Wide Linked Devices List + Revoke */}
+        <div className="pt-3 border-t border-[#E4E4E7] space-y-2 text-left">
+          <p className="text-[11px] font-medium uppercase tracking-wider text-[#52525B]">
+            Your Linked Devices ({devices.length}/5)
+          </p>
+          {devicesLoading ? (
+            <p className="text-[11px] text-[#52525B]">Loading devices...</p>
+          ) : devices.length === 0 ? (
+            <p className="text-[11px] text-[#52525B]">No linked devices found.</p>
+          ) : (
+            <div className="border border-[#E4E4E7] rounded-lg divide-y divide-[#E4E4E7] max-h-40 overflow-y-auto">
+              {devices.map((d) => {
+                const isCurrent =
+                  !!currentKid && (currentKid === d.kid || currentKid === d.legacyKid);
+                const isRevoking = revokingKid === d.kid;
+                const isConfirming = confirmRevokeKid === d.kid;
+                return (
+                  <div
+                    key={d.kid}
+                    className="px-2.5 py-2 flex items-center justify-between gap-2 text-[12px]"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-medium text-[#09090B] truncate block">
+                        {d.label}
+                        {isCurrent && (
+                          <span className="ml-1.5 text-[10px] text-[#047857] font-medium">
+                            (This device)
+                          </span>
+                        )}
+                      </span>
+                      {typeof d.groupCount === "number" && d.groupCount > 0 && (
+                        <span className="text-[10px] text-[#52525B]">
+                          {d.groupCount} {d.groupCount === 1 ? "group" : "groups"}
                         </span>
-                        <span className="text-[10px] font-mono-nums text-[#71717A]">
-                          {d.kid}
-                          {typeof d.groupCount === "number" && d.groupCount > 0
-                            ? ` · ${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
-                            : ""}
-                        </span>
-                      </div>
-                      {!isCurrent && (
+                      )}
+                    </div>
+                    {!isCurrent && (
+                      isConfirming ? (
+                        <div className="flex items-center gap-1 flex-shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => handleRevoke(d.kid)}
+                            disabled={isRevoking}
+                            className="px-2 py-1 rounded bg-[#BE123C] text-white text-[10px] font-medium disabled:opacity-40 cursor-pointer"
+                          >
+                            {isRevoking ? "…" : "Revoke"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmRevokeKid(null)}
+                            className="px-1.5 py-1 rounded border border-[#E4E4E7] text-[10px] text-[#52525B] cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => handleRevoke(d.kid)}
-                          disabled={isRevoking}
-                          className="p-1 text-[#71717A] hover:text-[#F43F5E] disabled:opacity-40 cursor-pointer"
+                          onClick={() => setConfirmRevokeKid(d.kid)}
+                          className="min-w-[32px] min-h-[32px] flex items-center justify-center rounded text-[#52525B] hover:text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+                          aria-label={`Revoke ${d.label}`}
                           title="Revoke device"
                         >
                           <Trash2 size={13} />
                         </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+                      )
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
-    </div>
+    </ModalShell>
   );
 }
 
@@ -1099,27 +1191,31 @@ export function ToastStack() {
   if (toasts.length === 0) return null;
 
   return (
-    <div className="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none">
+    <div className="fixed top-14 right-4 sm:top-auto sm:bottom-4 z-[60] flex flex-col gap-2 max-w-xs w-[calc(100%-2rem)] sm:w-full pointer-events-none">
       {toasts.map((t) => (
         <div
           key={t.id}
-          className="pointer-events-auto bg-[#09090B] text-white px-3.5 py-2.5 rounded-lg border border-white/10 flex items-center justify-between gap-3 text-[12px] font-medium"
+          role="status"
+          aria-live="polite"
+          className="pointer-events-auto bg-[#09090B] text-white px-3.5 py-2.5 rounded-lg border border-white/10 flex items-center justify-between gap-3 text-[12px] font-medium shadow-lg"
         >
           <span className="flex items-center gap-2">
             <span
-              className={`w-1.5 h-1.5 rounded-full ${
+              className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${
                 t.type === "error"
                   ? "bg-[#F43F5E]"
                   : t.type === "info"
-                  ? "bg-[#71717A]"
+                  ? "bg-[#A1A1AA]"
                   : "bg-[#10B981]"
               }`}
             />
             {t.message}
           </span>
           <button
+            type="button"
             onClick={() => dismissToast(t.id)}
-            className="text-white/60 hover:text-white cursor-pointer"
+            aria-label="Dismiss notification"
+            className="min-w-[28px] min-h-[28px] flex items-center justify-center -mr-1 text-white/70 hover:text-white cursor-pointer"
           >
             <X size={13} />
           </button>

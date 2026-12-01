@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, Menu, Plus, ShieldCheck, Smartphone, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, Check, Menu, Plus, ShieldCheck, Smartphone, X } from "lucide-react";
 import { Sidebar } from "@/components/Sidebar";
 import { BrandLogo } from "@/components/BrandLogo";
 import { MainFeed } from "@/components/MainFeed";
@@ -17,6 +17,7 @@ import {
   ToastStack,
 } from "@/components/QuickModals";
 import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
+import { formatINR } from "@/utils/ledger";
 import { api } from "@/api/client";
 import { connectDeviceAuthWs } from "@/utils/deviceAuthWs";
 import type { DebtEdge, Expense } from "@/types";
@@ -26,7 +27,9 @@ export default function App() {
     currentUser,
     groups,
     isOnline,
+    isSyncingQueue,
     pendingQueue,
+    conflicts,
     tokens,
     pendingApprovalRequest,
     approvalStatus,
@@ -35,6 +38,8 @@ export default function App() {
     activeGroupId,
     setActiveNav,
     syncAll,
+    flushQueue,
+    resolveConflict,
     openInviteGroup,
     completeAccountLink,
     dismissOutgoingApproval,
@@ -66,6 +71,8 @@ export default function App() {
     edge: DebtEdge;
     groupId: string;
   } | null>(null);
+  const [wsConnected, setWsConnected] = useState(false);
+  const [mobileViewTab, setMobileViewTab] = useState<"feed" | "balances">("feed");
 
   // Listen to browser online/offline events, foreground resume, and cross-tab storage sync
   useEffect(() => {
@@ -144,23 +151,23 @@ export default function App() {
       );
       void completeAccountLink(accountLinkToken);
     } else if (inviteGroupId) {
-      openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink).then(() => {
+      openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink).then((ok) => {
         const t = useAppStore.getState().tokens[inviteGroupId];
         if (!inviteClaim && !inviteLink && t?.groupSecret && !t?.keyRegistered) {
           setJoinGroupId(inviteGroupId);
         }
+        if (ok && (inviteSecret || inviteClaim || inviteLink)) {
+          params.delete("secret");
+          params.delete("claim");
+          params.delete("link");
+          const cleanQuery = params.toString();
+          window.history.replaceState(
+            {},
+            "",
+            `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
+          );
+        }
       });
-      if (inviteSecret || inviteClaim || inviteLink) {
-        params.delete("secret");
-        params.delete("claim");
-        params.delete("link");
-        const cleanQuery = params.toString();
-        window.history.replaceState(
-          {},
-          "",
-          `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
-        );
-      }
     } else if (currentUser) {
       syncAll();
     }
@@ -192,7 +199,7 @@ export default function App() {
   anyOverlayOpenRef.current = anyOverlayOpen;
   const prevOverlayOpenRef = useRef(false);
 
-  const closeAllOverlays = () => {
+  const closeAllOverlays = useCallback(() => {
     setExpenseModalOpen(false);
     setGroupModalOpen(false);
     setFriendModalOpen(false);
@@ -203,7 +210,7 @@ export default function App() {
     setSettleTarget(null);
     setAccountLinkOpen(false);
     setMobileSidebarOpen(false);
-  };
+  }, []);
 
   useEffect(() => {
     if (!historyReadyRef.current) {
@@ -336,6 +343,9 @@ export default function App() {
           handleApprovalOutcome(status);
         }
       },
+      onStatusChange: (connected) => {
+        setWsConnected(connected);
+      },
     });
 
     // Fallback HTTP check on mount / focus / 15s interval in case a proxy blocks WebSockets
@@ -385,12 +395,7 @@ export default function App() {
         (e.target as HTMLElement)?.isContentEditable;
 
       if (e.key === "Escape") {
-        setExpenseModalOpen(false);
-        setGroupModalOpen(false);
-        setFriendModalOpen(false);
-        setIdentityModalOpen(false);
-        setSettleTarget(null);
-        setMobileSidebarOpen(false);
+        closeAllOverlays();
         return;
       }
 
@@ -410,7 +415,7 @@ export default function App() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [canAddExpense]);
+  }, [canAddExpense, closeAllOverlays]);
 
   const openNewExpense = () => {
     if (!canAddExpense) {
@@ -429,11 +434,11 @@ export default function App() {
   return (
     <div className="min-h-screen bg-[#FAFAFA] text-[#09090B] flex flex-col lg:flex-row overflow-x-hidden">
       {/* Mobile Header Bar */}
-      <header className="lg:hidden sticky top-0 z-30 h-12 px-4 bg-[#FFFFFF] border-b border-[#E4E4E7] flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+      <header className="lg:hidden sticky top-0 z-30 h-12 px-4 bg-[#FFFFFF] border-b border-[#E4E4E7] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <button
             onClick={() => setMobileSidebarOpen(true)}
-            className="p-1.5 -ml-1.5 rounded-md text-[#09090B] hover:bg-[#FAFAFA]"
+            className="min-w-[36px] min-h-[36px] flex items-center justify-center -ml-2 rounded-md text-[#09090B] hover:bg-[#FAFAFA]"
             aria-label="Open menu"
           >
             <Menu size={18} />
@@ -442,12 +447,34 @@ export default function App() {
             <BrandLogo size={20} />
             <span className="font-semibold text-[14px] tracking-tight">Splitr</span>
           </div>
+          {(!isOnline || pendingQueue.length > 0 || isSyncingQueue) && (
+            <button
+              type="button"
+              onClick={() => isOnline && pendingQueue.length > 0 && !isSyncingQueue && flushQueue()}
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${
+                !isOnline
+                  ? "bg-[#FFF1F2] text-[#BE123C] border-[#BE123C]/25"
+                  : "bg-amber-50 text-amber-800 border-amber-300"
+              }`}
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  !isOnline ? "bg-[#F43F5E]" : "bg-amber-500 animate-pulse"
+                }`}
+              />
+              {!isOnline
+                ? "Offline"
+                : isSyncingQueue
+                ? "Syncing"
+                : `${pendingQueue.length} pending`}
+            </button>
+          )}
         </div>
 
         {canAddExpense && (
           <button
             onClick={openNewExpense}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium"
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#09090B] text-white text-[12px] font-medium flex-shrink-0"
           >
             <Plus size={14} /> New
           </button>
@@ -476,20 +503,23 @@ export default function App() {
               <Smartphone size={16} className="text-[#09090B] flex-shrink-0" />
               <p className="text-[12px] text-[#09090B]">
                 {!isOnline ? (
-                  <span className="text-[#F43F5E] font-medium">
+                  <span className="text-[#BE123C] font-medium">
                     You are offline — approval sync paused. Reconnect to finish linking this device.
                   </span>
                 ) : pendingApprovalRequest ? (
                   <>
-                    Approve this device on your other device · Verification code:{" "}
+                    Approve this device on your other device · Code:{" "}
                     <span className="font-mono-nums font-semibold tracking-wider">
                       {pendingApprovalRequest.code}
+                    </span>
+                    <span className="ml-2 text-[11px] text-[#52525B]">
+                      ({wsConnected ? "Waiting for approval…" : "Checking…"})
                     </span>
                   </>
                 ) : approvalStatus === "expired" ? (
                   <span>Approval code expired. Resend a new code to your other device.</span>
                 ) : approvalStatus === "denied" ? (
-                  <span className="text-[#F43F5E]">
+                  <span className="text-[#BE123C]">
                     Sign-in request was denied. You can resend or log out.
                   </span>
                 ) : approvalStatus === "no_device" ? (
@@ -515,14 +545,15 @@ export default function App() {
               )}
               <button
                 onClick={logoutUser}
-                className="px-2.5 py-1 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-[#E4E4E7] text-[11px] font-medium text-[#52525B] hover:text-[#09090B] cursor-pointer"
               >
                 Log out
               </button>
               {pendingApprovalRequest && (
                 <button
                   onClick={dismissOutgoingApproval}
-                  className="p-1 text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                  className="min-w-[28px] min-h-[28px] flex items-center justify-center text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                  aria-label="Dismiss approval banner"
                   title="Dismiss"
                 >
                   <X size={14} />
@@ -562,40 +593,129 @@ export default function App() {
             </div>
           </div>
         ))}
-        <div className="flex flex-col xl:flex-row items-start gap-6">
-          <MainFeed
-            onNewExpense={openNewExpense}
-            onEditExpense={openEditExpense}
-            onNewGroup={() => setGroupModalOpen(true)}
-            onAddFriend={() => {
-              setTargetGroupForMember(null);
-              setFriendModalOpen(true);
-            }}
-            onSplitWithFriend={async (friendId) => {
-              try {
-                await ensureDirectGroup(friendId);
-                openNewExpense();
-              } catch (err) {
-                pushToast(
-                  err instanceof Error ? err.message : "Could not start 1-on-1 split",
-                  "error"
+        {/* Global Offline Sync Conflict Resolution Banner */}
+        {conflicts.length > 0 && (
+          <div className="mb-4 rounded-xl bg-[#FFFFFF] border border-[#BE123C]/40 p-3.5 space-y-2.5">
+            <div className="flex items-center gap-2 text-[12px] font-semibold text-[#BE123C]">
+              <AlertTriangle size={14} />
+              <span>
+                {conflicts.length} Offline Sync {conflicts.length === 1 ? "Conflict" : "Conflicts"}
+              </span>
+            </div>
+            <div className="space-y-2">
+              {conflicts.map((c) => {
+                const grp = groups.find((g) => g.id === c.groupId);
+                return (
+                  <div
+                    key={c.id}
+                    className="p-2.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[13px] font-medium text-[#09090B] truncate">
+                        {c.localPayload.description}{" "}
+                        <span className="font-mono-nums">({formatINR(c.localPayload.amount)})</span>
+                        {grp ? <span className="text-[#52525B] font-normal"> · {grp.name}</span> : null}
+                      </p>
+                      <p className="text-[11px] text-[#52525B]">{c.message}</p>
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
+                      {c.reason === "version_mismatch" ? (
+                        <button
+                          onClick={() => resolveConflict(c.id, "overwrite")}
+                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+                        >
+                          Keep Mine
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => resolveConflict(c.id, "recreate")}
+                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+                        >
+                          Re-create as New
+                        </button>
+                      )}
+                      <button
+                        onClick={() => resolveConflict(c.id, "discard")}
+                        className="px-2.5 py-1 rounded-md bg-[#FFFFFF] border border-[#E4E4E7] text-[11px] font-medium text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                      >
+                        Discard
+                      </button>
+                    </div>
+                  </div>
                 );
-              }
-            }}
-            onAddMemberToGroup={(gId) => {
-              setTargetGroupForMember(gId);
-              setFriendModalOpen(true);
-            }}
-            onOpenIdentity={() => setIdentityModalOpen(true)}
-            onJoinGroup={(gId) => setJoinGroupId(gId)}
-            onShareGroup={(gId) => setShareGroupId(gId)}
-            onViewMembers={(gId) => setMembersGroupId(gId)}
-          />
+              })}
+            </div>
+          </div>
+        )}
+
+        {(verifiedGroupId || groups.length === 0) && (currentUser || activeNav === "group") && (
+          <div className="xl:hidden mb-4 grid grid-cols-2 gap-1 p-1 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7]">
+            <button
+              type="button"
+              onClick={() => setMobileViewTab("feed")}
+              className={`py-1.5 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
+                mobileViewTab === "feed"
+                  ? "bg-[#09090B] text-white"
+                  : "text-[#52525B] hover:text-[#09090B]"
+              }`}
+            >
+              {activeNav === "group" ? "Expenses" : "Overview"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileViewTab("balances")}
+              className={`py-1.5 rounded-md text-[12px] font-medium transition-colors cursor-pointer ${
+                mobileViewTab === "balances"
+                  ? "bg-[#09090B] text-white"
+                  : "text-[#52525B] hover:text-[#09090B]"
+              }`}
+            >
+              Balances &amp; Settle
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-col xl:flex-row items-start gap-6">
+          <div className={`w-full flex-1 min-w-0 ${mobileViewTab === "balances" ? "hidden xl:block" : "block"}`}>
+            <MainFeed
+              onNewExpense={openNewExpense}
+              onEditExpense={openEditExpense}
+              onNewGroup={() => setGroupModalOpen(true)}
+              onAddFriend={() => {
+                setTargetGroupForMember(null);
+                setFriendModalOpen(true);
+              }}
+              onSplitWithFriend={async (friendId) => {
+                try {
+                  await ensureDirectGroup(friendId);
+                  openNewExpense();
+                } catch (err) {
+                  pushToast(
+                    err instanceof Error ? err.message : "Could not start 1-on-1 split",
+                    "error"
+                  );
+                }
+              }}
+              onAddMemberToGroup={(gId) => {
+                setTargetGroupForMember(gId);
+                setFriendModalOpen(true);
+              }}
+              onOpenIdentity={() => setIdentityModalOpen(true)}
+              onJoinGroup={(gId) => setJoinGroupId(gId)}
+              onShareGroup={(gId) => setShareGroupId(gId)}
+              onViewMembers={(gId) => setMembersGroupId(gId)}
+            />
+          </div>
 
           {(verifiedGroupId || groups.length === 0) && (
-            <div className="w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0">
+            <div
+              className={`w-full xl:w-[320px] xl:sticky xl:top-6 flex-shrink-0 ${
+                mobileViewTab === "feed" ? "hidden xl:block" : "block"
+              }`}
+            >
               <RightPanel
                 onSettleEdge={(edge, groupId) => setSettleTarget({ edge, groupId })}
+                onJoinGroup={(gId) => setJoinGroupId(gId)}
               />
             </div>
           )}

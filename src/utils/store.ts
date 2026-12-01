@@ -81,6 +81,7 @@ interface AppStore {
   tokens: Record<string, GroupTokens>;
   pendingQueue: QueuedMutation[];
   conflicts: SyncConflict[];
+  groupErrors: Record<string, string>;
 
   activeNav: NavSection;
   activeGroupId: string | null;
@@ -106,7 +107,7 @@ interface AppStore {
     groupSecret?: string,
     claimToken?: string,
     linkToken?: string
-  ) => Promise<void>;
+  ) => Promise<boolean>;
   joinGroupViaInvite: (groupId: string, name: string, email: string) => Promise<void>;
   claimGroupIdentity: (groupId: string, member: Person) => Promise<void>;
 
@@ -194,6 +195,7 @@ export const useAppStore = create<AppStore>()(
       tokens: {},
       pendingQueue: [],
       conflicts: [],
+      groupErrors: {},
 
       activeNav: "dashboard",
       activeGroupId: null,
@@ -411,6 +413,7 @@ export const useAppStore = create<AppStore>()(
             }
           }
 
+          const nextGroupErrors: Record<string, string> = {};
           const groupDetails = await Promise.all(
             groups.map(async (g) => {
               const tok = get().tokens[g.id];
@@ -419,7 +422,15 @@ export const useAppStore = create<AppStore>()(
                 return { groupId: g.id, rawExps: [], rawHist: [] };
               }
               const [rawExps, rawHist] = await Promise.all([
-                api.getGroupExpenses(g.id, secret).catch(() => []),
+                api.getGroupExpenses(g.id, secret).catch((err) => {
+                  if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+                    nextGroupErrors[g.id] =
+                      err.status === 403
+                        ? "Access to this group's expenses expired. Open a fresh invite link to restore access."
+                        : "This group could not be found on the server.";
+                  }
+                  return [];
+                }),
                 api.getSettlementHistory(g.id, secret).catch(() => []),
               ]);
               return { groupId: g.id, rawExps, rawHist };
@@ -475,6 +486,7 @@ export const useAppStore = create<AppStore>()(
             groups,
             expenses,
             settlements,
+            groupErrors: nextGroupErrors,
           });
         } catch (err) {
           if (!isNetworkError(err)) {
@@ -628,7 +640,7 @@ export const useAppStore = create<AppStore>()(
             get().setGroupTokens(groupId, { groupSecret });
           }
           set({ activeNav: "group", activeGroupId: groupId });
-          return;
+          return false;
         }
         set({ isLoading: true });
         try {
@@ -662,7 +674,7 @@ export const useAppStore = create<AppStore>()(
                 err instanceof Error ? err.message : "Device link expired or invalid",
                 "error"
               );
-              return;
+              return false;
             }
           } else if (claimToken && activeSecret) {
             try {
@@ -686,15 +698,24 @@ export const useAppStore = create<AppStore>()(
                 err instanceof Error ? err.message : "Invite link already used or invalid",
                 "error"
               );
-              return;
+              return false;
             }
           } else if (groupSecret) {
             get().setGroupTokens(groupId, { groupSecret });
           }
 
+          let expLoadError: string | undefined;
           const [g, rawExps, rawHist] = await Promise.all([
             api.getGroup(groupId, activeSecret),
-            api.getGroupExpenses(groupId, activeSecret).catch(() => []),
+            api.getGroupExpenses(groupId, activeSecret).catch((err) => {
+              if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+                expLoadError =
+                  err.status === 403
+                    ? "Access to this group's expenses expired. Open a fresh invite link to restore access."
+                    : "This group could not be found on the server.";
+              }
+              return [];
+            }),
             api.getSettlementHistory(groupId, activeSecret).catch(() => []),
           ]);
 
@@ -754,35 +775,42 @@ export const useAppStore = create<AppStore>()(
               ? g.members.find((m) => m._id === claimedPersonId)
               : undefined;
 
-            return {
-              ...(claimedMember
-                ? {
-                    currentUser: {
-                      id: claimedMember._id,
-                      name: claimedMember.name,
-                      email: claimedMember.email || "",
-                    },
-                  }
-                : {}),
-              people: Array.from(peopleMap.values()),
-              groups: [...otherGroups, newGroup],
-              expenses: [...mappedExps, ...otherExps],
-              settlements: [...mappedSets, ...otherSets],
-              activeNav: "group",
-              activeGroupId: g._id,
-            };
-          });
-        } catch (err) {
-          if (!isNetworkError(err)) {
-            get().pushToast(
-              err instanceof Error ? err.message : "Could not load group",
-              "error"
-            );
+              return {
+                ...(claimedMember
+                  ? {
+                      currentUser: {
+                        id: claimedMember._id,
+                        name: claimedMember.name,
+                        email: claimedMember.email || "",
+                      },
+                    }
+                  : {}),
+                people: Array.from(peopleMap.values()),
+                groups: [...otherGroups, newGroup],
+                expenses: [...mappedExps, ...otherExps],
+                settlements: [...mappedSets, ...otherSets],
+                groupErrors: expLoadError
+                  ? { ...s.groupErrors, [g._id]: expLoadError }
+                  : Object.fromEntries(
+                      Object.entries(s.groupErrors).filter(([k]) => k !== g._id)
+                    ),
+                activeNav: "group",
+                activeGroupId: g._id,
+              };
+            });
+            return true;
+          } catch (err) {
+            if (!isNetworkError(err)) {
+              get().pushToast(
+                err instanceof Error ? err.message : "Could not load group",
+                "error"
+              );
+            }
+            return false;
+          } finally {
+            set({ isLoading: false });
           }
-        } finally {
-          set({ isLoading: false });
-        }
-      },
+        },
 
       joinGroupViaInvite: async (groupId, name, email) => {
         const secret = get().tokens[groupId]?.groupSecret;

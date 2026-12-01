@@ -99,7 +99,8 @@ export function Sidebar({
               <button
                 onClick={() => syncAll()}
                 disabled={isLoading}
-                className="p-1 rounded text-[#71717A] hover:text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-40 cursor-pointer"
+                aria-label="Sync from server"
+                className="min-w-[30px] min-h-[30px] flex items-center justify-center rounded text-[#52525B] hover:text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-40 cursor-pointer"
                 title="Sync from server"
               >
                 <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
@@ -107,7 +108,7 @@ export function Sidebar({
             )}
             <button
               onClick={onCloseMobile}
-              className="lg:hidden p-1 rounded text-[#71717A] hover:text-[#09090B] hover:bg-[#FAFAFA]"
+              className="lg:hidden min-w-[32px] min-h-[32px] flex items-center justify-center rounded text-[#52525B] hover:text-[#09090B] hover:bg-[#FAFAFA]"
               aria-label="Close sidebar"
             >
               <X size={16} />
@@ -172,7 +173,8 @@ export function Sidebar({
                 onNewGroup();
                 onCloseMobile();
               }}
-              className="p-0.5 rounded text-[#71717A] hover:text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
+              aria-label="New Group"
+              className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded text-[#52525B] hover:text-[#09090B] hover:bg-[#FAFAFA] transition-colors cursor-pointer"
               title="New Group"
             >
               <Plus size={14} />
@@ -219,10 +221,10 @@ export function Sidebar({
                     <span
                       className={`text-[11px] font-mono-nums font-medium flex-shrink-0 ${
                         net > 0.01
-                          ? "text-[#10B981]"
+                          ? "text-[#047857]"
                           : net < -0.01
-                          ? "text-[#F43F5E]"
-                          : "text-[#71717A]"
+                          ? "text-[#BE123C]"
+                          : "text-[#52525B]"
                       }`}
                     >
                       {Math.abs(net) < 0.01 ? "Settled" : formatINR(net, true)}
@@ -294,7 +296,8 @@ export function Sidebar({
                     />
                     <button
                       type="submit"
-                      className="p-0.5 text-[#10B981] cursor-pointer"
+                      aria-label="Save display name"
+                      className="min-w-[28px] min-h-[28px] flex items-center justify-center text-[#047857] cursor-pointer"
                       title="Save"
                     >
                       <Check size={12} />
@@ -310,7 +313,8 @@ export function Sidebar({
                         setNameInput(currentUser.name);
                         setEditingName(true);
                       }}
-                      className="p-0.5 text-[#71717A] hover:text-[#09090B] cursor-pointer"
+                      aria-label="Edit your display name"
+                      className="min-w-[26px] min-h-[26px] flex items-center justify-center text-[#52525B] hover:text-[#09090B] cursor-pointer"
                       title="Edit your display name"
                     >
                       <Pencil size={10} />
