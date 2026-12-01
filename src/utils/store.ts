@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { api, ApiError } from "@/api/client";
 import {
   bindAccountKeyToGroup,
+  clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
   exportGroupPublicKeyJwk,
   generateNonce,
@@ -162,7 +163,7 @@ interface AppStore {
   kickMember: (groupId: string, targetPersonId: string) => Promise<void>;
   fetchAccountDevices: () => Promise<LinkedDevice[]>;
   revokeAccountDevice: (kid: string) => Promise<void>;
-  pendingApprovalRequest: { requestId: string; code: string } | null;
+  pendingApprovalRequest: { requestId: string; code: string; pollToken?: string } | null;
   approvalStatus: "waiting" | "expired" | "denied" | "no_device" | null;
   unlockWithLinkUrl: (rawUrl: string) => Promise<void>;
   incomingApprovals: { _id: string; code: string; deviceLabel: string; createdAt: string }[];
@@ -266,7 +267,11 @@ export const useAppStore = create<AppStore>()(
               const res = await api.requestDeviceApproval(u.email, pubJwk, getDeviceLabel());
               if (res.requiresApproval && res.requestId && res.code) {
                 set({
-                  pendingApprovalRequest: { requestId: res.requestId, code: res.code },
+                  pendingApprovalRequest: {
+                    requestId: res.requestId,
+                    code: res.code,
+                    pollToken: res.pollToken,
+                  },
                   approvalStatus: "waiting",
                 });
               } else if (res.hasRegisteredDevices === false && needsDeviceApproval) {
@@ -323,12 +328,16 @@ export const useAppStore = create<AppStore>()(
       },
 
       logoutUser: () => {
+        void clearAllDeviceKeys();
         set({
           currentUser: null,
+          people: [],
           groups: [],
           expenses: [],
           settlements: [],
+          tokens: {},
           pendingQueue: [],
+          conflicts: [],
           pendingApprovalRequest: null,
           approvalStatus: null,
           incomingApprovals: [],
@@ -480,6 +489,8 @@ export const useAppStore = create<AppStore>()(
               });
             }
           }
+
+          if (get().currentUser?.id !== user.id) return;
 
           set({
             people: Array.from(peopleMap.values()),
@@ -644,7 +655,11 @@ export const useAppStore = create<AppStore>()(
         }
         set({ isLoading: true });
         try {
-          const activeSecret = groupSecret || get().tokens[groupId]?.groupSecret;
+          const existingTok = get().tokens[groupId];
+          const curUserId = get().currentUser?.id;
+          const activeSecret =
+            groupSecret ||
+            (isTokenForUser(existingTok, curUserId) ? existingTok?.groupSecret : undefined);
           let claimedPersonId: string | undefined;
           if (linkToken && activeSecret) {
             try {
@@ -1355,13 +1370,14 @@ export const useAppStore = create<AppStore>()(
       },
 
       fetchInviteLink: async (groupId) => {
-        const cached = get().tokens[groupId]?.groupSecret;
+        const t = get().tokens[groupId];
+        const curUserId = get().currentUser?.id;
+        const cached = isTokenForUser(t, curUserId) ? t?.groupSecret : undefined;
         if (cached) {
           return `${window.location.origin}/?group=${groupId}&secret=${cached}`;
         }
-        const t = get().tokens[groupId];
-        const personId = t?.personId || get().currentUser?.id;
-        if (!t?.keyRegistered || !personId) {
+        const personId = t?.personId || curUserId;
+        if (!isTokenForUser(t, curUserId, true) || !personId) {
           return `${window.location.origin}/?group=${groupId}`;
         }
         const res = await api.getInviteSecret(groupId, personId, generateNonce());
@@ -1489,7 +1505,11 @@ export const useAppStore = create<AppStore>()(
           const res = await api.requestDeviceApproval(user.email, pubJwk, getDeviceLabel());
           if (res.requiresApproval && res.requestId && res.code) {
             set({
-              pendingApprovalRequest: { requestId: res.requestId, code: res.code },
+              pendingApprovalRequest: {
+                requestId: res.requestId,
+                code: res.code,
+                pollToken: res.pollToken,
+              },
               approvalStatus: "waiting",
             });
             get().pushToast(`Approval code ${res.code} sent to your other device`, "success");
@@ -1574,7 +1594,7 @@ export const useAppStore = create<AppStore>()(
         const user = get().currentUser;
         if (!req || !user || !navigator.onLine) return;
         try {
-          const res = await api.getDeviceApprovalStatus(req.requestId);
+          const res = await api.getDeviceApprovalStatus(req.requestId, req.pollToken);
           if (res.status === "approved" && res.groups) {
             await get().applyApprovedGroups(res.groups);
           } else if (res.status === "denied" || res.status === "expired") {

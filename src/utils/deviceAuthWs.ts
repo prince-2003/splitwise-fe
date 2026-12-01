@@ -8,6 +8,7 @@ export interface DeviceAuthWsCallbacks {
   personId: string;
   proof?: { groupId: string; groupSecret: string };
   watchRequestId?: string;
+  watchPollToken?: string;
   onPendingApprovals: (
     requests: { _id: string; code: string; deviceLabel: string; createdAt: string }[]
   ) => void;
@@ -70,6 +71,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           JSON.stringify({
             type: "watch_request",
             requestId: cb.watchRequestId,
+            pollToken: cb.watchPollToken,
           })
         );
       }
@@ -91,6 +93,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
               JSON.stringify({
                 type: "device_auth:resolved_ack",
                 requestId: msg.requestId,
+                pollToken: cb.watchPollToken,
               })
             );
           }

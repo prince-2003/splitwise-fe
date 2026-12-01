@@ -314,6 +314,7 @@ export default function App() {
   const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
   const verifiedPersonId = verifiedEntry?.[1]?.personId || currentUser?.id || null;
   const pendingReqId = pendingApprovalRequest?.requestId ?? null;
+  const pendingPollToken = pendingApprovalRequest?.pollToken;
   const canAddExpense =
     !!currentUser &&
     !!verifiedGroupId &&
@@ -333,6 +334,7 @@ export default function App() {
           ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret }
           : undefined,
       watchRequestId: pendingReqId ?? undefined,
+      watchPollToken: pendingPollToken,
       onPendingApprovals: (requests) => {
         setIncomingApprovals(requests);
       },

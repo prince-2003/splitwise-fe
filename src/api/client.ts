@@ -512,12 +512,16 @@ export const api = {
       hasRegisteredDevices?: boolean;
       requestId?: string;
       code?: string;
+      pollToken?: string;
     }>(res);
   },
 
-  async getDeviceApprovalStatus(requestId: string) {
+  async getDeviceApprovalStatus(requestId: string, pollToken?: string) {
+    const headers: Record<string, string> = {};
+    if (pollToken) headers["x-poll-token"] = pollToken;
     const res = await fetch(`${BASE}/users/device-auth/${requestId}/status`, {
       cache: "no-store",
+      headers,
     });
     return handleJson<{
       status: "pending" | "approved" | "denied" | "expired" | "completed";

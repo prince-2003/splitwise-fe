@@ -762,10 +762,10 @@ export function GroupMembersModal({
 
   if (!groupId || !group) return null;
 
-  const currentUserId = currentUser?.id || tokens[groupId]?.personId || "";
+  const currentUserId = currentUser?.id || "";
   const ownerId = group.owner || group.memberIds[0];
-  const isOwner = !!(currentUserId && ownerId === currentUserId && tokens[groupId]?.keyRegistered);
-  const hasSecret = !!tokens[groupId]?.groupSecret;
+  const isOwner = !!(currentUserId && ownerId === currentUserId && isTokenForUser(tokens[groupId], currentUserId, true));
+  const hasSecret = !!(currentUserId && isTokenForUser(tokens[groupId], currentUserId));
 
   const handleRecover = async (targetPersonId: string, name: string) => {
     setRecoveringId(targetPersonId);

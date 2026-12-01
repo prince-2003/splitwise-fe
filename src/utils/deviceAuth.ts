@@ -36,6 +36,20 @@ async function idbPut(key: string, value: unknown): Promise<void> {
   });
 }
 
+export async function clearAllDeviceKeys(): Promise<void> {
+  try {
+    const db = await openAuthDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const req = tx.objectStore(STORE_NAME).clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // Ignore IndexedDB unavailability
+  }
+}
+
 function toHex(buf: ArrayBuffer): string {
   return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, "0"))
