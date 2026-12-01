@@ -3,7 +3,6 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import { api, ApiError } from "@/api/client";
 import {
   bindAccountKeyToGroup,
-  clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
   exportGroupPublicKeyJwk,
   generateNonce,
@@ -328,14 +327,12 @@ export const useAppStore = create<AppStore>()(
       },
 
       logoutUser: () => {
-        void clearAllDeviceKeys();
         set({
           currentUser: null,
           people: [],
           groups: [],
           expenses: [],
           settlements: [],
-          tokens: {},
           pendingQueue: [],
           conflicts: [],
           pendingApprovalRequest: null,
@@ -426,23 +423,46 @@ export const useAppStore = create<AppStore>()(
           const groupDetails = await Promise.all(
             groups.map(async (g) => {
               const tok = get().tokens[g.id];
-              const secret = isTokenForUser(tok, user.id) ? tok.groupSecret : undefined;
+              let secret = isTokenForUser(tok, user.id) ? tok.groupSecret : undefined;
               if (!secret) {
                 return { groupId: g.id, rawExps: [], rawHist: [] };
               }
-              const [rawExps, rawHist] = await Promise.all([
-                api.getGroupExpenses(g.id, secret).catch((err) => {
-                  if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+              try {
+                const [rawExps, rawHist] = await Promise.all([
+                  api.getGroupExpenses(g.id, secret),
+                  api.getSettlementHistory(g.id, secret).catch(() => []),
+                ]);
+                return { groupId: g.id, rawExps, rawHist };
+              } catch (err) {
+                // If groupSecret was rotated (e.g. after kicking another member), refresh it via ECDSA proof
+                if (err instanceof ApiError && err.status === 403 && isTokenForUser(tok, user.id, true)) {
+                  try {
+                    const personId = tok?.personId || user.id;
+                    const refreshed = await api.getInviteSecret(g.id, personId, generateNonce());
+                    secret = refreshed.groupSecret;
+                    get().setGroupTokens(g.id, { groupSecret: secret });
+                    const [rawExps, rawHist] = await Promise.all([
+                      api.getGroupExpenses(g.id, secret),
+                      api.getSettlementHistory(g.id, secret).catch(() => []),
+                    ]);
+                    return { groupId: g.id, rawExps, rawHist };
+                  } catch (refreshErr) {
+                    if (refreshErr instanceof ApiError && refreshErr.status === 403) {
+                      get().setGroupTokens(g.id, { keyRegistered: false });
+                    }
                     nextGroupErrors[g.id] =
-                      err.status === 403
-                        ? "Access to this group's expenses expired. Open a fresh invite link to restore access."
-                        : "This group could not be found on the server.";
+                      "Access to this group's expenses expired. Open a fresh invite link to restore access.";
+                    return { groupId: g.id, rawExps: [], rawHist: [] };
                   }
-                  return [];
-                }),
-                api.getSettlementHistory(g.id, secret).catch(() => []),
-              ]);
-              return { groupId: g.id, rawExps, rawHist };
+                }
+                if (err instanceof ApiError && (err.status === 403 || err.status === 404)) {
+                  nextGroupErrors[g.id] =
+                    err.status === 403
+                      ? "Access to this group's expenses expired. Open a fresh invite link to restore access."
+                      : "This group could not be found on the server.";
+                }
+                return { groupId: g.id, rawExps: [], rawHist: [] };
+              }
             })
           );
 
