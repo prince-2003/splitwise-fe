@@ -200,49 +200,19 @@ export function JoinGroupModal({
   groupName?: string;
   onClose: () => void;
 }) {
-  const {
-    currentUser,
-    groups,
-    people,
-    joinGroupViaInvite,
-    claimGroupIdentity,
-  } = useAppStore();
+  const { currentUser, joinGroupViaInvite } = useAppStore();
   const [name, setName] = useState(currentUser?.name || "");
   const [email, setEmail] = useState(currentUser?.email || "");
   const [submitting, setSubmitting] = useState(false);
-  const [claimingId, setClaimingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
     setError("");
     setName(currentUser?.name || "");
     setEmail(currentUser?.email || "");
-    setClaimingId(null);
   }, [groupId, currentUser]);
 
-  const group = groups.find((g) => g.id === groupId);
-  const existingMembers = useMemo(
-    () =>
-      (group?.memberIds ?? [])
-        .map((id) => people.find((p) => p.id === id))
-        .filter((p): p is NonNullable<typeof p> => !!p),
-    [group, people]
-  );
-
   if (!groupId) return null;
-
-  const handleClaimSeat = async (member: (typeof existingMembers)[number]) => {
-    setError("");
-    setClaimingId(member.id);
-    try {
-      await claimGroupIdentity(groupId, member);
-      onClose();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not claim member seat.");
-    } finally {
-      setClaimingId(null);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -265,85 +235,56 @@ export function JoinGroupModal({
       onClose={onClose}
       title={`Join ${groupName || "Group"}`}
     >
-      <div className="p-5 space-y-4 overflow-y-auto">
-        {existingMembers.length > 0 && (
-          <div className="space-y-2">
-            <p className="text-[11px] font-medium uppercase tracking-wider text-[#52525B]">
-              Already in this group? Tap your name
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {existingMembers.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  disabled={!!claimingId || submitting}
-                  onClick={() => void handleClaimSeat(m)}
-                  className="px-2.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FAFAFA] hover:bg-[#09090B] hover:text-white text-[12px] font-medium text-[#09090B] transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  {claimingId === m.id ? "Joining…" : `I'm ${m.name}`}
-                </button>
-              ))}
-            </div>
-            <div className="relative py-1 flex items-center">
-              <div className="flex-grow border-t border-[#E4E4E7]" />
-              <span className="mx-2.5 text-[10px] uppercase tracking-wider text-[#52525B]">
-                or join as someone new
-              </span>
-              <div className="flex-grow border-t border-[#E4E4E7]" />
-            </div>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {existingMembers.length === 0 && (
-            <p className="text-[12px] text-[#52525B]">
-              Enter your name and email to join this group and start splitting expenses.
-            </p>
-          )}
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
-              Your Name
-            </label>
-            <input
-              type="text"
-              autoFocus={existingMembers.length === 0}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Rahul Sharma"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
-          <div>
-            <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="rahul@example.com"
-              className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
-            />
-          </div>
-          {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
-          <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
-            >
-              View Only
-            </button>
-            <button
-              type="submit"
-              disabled={submitting || !!claimingId}
-              className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? "Joining..." : "Join Group"}
-            </button>
-          </div>
-        </form>
-      </div>
+      <form onSubmit={handleSubmit} className="p-5 space-y-3.5 overflow-y-auto">
+        <p className="text-[12px] text-[#52525B]">
+          Enter your name and email to join this group and start splitting expenses.
+        </p>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Your Name
+          </label>
+          <input
+            type="text"
+            autoFocus
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Rahul Sharma"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+        <div>
+          <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
+            Email
+          </label>
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="rahul@example.com"
+            className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] focus:outline-none focus:border-[#09090B]"
+          />
+        </div>
+        <p className="text-[11px] text-[#52525B] bg-[#FAFAFA] border border-[#E4E4E7] rounded-lg px-3 py-2">
+          Already a member on a new device? Sign in with your email to approve, or ask the group owner for a recovery link.
+        </p>
+        {error && <p className="text-[12px] text-[#BE123C]">{error}</p>}
+        <div className="flex justify-end gap-2 pt-2 border-t border-[#E4E4E7]">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-3.5 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-medium cursor-pointer"
+          >
+            View Only
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="px-4 py-2 rounded-lg bg-[#09090B] text-white text-[13px] font-medium disabled:opacity-50 cursor-pointer"
+          >
+            {submitting ? "Joining..." : "Join Group"}
+          </button>
+        </div>
+      </form>
     </ModalShell>
   );
 }

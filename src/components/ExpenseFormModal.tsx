@@ -347,17 +347,9 @@ export function ExpenseFormModal({
             <label className="block text-[11px] font-medium uppercase tracking-wider text-[#52525B] mb-1">
               Paid By
             </label>
-            <select
-              value={paidBy}
-              onChange={(e) => setPaidBy(e.target.value)}
-              className="w-full px-3 py-2 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[13px] text-[#09090B] focus:outline-none focus:border-[#09090B]"
-            >
-              {groupMembers.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.id === currentUserId ? `${m.name} (You)` : m.name}
-                </option>
-              ))}
-            </select>
+            <div className="w-full px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] text-[13px] text-[#09090B]">
+              {currentUser ? `${currentUser.name} (You)` : "You"}
+            </div>
           </div>
         </div>
 
