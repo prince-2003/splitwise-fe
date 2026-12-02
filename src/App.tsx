@@ -51,6 +51,8 @@ export default function App() {
     setIncomingApprovals,
     checkIncomingApprovals,
     respondIncomingApproval,
+    handleDeviceRevoked,
+    handleGroupKicked,
     setOnlineStatus,
     ensureDirectGroup,
     pushToast,
@@ -74,6 +76,8 @@ export default function App() {
   const [wsConnected, setWsConnected] = useState(false);
   const [mobileViewTab, setMobileViewTab] = useState<"feed" | "balances">("feed");
 
+  const lastFocusSyncRef = useRef(0);
+
   // Listen to browser online/offline events, foreground resume, and cross-tab storage sync
   useEffect(() => {
     const tryReconnectFlush = async () => {
@@ -87,6 +91,10 @@ export default function App() {
         if (reachable) {
           setOnlineStatus(true);
         }
+      }
+      if (state.currentUser && Date.now() - lastFocusSyncRef.current > 10000) {
+        lastFocusSyncRef.current = Date.now();
+        void state.syncAll();
       }
     };
 
@@ -345,6 +353,17 @@ export default function App() {
           handleApprovalOutcome(status);
         }
       },
+      onDeviceRevoked: (kid) => {
+        void handleDeviceRevoked(kid);
+      },
+      onGroupKicked: (groupId) => {
+        handleGroupKicked(groupId);
+      },
+      onAuthError: () => {
+        if (verifiedGroupId) {
+          void handleDeviceRevoked();
+        }
+      },
       onStatusChange: (connected) => {
         setWsConnected(connected);
       },
@@ -384,6 +403,8 @@ export default function App() {
     handleApprovalOutcome,
     checkIncomingApprovals,
     pollOutgoingApproval,
+    handleDeviceRevoked,
+    handleGroupKicked,
   ]);
 
   // Global keyboard shortcuts: N for New Expense, Esc to close modals

@@ -16,6 +16,9 @@ export interface DeviceAuthWsCallbacks {
     status: "approved" | "denied" | "expired",
     groups?: { groupId: string; groupSecret: string }[]
   ) => void;
+  onDeviceRevoked?: (kid: string) => void;
+  onGroupKicked?: (groupId: string) => void;
+  onAuthError?: (message: string) => void;
   onStatusChange?: (connected: boolean) => void;
 }
 
@@ -98,14 +101,34 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
             );
           }
           cb.onResolved(msg.status, msg.groups);
+        } else if (msg?.type === "device:revoked" && typeof msg.kid === "string") {
+          if (msg.requestId && ws?.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "device:revoked_ack",
+                requestId: msg.requestId,
+              })
+            );
+          }
+          cb.onDeviceRevoked?.(msg.kid);
+        } else if (msg?.type === "group:kicked" && typeof msg.groupId === "string") {
+          cb.onGroupKicked?.(msg.groupId);
+        } else if (msg?.type === "auth_error") {
+          cb.onAuthError?.(
+            typeof msg.message === "string" ? msg.message : "Device authentication failed"
+          );
         }
       } catch {
         // Ignore malformed messages
       }
     };
 
-    ws.onclose = () => {
+    ws.onclose = (event) => {
       cb.onStatusChange?.(false);
+      if (event.code === 4001) {
+        closed = true;
+        return;
+      }
       if (!closed && navigator.onLine) {
         scheduleReconnect();
       }
@@ -124,10 +147,27 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
     }, 3000);
   };
 
+  const onWake = () => {
+    if (closed || !navigator.onLine) return;
+    if (document.visibilityState === "visible" && (!ws || ws.readyState === WebSocket.CLOSED)) {
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      connect();
+    }
+  };
+  window.addEventListener("focus", onWake);
+  window.addEventListener("online", onWake);
+  document.addEventListener("visibilitychange", onWake);
+
   connect();
 
   return () => {
     closed = true;
+    window.removeEventListener("focus", onWake);
+    window.removeEventListener("online", onWake);
+    document.removeEventListener("visibilitychange", onWake);
     if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
     ws?.close();
   };

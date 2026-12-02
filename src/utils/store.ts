@@ -6,6 +6,7 @@ import {
   exportAccountPublicKeyJwk,
   exportGroupPublicKeyJwk,
   generateNonce,
+  getCurrentGroupKeyKid,
   getDeviceLabel,
 } from "@/utils/deviceAuth";
 import type {
@@ -174,6 +175,8 @@ interface AppStore {
   setIncomingApprovals: (list: { _id: string; code: string; deviceLabel: string; createdAt: string }[]) => void;
   checkIncomingApprovals: () => Promise<void>;
   respondIncomingApproval: (requestId: string, action: "approve" | "deny") => Promise<void>;
+  handleDeviceRevoked: (revokedKid?: string) => Promise<void>;
+  handleGroupKicked: (groupId: string) => void;
   generateAccountLinkUrl: () => Promise<string>;
   completeAccountLink: (accountLinkToken: string) => Promise<void>;
 
@@ -512,12 +515,26 @@ export const useAppStore = create<AppStore>()(
 
           if (get().currentUser?.id !== user.id) return;
 
-          set({
-            people: Array.from(peopleMap.values()),
-            groups,
-            expenses,
-            settlements,
-            groupErrors: nextGroupErrors,
+          const rawGroupIds = new Set(groups.map((g) => g.id));
+          set((s) => {
+            const removedIds = new Set(
+              s.groups.filter((g) => !rawGroupIds.has(g.id)).map((g) => g.id)
+            );
+            const nextTokens = { ...s.tokens };
+            for (const rid of removedIds) {
+              delete nextTokens[rid];
+            }
+            const kickedActive =
+              s.activeNav === "group" && s.activeGroupId && !rawGroupIds.has(s.activeGroupId);
+            return {
+              people: Array.from(peopleMap.values()),
+              groups,
+              expenses,
+              settlements,
+              tokens: nextTokens,
+              groupErrors: nextGroupErrors,
+              ...(kickedActive ? { activeNav: "dashboard" as const, activeGroupId: null } : {}),
+            };
           });
         } catch (err) {
           if (!isNetworkError(err)) {
@@ -639,6 +656,10 @@ export const useAppStore = create<AppStore>()(
               }
               if (err instanceof ApiError && err.status >= 500) {
                 break;
+              }
+              if (err instanceof ApiError && err.status === 403) {
+                get().setGroupTokens(item.groupId, { keyRegistered: false });
+                void get().syncAll();
               }
               // Non-recoverable 4xx error: drop item and notify
               set((s) => ({
@@ -1001,6 +1022,10 @@ export const useAppStore = create<AppStore>()(
             queueOffline();
             return;
           }
+          if (err instanceof ApiError && err.status === 403) {
+            get().setGroupTokens(groupId, { keyRegistered: false });
+            void get().syncAll();
+          }
           throw err;
         }
       },
@@ -1081,6 +1106,10 @@ export const useAppStore = create<AppStore>()(
             queueOffline();
             return;
           }
+          if (err instanceof ApiError && err.status === 403) {
+            get().setGroupTokens(groupId, { keyRegistered: false });
+            void get().syncAll();
+          }
           throw err;
         }
       },
@@ -1148,6 +1177,10 @@ export const useAppStore = create<AppStore>()(
           if (isNetworkError(err)) {
             queueOffline();
             return;
+          }
+          if (err instanceof ApiError && err.status === 403) {
+            get().setGroupTokens(groupId, { keyRegistered: false });
+            void get().syncAll();
           }
           get().pushToast(
             err instanceof Error ? err.message : "Failed to delete expense",
@@ -1218,6 +1251,10 @@ export const useAppStore = create<AppStore>()(
           if (isNetworkError(err)) {
             queueOffline();
             return;
+          }
+          if (err instanceof ApiError && err.status === 403) {
+            get().setGroupTokens(groupId, { keyRegistered: false });
+            void get().syncAll();
           }
           throw err;
         }
@@ -1640,9 +1677,94 @@ export const useAppStore = create<AppStore>()(
             generateNonce()
           );
           set({ incomingApprovals: list });
-        } catch {
-          // Silent background poll
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 403) {
+            void get().handleDeviceRevoked();
+          }
         }
+      },
+
+      handleDeviceRevoked: async (revokedKid) => {
+        const user = get().currentUser;
+        if (!user) return;
+        const currentTokens = get().tokens;
+        const matchedGroupIds: string[] = [];
+
+        if (revokedKid) {
+          const accountKid = await getCurrentGroupKeyKid("__account__");
+          if (accountKid && accountKid === revokedKid) {
+            for (const [gid, tok] of Object.entries(currentTokens)) {
+              if (isTokenForUser(tok, user.id, true)) {
+                matchedGroupIds.push(gid);
+              }
+            }
+          } else {
+            for (const [gid, tok] of Object.entries(currentTokens)) {
+              if (!isTokenForUser(tok, user.id, true)) continue;
+              const gKid = await getCurrentGroupKeyKid(gid);
+              if (gKid && gKid === revokedKid) {
+                matchedGroupIds.push(gid);
+              }
+            }
+          }
+          // Another device was revoked, not this browser
+          if (matchedGroupIds.length === 0) return;
+        } else {
+          for (const [gid, tok] of Object.entries(currentTokens)) {
+            if (isTokenForUser(tok, user.id, true)) {
+              matchedGroupIds.push(gid);
+            }
+          }
+        }
+
+        if (matchedGroupIds.length === 0) return;
+
+        set((s) => {
+          const nextTokens = { ...s.tokens };
+          for (const gid of matchedGroupIds) {
+            delete nextTokens[gid];
+          }
+          return {
+            currentUser: null,
+            people: [],
+            groups: [],
+            expenses: [],
+            settlements: [],
+            tokens: nextTokens,
+            pendingQueue: [],
+            conflicts: [],
+            groupErrors: {},
+            pendingApprovalRequest: null,
+            approvalStatus: null,
+            incomingApprovals: [],
+            activeNav: "dashboard" as const,
+            activeGroupId: null,
+          };
+        });
+        get().pushToast(
+          "This device was revoked from another device. You have been signed out.",
+          "error"
+        );
+      },
+
+      handleGroupKicked: (groupId) => {
+        set((s) => {
+          const nextTokens = { ...s.tokens };
+          delete nextTokens[groupId];
+          const nextErrors = { ...s.groupErrors };
+          delete nextErrors[groupId];
+          const kickedActive = s.activeNav === "group" && s.activeGroupId === groupId;
+          return {
+            groups: s.groups.filter((g) => g.id !== groupId),
+            expenses: s.expenses.filter((e) => e.groupId !== groupId),
+            settlements: s.settlements.filter((st) => st.groupId !== groupId),
+            pendingQueue: s.pendingQueue.filter((q) => q.groupId !== groupId),
+            tokens: nextTokens,
+            groupErrors: nextErrors,
+            ...(kickedActive ? { activeNav: "dashboard" as const, activeGroupId: null } : {}),
+          };
+        });
+        get().pushToast("You were removed from this group", "info");
       },
 
       respondIncomingApproval: async (requestId, action) => {
