@@ -19,6 +19,37 @@ const SPLIT_TABS: { id: SplitMethod; label: string }[] = [
   { id: "shares", label: "Shares" },
 ];
 
+function buildEvenExactMap(
+  memberIds: string[],
+  totalAmount: number
+): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (memberIds.length === 0 || totalAmount <= 0) return map;
+  const totalCents = Math.round(totalAmount * 100);
+  const baseCents = Math.floor(totalCents / memberIds.length);
+  let remainderCents = totalCents - baseCents * memberIds.length;
+  for (const id of memberIds) {
+    const cents = baseCents + (remainderCents > 0 ? 1 : 0);
+    if (remainderCents > 0) remainderCents -= 1;
+    map[id] = (cents / 100).toFixed(2);
+  }
+  return map;
+}
+
+function buildEvenPctMap(memberIds: string[]): Record<string, string> {
+  const map: Record<string, string> = {};
+  if (memberIds.length === 0) return map;
+  const totalBps = 10000;
+  const baseBps = Math.floor(totalBps / memberIds.length);
+  let remainderBps = totalBps - baseBps * memberIds.length;
+  for (const id of memberIds) {
+    const bps = baseBps + (remainderBps > 0 ? 1 : 0);
+    if (remainderBps > 0) remainderBps -= 1;
+    map[id] = (bps / 100).toFixed(2);
+  }
+  return map;
+}
+
 export function ExpenseFormModal({
   isOpen,
   onClose,
@@ -65,6 +96,9 @@ export function ExpenseFormModal({
   );
 
   const initSessionRef = useRef<string | null>(null);
+  const exactCustomizedRef = useRef(false);
+  const pctCustomizedRef = useRef(false);
+  const shareCustomizedRef = useRef(false);
 
   useEffect(() => {
     if (!isOpen) {
@@ -88,20 +122,25 @@ export function ExpenseFormModal({
       setAmountStr(String(editingExpense.amount));
       setPaidBy(editingExpense.paidBy);
       setSplitMethod("exact");
+      exactCustomizedRef.current = true;
+      pctCustomizedRef.current = false;
+      shareCustomizedRef.current = false;
 
       const grp = groups.find((g) => g.id === editingExpense.groupId);
       const inc: Record<string, boolean> = {};
       const ex: Record<string, string> = {};
       const sh: Record<string, string> = {};
+      const activeIds: string[] = [];
       for (const mId of grp?.memberIds ?? []) {
         const sp = editingExpense.splits.find((s) => s.personId === mId);
         inc[mId] = !!sp;
+        if (sp) activeIds.push(mId);
         ex[mId] = sp ? String(sp.share) : "";
         sh[mId] = "1";
       }
       setIncluded(inc);
       setExactValues(ex);
-      setPctValues({});
+      setPctValues(buildEvenPctMap(activeIds));
       setShareValues(sh);
     } else {
       const targetGrpId =
@@ -116,21 +155,21 @@ export function ExpenseFormModal({
       setAmountStr("");
       setPaidBy(currentUserId);
       setSplitMethod("equal");
+      exactCustomizedRef.current = false;
+      pctCustomizedRef.current = false;
+      shareCustomizedRef.current = false;
 
       const grp = groups.find((g) => g.id === targetGrpId);
       const inc: Record<string, boolean> = {};
       const sh: Record<string, string> = {};
       const mIds = grp?.memberIds ?? [];
-      const eqPct = mIds.length > 0 ? (100 / mIds.length).toFixed(2) : "0";
-      const pc: Record<string, string> = {};
       for (const mId of mIds) {
         inc[mId] = true;
-        pc[mId] = eqPct;
         sh[mId] = "1";
       }
       setIncluded(inc);
       setExactValues({});
-      setPctValues(pc);
+      setPctValues(buildEvenPctMap(mIds));
       setShareValues(sh);
     }
   }, [
@@ -143,30 +182,88 @@ export function ExpenseFormModal({
     currentUserId,
   ]);
 
+  const amountNum = parseFloat(amountStr) || 0;
+  const activeMembers = groupMembers.filter((m) => included[m.id]);
+
   const handleGroupChange = (newGrpId: string) => {
     setGroupId(newGrpId);
     const grp = groups.find((g) => g.id === newGrpId);
     const mIds = grp?.memberIds ?? [];
-    const eqPct = mIds.length > 0 ? (100 / mIds.length).toFixed(2) : "0";
     const inc: Record<string, boolean> = {};
-    const pc: Record<string, string> = {};
     const sh: Record<string, string> = {};
     for (const mId of mIds) {
       inc[mId] = true;
-      pc[mId] = eqPct;
       sh[mId] = "1";
     }
+    exactCustomizedRef.current = false;
+    pctCustomizedRef.current = false;
+    shareCustomizedRef.current = false;
     setIncluded(inc);
-    setExactValues({});
-    setPctValues(pc);
+    setExactValues(buildEvenExactMap(mIds, amountNum));
+    setPctValues(buildEvenPctMap(mIds));
     setShareValues(sh);
     if (grp && !grp.memberIds.includes(paidBy)) {
       setPaidBy(grp.memberIds.includes(currentUserId) ? currentUserId : grp.memberIds[0] ?? currentUserId);
     }
   };
 
-  const amountNum = parseFloat(amountStr) || 0;
-  const activeMembers = groupMembers.filter((m) => included[m.id]);
+  const handleAmountChange = (nextAmountStr: string) => {
+    setAmountStr(nextAmountStr);
+    if (!exactCustomizedRef.current) {
+      const nextNum = parseFloat(nextAmountStr) || 0;
+      const activeIds = groupMembers.filter((m) => included[m.id]).map((m) => m.id);
+      setExactValues(buildEvenExactMap(activeIds, nextNum));
+    }
+  };
+
+  const handleToggleMember = (memberId: string) => {
+    const nextIncluded = { ...included, [memberId]: !included[memberId] };
+    const nextActiveIds = groupMembers
+      .filter((m) => nextIncluded[m.id])
+      .map((m) => m.id);
+
+    setIncluded(nextIncluded);
+    exactCustomizedRef.current = false;
+    pctCustomizedRef.current = false;
+    shareCustomizedRef.current = false;
+    setPctValues(buildEvenPctMap(nextActiveIds));
+    setExactValues(buildEvenExactMap(nextActiveIds, amountNum));
+    const nextShares: Record<string, string> = {};
+    for (const id of nextActiveIds) {
+      nextShares[id] = "1";
+    }
+    setShareValues(nextShares);
+  };
+
+  const handleTabChange = (tabId: SplitMethod) => {
+    setSplitMethod(tabId);
+    const activeIds = activeMembers.map((m) => m.id);
+    if (tabId === "exact" && !exactCustomizedRef.current) {
+      setExactValues(buildEvenExactMap(activeIds, amountNum));
+    } else if (tabId === "percentage" && !pctCustomizedRef.current) {
+      setPctValues(buildEvenPctMap(activeIds));
+    } else if (tabId === "shares" && !shareCustomizedRef.current) {
+      const nextShares: Record<string, string> = {};
+      for (const id of activeIds) nextShares[id] = "1";
+      setShareValues(nextShares);
+    }
+  };
+
+  const handleAutoFillEvenly = () => {
+    const activeIds = activeMembers.map((m) => m.id);
+    if (splitMethod === "exact") {
+      exactCustomizedRef.current = false;
+      setExactValues(buildEvenExactMap(activeIds, amountNum));
+    } else if (splitMethod === "percentage") {
+      pctCustomizedRef.current = false;
+      setPctValues(buildEvenPctMap(activeIds));
+    } else if (splitMethod === "shares") {
+      shareCustomizedRef.current = false;
+      const nextShares: Record<string, string> = {};
+      for (const id of activeIds) nextShares[id] = "1";
+      setShareValues(nextShares);
+    }
+  };
 
   const splitPreview = useMemo(() => {
     const result: { personId: string; share: number }[] = [];
@@ -259,21 +356,24 @@ export function ExpenseFormModal({
       };
     }
 
+    const positiveShareMembers = activeMembers.filter(
+      (m) => (parseFloat(shareValues[m.id] || "0") || 0) > 0
+    );
     let totalShares = 0;
-    for (const m of activeMembers) {
-      totalShares += Math.max(0, parseFloat(shareValues[m.id] || "0") || 0);
+    for (const m of positiveShareMembers) {
+      totalShares += parseFloat(shareValues[m.id] || "0") || 0;
     }
-    if (totalShares > 0 && amountNum > 0) {
-      let allocated = 0;
-      activeMembers.forEach((m, idx) => {
-        const sh = Math.max(0, parseFloat(shareValues[m.id] || "0") || 0);
-        if (sh <= 0) return;
-        const isLast = idx === activeMembers.length - 1;
-        const share = isLast
-          ? Math.round((amountNum - allocated) * 100) / 100
-          : Math.round(((amountNum * sh) / totalShares) * 100) / 100;
-        allocated = Math.round((allocated + share) * 100) / 100;
-        result.push({ personId: m.id, share });
+    const amountCents = Math.round(amountNum * 100);
+    if (totalShares > 0 && amountCents > 0) {
+      let allocatedCents = 0;
+      positiveShareMembers.forEach((m, idx) => {
+        const sh = parseFloat(shareValues[m.id] || "0") || 0;
+        const isLast = idx === positiveShareMembers.length - 1;
+        const shareCents = isLast
+          ? Math.max(0, amountCents - allocatedCents)
+          : Math.round((amountCents * sh) / totalShares);
+        allocatedCents += shareCents;
+        result.push({ personId: m.id, share: shareCents / 100 });
       });
     }
     return {
@@ -345,7 +445,7 @@ export function ExpenseFormModal({
             autoFocus
             onWheel={(e) => e.currentTarget.blur()}
             value={amountStr}
-            onChange={(e) => setAmountStr(e.target.value)}
+            onChange={(e) => handleAmountChange(e.target.value)}
             placeholder="0.00"
             className="w-full bg-transparent text-3xl font-semibold font-mono-nums text-[#09090B] placeholder:text-[#71717A]/50 focus:outline-none"
           />
@@ -397,17 +497,28 @@ export function ExpenseFormModal({
         </div>
 
         <div className="space-y-2.5 pt-1">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <label className="text-[11px] font-medium uppercase tracking-wider text-[#52525B]">
               Split Method
             </label>
-            <span
-              className={`text-[11px] font-mono-nums font-medium ${
-                splitPreview.remainingOk ? "text-[#047857]" : "text-[#BE123C]"
-              }`}
-            >
-              {splitPreview.statusLabel}
-            </span>
+            <div className="flex items-center gap-2">
+              {(splitMethod === "exact" || splitMethod === "percentage" || splitMethod === "shares") && activeMembers.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAutoFillEvenly}
+                  className="text-[11px] font-medium text-[#09090B] underline hover:opacity-75 cursor-pointer"
+                >
+                  Split evenly
+                </button>
+              )}
+              <span
+                className={`text-[11px] font-mono-nums font-medium ${
+                  splitPreview.remainingOk ? "text-[#047857]" : "text-[#BE123C]"
+                }`}
+              >
+                {splitPreview.statusLabel}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-4 gap-1 p-1 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7]">
@@ -415,7 +526,7 @@ export function ExpenseFormModal({
               <button
                 key={tab.id}
                 type="button"
-                onClick={() => setSplitMethod(tab.id)}
+                onClick={() => handleTabChange(tab.id)}
                 className={`py-1.5 px-2 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                   splitMethod === tab.id
                     ? "bg-[#09090B] text-white"
@@ -441,9 +552,7 @@ export function ExpenseFormModal({
                 >
                   <button
                     type="button"
-                    onClick={() =>
-                      setIncluded((prev) => ({ ...prev, [m.id]: !prev[m.id] }))
-                    }
+                    onClick={() => handleToggleMember(m.id)}
                     className="flex items-center gap-2.5 min-w-0 min-h-[28px] cursor-pointer"
                   >
                     <span
@@ -477,9 +586,10 @@ export function ExpenseFormModal({
                             min="0"
                             onWheel={(e) => e.currentTarget.blur()}
                             value={exactValues[m.id] ?? ""}
-                            onChange={(e) =>
-                              setExactValues((p) => ({ ...p, [m.id]: e.target.value }))
-                            }
+                            onChange={(e) => {
+                              exactCustomizedRef.current = true;
+                              setExactValues((p) => ({ ...p, [m.id]: e.target.value }));
+                            }}
                             placeholder="0"
                             className="w-20 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
                           />
@@ -499,9 +609,10 @@ export function ExpenseFormModal({
                               max="100"
                               onWheel={(e) => e.currentTarget.blur()}
                               value={pctValues[m.id] ?? ""}
-                              onChange={(e) =>
-                                setPctValues((p) => ({ ...p, [m.id]: e.target.value }))
-                              }
+                              onChange={(e) => {
+                                pctCustomizedRef.current = true;
+                                setPctValues((p) => ({ ...p, [m.id]: e.target.value }));
+                              }}
                               placeholder="0"
                               className="w-16 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
                             />
@@ -522,9 +633,10 @@ export function ExpenseFormModal({
                               min="0"
                               onWheel={(e) => e.currentTarget.blur()}
                               value={shareValues[m.id] ?? "1"}
-                              onChange={(e) =>
-                                setShareValues((p) => ({ ...p, [m.id]: e.target.value }))
-                              }
+                              onChange={(e) => {
+                                shareCustomizedRef.current = true;
+                                setShareValues((p) => ({ ...p, [m.id]: e.target.value }));
+                              }}
                               className="w-14 px-2 py-1 rounded border border-[#E4E4E7] text-right text-[12px] font-mono-nums focus:outline-none focus:border-[#09090B]"
                             />
                             <span className="text-[11px] text-[#52525B]">x</span>

@@ -413,7 +413,7 @@ export default function App() {
       onAuthError: (_message, code) => {
         if (code === "poll_token_invalid") return;
         if (verifiedGroupId || hasTrustedAccountAccess) {
-          void handleDeviceRevoked();
+          void handleDeviceRevoked(undefined, true);
         }
       },
       onStatusChange: (connected) => {

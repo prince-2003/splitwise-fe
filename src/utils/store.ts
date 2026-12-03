@@ -10,6 +10,7 @@ import {
 } from "@/api/client";
 import {
   bindAccountKeyToGroup,
+  clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
   generateNonce,
   getAccountKeyKid,
@@ -232,7 +233,7 @@ interface AppStore {
     requestId: string,
     action: "approve" | "deny"
   ) => Promise<void>;
-  handleDeviceRevoked: (revokedKid?: string) => Promise<void>;
+  handleDeviceRevoked: (revokedKid?: string, force?: boolean) => Promise<void>;
   handleGroupKicked: (groupId: string) => void;
   generateAccountLinkUrl: () => Promise<string>;
   completeAccountLink: (accountLinkToken: string) => Promise<void>;
@@ -1636,7 +1637,7 @@ export const useAppStore = create<AppStore>()(
         }
       },
 
-      handleDeviceRevoked: async (revokedKid) => {
+      handleDeviceRevoked: async (revokedKid, force = false) => {
         const user = get().currentUser;
         if (!user) return;
         const currentTokens = get().tokens;
@@ -1659,8 +1660,12 @@ export const useAppStore = create<AppStore>()(
               }
             }
           }
-          // Another device was revoked, not this browser (unless 0-group account key matched)
-          if (matchedGroupIds.length === 0 && !(accountKid && accountKid === revokedKid)) {
+          // Another device was revoked, not this browser (unless 0-group account key matched or forced)
+          if (
+            !force &&
+            matchedGroupIds.length === 0 &&
+            !(accountKid && accountKid === revokedKid)
+          ) {
             return;
           }
         } else {
@@ -1671,7 +1676,7 @@ export const useAppStore = create<AppStore>()(
           }
         }
 
-        if (matchedGroupIds.length === 0 && !revokedKid) return;
+        if (!force && matchedGroupIds.length === 0 && !revokedKid) return;
 
         set((s) => {
           const nextTokens = { ...s.tokens };
@@ -1690,6 +1695,7 @@ export const useAppStore = create<AppStore>()(
             activeGroupId: null,
           };
         });
+        await clearAllDeviceKeys();
         clearPersistedQueryCache();
         get().pushToast(
           "This device was revoked from another device. You have been signed out.",

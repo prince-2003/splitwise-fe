@@ -142,6 +142,11 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           }
           cb.onResolved(msg.status, msg.groups);
         } else if (msg?.type === "device:revoked" && typeof msg.kid === "string") {
+          closed = true;
+          if (reconnectTimer !== null) {
+            window.clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
           if (msg.requestId && ws?.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
@@ -150,7 +155,10 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
               })
             );
           }
-          cb.onDeviceRevoked?.(msg.kid);
+          const revokedKid = msg.kid;
+          window.setTimeout(() => {
+            cb.onDeviceRevoked?.(revokedKid);
+          }, 50);
         } else if (msg?.type === "group:kicked" && typeof msg.groupId === "string") {
           cb.onGroupKicked?.(msg.groupId);
         } else if (msg?.type === "auth_error") {

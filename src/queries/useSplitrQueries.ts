@@ -114,11 +114,23 @@ export function useUserGroupsQuery() {
     accountKeyTrusted
   );
 
-  return useQuery<RawUserGroup[]>({
+  const query = useQuery<RawUserGroup[]>({
     queryKey: queryKeys.userGroups(userId || "__anon__"),
     enabled: !!userId && accountKeyReady && isTrusted,
     queryFn: () => api.getUserGroups(userId, generateNonce()),
   });
+
+  useEffect(() => {
+    if (
+      isTrusted &&
+      query.error instanceof ApiError &&
+      query.error.status === 403
+    ) {
+      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+    }
+  }, [isTrusted, query.error]);
+
+  return query;
 }
 
 export function useGroupDetailQuery(groupId: string | null) {
@@ -205,28 +217,68 @@ export function useGroupDevicesQuery(groupId: string | null) {
 
 export function useAccountDevicesQuery(enabled: boolean) {
   const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
+  const tokens = useAppStore((s) => s.tokens);
   const accountKeyReady = useAccountKeyReady();
   const userId = currentUser?.id ?? "";
+  const isTrusted = hasTrustedAccountToken(
+    tokens,
+    userId,
+    accountKeyReady,
+    accountKeyTrusted
+  );
 
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.accountDevices(),
-    enabled: enabled && !!userId && accountKeyReady,
+    enabled: enabled && !!userId && accountKeyReady && isTrusted,
     queryFn: () => api.listAccountDevices(userId, generateNonce()),
   });
+
+  useEffect(() => {
+    if (
+      isTrusted &&
+      query.error instanceof ApiError &&
+      query.error.status === 403
+    ) {
+      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+    }
+  }, [isTrusted, query.error]);
+
+  return query;
 }
 
 export function useIncomingApprovalsQuery(enabled: boolean) {
   const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
+  const tokens = useAppStore((s) => s.tokens);
   const accountKeyReady = useAccountKeyReady();
   const isOnline = useAppStore((s) => s.isOnline);
   const userId = currentUser?.id ?? "";
+  const isTrusted = hasTrustedAccountToken(
+    tokens,
+    userId,
+    accountKeyReady,
+    accountKeyTrusted
+  );
 
-  return useQuery({
+  const query = useQuery({
     queryKey: queryKeys.accountApprovals(),
-    enabled: enabled && !!userId && accountKeyReady && isOnline,
+    enabled: enabled && !!userId && accountKeyReady && isTrusted && isOnline,
     queryFn: () => api.listPendingDeviceApprovals(userId, generateNonce()),
     refetchInterval: 15_000,
   });
+
+  useEffect(() => {
+    if (
+      isTrusted &&
+      query.error instanceof ApiError &&
+      query.error.status === 403
+    ) {
+      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+    }
+  }, [isTrusted, query.error]);
+
+  return query;
 }
 
 /**
