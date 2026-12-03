@@ -71,6 +71,7 @@ export interface DebtEdge {
 export interface GroupTokens {
   groupSecret: string;
   keyRegistered?: boolean;
+  trustedForAccount?: boolean;
   personId?: string;
 }
 
@@ -117,6 +118,7 @@ export type QueuedMutation =
       type: "DELETE_EXPENSE";
       groupId: string;
       expenseId: string;
+      expectedVersion?: number;
       createdAt: string;
     }
   | {
@@ -125,6 +127,7 @@ export type QueuedMutation =
       type: "RECORD_SETTLEMENT";
       tempId: string;
       groupId: string;
+      from?: string;
       payload: { to: string; amount: number; note?: string };
       createdAt: string;
     };

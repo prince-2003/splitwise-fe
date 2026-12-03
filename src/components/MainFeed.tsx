@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import {
   Search,
   ChevronDown,
@@ -22,13 +22,15 @@ import {
   Folder,
 } from "lucide-react";
 import { isTokenForUser, useAppStore } from "@/utils/store";
+import { useSplitrData } from "@/queries/useSplitrQueries";
 import {
   computeGroupBalances,
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
 } from "@/utils/ledger";
-import { CATEGORY_META, CategoryIcon } from "./CategoryIcon";
+import { CATEGORY_META } from "@/utils/categories";
+import { CategoryIcon } from "./CategoryIcon";
 import type { Expense, ExpenseCategory } from "@/types";
 
 interface MainFeedProps {
@@ -58,24 +60,27 @@ export function MainFeed({
 }: MainFeedProps) {
   const {
     currentUser,
-    people,
-    groups,
-    expenses,
-    settlements,
     tokens,
     pendingQueue,
-    groupErrors,
     activeNav,
     activeGroupId,
     simplifyDebts,
     approvalStatus,
-    isLoading,
     setActiveNav,
     toggleSimplifyDebts,
     deleteExpense,
     unlockWithLinkUrl,
     pushToast,
   } = useAppStore();
+
+  const {
+    people,
+    groups,
+    expenses,
+    settlements,
+    groupErrors,
+    isLoading,
+  } = useSplitrData();
 
   const currentUserId = currentUser?.id ?? "";
 
@@ -98,8 +103,14 @@ export function MainFeed({
     setConfirmDeleteId(null);
   }, [activeNav, activeGroupId]);
 
-  const personById = (id: string) => people.find((p) => p.id === id);
-  const groupById = (id: string) => groups.find((g) => g.id === id);
+  const personById = useCallback(
+    (id: string) => people.find((p) => p.id === id),
+    [people]
+  );
+  const groupById = useCallback(
+    (id: string) => groups.find((g) => g.id === id),
+    [groups]
+  );
 
   const accessibleGroups = useMemo(
     () => groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId)),
@@ -134,7 +145,7 @@ export function MainFeed({
     return activeGroup.memberIds
       .map((id) => personById(id))
       .filter(Boolean) as typeof people;
-  }, [activeGroup, people]);
+  }, [activeGroup, personById]);
 
   const settledGroupMap = useMemo(() => {
     const map: Record<string, boolean> = {};
@@ -186,8 +197,8 @@ export function MainFeed({
     statusFilter,
     search,
     settledGroupMap,
-    people,
-    groups,
+    personById,
+    groupById,
   ]);
 
   // If user is not signed in and not viewing a shared group
@@ -621,7 +632,7 @@ export function MainFeed({
               const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
               const totalSpend = gExp.reduce((sum, e) => sum + e.amount, 0);
               const GIcon = getGroupIcon(g.category);
-              const hasAccess = !!tokens[g.id]?.groupSecret;
+              const hasAccess = isTokenForUser(tokens[g.id], currentUserId, true);
 
               return (
                 <button
@@ -779,7 +790,7 @@ export function MainFeed({
                   <Users size={13} />
                   Members ({activeGroup.memberIds.length})
                 </button>
-                {activeGroupTokens?.groupSecret && (
+                {activeGroupTokens?.keyRegistered && (
                   <button
                     onClick={() => onAddMemberToGroup(activeGroup.id)}
                     className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#FFFFFF] border border-[#E4E4E7] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
@@ -820,7 +831,7 @@ export function MainFeed({
         </div>
 
         {/* Access / Join banners for active group */}
-        {activeGroup && !activeGroupTokens?.groupSecret && (
+        {activeGroup && !activeGroupTokens?.keyRegistered && !tokens[activeGroup.id]?.groupSecret && (
           <div className="px-3 py-2 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center gap-2 text-[12px] text-[#71717A]">
             <Lock size={13} className="flex-shrink-0" />
             <span>
@@ -831,7 +842,7 @@ export function MainFeed({
           </div>
         )}
 
-        {activeGroup && activeGroupTokens?.groupSecret && !activeGroupTokens?.keyRegistered && (
+        {activeGroup && tokens[activeGroup.id]?.groupSecret && !activeGroupTokens?.keyRegistered && (
           <div className="px-3 py-2.5 rounded-lg bg-[#FAFAFA] border border-[#E4E4E7] flex items-center justify-between gap-3">
             <span className="text-[12px] text-[#09090B]">
               Join <strong>{activeGroup.name}</strong> to add expenses and track your balance.
@@ -974,7 +985,6 @@ export function MainFeed({
               const grpTokens = tokens[expense.groupId];
               const canMutate =
                 expense.paidBy === currentUserId &&
-                !!grpTokens?.groupSecret &&
                 !!grpTokens?.keyRegistered;
               const isPendingSync =
                 expense.id.startsWith("offline_") || pendingExpenseIds.has(expense.id);

@@ -3,9 +3,10 @@ import { Check, Copy, RefreshCw, ShieldAlert, Trash2, UserMinus, UserPlus, Users
 import { QRCodeSVG } from "qrcode.react";
 import { ModalShell } from "@/components/ModalShell";
 import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
-import { getCurrentGroupKeyKid } from "@/utils/deviceAuth";
+import { getAccountKeyKid, getCurrentGroupKeyKid } from "@/utils/deviceAuth";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
-import type { DebtEdge, LinkedDevice } from "@/types";
+import { useAccountDevicesQuery, useSplitrData } from "@/queries/useSplitrQueries";
+import type { DebtEdge } from "@/types";
 
 // ── IDENTITY MODAL (Sign in / Identify yourself) ──────────────────────────────
 export function IdentityModal({
@@ -390,7 +391,8 @@ export function SettleConfirmModal({
   target: { edge: DebtEdge; groupId: string } | null;
   onClose: () => void;
 }) {
-  const { currentUser, people, groups, recordSettlement } = useAppStore();
+  const { currentUser, recordSettlement } = useAppStore();
+  const { people, groups } = useSplitrData();
   const [note, setNote] = useState("");
   const [customAmt, setCustomAmt] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -656,15 +658,12 @@ export function GroupMembersModal({
 }) {
   const {
     currentUser,
-    groups,
-    people,
-    expenses,
-    settlements,
     tokens,
     generateMemberRecoveryUrl,
     kickMember,
     pushToast,
   } = useAppStore();
+  const { groups, people, expenses, settlements } = useSplitrData();
 
   const [recoveringId, setRecoveringId] = useState<string | null>(null);
   const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
@@ -706,7 +705,7 @@ export function GroupMembersModal({
   const currentUserId = currentUser?.id || "";
   const ownerId = group.owner || group.memberIds[0];
   const isOwner = !!(currentUserId && ownerId === currentUserId && isTokenForUser(tokens[groupId], currentUserId, true));
-  const hasSecret = !!(currentUserId && isTokenForUser(tokens[groupId], currentUserId));
+  const hasSecret = !!(currentUserId && isTokenForUser(tokens[groupId], currentUserId, true));
 
   const handleRecover = async (targetPersonId: string, name: string) => {
     setRecoveringId(targetPersonId);
@@ -889,18 +888,18 @@ export function AccountDeviceLinkModal({
 }) {
   const {
     currentUser,
-    groups,
     tokens,
     generateAccountLinkUrl,
-    fetchAccountDevices,
     revokeAccountDevice,
     pushToast,
   } = useAppStore();
+  const { groups } = useSplitrData();
+  const accountDevicesQuery = useAccountDevicesQuery(isOpen);
+  const devices = accountDevicesQuery.data ?? [];
+  const devicesLoading = accountDevicesQuery.isLoading;
   const [url, setUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
-  const [devices, setDevices] = useState<(LinkedDevice & { legacyKid?: string; groupCount?: number })[]>([]);
-  const [devicesLoading, setDevicesLoading] = useState(false);
   const [revokingKid, setRevokingKid] = useState<string | null>(null);
   const [confirmRevokeKid, setConfirmRevokeKid] = useState<string | null>(null);
   const [currentKid, setCurrentKid] = useState<string | null>(null);
@@ -923,7 +922,6 @@ export function AccountDeviceLinkModal({
     if (!isOpen) return;
     let active = true;
     setLoading(true);
-    setDevicesLoading(true);
     setConfirmRevokeKid(null);
     setUrl("");
     setSecondsLeft(300);
@@ -940,23 +938,18 @@ export function AccountDeviceLinkModal({
         if (active) setLoading(false);
       });
 
-    const proofEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
-    if (proofEntry) {
-      getCurrentGroupKeyKid(proofEntry[0]).then((kid) => {
-        if (active) setCurrentKid(kid);
-      });
-    }
-
-    fetchAccountDevices()
-      .then((list) => {
-        if (active) setDevices(list);
-      })
-      .catch(() => {
-        if (active) setDevices([]);
-      })
-      .finally(() => {
-        if (active) setDevicesLoading(false);
-      });
+    getAccountKeyKid().then((accKid) => {
+      if (accKid) {
+        if (active) setCurrentKid(accKid);
+        return;
+      }
+      const proofEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
+      if (proofEntry) {
+        getCurrentGroupKeyKid(proofEntry[0]).then((kid) => {
+          if (active) setCurrentKid(kid);
+        });
+      }
+    });
 
     const countdown = window.setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
@@ -983,7 +976,6 @@ export function AccountDeviceLinkModal({
     setRevokingKid(kid);
     try {
       await revokeAccountDevice(kid);
-      setDevices((prev) => prev.filter((x) => x.kid !== kid));
       setConfirmRevokeKid(null);
     } catch (err) {
       pushToast(err instanceof Error ? err.message : "Could not revoke device", "error");

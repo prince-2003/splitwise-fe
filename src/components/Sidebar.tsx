@@ -16,7 +16,8 @@ import {
   Check,
   Smartphone,
 } from "lucide-react";
-import { isTokenForUser, useAppStore } from "@/utils/store";
+import { hasTrustedAccountToken, isTokenForUser, useAppStore } from "@/utils/store";
+import { useAccountKeyReady, useSplitrData } from "@/queries/useSplitrQueries";
 import { computeGroupBalances, formatINR } from "@/utils/ledger";
 
 function getGroupIcon(category: string) {
@@ -46,22 +47,22 @@ export function Sidebar({
 }: SidebarProps) {
   const {
     currentUser,
-    groups,
     tokens,
-    expenses,
-    settlements,
     pendingQueue,
     activeNav,
     activeGroupId,
-    isLoading,
     isSyncingQueue,
     isOnline,
+    pendingApprovalRequest,
+    approvalStatus,
     setActiveNav,
-    syncAll,
     flushQueue,
     renameCurrentUser,
     logoutUser,
   } = useAppStore();
+
+  const { groups, expenses, settlements, isFetching, refreshAll } = useSplitrData();
+  const accountKeyReady = useAccountKeyReady();
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
@@ -97,13 +98,13 @@ export function Sidebar({
           <div className="flex items-center gap-1">
             {currentUser && (
               <button
-                onClick={() => syncAll()}
-                disabled={isLoading}
+                onClick={() => void refreshAll()}
+                disabled={isFetching}
                 aria-label="Sync from server"
                 className="min-w-[30px] min-h-[30px] flex items-center justify-center rounded text-[#52525B] hover:text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-40 cursor-pointer"
                 title="Sync from server"
               >
-                <RefreshCw size={13} className={isLoading ? "animate-spin" : ""} />
+                <RefreshCw size={13} className={isFetching ? "animate-spin" : ""} />
               </button>
             )}
             <button
@@ -326,7 +327,9 @@ export function Sidebar({
                 </p>
               </div>
             </div>
-            {Object.values(tokens).some((t) => t.groupSecret && t.keyRegistered) && (
+            {hasTrustedAccountToken(tokens, currentUserId, accountKeyReady) &&
+              !pendingApprovalRequest &&
+              !approvalStatus && (
               <button
                 onClick={() => {
                   onOpenAccountLink();

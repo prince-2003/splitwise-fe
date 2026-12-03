@@ -2,6 +2,8 @@ const DB_NAME = "splitr-device-auth";
 const STORE_NAME = "keypairs";
 const DB_VERSION = 1;
 
+export const ACCOUNT_KEY_SLOT = "__account__";
+
 function openAuthDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
@@ -66,7 +68,7 @@ function toBase64(buf: ArrayBuffer): string {
 }
 
 /**
- * Retrieves or generates a non-extractable ECDSA P-256 keypair for a group,
+ * Retrieves or generates a non-extractable ECDSA P-256 keypair for a slot,
  * persisted securely in IndexedDB.
  */
 export async function getOrCreateGroupKeyPair(
@@ -87,7 +89,17 @@ export async function getOrCreateGroupKeyPair(
   return keyPair;
 }
 
-/** Exports the public key as JWK to send to the backend during /claim. */
+/** Returns true if a non-extractable keypair exists in the account key slot. */
+export async function hasAccountKey(): Promise<boolean> {
+  try {
+    const existing = await idbGet<CryptoKeyPair>(ACCOUNT_KEY_SLOT);
+    return !!(existing?.privateKey && existing?.publicKey);
+  } catch {
+    return false;
+  }
+}
+
+/** Exports the public key as JWK for a specific group slot. */
 export async function exportGroupPublicKeyJwk(
   groupId: string
 ): Promise<JsonWebKey> {
@@ -95,31 +107,66 @@ export async function exportGroupPublicKeyJwk(
   return crypto.subtle.exportKey("jwk", kp.publicKey);
 }
 
-const ACCOUNT_KEY_SLOT = "__account__";
-
-/** Exports a device-level account public key JWK for approval or account-link flows. */
+/** Exports the device-level account public key JWK for signup, approval, or account-link flows. */
 export async function exportAccountPublicKeyJwk(): Promise<JsonWebKey> {
   return exportGroupPublicKeyJwk(ACCOUNT_KEY_SLOT);
 }
 
-/** Copies the device-level account keypair into a specific group slot after approval. */
+/** Copies the device-level account keypair into a specific group slot. */
 export async function bindAccountKeyToGroup(groupId: string): Promise<void> {
   const kp = await getOrCreateGroupKeyPair(ACCOUNT_KEY_SLOT);
   await idbPut(groupId, kp);
 }
 
 /**
- * Signs an API request with the device's private ECDSA P-256 key.
- * Canonical format: `${METHOD}:${apiPath}:${nonce}:${sha256Hex(bodyString)}`
+ * Ensures `ACCOUNT_KEY_SLOT` and `groupId` share the same ECDSA keypair prior to
+ * `claimMemberToken`, `completeDeviceLink`, or `POST /groups/:groupId/join`,
+ * returning the public JWK to register on the server.
  */
-export async function signDeviceRequest(
-  groupId: string,
+export async function prepareGroupKeyForRegistration(
+  groupId: string
+): Promise<JsonWebKey> {
+  const accountKp = await idbGet<CryptoKeyPair>(ACCOUNT_KEY_SLOT);
+  if (accountKp?.privateKey && accountKp?.publicKey) {
+    await idbPut(groupId, accountKp);
+    return crypto.subtle.exportKey("jwk", accountKp.publicKey);
+  }
+
+  const groupKp = await idbGet<CryptoKeyPair>(groupId);
+  if (groupKp?.privateKey && groupKp?.publicKey) {
+    await idbPut(ACCOUNT_KEY_SLOT, groupKp);
+    return crypto.subtle.exportKey("jwk", groupKp.publicKey);
+  }
+
+  const freshKp = await getOrCreateGroupKeyPair(ACCOUNT_KEY_SLOT);
+  await idbPut(groupId, freshKp);
+  return crypto.subtle.exportKey("jwk", freshKp.publicKey);
+}
+
+/** Backfills `ACCOUNT_KEY_SLOT` from an existing group slot if the account slot is empty. */
+export async function syncGroupKeyToAccount(groupId: string): Promise<boolean> {
+  try {
+    const accountKp = await idbGet<CryptoKeyPair>(ACCOUNT_KEY_SLOT);
+    if (accountKp?.privateKey && accountKp?.publicKey) return true;
+    const groupKp = await idbGet<CryptoKeyPair>(groupId);
+    if (groupKp?.privateKey && groupKp?.publicKey) {
+      await idbPut(ACCOUNT_KEY_SLOT, groupKp);
+      return true;
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
+async function signWithSlot(
+  slot: string,
   method: string,
   apiPath: string,
   nonce: string,
   bodyString: string
 ): Promise<string> {
-  const kp = await getOrCreateGroupKeyPair(groupId);
+  const kp = await getOrCreateGroupKeyPair(slot);
   const enc = new TextEncoder();
   const bodyDigest = await crypto.subtle.digest("SHA-256", enc.encode(bodyString));
   const bodyHash = toHex(bodyDigest);
@@ -132,6 +179,33 @@ export async function signDeviceRequest(
   );
 
   return toBase64(sigBuf);
+}
+
+/**
+ * Signs a group-scoped API request with the device's private ECDSA P-256 key.
+ * Canonical format: `${METHOD}:${apiPath}:${nonce}:${sha256Hex(bodyString)}`
+ */
+export async function signDeviceRequest(
+  groupId: string,
+  method: string,
+  apiPath: string,
+  nonce: string,
+  bodyString: string
+): Promise<string> {
+  return signWithSlot(groupId, method, apiPath, nonce, bodyString);
+}
+
+/**
+ * Signs an account-scoped API or WebSocket request using `ACCOUNT_KEY_SLOT`.
+ * Canonical format: `${METHOD}:${apiPath}:${nonce}:${sha256Hex(bodyString)}`
+ */
+export async function signAccountRequest(
+  method: string,
+  apiPath: string,
+  nonce: string,
+  bodyString: string
+): Promise<string> {
+  return signWithSlot(ACCOUNT_KEY_SLOT, method, apiPath, nonce, bodyString);
 }
 
 export function generateNonce(): string {
@@ -176,4 +250,8 @@ export async function getCurrentGroupKeyKid(
   } catch {
     return null;
   }
+}
+
+export async function getAccountKeyKid(): Promise<string | null> {
+  return getCurrentGroupKeyKid(ACCOUNT_KEY_SLOT);
 }

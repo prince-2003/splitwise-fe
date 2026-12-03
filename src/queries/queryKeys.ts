@@ -1,0 +1,13 @@
+export const queryKeys = {
+  userGroups: (userId: string) => ["user", userId, "groups"] as const,
+  groupDetail: (groupId: string) => ["group", groupId, "detail"] as const,
+  groupExpenses: (groupId: string) => ["group", groupId, "expenses"] as const,
+  groupBalances: (groupId: string) => ["group", groupId, "balances"] as const,
+  groupSettlements: (groupId: string) => ["group", groupId, "settlements"] as const,
+  groupSettlementsHistory: (groupId: string) =>
+    ["group", groupId, "settlementsHistory"] as const,
+  groupInvite: (groupId: string) => ["group", groupId, "invite"] as const,
+  groupDevices: (groupId: string) => ["group", groupId, "devices"] as const,
+  accountDevices: () => ["account", "devices"] as const,
+  accountApprovals: () => ["account", "approvals"] as const,
+};

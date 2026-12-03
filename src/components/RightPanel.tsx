@@ -1,5 +1,6 @@
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { isTokenForUser, useAppStore } from "@/utils/store";
+import { useSplitrData } from "@/queries/useSplitrQueries";
 import {
   computeDirectDebts,
   computeGroupBalances,
@@ -16,15 +17,13 @@ interface RightPanelProps {
 export function RightPanel({ onSettleEdge, onJoinGroup }: RightPanelProps) {
   const {
     currentUser,
-    people,
-    groups,
-    expenses,
-    settlements,
     tokens,
     activeNav,
     activeGroupId,
     simplifyDebts,
   } = useAppStore();
+
+  const { people, groups, expenses, settlements } = useSplitrData();
 
   const currentUserId = currentUser?.id ?? "";
   const personById = (id: string) => people.find((p) => p.id === id);

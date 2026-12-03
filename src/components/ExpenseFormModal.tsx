@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 import { ModalShell } from "@/components/ModalShell";
 import { isTokenForUser, useAppStore } from "@/utils/store";
+import { useSplitrData } from "@/queries/useSplitrQueries";
 import { formatINR } from "@/utils/ledger";
 import type { Expense, SplitMethod } from "@/types";
 
@@ -25,17 +26,18 @@ export function ExpenseFormModal({
 }: ExpenseFormModalProps) {
   const {
     currentUser,
-    people,
-    groups,
     tokens,
     activeGroupId,
     addExpense,
     updateExpense,
   } = useAppStore();
 
+  const { people, groups } = useSplitrData();
+
   const currentUserId = currentUser?.id ?? "";
-  const writableGroups = groups.filter((g) =>
-    isTokenForUser(tokens[g.id], currentUserId, true)
+  const writableGroups = useMemo(
+    () => groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId, true)),
+    [groups, tokens, currentUserId]
   );
 
   const [groupId, setGroupId] = useState(
@@ -90,7 +92,9 @@ export function ExpenseFormModal({
       setShareValues(sh);
     } else {
       const targetGrpId =
-        (activeGroupId && tokens[activeGroupId]?.groupSecret ? activeGroupId : "") ||
+        (activeGroupId && isTokenForUser(tokens[activeGroupId], currentUserId, true)
+          ? activeGroupId
+          : "") ||
         writableGroups[0]?.id ||
         groups[0]?.id ||
         "";
@@ -116,7 +120,15 @@ export function ExpenseFormModal({
       setPctValues(pc);
       setShareValues(sh);
     }
-  }, [isOpen, editingExpense, activeGroupId, groups, currentUserId]);
+  }, [
+    isOpen,
+    editingExpense,
+    activeGroupId,
+    groups,
+    tokens,
+    writableGroups,
+    currentUserId,
+  ]);
 
   const handleGroupChange = (newGrpId: string) => {
     setGroupId(newGrpId);
@@ -172,20 +184,22 @@ export function ExpenseFormModal({
     }
 
     if (splitMethod === "exact") {
-      let sum = 0;
+      let sumCents = 0;
       for (const m of activeMembers) {
-        const val = Math.round((parseFloat(exactValues[m.id] || "0") || 0) * 100) / 100;
-        sum = Math.round((sum + val) * 100) / 100;
+        const cents = Math.round((parseFloat(exactValues[m.id] || "0") || 0) * 100);
+        const val = cents / 100;
+        sumCents += cents;
         if (val > 0) result.push({ personId: m.id, share: val });
       }
-      const diff = Math.round((amountNum - sum) * 100) / 100;
-      const ok = amountNum > 0 && Math.abs(diff) <= 0.01 && result.length > 0;
+      const amountCents = Math.round(amountNum * 100);
+      const diff = (amountCents - sumCents) / 100;
+      const ok = amountCents > 0 && sumCents === amountCents && result.length > 0;
       return {
         splits: result,
         isValid: ok,
-        remainingOk: Math.abs(diff) <= 0.01,
+        remainingOk: sumCents === amountCents,
         statusLabel:
-          Math.abs(diff) <= 0.01
+          sumCents === amountCents
             ? "Allocated 100%"
             : diff > 0
             ? `${formatINR(diff)} remaining`
@@ -195,14 +209,30 @@ export function ExpenseFormModal({
 
     if (splitMethod === "percentage") {
       let pctSum = 0;
+      const positiveMembers = activeMembers.filter(
+        (m) => (parseFloat(pctValues[m.id] || "0") || 0) > 0
+      );
       for (const m of activeMembers) {
         const pct = parseFloat(pctValues[m.id] || "0") || 0;
         pctSum = Math.round((pctSum + pct) * 100) / 100;
-        const share = Math.round(((amountNum * pct) / 100) * 100) / 100;
-        if (pct > 0) result.push({ personId: m.id, share });
       }
+      let allocatedCents = 0;
+      const amountCents = Math.round(amountNum * 100);
+      positiveMembers.forEach((m, idx) => {
+        const pct = parseFloat(pctValues[m.id] || "0") || 0;
+        const isLast = idx === positiveMembers.length - 1;
+        const shareCents = isLast
+          ? Math.max(0, amountCents - allocatedCents)
+          : Math.round((amountCents * pct) / 100);
+        allocatedCents += shareCents;
+        result.push({ personId: m.id, share: shareCents / 100 });
+      });
       const diffPct = Math.round((100 - pctSum) * 100) / 100;
-      const ok = amountNum > 0 && Math.abs(diffPct) <= 0.01 && result.length > 0;
+      const ok =
+        amountCents > 0 &&
+        Math.abs(diffPct) <= 0.01 &&
+        allocatedCents === amountCents &&
+        result.length > 0;
       return {
         splits: result,
         isValid: ok,

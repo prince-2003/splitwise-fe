@@ -1,4 +1,4 @@
-import { signDeviceRequest } from "@/utils/deviceAuth";
+import { signAccountRequest, signDeviceRequest } from "@/utils/deviceAuth";
 
 const BASE = (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
 
@@ -9,21 +9,20 @@ function buildHeaders(groupSecret?: string) {
 }
 
 async function buildSignedHeaders(
-  groupId: string,
+  sign: (
+    method: string,
+    apiPath: string,
+    nonce: string,
+    bodyString: string
+  ) => Promise<string>,
   method: string,
   apiPath: string,
   bodyString: string,
-  groupSecret: string | undefined,
   personId: string,
-  nonce: string
+  nonce: string,
+  groupSecret?: string
 ) {
-  const signature = await signDeviceRequest(
-    groupId,
-    method,
-    apiPath,
-    nonce,
-    bodyString
-  );
+  const signature = await sign(method, apiPath, nonce, bodyString);
   const h: Record<string, string> = {
     "Content-Type": "application/json",
     "x-person-id": personId,
@@ -34,10 +33,47 @@ async function buildSignedHeaders(
   return h;
 }
 
+function buildSignedGroupHeaders(
+  groupId: string,
+  method: string,
+  apiPath: string,
+  bodyString: string,
+  personId: string,
+  nonce: string,
+  groupSecret?: string
+) {
+  return buildSignedHeaders(
+    (m, p, n, b) => signDeviceRequest(groupId, m, p, n, b),
+    method,
+    apiPath,
+    bodyString,
+    personId,
+    nonce,
+    groupSecret
+  );
+}
+
+function buildSignedAccountHeaders(
+  method: string,
+  apiPath: string,
+  bodyString: string,
+  personId: string,
+  nonce: string
+) {
+  return buildSignedHeaders(
+    signAccountRequest,
+    method,
+    apiPath,
+    bodyString,
+    personId,
+    nonce
+  );
+}
+
 export class ApiError extends Error {
   status: number;
-  data: Record<string, any>;
-  constructor(status: number, message: string, data: Record<string, any> = {}) {
+  data: Record<string, unknown>;
+  constructor(status: number, message: string, data: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.data = data;
@@ -67,39 +103,112 @@ function sanitizeApiMessage(status: number, rawMessage?: string): string {
 
 async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, sanitizeApiMessage(res.status, err.message), err);
+    const err = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    const rawMsg = typeof err.message === "string" ? err.message : undefined;
+    throw new ApiError(res.status, sanitizeApiMessage(res.status, rawMsg), err);
   }
   if (res.status === 204) return undefined as T;
-  return res.json();
+  return res.json() as Promise<T>;
+}
+
+export interface RawMember {
+  _id: string;
+  name: string;
+  email?: string;
+}
+
+export interface RawUserGroup {
+  _id: string;
+  name: string;
+  category?: string;
+  owner?: string;
+  members: RawMember[];
+  createdAt?: string;
+}
+
+export interface RawGroupDetail {
+  _id: string;
+  name: string;
+  category?: string;
+  owner?: string;
+  members: RawMember[];
+  createdAt?: string;
+}
+
+export interface RawExpense {
+  _id: string;
+  description: string;
+  amount: number;
+  paid_by: { _id: string; name: string; email?: string };
+  split_details: { id: string; name?: string; share: number }[];
+  group: string;
+  version?: number;
+  createdAt: string;
+}
+
+export interface RawSettlementHistoryItem {
+  _id: string;
+  from: { _id: string; name: string; email?: string };
+  to: { _id: string; name: string; email?: string };
+  amount: number;
+  note?: string;
+  settledAt: string;
+}
+
+export interface RawPendingApproval {
+  _id: string;
+  code: string;
+  deviceLabel: string;
+  createdAt: string;
+}
+
+export interface RawAccountDevice {
+  kid: string;
+  legacyKid?: string;
+  label: string;
+  addedAt: string | null;
+  groupCount?: number;
 }
 
 export const api = {
   // Users
-  async createOrFindUser(name: string, email: string) {
+  async createOrFindUser(
+    name: string,
+    email: string,
+    publicKeyJwk?: JsonWebKey,
+    deviceLabel?: string
+  ) {
     const res = await fetch(`${BASE}/users`, {
       method: "POST",
       headers: buildHeaders(),
-      body: JSON.stringify({ name, email }),
+      body: JSON.stringify({
+        name,
+        email,
+        ...(publicKeyJwk ? { publicKeyJwk } : {}),
+        ...(deviceLabel ? { deviceLabel } : {}),
+      }),
     });
-    return handleJson<{ _id: string; name: string; email: string }>(res);
+    return handleJson<{
+      _id: string;
+      name: string;
+      email: string;
+      keyRegistered?: boolean;
+    }>(res);
   },
 
   async updateMyName(
     groupId: string,
     name: string,
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/me`;
     const bodyString = JSON.stringify({ name });
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "PATCH",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );
@@ -108,39 +217,55 @@ export const api = {
       headers,
       body: bodyString,
     });
-    return handleJson<{ _id: string; name: string; email: string }>(res);
-  },
-
-  // Groups
-  async getUserGroups(userId: string) {
-    const res = await fetch(`${BASE}/users/${userId}/groups`, {
-      headers: buildHeaders(),
-    });
-    const data = await handleJson<
-      | {
-          _id: string;
-          name: string;
-          category?: string;
-          members: { _id: string; name: string; email?: string }[];
-          createdAt?: string;
-        }[]
-      | null
-    >(res);
-    return data ?? [];
-  },
-
-  async getGroup(groupId: string, groupSecret?: string) {
-    const res = await fetch(`${BASE}/groups/${groupId}`, {
-      headers: buildHeaders(groupSecret),
-    });
     return handleJson<{
       _id: string;
       name: string;
-      category?: string;
-      owner?: string;
-      members: { _id: string; name: string; email?: string }[];
-      createdAt?: string;
+      email: string;
+      keyRegistered?: boolean;
     }>(res);
+  },
+
+  // Groups
+  async getUserGroups(personId: string, nonce: string) {
+    const apiPath = "/users/me/groups";
+    const headers = await buildSignedAccountHeaders(
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+    const data = await handleJson<RawUserGroup[] | null>(res);
+    return data ?? [];
+  },
+
+  async getGroup(
+    groupId: string,
+    opts?: { personId?: string; nonce?: string; groupSecret?: string }
+  ) {
+    const apiPath = `/groups/${groupId}`;
+    const headers =
+      opts?.personId && opts?.nonce
+        ? await buildSignedGroupHeaders(
+            groupId,
+            "GET",
+            apiPath,
+            "",
+            opts.personId,
+            opts.nonce,
+            opts.groupSecret
+          )
+        : buildHeaders(opts?.groupSecret);
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "GET",
+      headers,
+    });
+    return handleJson<RawGroupDetail>(res);
   },
 
   async createGroup(payload: {
@@ -154,24 +279,69 @@ export const api = {
       body: JSON.stringify(payload),
     });
     return handleJson<{
-      group: { _id: string; name: string; category: string; members: string[]; createdAt: string };
+      group: {
+        _id: string;
+        name: string;
+        category: string;
+        members: string[];
+        createdAt: string;
+      };
       groupSecret: string;
       claimTokens: Record<string, string>;
+    }>(res);
+  },
+
+  async joinGroup(
+    groupId: string,
+    payload: {
+      name: string;
+      email: string;
+      publicKeyJwk: JsonWebKey;
+      deviceLabel?: string;
+    },
+    groupSecret: string
+  ) {
+    const res = await fetch(`${BASE}/groups/${groupId}/join`, {
+      method: "POST",
+      headers: buildHeaders(groupSecret),
+      body: JSON.stringify(payload),
+    });
+    return handleJson<{
+      personId: string;
+      person: { _id: string; name: string; email: string };
+      trustedForAccount?: boolean;
+      group?: RawGroupDetail | null;
     }>(res);
   },
 
   async addMemberToGroup(
     groupId: string,
     member: { name: string; email: string },
-    groupSecret: string
+    personId: string,
+    nonce: string
   ) {
-    const res = await fetch(`${BASE}/groups/${groupId}/members`, {
+    const apiPath = `/groups/${groupId}/members`;
+    const bodyString = JSON.stringify({ member });
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
       method: "POST",
-      headers: buildHeaders(groupSecret),
-      body: JSON.stringify({ member }),
+      headers,
+      body: bodyString,
     });
     return handleJson<{
-      group: { _id: string; name: string; category: string; members: { _id: string; name: string }[] };
+      group: {
+        _id: string;
+        name: string;
+        category: string;
+        members: { _id: string; name: string }[];
+      };
       claimToken: string | null;
     }>(res);
   },
@@ -188,17 +358,20 @@ export const api = {
       headers: buildHeaders(groupSecret),
       body: JSON.stringify({ claimToken, publicKeyJwk, deviceLabel }),
     });
-    return handleJson<{ personId: string }>(res);
+    return handleJson<{
+      personId: string;
+      person?: { _id: string; name: string; email: string };
+      trustedForAccount?: boolean;
+    }>(res);
   },
 
   async getInviteSecret(groupId: string, personId: string, nonce: string) {
     const apiPath = `/groups/${groupId}/invite`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "GET",
       apiPath,
       "",
-      undefined,
       personId,
       nonce
     );
@@ -208,12 +381,11 @@ export const api = {
 
   async rotateInviteSecret(groupId: string, personId: string, nonce: string) {
     const apiPath = `/groups/${groupId}/invite/rotate`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "POST",
       apiPath,
       "",
-      undefined,
       personId,
       nonce
     );
@@ -221,19 +393,13 @@ export const api = {
     return handleJson<{ groupSecret: string }>(res);
   },
 
-  async createDeviceLink(
-    groupId: string,
-    groupSecret: string,
-    personId: string,
-    nonce: string
-  ) {
+  async createDeviceLink(groupId: string, personId: string, nonce: string) {
     const apiPath = `/groups/${groupId}/devices/link`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "POST",
       apiPath,
       "",
-      groupSecret,
       personId,
       nonce
     );
@@ -256,17 +422,17 @@ export const api = {
     return handleJson<{
       personId: string;
       person: { _id: string; name: string; email: string };
+      trustedForAccount?: boolean;
     }>(res);
   },
 
   async getMyDevices(groupId: string, personId: string, nonce: string) {
     const apiPath = `/groups/${groupId}/devices`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "GET",
       apiPath,
       "",
-      undefined,
       personId,
       nonce
     );
@@ -277,17 +443,15 @@ export const api = {
   async revokeDevice(
     groupId: string,
     kid: string,
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/devices/${kid}`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "DELETE",
       apiPath,
       "",
-      groupSecret,
       personId,
       nonce
     );
@@ -298,17 +462,15 @@ export const api = {
   async recoverMemberDevice(
     groupId: string,
     targetPersonId: string,
-    groupSecret: string,
     ownerPersonId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/members/${targetPersonId}/recover`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "POST",
       apiPath,
       "",
-      groupSecret,
       ownerPersonId,
       nonce
     );
@@ -319,17 +481,15 @@ export const api = {
   async kickGroupMember(
     groupId: string,
     targetPersonId: string,
-    groupSecret: string,
     ownerPersonId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/members/${targetPersonId}`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "DELETE",
       apiPath,
       "",
-      groupSecret,
       ownerPersonId,
       nonce
     );
@@ -337,23 +497,49 @@ export const api = {
     return handleJson<void>(res);
   },
 
-  // Expenses
-  async getGroupExpenses(groupId: string, groupSecret?: string) {
-    const res = await fetch(`${BASE}/groups/${groupId}/expenses`, {
-      headers: buildHeaders(groupSecret),
-    });
+  // Expenses & Balances
+  async getGroupExpenses(groupId: string, personId: string, nonce: string) {
+    const apiPath = `/groups/${groupId}/expenses`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
+    return handleJson<RawExpense[]>(res);
+  },
+
+  async getGroupBalances(groupId: string, personId: string, nonce: string) {
+    const apiPath = `/groups/${groupId}/balances`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
     return handleJson<
-      {
-        _id: string;
-        description: string;
-        amount: number;
-        paid_by: { _id: string; name: string; email: string };
-        split_details: { id: string; name?: string; share: number }[];
-        group: string;
-        version?: number;
-        createdAt: string;
-      }[]
+      { person: { _id: string; name: string } | null; balance: number }[]
     >(res);
+  },
+
+  async getGroupSettlements(groupId: string, personId: string, nonce: string) {
+    const apiPath = `/groups/${groupId}/settlements`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
+    return handleJson<unknown[]>(res);
   },
 
   async addExpense(
@@ -364,18 +550,16 @@ export const api = {
       paid_by: string;
       split_details: { id: string; share: number }[];
     },
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/expenses`;
     const bodyString = JSON.stringify(payload);
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "POST",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );
@@ -384,7 +568,7 @@ export const api = {
       headers,
       body: bodyString,
     });
-    return handleJson(res);
+    return handleJson<{ _id?: string }>(res);
   },
 
   async updateExpense(
@@ -397,18 +581,16 @@ export const api = {
       expectedVersion?: number;
       split_details: { id: string; share: number }[];
     },
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/expenses/${expenseId}`;
     const bodyString = JSON.stringify(payload);
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "PUT",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );
@@ -417,27 +599,30 @@ export const api = {
       headers,
       body: bodyString,
     });
-    return handleJson(res);
+    return handleJson<unknown>(res);
   },
 
   async deleteExpense(
     groupId: string,
     expenseId: string,
-    groupSecret: string,
     personId: string,
-    nonce: string
+    nonce: string,
+    expectedVersion?: number
   ) {
     const apiPath = `/groups/${groupId}/expenses/${expenseId}`;
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "DELETE",
       apiPath,
       "",
-      groupSecret,
       personId,
       nonce
     );
-    const res = await fetch(`${BASE}${apiPath}`, {
+    const qs =
+      expectedVersion !== undefined
+        ? `?expectedVersion=${encodeURIComponent(String(expectedVersion))}`
+        : "";
+    const res = await fetch(`${BASE}${apiPath}${qs}`, {
       method: "DELETE",
       headers,
     });
@@ -445,37 +630,33 @@ export const api = {
   },
 
   // Settlements
-  async getSettlementHistory(groupId: string, groupSecret?: string) {
-    const res = await fetch(`${BASE}/groups/${groupId}/settlements/history`, {
-      headers: buildHeaders(groupSecret),
-    });
-    return handleJson<
-      {
-        _id: string;
-        from: { _id: string; name: string; email: string };
-        to: { _id: string; name: string; email: string };
-        amount: number;
-        note?: string;
-        settledAt: string;
-      }[]
-    >(res);
+  async getSettlementHistory(groupId: string, personId: string, nonce: string) {
+    const apiPath = `/groups/${groupId}/settlements/history`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
+    return handleJson<RawSettlementHistoryItem[]>(res);
   },
 
   async recordSettlement(
     groupId: string,
     payload: { to: string; amount: number; note?: string },
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
     const apiPath = `/groups/${groupId}/settlements`;
     const bodyString = JSON.stringify(payload);
-    const headers = await buildSignedHeaders(
+    const headers = await buildSignedGroupHeaders(
       groupId,
       "POST",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );
@@ -484,7 +665,7 @@ export const api = {
       headers,
       body: bodyString,
     });
-    return handleJson(res);
+    return handleJson<unknown>(res);
   },
 
   async pingHealth(): Promise<boolean> {
@@ -496,7 +677,7 @@ export const api = {
     }
   },
 
-  // Account-wide Device Sign-In Approval & Account Link
+  // Account-wide Device Sign-In Approval & Account Link (no proofGroupId or groupSecret)
   async requestDeviceApproval(
     email: string,
     publicKeyJwk: JsonWebKey,
@@ -510,6 +691,7 @@ export const api = {
     return handleJson<{
       requiresApproval: boolean;
       hasRegisteredDevices?: boolean;
+      alreadyRegistered?: boolean;
       requestId?: string;
       code?: string;
       pollToken?: string;
@@ -529,44 +711,31 @@ export const api = {
     }>(res);
   },
 
-  async listPendingDeviceApprovals(
-    proofGroupId: string,
-    groupSecret: string,
-    personId: string,
-    nonce: string
-  ) {
-    const apiPath = `/groups/${proofGroupId}/device-auth/pending`;
-    const headers = await buildSignedHeaders(
-      proofGroupId,
+  async listPendingDeviceApprovals(personId: string, nonce: string) {
+    const apiPath = "/users/device-auth/pending";
+    const headers = await buildSignedAccountHeaders(
       "GET",
       apiPath,
       "",
-      groupSecret,
       personId,
       nonce
     );
     const res = await fetch(`${BASE}${apiPath}`, { headers, cache: "no-store" });
-    return handleJson<
-      { _id: string; code: string; deviceLabel: string; createdAt: string }[]
-    >(res);
+    return handleJson<RawPendingApproval[]>(res);
   },
 
   async respondToDeviceApproval(
-    proofGroupId: string,
     requestId: string,
     action: "approve" | "deny",
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
-    const apiPath = `/groups/${proofGroupId}/device-auth/${requestId}/respond`;
+    const apiPath = `/users/device-auth/${requestId}/respond`;
     const bodyString = JSON.stringify({ action });
-    const headers = await buildSignedHeaders(
-      proofGroupId,
+    const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );
@@ -578,42 +747,29 @@ export const api = {
     return handleJson<{ status: string; groupCount?: number }>(res);
   },
 
-  async listAccountDevices(
-    proofGroupId: string,
-    groupSecret: string,
-    personId: string,
-    nonce: string
-  ) {
-    const apiPath = `/groups/${proofGroupId}/device-auth/devices`;
-    const headers = await buildSignedHeaders(
-      proofGroupId,
+  async listAccountDevices(personId: string, nonce: string) {
+    const apiPath = "/users/device-auth/devices";
+    const headers = await buildSignedAccountHeaders(
       "GET",
       apiPath,
       "",
-      groupSecret,
       personId,
       nonce
     );
-    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers, cache: "no-store" });
-    return handleJson<
-      { kid: string; legacyKid?: string; label: string; addedAt: string | null; groupCount?: number }[]
-    >(res);
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+    return handleJson<RawAccountDevice[]>(res);
   },
 
-  async revokeAccountDevice(
-    proofGroupId: string,
-    kid: string,
-    groupSecret: string,
-    personId: string,
-    nonce: string
-  ) {
-    const apiPath = `/groups/${proofGroupId}/device-auth/devices/${kid}`;
-    const headers = await buildSignedHeaders(
-      proofGroupId,
+  async revokeAccountDevice(kid: string, personId: string, nonce: string) {
+    const apiPath = `/users/device-auth/devices/${kid}`;
+    const headers = await buildSignedAccountHeaders(
       "DELETE",
       apiPath,
       "",
-      groupSecret,
       personId,
       nonce
     );
@@ -621,20 +777,13 @@ export const api = {
     return handleJson<void>(res);
   },
 
-  async createAccountLink(
-    proofGroupId: string,
-    groupSecret: string,
-    personId: string,
-    nonce: string
-  ) {
-    const apiPath = `/groups/${proofGroupId}/device-auth/account-link`;
+  async createAccountLink(personId: string, nonce: string) {
+    const apiPath = "/users/device-auth/account-link";
     const bodyString = "{}";
-    const headers = await buildSignedHeaders(
-      proofGroupId,
+    const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );
@@ -647,21 +796,17 @@ export const api = {
   },
 
   async unlockInvitedGroups(
-    proofGroupId: string,
     publicKeyJwk: JsonWebKey,
     deviceLabel: string,
-    groupSecret: string,
     personId: string,
     nonce: string
   ) {
-    const apiPath = `/groups/${proofGroupId}/device-auth/unlock-invited`;
+    const apiPath = "/users/device-auth/unlock-invited";
     const bodyString = JSON.stringify({ publicKeyJwk, deviceLabel });
-    const headers = await buildSignedHeaders(
-      proofGroupId,
+    const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,
       bodyString,
-      groupSecret,
       personId,
       nonce
     );

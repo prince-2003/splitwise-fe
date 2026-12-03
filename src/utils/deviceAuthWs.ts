@@ -1,4 +1,9 @@
-import { generateNonce, signDeviceRequest } from "@/utils/deviceAuth";
+import {
+  generateNonce,
+  hasAccountKey,
+  signAccountRequest,
+  signDeviceRequest,
+} from "@/utils/deviceAuth";
 
 const HTTP_BASE =
   (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
@@ -10,21 +15,27 @@ export interface DeviceAuthWsCallbacks {
   watchRequestId?: string;
   watchPollToken?: string;
   onPendingApprovals: (
-    requests: { _id: string; code: string; deviceLabel: string; createdAt: string }[]
+    requests: { _id: string; code: string; deviceLabel: string; createdAt: string }[],
+    replay?: boolean
   ) => void;
   onResolved: (
-    status: "approved" | "denied" | "expired",
+    status: "approved" | "denied" | "expired" | "completed",
     groups?: { groupId: string; groupSecret: string }[]
+  ) => void;
+  onAuthOk?: (personId: string) => void;
+  onQueryInvalidate?: (
+    keys: readonly (readonly unknown[])[],
+    meta: { actorPersonId?: string; actorKid?: string }
   ) => void;
   onDeviceRevoked?: (kid: string) => void;
   onGroupKicked?: (groupId: string) => void;
-  onAuthError?: (message: string) => void;
+  onAuthError?: (message: string, code?: string) => void;
   onStatusChange?: (connected: boolean) => void;
 }
 
 /**
- * Maintains an authenticated WebSocket connection for instant device-approval
- * push, explicit ACKs, and automatic replay on reconnect.
+ * Maintains an authenticated WebSocket connection for real-time query
+ * invalidations, instant device-approval push, ACKs, and reconnect replay.
  */
 export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
   let closed = false;
@@ -44,8 +55,22 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
       if (!ws || ws.readyState !== WebSocket.OPEN) return;
       cb.onStatusChange?.(true);
 
-      if (cb.proof) {
-        try {
+      try {
+        const useAccountKey = await hasAccountKey();
+        if (useAccountKey) {
+          const nonce = generateNonce();
+          const signature = await signAccountRequest("WS", "/ws", nonce, "");
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "auth_device",
+                personId: cb.personId,
+                nonce,
+                signature,
+              })
+            );
+          }
+        } else if (cb.proof) {
           const nonce = generateNonce();
           const signature = await signDeviceRequest(
             cb.proof.groupId,
@@ -54,22 +79,24 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
             nonce,
             ""
           );
-          ws.send(
-            JSON.stringify({
-              type: "auth_device",
-              personId: cb.personId,
-              groupId: cb.proof.groupId,
-              groupSecret: cb.proof.groupSecret,
-              nonce,
-              signature,
-            })
-          );
-        } catch {
-          // Ignore signing error
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "auth_device",
+                personId: cb.personId,
+                groupId: cb.proof.groupId,
+                groupSecret: cb.proof.groupSecret,
+                nonce,
+                signature,
+              })
+            );
+          }
         }
+      } catch {
+        // Ignore signing error
       }
 
-      if (cb.watchRequestId) {
+      if (cb.watchRequestId && ws.readyState === WebSocket.OPEN) {
         ws.send(
           JSON.stringify({
             type: "watch_request",
@@ -83,8 +110,21 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
-        if (msg?.type === "device_auth:pending" && Array.isArray(msg.requests)) {
-          cb.onPendingApprovals(msg.requests);
+        if (msg?.type === "auth_ok" && typeof msg.personId === "string") {
+          cb.onAuthOk?.(msg.personId);
+        } else if (msg?.type === "query:invalidate" && Array.isArray(msg.keys)) {
+          const validKeys = msg.keys.filter(
+            (k: unknown): k is readonly unknown[] => Array.isArray(k) && k.length > 0
+          );
+          if (validKeys.length > 0) {
+            cb.onQueryInvalidate?.(validKeys, {
+              actorPersonId:
+                typeof msg.actorPersonId === "string" ? msg.actorPersonId : undefined,
+              actorKid: typeof msg.actorKid === "string" ? msg.actorKid : undefined,
+            });
+          }
+        } else if (msg?.type === "device_auth:pending" && Array.isArray(msg.requests)) {
+          cb.onPendingApprovals(msg.requests, Boolean(msg.replay));
           for (const req of msg.requests) {
             if (req?._id && ws?.readyState === WebSocket.OPEN) {
               ws.send(JSON.stringify({ type: "device_auth:ack", requestId: req._id }));
@@ -115,7 +155,8 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           cb.onGroupKicked?.(msg.groupId);
         } else if (msg?.type === "auth_error") {
           cb.onAuthError?.(
-            typeof msg.message === "string" ? msg.message : "Device authentication failed"
+            typeof msg.message === "string" ? msg.message : "Device authentication failed",
+            typeof msg.code === "string" ? msg.code : undefined
           );
         }
       } catch {
@@ -149,7 +190,10 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
 
   const onWake = () => {
     if (closed || !navigator.onLine) return;
-    if (document.visibilityState === "visible" && (!ws || ws.readyState === WebSocket.CLOSED)) {
+    if (
+      document.visibilityState === "visible" &&
+      (!ws || ws.readyState === WebSocket.CLOSED)
+    ) {
       if (reconnectTimer !== null) {
         window.clearTimeout(reconnectTimer);
         reconnectTimer = null;

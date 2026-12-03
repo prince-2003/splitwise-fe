@@ -16,16 +16,26 @@ import {
   ShareGroupModal,
   ToastStack,
 } from "@/components/QuickModals";
-import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
+import {
+  getActiveVerifiedToken,
+  hasTrustedAccountToken,
+  isTokenForUser,
+  useAppStore,
+} from "@/utils/store";
 import { formatINR } from "@/utils/ledger";
 import { api } from "@/api/client";
 import { connectDeviceAuthWs } from "@/utils/deviceAuthWs";
+import { queryClient } from "@/queries/queryClient";
+import {
+  useAccountKeyReady,
+  useIncomingApprovalsQuery,
+  useSplitrData,
+} from "@/queries/useSplitrQueries";
 import type { DebtEdge, Expense } from "@/types";
 
 export default function App() {
   const {
     currentUser,
-    groups,
     isOnline,
     isSyncingQueue,
     pendingQueue,
@@ -33,11 +43,9 @@ export default function App() {
     tokens,
     pendingApprovalRequest,
     approvalStatus,
-    incomingApprovals,
     activeNav,
     activeGroupId,
     setActiveNav,
-    syncAll,
     flushQueue,
     resolveConflict,
     openInviteGroup,
@@ -49,7 +57,6 @@ export default function App() {
     applyApprovedGroups,
     handleApprovalOutcome,
     setIncomingApprovals,
-    checkIncomingApprovals,
     respondIncomingApproval,
     handleDeviceRevoked,
     handleGroupKicked,
@@ -57,6 +64,9 @@ export default function App() {
     ensureDirectGroup,
     pushToast,
   } = useAppStore();
+
+  const { groups, refreshAll } = useSplitrData();
+  const accountKeyReady = useAccountKeyReady();
 
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [accountLinkOpen, setAccountLinkOpen] = useState(false);
@@ -94,7 +104,7 @@ export default function App() {
       }
       if (state.currentUser && Date.now() - lastFocusSyncRef.current > 10000) {
         lastFocusSyncRef.current = Date.now();
-        void state.syncAll();
+        void refreshAll();
       }
     };
 
@@ -122,7 +132,7 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVisibilityOrFocus);
       window.removeEventListener("storage", onStorage);
     };
-  }, [setOnlineStatus]);
+  }, [setOnlineStatus, refreshAll]);
 
   // Lightweight reconnect probe ONLY when offline or items are queued (handles mobile browsers where 'online' event doesn't fire)
   useEffect(() => {
@@ -176,8 +186,8 @@ export default function App() {
           );
         }
       });
-    } else if (currentUser) {
-      syncAll();
+    } else if (currentUser && navigator.onLine && pendingQueue.length > 0) {
+      void flushQueue();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -314,15 +324,25 @@ export default function App() {
 
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
-  }, [setActiveNav]);
+  }, [setActiveNav, closeAllOverlays]);
 
-  // Real-time WebSocket (with ACK + Replay) for Device Approval, plus 15s HTTP fallback poll
+  // Real-time WebSocket for query invalidation & device approvals, plus 15s fallback poll for outgoing approval
   const verifiedEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
   const verifiedGroupId = verifiedEntry?.[0] ?? null;
   const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
   const verifiedPersonId = verifiedEntry?.[1]?.personId || currentUser?.id || null;
   const pendingReqId = pendingApprovalRequest?.requestId ?? null;
   const pendingPollToken = pendingApprovalRequest?.pollToken;
+  const hasTrustedAccountAccess = hasTrustedAccountToken(
+    tokens,
+    currentUser?.id,
+    accountKeyReady
+  );
+  const incomingApprovalsQuery = useIncomingApprovalsQuery(
+    !!currentUser && hasTrustedAccountAccess && !pendingReqId && !approvalStatus
+  );
+  const incomingApprovals = incomingApprovalsQuery.data ?? [];
+  const hasAuthedOnceRef = useRef(false);
   const canAddExpense =
     !!currentUser &&
     !!verifiedGroupId &&
@@ -333,7 +353,12 @@ export default function App() {
       ));
 
   useEffect(() => {
-    if (!currentUser || !isOnline || (!verifiedGroupId && !pendingReqId)) return;
+    hasAuthedOnceRef.current = false;
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    if (!currentUser || !isOnline) return;
+    if (!accountKeyReady && !verifiedGroupId && !pendingReqId) return;
 
     const disconnect = connectDeviceAuthWs({
       personId: verifiedPersonId || currentUser.id,
@@ -343,12 +368,36 @@ export default function App() {
           : undefined,
       watchRequestId: pendingReqId ?? undefined,
       watchPollToken: pendingPollToken,
-      onPendingApprovals: (requests) => {
-        setIncomingApprovals(requests);
+      onAuthOk: () => {
+        if (hasAuthedOnceRef.current) {
+          void queryClient.invalidateQueries({ refetchType: "active" });
+        } else {
+          hasAuthedOnceRef.current = true;
+          void queryClient.invalidateQueries({ stale: true });
+        }
       },
-      onResolved: (status, groups) => {
-        if (status === "approved" && groups) {
-          void applyApprovedGroups(groups);
+      onQueryInvalidate: (keys) => {
+        const st = useAppStore.getState();
+        for (const key of keys) {
+          if (
+            st.isSyncingQueue &&
+            key[0] === "group" &&
+            typeof key[1] === "string" &&
+            st.syncingGroupIds.includes(key[1])
+          ) {
+            continue;
+          }
+          void queryClient.invalidateQueries({ queryKey: key, exact: true });
+        }
+      },
+      onPendingApprovals: (requests, replay) => {
+        setIncomingApprovals(requests, replay);
+      },
+      onResolved: (status, resolvedGroups) => {
+        if (status === "approved" && resolvedGroups) {
+          void applyApprovedGroups(resolvedGroups);
+        } else if (status === "completed") {
+          void pollOutgoingApproval();
         } else if (status === "denied" || status === "expired") {
           handleApprovalOutcome(status);
         }
@@ -359,8 +408,9 @@ export default function App() {
       onGroupKicked: (groupId) => {
         handleGroupKicked(groupId);
       },
-      onAuthError: () => {
-        if (verifiedGroupId) {
+      onAuthError: (_message, code) => {
+        if (code === "poll_token_invalid") return;
+        if (verifiedGroupId || hasTrustedAccountAccess) {
           void handleDeviceRevoked();
         }
       },
@@ -369,19 +419,16 @@ export default function App() {
       },
     });
 
-    // Fallback HTTP check on mount / focus / 15s interval in case a proxy blocks WebSockets
-    if (verifiedGroupId) void checkIncomingApprovals();
+    // Fallback HTTP check for outgoing device approval in case a proxy blocks WebSockets
     if (pendingReqId) void pollOutgoingApproval();
     const onFocus = () => {
-      if (document.visibilityState === "visible") {
-        if (verifiedGroupId) void checkIncomingApprovals();
-        if (pendingReqId) void pollOutgoingApproval();
+      if (document.visibilityState === "visible" && pendingReqId) {
+        void pollOutgoingApproval();
       }
     };
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     const fallbackTimer = window.setInterval(() => {
-      if (verifiedGroupId) void checkIncomingApprovals();
       if (pendingReqId) void pollOutgoingApproval();
     }, 15000);
 
@@ -394,14 +441,16 @@ export default function App() {
   }, [
     currentUser,
     isOnline,
+    accountKeyReady,
+    hasTrustedAccountAccess,
     verifiedGroupId,
     verifiedGroupSecret,
     verifiedPersonId,
     pendingReqId,
+    pendingPollToken,
     setIncomingApprovals,
     applyApprovedGroups,
     handleApprovalOutcome,
-    checkIncomingApprovals,
     pollOutgoingApproval,
     handleDeviceRevoked,
     handleGroupKicked,

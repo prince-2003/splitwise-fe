@@ -1,0 +1,600 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQueries, useQuery } from "@tanstack/react-query";
+import {
+  api,
+  ApiError,
+  type RawExpense,
+  type RawGroupDetail,
+  type RawSettlementHistoryItem,
+  type RawUserGroup,
+} from "@/api/client";
+import {
+  bindAccountKeyToGroup,
+  exportAccountPublicKeyJwk,
+  generateNonce,
+  getDeviceLabel,
+  hasAccountKey,
+  syncGroupKeyToAccount,
+} from "@/utils/deviceAuth";
+import { queryKeys } from "@/queries/queryKeys";
+import {
+  invalidateGroupQueries,
+  invalidateUserGroups,
+  queryClient,
+} from "@/queries/queryClient";
+import {
+  getActiveVerifiedToken,
+  hasTrustedAccountToken,
+  inferCategory,
+  isTokenForUser,
+  useAppStore,
+} from "@/utils/store";
+import type { Expense, Group, Person, Settlement } from "@/types";
+
+function mapRawExpense(groupId: string, e: RawExpense): Expense {
+  return {
+    id: e._id,
+    groupId,
+    title: e.description,
+    amount: e.amount,
+    paidBy: e.paid_by?._id ?? "",
+    date: (e.createdAt || new Date().toISOString()).slice(0, 10),
+    category: inferCategory(e.description),
+    splitMethod: "exact",
+    version: e.version ?? 1,
+    splits: e.split_details.map((s) => ({
+      personId: s.id,
+      name: s.name,
+      share: s.share,
+    })),
+    createdAt: e.createdAt,
+  };
+}
+
+function mapRawSettlement(
+  groupId: string,
+  st: RawSettlementHistoryItem
+): Settlement {
+  return {
+    id: st._id,
+    groupId,
+    from: st.from?._id ?? "",
+    to: st.to?._id ?? "",
+    amount: st.amount,
+    date: (st.settledAt || new Date().toISOString()).slice(0, 10),
+    note: st.note,
+  };
+}
+
+/** Ensures `ACCOUNT_KEY_SLOT` is ready (backfilling from any verified group key for legacy sessions). */
+export function useAccountKeyReady(): boolean {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const check = async () => {
+      if (await hasAccountKey()) {
+        if (active) setReady(true);
+        return;
+      }
+      if (currentUser) {
+        for (const [gid, tok] of Object.entries(tokens)) {
+          if (isTokenForUser(tok, currentUser.id, true)) {
+            const copied = await syncGroupKeyToAccount(gid);
+            if (copied) {
+              if (active) setReady(true);
+              return;
+            }
+          }
+        }
+      }
+      if (active) setReady(false);
+    };
+    void check();
+    return () => {
+      active = false;
+    };
+  }, [currentUser, tokens]);
+
+  return ready;
+}
+
+export function useUserGroupsQuery() {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const accountKeyReady = useAccountKeyReady();
+  const userId = currentUser?.id ?? "";
+  const isTrusted = hasTrustedAccountToken(tokens, userId, accountKeyReady);
+
+  return useQuery<RawUserGroup[]>({
+    queryKey: queryKeys.userGroups(userId || "__anon__"),
+    enabled: !!userId && accountKeyReady && isTrusted,
+    queryFn: () => api.getUserGroups(userId, generateNonce()),
+  });
+}
+
+export function useGroupDetailQuery(groupId: string | null) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const userId = currentUser?.id ?? "";
+  const tok = groupId ? tokens[groupId] : undefined;
+  const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
+  const guestSecret = !isVerified ? tok?.groupSecret : undefined;
+  const personId = tok?.personId || userId;
+
+  return useQuery<RawGroupDetail>({
+    queryKey: queryKeys.groupDetail(groupId || "__none__"),
+    enabled: !!groupId && (isVerified || !!guestSecret),
+    queryFn: () =>
+      api.getGroup(
+        groupId!,
+        isVerified
+          ? { personId, nonce: generateNonce() }
+          : { groupSecret: guestSecret }
+      ),
+  });
+}
+
+export function useGroupBalancesQuery(groupId: string | null) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const userId = currentUser?.id ?? "";
+  const tok = groupId ? tokens[groupId] : undefined;
+  const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
+  const personId = tok?.personId || userId;
+
+  return useQuery({
+    queryKey: queryKeys.groupBalances(groupId || "__none__"),
+    enabled: !!groupId && isVerified && !!personId,
+    queryFn: () => api.getGroupBalances(groupId!, personId, generateNonce()),
+  });
+}
+
+export function useGroupSettlementsQuery(groupId: string | null) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const userId = currentUser?.id ?? "";
+  const tok = groupId ? tokens[groupId] : undefined;
+  const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
+  const personId = tok?.personId || userId;
+
+  return useQuery({
+    queryKey: queryKeys.groupSettlements(groupId || "__none__"),
+    enabled: !!groupId && isVerified && !!personId,
+    queryFn: () => api.getGroupSettlements(groupId!, personId, generateNonce()),
+  });
+}
+
+export function useGroupInviteQuery(groupId: string | null) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const userId = currentUser?.id ?? "";
+  const tok = groupId ? tokens[groupId] : undefined;
+  const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
+  const personId = tok?.personId || userId;
+
+  return useQuery({
+    queryKey: queryKeys.groupInvite(groupId || "__none__"),
+    enabled: !!groupId && isVerified && !!personId,
+    queryFn: () => api.getInviteSecret(groupId!, personId, generateNonce()),
+  });
+}
+
+export function useGroupDevicesQuery(groupId: string | null) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const userId = currentUser?.id ?? "";
+  const tok = groupId ? tokens[groupId] : undefined;
+  const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
+  const personId = tok?.personId || userId;
+
+  return useQuery({
+    queryKey: queryKeys.groupDevices(groupId || "__none__"),
+    enabled: !!groupId && isVerified && !!personId,
+    queryFn: () => api.getMyDevices(groupId!, personId, generateNonce()),
+  });
+}
+
+export function useAccountDevicesQuery(enabled: boolean) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyReady = useAccountKeyReady();
+  const userId = currentUser?.id ?? "";
+
+  return useQuery({
+    queryKey: queryKeys.accountDevices(),
+    enabled: enabled && !!userId && accountKeyReady,
+    queryFn: () => api.listAccountDevices(userId, generateNonce()),
+  });
+}
+
+export function useIncomingApprovalsQuery(enabled: boolean) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyReady = useAccountKeyReady();
+  const isOnline = useAppStore((s) => s.isOnline);
+  const userId = currentUser?.id ?? "";
+
+  return useQuery({
+    queryKey: queryKeys.accountApprovals(),
+    enabled: enabled && !!userId && accountKeyReady && isOnline,
+    queryFn: () => api.listPendingDeviceApprovals(userId, generateNonce()),
+    refetchInterval: 15_000,
+  });
+}
+
+/**
+ * Bridge hook combining TanStack Query server state with Zustand offline `pendingQueue`
+ * optimistic items so UI components get real-time WS invalidation AND offline-first UX.
+ */
+export function useSplitrData() {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const pendingQueue = useAppStore((s) => s.pendingQueue);
+  const activeNav = useAppStore((s) => s.activeNav);
+  const activeGroupId = useAppStore((s) => s.activeGroupId);
+  const isOnline = useAppStore((s) => s.isOnline);
+  const setGroupTokens = useAppStore((s) => s.setGroupTokens);
+  const pruneRemovedGroupTokens = useAppStore((s) => s.pruneRemovedGroupTokens);
+
+  const userId = currentUser?.id ?? "";
+  const accountKeyReady = useAccountKeyReady();
+  const isTrustedAccount = hasTrustedAccountToken(tokens, userId, accountKeyReady);
+  const userGroupsQuery = useUserGroupsQuery();
+  const rawUserGroups = useMemo(
+    () => userGroupsQuery.data ?? [],
+    [userGroupsQuery.data]
+  );
+
+  // For group-only/owner-recovered keys (trustedForAccount: false), fetch group details directly per registered token
+  const localVerifiedGroupIds = useMemo(() => {
+    if (!userId || isTrustedAccount) return [] as string[];
+    return Object.keys(tokens).filter((gid) => isTokenForUser(tokens[gid], userId, true));
+  }, [tokens, userId, isTrustedAccount]);
+
+  const localGroupDetailQueries = useQueries({
+    queries: localVerifiedGroupIds.map((gid) => {
+      const personId = tokens[gid]?.personId || userId;
+      return {
+        queryKey: queryKeys.groupDetail(gid),
+        enabled: !!gid && !!personId,
+        queryFn: () => api.getGroup(gid, { personId, nonce: generateNonce() }),
+      };
+    }),
+  });
+
+  // Active group detail (covers both verified active group member updates and pre-claim guest invite preview)
+  const activeDetailGroupId = activeNav === "group" ? activeGroupId : null;
+  const activeDetailQuery = useGroupDetailQuery(activeDetailGroupId);
+  // Keep balances & settlements queries active for the active verified group so WS invalidations keep them fresh
+  useGroupBalancesQuery(activeDetailGroupId);
+  useGroupSettlementsQuery(activeDetailGroupId);
+
+  // Auto-unlock newly invited groups when this device already has a trusted account key
+  const attemptedUnlockKeyRef = useRef<string>("");
+  useEffect(() => {
+    if (!userId || !isOnline || !isTrustedAccount || userGroupsQuery.status !== "success") return;
+    const lockedIds = rawUserGroups
+      .filter((g) => !isTokenForUser(tokens[g._id], userId, true))
+      .map((g) => g._id);
+    if (lockedIds.length === 0) {
+      attemptedUnlockKeyRef.current = "";
+      return;
+    }
+
+    const activeGroups: Group[] = rawUserGroups.map((g) => ({
+      id: g._id,
+      name: g.name,
+      category: g.category || "trip",
+      memberIds: g.members.map((m) => m._id),
+      owner: g.owner || g.members[0]?._id,
+      createdAt: g.createdAt,
+    }));
+    const proofEntry = getActiveVerifiedToken(activeGroups, tokens, userId);
+    if (!proofEntry) return;
+
+    const unlockAttemptKey = `${userId}:${lockedIds.sort().join(",")}`;
+    if (attemptedUnlockKeyRef.current === unlockAttemptKey) return;
+    attemptedUnlockKeyRef.current = unlockAttemptKey;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const pubJwk = await exportAccountPublicKeyJwk();
+        const unlocked = await api.unlockInvitedGroups(
+          pubJwk,
+          getDeviceLabel(),
+          userId,
+          generateNonce()
+        );
+        if (cancelled) return;
+        for (const g of unlocked.groups) {
+          const existingTok = useAppStore.getState().tokens[g.groupId];
+          if (!isTokenForUser(existingTok, userId, true)) {
+            await bindAccountKeyToGroup(g.groupId);
+            setGroupTokens(g.groupId, {
+              groupSecret: g.groupSecret,
+              keyRegistered: true,
+              personId: userId,
+            });
+            void invalidateGroupQueries(g.groupId);
+          }
+        }
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 403) {
+          const [proofGroupId] = proofEntry;
+          setGroupTokens(proofGroupId, { keyRegistered: false });
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, isOnline, isTrustedAccount, userGroupsQuery.status, rawUserGroups, tokens, setGroupTokens]);
+
+  // Clean up tokens for groups the user is no longer a member of
+  useEffect(() => {
+    if (!userId || !isOnline || userGroupsQuery.status !== "success") return;
+    const serverIds = rawUserGroups.map((g) => g._id);
+    pruneRemovedGroupTokens(serverIds);
+  }, [userId, isOnline, userGroupsQuery.status, rawUserGroups, pruneRemovedGroupTokens]);
+
+  // Determine which groups have registered device keys so we can fetch their expenses & settlements
+  const verifiedGroups = useMemo(() => {
+    const byId = new Map<string, RawUserGroup | RawGroupDetail>();
+    for (const g of rawUserGroups) {
+      if (isTokenForUser(tokens[g._id], userId, true)) {
+        byId.set(g._id, g);
+      }
+    }
+    for (let i = 0; i < localVerifiedGroupIds.length; i++) {
+      const gid = localVerifiedGroupIds[i];
+      const detail = localGroupDetailQueries[i]?.data;
+      if (detail && !byId.has(gid)) {
+        byId.set(gid, detail);
+      }
+    }
+    if (
+      activeDetailQuery.data &&
+      isTokenForUser(tokens[activeDetailQuery.data._id], userId, true) &&
+      !byId.has(activeDetailQuery.data._id)
+    ) {
+      byId.set(activeDetailQuery.data._id, activeDetailQuery.data);
+    }
+    return Array.from(byId.values());
+  }, [rawUserGroups, localVerifiedGroupIds, localGroupDetailQueries, activeDetailQuery.data, tokens, userId]);
+
+  const expenseQueries = useQueries({
+    queries: verifiedGroups.map((g) => {
+      const personId = tokens[g._id]?.personId || userId;
+      return {
+        queryKey: queryKeys.groupExpenses(g._id),
+        enabled: !!userId && !!personId && isTokenForUser(tokens[g._id], userId, true),
+        queryFn: () => api.getGroupExpenses(g._id, personId, generateNonce()),
+      };
+    }),
+  });
+
+  const settlementHistoryQueries = useQueries({
+    queries: verifiedGroups.map((g) => {
+      const personId = tokens[g._id]?.personId || userId;
+      return {
+        queryKey: queryKeys.groupSettlementsHistory(g._id),
+        enabled: !!userId && !!personId && isTokenForUser(tokens[g._id], userId, true),
+        queryFn: () => api.getSettlementHistory(g._id, personId, generateNonce()),
+      };
+    }),
+  });
+
+  const refreshAll = useCallback(async () => {
+    if (!navigator.onLine) return;
+    const st = useAppStore.getState();
+    if (st.pendingQueue.length > 0) {
+      await st.flushQueue();
+    }
+    const uid = st.currentUser?.id;
+    if (uid) {
+      await invalidateUserGroups(uid);
+    }
+    await queryClient.invalidateQueries({ refetchType: "active" });
+  }, []);
+
+  const derived = useMemo(() => {
+    const peopleMap = new Map<string, Person>();
+    if (currentUser) {
+      peopleMap.set(currentUser.id, currentUser);
+    }
+
+    const groupMap = new Map<string, Group>();
+
+    for (const g of rawUserGroups) {
+      for (const m of g.members) {
+        const existing = peopleMap.get(m._id);
+        peopleMap.set(m._id, {
+          id: m._id,
+          name: m.name,
+          email: m.email || existing?.email || "",
+        });
+      }
+      groupMap.set(g._id, {
+        id: g._id,
+        name: g.name,
+        category: g.category || "trip",
+        memberIds: g.members.map((m) => m._id),
+        owner: g.owner || g.members[0]?._id,
+        createdAt: g.createdAt,
+      });
+    }
+
+    for (const q of localGroupDetailQueries) {
+      const d = q.data;
+      if (!d || groupMap.has(d._id)) continue;
+      for (const m of d.members) {
+        const existing = peopleMap.get(m._id);
+        peopleMap.set(m._id, {
+          id: m._id,
+          name: m.name,
+          email: m.email || existing?.email || "",
+        });
+      }
+      groupMap.set(d._id, {
+        id: d._id,
+        name: d.name,
+        category: d.category || "trip",
+        memberIds: d.members.map((m) => m._id),
+        owner: d.owner || d.members[0]?._id,
+        createdAt: d.createdAt,
+      });
+    }
+
+    // Merge active group detail (handles guest invite preview AND latest member changes)
+    const activeDetail = activeDetailQuery.data;
+    if (activeDetail) {
+      for (const m of activeDetail.members) {
+        const existing = peopleMap.get(m._id);
+        peopleMap.set(m._id, {
+          id: m._id,
+          name: m.name,
+          email: m.email || existing?.email || "",
+        });
+      }
+      groupMap.set(activeDetail._id, {
+        id: activeDetail._id,
+        name: activeDetail.name,
+        category: activeDetail.category || "trip",
+        memberIds: activeDetail.members.map((m) => m._id),
+        owner: activeDetail.owner || activeDetail.members[0]?._id,
+        createdAt: activeDetail.createdAt,
+      });
+    }
+
+    const groupErrors: Record<string, string> = {};
+    let expenses: Expense[] = [];
+    let settlements: Settlement[] = [];
+
+    verifiedGroups.forEach((g, idx) => {
+      const expQ = expenseQueries[idx];
+      const stlQ = settlementHistoryQueries[idx];
+
+      if (expQ?.error instanceof ApiError) {
+        if (expQ.error.status === 403) {
+          groupErrors[g._id] =
+            "Access to this group's expenses expired. Open a fresh invite link to restore access.";
+        } else if (expQ.error.status === 404) {
+          groupErrors[g._id] = "This group could not be found on the server.";
+        }
+      }
+
+      if (Array.isArray(expQ?.data)) {
+        for (const raw of expQ.data) {
+          if (raw.paid_by && !peopleMap.has(raw.paid_by._id)) {
+            peopleMap.set(raw.paid_by._id, {
+              id: raw.paid_by._id,
+              name: raw.paid_by.name,
+              email: raw.paid_by.email || "",
+            });
+          }
+          expenses.push(mapRawExpense(g._id, raw));
+        }
+      }
+
+      if (Array.isArray(stlQ?.data)) {
+        for (const raw of stlQ.data) {
+          settlements.push(mapRawSettlement(g._id, raw));
+        }
+      }
+    });
+
+    // Apply optimistic offline pendingQueue mutations cleanly on top of query cache
+    for (const item of pendingQueue) {
+      if (item.type === "ADD_EXPENSE") {
+        const optimistic: Expense = {
+          id: item.tempId,
+          groupId: item.groupId,
+          title: item.payload.description,
+          amount: item.payload.amount,
+          paidBy: item.payload.paid_by,
+          date: item.createdAt.slice(0, 10),
+          category: inferCategory(item.payload.description),
+          splitMethod: "exact",
+          splits: item.payload.split_details.map((s) => ({
+            personId: s.id,
+            name: peopleMap.get(s.id)?.name,
+            share: s.share,
+          })),
+          createdAt: item.createdAt,
+        };
+        expenses = [optimistic, ...expenses];
+      } else if (item.type === "UPDATE_EXPENSE") {
+        expenses = expenses.map((e) =>
+          e.id === item.expenseId
+            ? {
+                ...e,
+                title: item.payload.description,
+                amount: item.payload.amount,
+                paidBy: item.payload.paid_by,
+                category: inferCategory(item.payload.description),
+                splits: item.payload.split_details.map((s) => ({
+                  personId: s.id,
+                  name: peopleMap.get(s.id)?.name,
+                  share: s.share,
+                })),
+              }
+            : e
+        );
+      } else if (item.type === "DELETE_EXPENSE") {
+        expenses = expenses.filter((e) => e.id !== item.expenseId);
+      } else if (item.type === "RECORD_SETTLEMENT") {
+        const optimisticStl: Settlement = {
+          id: item.tempId,
+          groupId: item.groupId,
+          from: item.from || userId,
+          to: item.payload.to,
+          amount: item.payload.amount,
+          date: item.createdAt.slice(0, 10),
+          note: item.payload.note,
+        };
+        settlements = [optimisticStl, ...settlements];
+      }
+    }
+
+    const isLoading =
+      userGroupsQuery.isLoading ||
+      activeDetailQuery.isLoading ||
+      expenseQueries.some((q) => q.isLoading);
+
+    const isFetching =
+      userGroupsQuery.isFetching ||
+      activeDetailQuery.isFetching ||
+      expenseQueries.some((q) => q.isFetching);
+
+    return {
+      groups: Array.from(groupMap.values()),
+      people: Array.from(peopleMap.values()),
+      expenses,
+      settlements,
+      groupErrors,
+      isLoading,
+      isFetching,
+      refreshAll,
+    };
+  }, [
+    currentUser,
+    userId,
+    rawUserGroups,
+    activeDetailQuery.data,
+    activeDetailQuery.isLoading,
+    activeDetailQuery.isFetching,
+    verifiedGroups,
+    localGroupDetailQueries,
+    expenseQueries,
+    settlementHistoryQueries,
+    pendingQueue,
+    userGroupsQuery.isLoading,
+    userGroupsQuery.isFetching,
+    refreshAll,
+  ]);
+
+  return derived;
+}
