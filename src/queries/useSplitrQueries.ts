@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useQueries, useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import {
   api,
   ApiError,
@@ -103,10 +103,16 @@ export function useAccountKeyReady(): boolean {
 
 export function useUserGroupsQuery() {
   const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
   const tokens = useAppStore((s) => s.tokens);
   const accountKeyReady = useAccountKeyReady();
   const userId = currentUser?.id ?? "";
-  const isTrusted = hasTrustedAccountToken(tokens, userId, accountKeyReady);
+  const isTrusted = hasTrustedAccountToken(
+    tokens,
+    userId,
+    accountKeyReady,
+    accountKeyTrusted
+  );
 
   return useQuery<RawUserGroup[]>({
     queryKey: queryKeys.userGroups(userId || "__anon__"),
@@ -229,6 +235,7 @@ export function useIncomingApprovalsQuery(enabled: boolean) {
  */
 export function useSplitrData() {
   const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
   const tokens = useAppStore((s) => s.tokens);
   const pendingQueue = useAppStore((s) => s.pendingQueue);
   const activeNav = useAppStore((s) => s.activeNav);
@@ -239,7 +246,12 @@ export function useSplitrData() {
 
   const userId = currentUser?.id ?? "";
   const accountKeyReady = useAccountKeyReady();
-  const isTrustedAccount = hasTrustedAccountToken(tokens, userId, accountKeyReady);
+  const isTrustedAccount = hasTrustedAccountToken(
+    tokens,
+    userId,
+    accountKeyReady,
+    accountKeyTrusted
+  );
   const userGroupsQuery = useUserGroupsQuery();
   const rawUserGroups = useMemo(
     () => userGroupsQuery.data ?? [],
@@ -252,15 +264,27 @@ export function useSplitrData() {
     return Object.keys(tokens).filter((gid) => isTokenForUser(tokens[gid], userId, true));
   }, [tokens, userId, isTrustedAccount]);
 
+  const combineDetailQueries = useCallback(
+    (results: UseQueryResult<RawGroupDetail>[]) => results.map((r) => r.data),
+    []
+  );
+
+  const localDetailQueryOptions = useMemo(
+    () =>
+      localVerifiedGroupIds.map((gid) => {
+        const personId = tokens[gid]?.personId || userId;
+        return {
+          queryKey: queryKeys.groupDetail(gid),
+          enabled: !!gid && !!personId,
+          queryFn: () => api.getGroup(gid, { personId, nonce: generateNonce() }),
+        };
+      }),
+    [localVerifiedGroupIds, tokens, userId]
+  );
+
   const localGroupDetailQueries = useQueries({
-    queries: localVerifiedGroupIds.map((gid) => {
-      const personId = tokens[gid]?.personId || userId;
-      return {
-        queryKey: queryKeys.groupDetail(gid),
-        enabled: !!gid && !!personId,
-        queryFn: () => api.getGroup(gid, { personId, nonce: generateNonce() }),
-      };
-    }),
+    queries: localDetailQueryOptions,
+    combine: combineDetailQueries,
   });
 
   // Active group detail (covers both verified active group member updates and pre-claim guest invite preview)
@@ -315,6 +339,7 @@ export function useSplitrData() {
             setGroupTokens(g.groupId, {
               groupSecret: g.groupSecret,
               keyRegistered: true,
+              trustedForAccount: true,
               personId: userId,
             });
             void invalidateGroupQueries(g.groupId);
@@ -350,7 +375,7 @@ export function useSplitrData() {
     }
     for (let i = 0; i < localVerifiedGroupIds.length; i++) {
       const gid = localVerifiedGroupIds[i];
-      const detail = localGroupDetailQueries[i]?.data;
+      const detail = localGroupDetailQueries[i];
       if (detail && !byId.has(gid)) {
         byId.set(gid, detail);
       }
@@ -365,26 +390,57 @@ export function useSplitrData() {
     return Array.from(byId.values());
   }, [rawUserGroups, localVerifiedGroupIds, localGroupDetailQueries, activeDetailQuery.data, tokens, userId]);
 
+  const combineExpenseQueries = useCallback(
+    (results: UseQueryResult<RawExpense[]>[]) =>
+      results.map((r) => ({
+        data: r.data,
+        error: r.error,
+        isLoading: r.isLoading,
+        isFetching: r.isFetching,
+      })),
+    []
+  );
+
+  const combineSettlementQueries = useCallback(
+    (results: UseQueryResult<RawSettlementHistoryItem[]>[]) =>
+      results.map((r) => r.data),
+    []
+  );
+
+  const expenseQueryOptions = useMemo(
+    () =>
+      verifiedGroups.map((g) => {
+        const personId = tokens[g._id]?.personId || userId;
+        return {
+          queryKey: queryKeys.groupExpenses(g._id),
+          enabled: !!userId && !!personId && isTokenForUser(tokens[g._id], userId, true),
+          queryFn: () => api.getGroupExpenses(g._id, personId, generateNonce()),
+        };
+      }),
+    [verifiedGroups, tokens, userId]
+  );
+
+  const settlementQueryOptions = useMemo(
+    () =>
+      verifiedGroups.map((g) => {
+        const personId = tokens[g._id]?.personId || userId;
+        return {
+          queryKey: queryKeys.groupSettlementsHistory(g._id),
+          enabled: !!userId && !!personId && isTokenForUser(tokens[g._id], userId, true),
+          queryFn: () => api.getSettlementHistory(g._id, personId, generateNonce()),
+        };
+      }),
+    [verifiedGroups, tokens, userId]
+  );
+
   const expenseQueries = useQueries({
-    queries: verifiedGroups.map((g) => {
-      const personId = tokens[g._id]?.personId || userId;
-      return {
-        queryKey: queryKeys.groupExpenses(g._id),
-        enabled: !!userId && !!personId && isTokenForUser(tokens[g._id], userId, true),
-        queryFn: () => api.getGroupExpenses(g._id, personId, generateNonce()),
-      };
-    }),
+    queries: expenseQueryOptions,
+    combine: combineExpenseQueries,
   });
 
   const settlementHistoryQueries = useQueries({
-    queries: verifiedGroups.map((g) => {
-      const personId = tokens[g._id]?.personId || userId;
-      return {
-        queryKey: queryKeys.groupSettlementsHistory(g._id),
-        enabled: !!userId && !!personId && isTokenForUser(tokens[g._id], userId, true),
-        queryFn: () => api.getSettlementHistory(g._id, personId, generateNonce()),
-      };
-    }),
+    queries: settlementQueryOptions,
+    combine: combineSettlementQueries,
   });
 
   const refreshAll = useCallback(async () => {
@@ -427,8 +483,7 @@ export function useSplitrData() {
       });
     }
 
-    for (const q of localGroupDetailQueries) {
-      const d = q.data;
+    for (const d of localGroupDetailQueries) {
       if (!d || groupMap.has(d._id)) continue;
       for (const m of d.members) {
         const existing = peopleMap.get(m._id);
@@ -475,7 +530,7 @@ export function useSplitrData() {
 
     verifiedGroups.forEach((g, idx) => {
       const expQ = expenseQueries[idx];
-      const stlQ = settlementHistoryQueries[idx];
+      const stlData = settlementHistoryQueries[idx];
 
       if (expQ?.error instanceof ApiError) {
         if (expQ.error.status === 403) {
@@ -499,8 +554,8 @@ export function useSplitrData() {
         }
       }
 
-      if (Array.isArray(stlQ?.data)) {
-        for (const raw of stlQ.data) {
+      if (Array.isArray(stlData)) {
+        for (const raw of stlData) {
           settlements.push(mapRawSettlement(g._id, raw));
         }
       }

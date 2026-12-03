@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { ModalShell } from "@/components/ModalShell";
 import { isTokenForUser, useAppStore } from "@/utils/store";
@@ -64,8 +64,21 @@ export function ExpenseFormModal({
     [selectedGroup, people]
   );
 
+  const initSessionRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initSessionRef.current = null;
+      return;
+    }
+
+    const sessionKey = editingExpense
+      ? `edit:${editingExpense.id}`
+      : `new:${activeGroupId ?? ""}`;
+    if (initSessionRef.current === sessionKey) return;
+    if (!editingExpense && groups.length === 0) return;
+    initSessionRef.current = sessionKey;
+
     setError("");
     setSubmitting(false);
 

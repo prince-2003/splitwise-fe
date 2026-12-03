@@ -985,7 +985,7 @@ export function MainFeed({
               const grpTokens = tokens[expense.groupId];
               const canMutate =
                 expense.paidBy === currentUserId &&
-                !!grpTokens?.keyRegistered;
+                isTokenForUser(grpTokens, currentUserId, true);
               const isPendingSync =
                 expense.id.startsWith("offline_") || pendingExpenseIds.has(expense.id);
               const isConfirmingDelete = confirmDeleteId === expense.id;

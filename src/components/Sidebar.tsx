@@ -47,6 +47,7 @@ export function Sidebar({
 }: SidebarProps) {
   const {
     currentUser,
+    accountKeyTrusted,
     tokens,
     pendingQueue,
     activeNav,
@@ -59,6 +60,7 @@ export function Sidebar({
     flushQueue,
     renameCurrentUser,
     logoutUser,
+    pushToast,
   } = useAppStore();
 
   const { groups, expenses, settlements, isFetching, refreshAll } = useSplitrData();
@@ -283,8 +285,15 @@ export function Sidebar({
                     onSubmit={async (e) => {
                       e.preventDefault();
                       if (!nameInput.trim()) return;
-                      await renameCurrentUser(nameInput);
-                      setEditingName(false);
+                      try {
+                        await renameCurrentUser(nameInput);
+                        setEditingName(false);
+                      } catch (err) {
+                        pushToast(
+                          err instanceof Error ? err.message : "Could not update name",
+                          "error"
+                        );
+                      }
                     }}
                     className="flex items-center gap-1"
                   >
@@ -293,6 +302,11 @@ export function Sidebar({
                       autoFocus
                       value={nameInput}
                       onChange={(e) => setNameInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          setEditingName(false);
+                        }
+                      }}
                       className="w-full px-1.5 py-0.5 rounded border border-[#E4E4E7] text-[12px] focus:outline-none focus:border-[#09090B]"
                     />
                     <button
@@ -327,7 +341,7 @@ export function Sidebar({
                 </p>
               </div>
             </div>
-            {hasTrustedAccountToken(tokens, currentUserId, accountKeyReady) &&
+            {hasTrustedAccountToken(tokens, currentUserId, accountKeyReady, accountKeyTrusted) &&
               !pendingApprovalRequest &&
               !approvalStatus && (
               <button

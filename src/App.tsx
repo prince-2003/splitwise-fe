@@ -36,6 +36,7 @@ import type { DebtEdge, Expense } from "@/types";
 export default function App() {
   const {
     currentUser,
+    accountKeyTrusted,
     isOnline,
     isSyncingQueue,
     pendingQueue,
@@ -336,7 +337,8 @@ export default function App() {
   const hasTrustedAccountAccess = hasTrustedAccountToken(
     tokens,
     currentUser?.id,
-    accountKeyReady
+    accountKeyReady,
+    accountKeyTrusted
   );
   const incomingApprovalsQuery = useIncomingApprovalsQuery(
     !!currentUser && hasTrustedAccountAccess && !pendingReqId && !approvalStatus
@@ -440,6 +442,7 @@ export default function App() {
     };
   }, [
     currentUser,
+    accountKeyTrusted,
     isOnline,
     accountKeyReady,
     hasTrustedAccountAccess,
@@ -760,7 +763,8 @@ export default function App() {
               onSplitWithFriend={async (friendId) => {
                 try {
                   await ensureDirectGroup(friendId);
-                  openNewExpense();
+                  setEditingExpense(null);
+                  setExpenseModalOpen(true);
                 } catch (err) {
                   pushToast(
                     err instanceof Error ? err.message : "Could not start 1-on-1 split",

@@ -51,7 +51,8 @@ export function isTokenForUser(
 export function hasTrustedAccountToken(
   tokens: Record<string, GroupTokens>,
   personId?: string | null,
-  accountKeyReady = false
+  accountKeyReady = false,
+  accountKeyTrusted = false
 ): boolean {
   if (!personId) return false;
   const userRegistered = Object.values(tokens).filter(
@@ -60,7 +61,7 @@ export function hasTrustedAccountToken(
   if (userRegistered.some((t) => t.trustedForAccount !== false)) {
     return true;
   }
-  if (userRegistered.length === 0 && accountKeyReady) {
+  if (userRegistered.length === 0 && accountKeyReady && accountKeyTrusted) {
     return true;
   }
   return false;
@@ -116,6 +117,7 @@ function getCachedUserGroups(userId: string): RawUserGroup[] {
 
 interface AppStore {
   currentUser: Person | null;
+  accountKeyTrusted: boolean;
   tokens: Record<string, GroupTokens>;
   pendingQueue: QueuedMutation[];
   conflicts: SyncConflict[];
@@ -246,6 +248,7 @@ export const useAppStore = create<AppStore>()(
   persist(
     (set, get) => ({
       currentUser: null,
+      accountKeyTrusted: false,
       tokens: {},
       pendingQueue: [],
       conflicts: [],
@@ -287,6 +290,8 @@ export const useAppStore = create<AppStore>()(
             groupSecret: "",
             keyRegistered: false,
           };
+          const trustedForAccount =
+            patch.trustedForAccount ?? prev.trustedForAccount;
           return {
             tokens: {
               ...s.tokens,
@@ -294,6 +299,9 @@ export const useAppStore = create<AppStore>()(
                 groupSecret: patch.groupSecret ?? prev.groupSecret,
                 keyRegistered: patch.keyRegistered ?? prev.keyRegistered,
                 personId: patch.personId ?? prev.personId,
+                ...(trustedForAccount !== undefined
+                  ? { trustedForAccount }
+                  : {}),
               },
             },
           };
@@ -344,8 +352,12 @@ export const useAppStore = create<AppStore>()(
           pubJwk,
           label
         );
+        const hasExistingTrustedToken = Object.values(get().tokens).some(
+          (t) => t.personId === u._id && !!t.keyRegistered && t.trustedForAccount !== false
+        );
         set({
           currentUser: { id: u._id, name: u.name, email: u.email },
+          accountKeyTrusted: !!u.keyRegistered || hasExistingTrustedToken,
         });
         get().pushToast(`Signed in as ${u.name}`, "success");
 
@@ -369,6 +381,7 @@ export const useAppStore = create<AppStore>()(
           const res = await api.requestDeviceApproval(u.email, pubJwk, label);
           if (res.requiresApproval && res.requestId && res.code) {
             set({
+              accountKeyTrusted: false,
               pendingApprovalRequest: {
                 requestId: res.requestId,
                 code: res.code,
@@ -377,12 +390,14 @@ export const useAppStore = create<AppStore>()(
               approvalStatus: "waiting",
             });
           } else if (res.alreadyRegistered) {
+            set({ accountKeyTrusted: true });
             await queryClient.fetchQuery({
               queryKey: queryKeys.userGroups(u._id),
               queryFn: () => api.getUserGroups(u._id, generateNonce()),
             });
           } else if (res.hasRegisteredDevices === false) {
             set({
+              accountKeyTrusted: false,
               pendingApprovalRequest: null,
               approvalStatus: "no_device",
             });
@@ -433,6 +448,7 @@ export const useAppStore = create<AppStore>()(
       logoutUser: () => {
         set({
           currentUser: null,
+          accountKeyTrusted: false,
           pendingQueue: [],
           conflicts: [],
           pendingApprovalRequest: null,
@@ -618,6 +634,7 @@ export const useAppStore = create<AppStore>()(
                   name: linked.person.name,
                   email: linked.person.email,
                 },
+                accountKeyTrusted: linked.trustedForAccount ?? false,
               });
               get().setGroupTokens(groupId, {
                 groupSecret: activeSecret,
@@ -653,6 +670,7 @@ export const useAppStore = create<AppStore>()(
                     name: claimed.person.name,
                     email: claimed.person.email,
                   },
+                  accountKeyTrusted: claimed.trustedForAccount ?? true,
                 });
               }
               get().setGroupTokens(groupId, {
@@ -771,7 +789,10 @@ export const useAppStore = create<AppStore>()(
             }
           : { id: personId, name: trimmedName, email: trimmedEmail };
 
-        set({ currentUser: userObj });
+        set({
+          currentUser: userObj,
+          accountKeyTrusted: joined.trustedForAccount ?? true,
+        });
         get().setGroupTokens(groupId, {
           groupSecret: secret,
           keyRegistered: true,
@@ -1082,8 +1103,10 @@ export const useAppStore = create<AppStore>()(
           );
           get().setGroupTokens(groupId, {
             keyRegistered: true,
+            trustedForAccount: true,
             personId: claimed.personId,
           });
+          set({ accountKeyTrusted: true });
         }
 
         await Promise.all([
@@ -1527,12 +1550,17 @@ export const useAppStore = create<AppStore>()(
       applyApprovedGroups: async (groups) => {
         const user = get().currentUser;
         if (!user || !get().pendingApprovalRequest) return;
-        set({ pendingApprovalRequest: null, approvalStatus: null });
+        set({
+          accountKeyTrusted: true,
+          pendingApprovalRequest: null,
+          approvalStatus: null,
+        });
         for (const g of groups) {
           await bindAccountKeyToGroup(g.groupId);
           get().setGroupTokens(g.groupId, {
             groupSecret: g.groupSecret,
             keyRegistered: true,
+            trustedForAccount: true,
             personId: user.id,
           });
         }
@@ -1652,6 +1680,7 @@ export const useAppStore = create<AppStore>()(
           }
           return {
             currentUser: null,
+            accountKeyTrusted: false,
             tokens: nextTokens,
             pendingQueue: [],
             conflicts: [],
@@ -1743,6 +1772,7 @@ export const useAppStore = create<AppStore>()(
               name: res.person.name,
               email: res.person.email,
             },
+            accountKeyTrusted: true,
             pendingApprovalRequest: null,
             approvalStatus: null,
           });
@@ -1751,6 +1781,7 @@ export const useAppStore = create<AppStore>()(
             get().setGroupTokens(g.groupId, {
               groupSecret: g.groupSecret,
               keyRegistered: true,
+              trustedForAccount: true,
               personId: res.person._id,
             });
           }
@@ -1785,6 +1816,7 @@ export const useAppStore = create<AppStore>()(
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({
         currentUser: state.currentUser,
+        accountKeyTrusted: state.accountKeyTrusted,
         tokens: state.tokens,
         pendingQueue: state.pendingQueue,
         conflicts: state.conflicts,

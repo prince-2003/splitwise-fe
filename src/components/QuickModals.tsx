@@ -22,6 +22,14 @@ export function IdentityModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setName("");
+    setEmail("");
+    setSubmitting(false);
+    setError("");
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -105,6 +113,14 @@ export function GroupFormModal({
   const [category, setCategory] = useState("trip");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setName("");
+    setCategory("trip");
+    setSubmitting(false);
+    setError("");
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -306,6 +322,14 @@ export function FriendFormModal({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
+  useEffect(() => {
+    if (!isOpen) return;
+    setName("");
+    setEmail("");
+    setSubmitting(false);
+    setError("");
+  }, [isOpen, targetGroupId]);
+
   if (!isOpen) return null;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -400,7 +424,7 @@ export function SettleConfirmModal({
 
   useEffect(() => {
     setNote("");
-    setCustomAmt("");
+    setCustomAmt(target ? String(target.edge.amount) : "");
     setError("");
     setSubmitting(false);
   }, [target]);
@@ -412,7 +436,7 @@ export function SettleConfirmModal({
   const fromPerson = people.find((p) => p.id === edge.from);
   const toPerson = people.find((p) => p.id === edge.to);
   const group = groups.find((g) => g.id === groupId);
-  const amt = customAmt ? parseFloat(customAmt) || 0 : edge.amount;
+  const amt = parseFloat(customAmt) || 0;
 
   const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -463,8 +487,9 @@ export function SettleConfirmModal({
             step="0.01"
             min="0.01"
             onWheel={(e) => e.currentTarget.blur()}
-            value={customAmt || String(edge.amount)}
+            value={customAmt}
             onChange={(e) => setCustomAmt(e.target.value)}
+            placeholder="0.00"
             className="w-full px-3 py-2 rounded-lg border border-[#E4E4E7] text-[13px] font-mono-nums focus:outline-none focus:border-[#09090B]"
           />
         </div>
@@ -530,7 +555,12 @@ export function ShareGroupModal({
   const canRotate = !!(groupId && isTokenForUser(tokens[groupId], useAppStore.getState().currentUser?.id, true));
 
   useEffect(() => {
-    if (!groupId) return;
+    if (!groupId) {
+      setLink("");
+      setCopied(false);
+      return;
+    }
+    setCopied(false);
     setConfirmRotate(false);
     setLoading(true);
     fetchInviteLink(groupId)
