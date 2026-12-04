@@ -1,0 +1,251 @@
+import {
+  generateNonce,
+  hasAccountKey,
+  signAccountRequest,
+  signDeviceRequest,
+} from "@/core/deviceAuth";
+
+const HTTP_BASE =
+  (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
+const WS_URL = `${HTTP_BASE.replace(/^http/i, "ws").replace(/\/+$/, "")}/ws`;
+
+export type WsAuthErrorCode = string;
+
+export interface WsPendingApprovalItem {
+  _id: string;
+  code: string;
+  deviceLabel: string;
+  createdAt: string;
+}
+
+export interface WsInvalidationActor {
+  actorPersonId?: string;
+  actorKid?: string;
+}
+
+export interface WsProofCredentials {
+  groupId: string;
+  groupSecret: string;
+}
+
+export type WsApprovalStatus = "approved" | "denied" | "expired" | "completed";
+
+export interface DeviceAuthWsCallbacks {
+  personId: string;
+  proof?: WsProofCredentials;
+  watchRequestId?: string;
+  watchPollToken?: string;
+  onPendingApprovals: (
+    requests: WsPendingApprovalItem[],
+    replay?: boolean
+  ) => void;
+  onResolved: (
+    status: WsApprovalStatus,
+    groups?: WsProofCredentials[]
+  ) => void;
+  onAuthOk?: (personId: string) => void;
+  onQueryInvalidate?: (
+    keys: readonly (readonly unknown[])[],
+    meta: WsInvalidationActor
+  ) => void;
+  onDeviceRevoked?: (kid: string) => void;
+  onGroupKicked?: (groupId: string) => void;
+  onAuthError?: (message: string, code?: WsAuthErrorCode) => void;
+  onStatusChange?: (connected: boolean) => void;
+}
+
+/**
+ * Maintains an authenticated WebSocket connection for real-time query
+ * invalidations, instant device-approval push, ACKs, and reconnect replay.
+ */
+export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
+  let closed = false;
+  let ws: WebSocket | null = null;
+  let reconnectTimer: number | null = null;
+
+  const connect = () => {
+    if (closed || !navigator.onLine) return;
+    try {
+      ws = new WebSocket(WS_URL);
+    } catch {
+      scheduleReconnect();
+      return;
+    }
+
+    ws.onopen = async () => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      cb.onStatusChange?.(true);
+
+      try {
+        const useAccountKey = await hasAccountKey();
+        if (useAccountKey) {
+          const nonce = generateNonce();
+          const timestamp = String(Date.now());
+          const signature = await signAccountRequest("WS", "/ws", nonce, "", timestamp);
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "auth_device",
+                personId: cb.personId,
+                nonce,
+                timestamp,
+                signature,
+              })
+            );
+          }
+        } else if (cb.proof) {
+          const nonce = generateNonce();
+          const timestamp = String(Date.now());
+          const signature = await signDeviceRequest(
+            cb.proof.groupId,
+            "WS",
+            "/ws",
+            nonce,
+            "",
+            timestamp
+          );
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "auth_device",
+                personId: cb.personId,
+                groupId: cb.proof.groupId,
+                nonce,
+                timestamp,
+                signature,
+              })
+            );
+          }
+        }
+      } catch {
+        // Ignore signing error
+      }
+
+      if (cb.watchRequestId && ws.readyState === WebSocket.OPEN) {
+        ws.send(
+          JSON.stringify({
+            type: "watch_request",
+            requestId: cb.watchRequestId,
+            pollToken: cb.watchPollToken,
+          })
+        );
+      }
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg?.type === "auth_ok" && typeof msg.personId === "string") {
+          cb.onAuthOk?.(msg.personId);
+        } else if (msg?.type === "query:invalidate" && Array.isArray(msg.keys)) {
+          const validKeys = msg.keys.filter(
+            (k: unknown): k is readonly unknown[] => Array.isArray(k) && k.length > 0
+          );
+          if (validKeys.length > 0) {
+            cb.onQueryInvalidate?.(validKeys, {
+              actorPersonId:
+                typeof msg.actorPersonId === "string" ? msg.actorPersonId : undefined,
+              actorKid: typeof msg.actorKid === "string" ? msg.actorKid : undefined,
+            });
+          }
+        } else if (msg?.type === "device_auth:pending" && Array.isArray(msg.requests)) {
+          cb.onPendingApprovals(msg.requests, Boolean(msg.replay));
+          for (const req of msg.requests) {
+            if (req?._id && ws?.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ type: "device_auth:ack", requestId: req._id }));
+            }
+          }
+        } else if (msg?.type === "device_auth:resolved") {
+          if (msg.requestId && ws?.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "device_auth:resolved_ack",
+                requestId: msg.requestId,
+                pollToken: cb.watchPollToken,
+              })
+            );
+          }
+          cb.onResolved(msg.status, msg.groups);
+        } else if (msg?.type === "device:revoked" && typeof msg.kid === "string") {
+          closed = true;
+          if (reconnectTimer !== null) {
+            window.clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
+          if (msg.requestId && ws?.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: "device:revoked_ack",
+                requestId: msg.requestId,
+              })
+            );
+          }
+          const revokedKid = msg.kid;
+          window.setTimeout(() => {
+            cb.onDeviceRevoked?.(revokedKid);
+          }, 50);
+        } else if (msg?.type === "group:kicked" && typeof msg.groupId === "string") {
+          cb.onGroupKicked?.(msg.groupId);
+        } else if (msg?.type === "auth_error") {
+          cb.onAuthError?.(
+            typeof msg.message === "string" ? msg.message : "Device authentication failed",
+            typeof msg.code === "string" ? msg.code : undefined
+          );
+        }
+      } catch {
+        // Ignore malformed messages
+      }
+    };
+
+    ws.onclose = (event) => {
+      cb.onStatusChange?.(false);
+      if (event.code === 4001) {
+        closed = true;
+        return;
+      }
+      if (!closed && navigator.onLine) {
+        scheduleReconnect();
+      }
+    };
+
+    ws.onerror = () => {
+      ws?.close();
+    };
+  };
+
+  const scheduleReconnect = () => {
+    if (closed || reconnectTimer !== null) return;
+    reconnectTimer = window.setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, 3000);
+  };
+
+  const onWake = () => {
+    if (closed || !navigator.onLine) return;
+    if (
+      document.visibilityState === "visible" &&
+      (!ws || ws.readyState === WebSocket.CLOSED)
+    ) {
+      if (reconnectTimer !== null) {
+        window.clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      connect();
+    }
+  };
+  window.addEventListener("focus", onWake);
+  window.addEventListener("online", onWake);
+  document.addEventListener("visibilitychange", onWake);
+
+  connect();
+
+  return () => {
+    closed = true;
+    window.removeEventListener("focus", onWake);
+    window.removeEventListener("online", onWake);
+    document.removeEventListener("visibilitychange", onWake);
+    if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
+    ws?.close();
+  };
+}

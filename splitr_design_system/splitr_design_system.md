@@ -1,0 +1,244 @@
+---
+name: "Splitr — Tactile Precision Fintech"
+description: "An offline-first, zero-password expense-splitting PWA design system blending editorial calm with cryptographic precision for friends and flatmates in India."
+---
+
+## Overview
+
+Splitr is an offline-first, zero-password expense-splitting PWA built for friends and flatmates in India (default currency: INR ₹). Its visual language — **Tactile Precision Fintech** — pairs the editorial calm of Wise and Monzo with the crisp, hardware-inspired craft of Nothing and Linear.
+
+The interface rejects generic SaaS dashboards, heavy gray tables, and cluttered cards in favor of warm alabaster paper surfaces, razor-sharp hairline borders, and tabular monospace figures that make every rupee balance effortless to scan. Deep obsidian charcoal surfaces are reserved exclusively for primary actions and cryptographic trust moments — such as the Device Vault, Incoming 6-Digit Approval banners, and QR pairing cards — so security feels intentional, tactile, and calm rather than intimidating.
+
+## Colors
+
+The palette is anchored by a warm alabaster canvas (`#F6F5F0`) that reduces glare on mobile screens, paired with pure crisp white (`#FFFFFF`) elevated cards and hairline warm-stone borders (`#E6E4DC`). Deep obsidian charcoal (`#121316`) grounds primary CTAs and high-contrast security surfaces.
+
+Semantic colors follow strict functional discipline and are never used decoratively:
+
+- **Emerald (`#0D9458` on `#EAF7F0` soft mint tint):** Strictly for `+₹` balances owed to you and settled states. Text on mint tint uses deep forest green (`#00522E`) to guarantee WCAG AA contrast.
+- **Coral Vermilion (`#D94336` on `#FFEDEA` soft blush tint):** Strictly for `-₹` balances you owe and destructive actions such as revoking a device or kicking a member. Text on blush tint uses deep crimson (`#910A09`).
+- **Warm Amber (`#D97706` on `#FFF4E5` soft cream tint):** Strictly for offline status indicators, "Pending sync" badges, and `409 Conflict` resolution alerts. Text on cream tint uses deep ochre (`#6E3900`).
+
+```yaml
+colors:
+  alabaster: "#F6F5F0"
+  obsidian: "#121316"
+  on-obsidian: "#FFFFFF"
+  warm-stone: "#E6E4DC"
+  emerald: "#0D9458"
+  emerald-tint: "#EAF7F0"
+  on-emerald-tint: "#00522E"
+  coral: "#D94336"
+  coral-tint: "#FFEDEA"
+  on-coral-tint: "#910A09"
+  amber: "#D97706"
+  amber-tint: "#FFF4E5"
+  on-amber-tint: "#6E3900"
+  light:
+    primary: "#121316"
+    on-primary: "#FFFFFF"
+    secondary: "#464744"
+    on-secondary: "#FFFFFF"
+    surface: "#F6F5F0"
+    surface-card: "#FFFFFF"
+    surface-subtle: "#EFECE4"
+    on-surface: "#121316"
+    on-surface-muted: "#5E5F5B"
+    outline: "#E6E4DC"
+    outline-strong: "#C7C7C2"
+    success: "#006D3F"
+    on-success: "#FFFFFF"
+    error: "#B4281F"
+    on-error: "#FFFFFF"
+    warning: "#904D00"
+    on-warning: "#FFFFFF"
+```
+
+## Typography
+
+Splitr uses a two-family typographic system designed for rapid financial scanning on mobile:
+
+- **Plus Jakarta Sans** handles all headings, navigation labels, and body copy. Its geometric clarity and generous x-height keep dense group lists and split breakdowns airy and legible.
+- **JetBrains Mono** is mandatory for **every `₹` currency value, percentage, split ratio, and 6-digit verification code**, with `tabular-nums` (`tnum`) and slashed zeros (`zero`) enabled so columns of rupee amounts and OTP digits align vertically to the pixel.
+
+```yaml
+typography:
+  display-lg:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 36px
+    fontWeight: 700
+    lineHeight: 42px
+    letterSpacing: -0.75px
+  display-lg-mobile:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 30px
+    fontWeight: 700
+    lineHeight: 36px
+    letterSpacing: -0.5px
+  headline-lg:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 24px
+    fontWeight: 700
+    lineHeight: 30px
+    letterSpacing: -0.4px
+  headline-md:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 20px
+    fontWeight: 600
+    lineHeight: 26px
+    letterSpacing: -0.25px
+  title-md:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 16px
+    fontWeight: 600
+    lineHeight: 22px
+    letterSpacing: -0.1px
+  body-md:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 15px
+    fontWeight: 400
+    lineHeight: 22px
+    letterSpacing: 0px
+  body-sm:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 13px
+    fontWeight: 400
+    lineHeight: 18px
+    letterSpacing: 0px
+  label-lg:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 14px
+    fontWeight: 600
+    lineHeight: 18px
+    letterSpacing: 0.1px
+  label-sm:
+    fontFamily: "Plus Jakarta Sans"
+    fontSize: 12px
+    fontWeight: 600
+    lineHeight: 16px
+    letterSpacing: 0.3px
+  mono-xl:
+    fontFamily: "JetBrains Mono"
+    fontSize: 32px
+    fontWeight: 700
+    lineHeight: 38px
+    letterSpacing: -0.5px
+    fontFeature: '"tnum" 1, "zero" 1'
+  mono-lg:
+    fontFamily: "JetBrains Mono"
+    fontSize: 22px
+    fontWeight: 600
+    lineHeight: 28px
+    letterSpacing: -0.25px
+    fontFeature: '"tnum" 1, "zero" 1'
+  mono-md:
+    fontFamily: "JetBrains Mono"
+    fontSize: 15px
+    fontWeight: 600
+    lineHeight: 20px
+    letterSpacing: 0px
+    fontFeature: '"tnum" 1, "zero" 1'
+  mono-sm:
+    fontFamily: "JetBrains Mono"
+    fontSize: 12px
+    fontWeight: 500
+    lineHeight: 16px
+    letterSpacing: 0.2px
+    fontFeature: '"tnum" 1, "zero" 1'
+```
+
+## Layout & Spacing
+
+Splitr is engineered as a **mobile-first PWA** (390px baseline viewport) using a fluid single-column layout with `16px` horizontal page margins and a strict `4px`/`8px` spacing scale. On tablet and desktop viewports (`>= 768px`), content centers inside a `480px` max-width mobile column on the `#F6F5F0` alabaster canvas to preserve thumb-zone ergonomics.
+
+- **Touch Targets:** Every interactive control — buttons, pill chips, list rows, and bottom-dock items — enforces a **48px minimum touch target** (`min-h-[48px]`).
+- **Bottom Navigation Dock:** Anchored to the bottom of the viewport with safe-area bottom padding (`pb-[env(safe-area-inset-bottom,16px)]`), separated from scrolling content by a `1px` warm-stone hairline border.
+- **Draggable Bottom Sheets:** All secondary flows (Add Expense, Settle Up, Device Pairing QR, Conflict Resolution) open as draggable bottom sheets with a centered `36px x 4px` grab handle and a dimmed backdrop (`rgba(18, 19, 22, 0.45)`), never centered desktop modals.
+
+```yaml
+spacing:
+  unit-xs: 4px
+  unit-sm: 8px
+  unit-md: 12px
+  unit-lg: 16px
+  unit-xl: 20px
+  unit-2xl: 24px
+  section-gap: 32px
+  page-margin: 16px
+  touch-min: 48px
+```
+
+## Elevation & Depth
+
+Hierarchy relies on **tonal layering and crisp `1px` hairline borders** rather than heavy drop shadows:
+
+- **Canvas vs. Card:** The `#F6F5F0` alabaster ground steps up to `#FFFFFF` pure white cards, bounded by a `1px solid #E6E4DC` warm-stone hairline.
+- **Security Surfaces:** Obsidian `#121316` cards (Device Vault, 6-Digit Approval banner, QR cards) sit flush with zero border or a subtle `1px solid rgba(255, 255, 255, 0.12)` inner highlight, creating unmistakable visual authority.
+- **Floating Chrome:** Only the bottom navigation dock and active bottom sheets use a soft, diffused ambient shadow (`0 -8px 24px rgba(18, 19, 22, 0.08)`) to separate floating controls from scrolling ledger items.
+
+## Shapes
+
+Corners are generous, approachable, and tactile:
+
+- **Cards & Security Banners:** `16px` (`lg`) to `20px` (`xl`) radii.
+- **Inputs & List Containers:** `14px` (`md`) to `16px` (`lg`).
+- **Tactile Pill Chips, Badges & Primary CTAs:** Full pill (`9999px`) for quick-filter chips, status badges (`Pending sync`, `Settled`), and primary action buttons.
+- **Bottom Sheets:** `24px` (`2xl`) top-left and top-right radius, flat bottom edge.
+
+```yaml
+rounded:
+  sm: 8px
+  DEFAULT: 12px
+  md: 14px
+  lg: 16px
+  xl: 20px
+  2xl: 24px
+  full: 9999px
+```
+
+## Motion & Micro-interaction
+
+Motion feels **crisp, tactile, and mechanical** — like a precision click-detent rather than a bouncy toy.
+
+- **Tactile Feedback:** Buttons and pill chips respond within `100ms` with a subtle `scale(0.98)` press state.
+- **Bottom Sheets:** Slide up over `260ms` with a decisive deceleration curve (`cubic-bezier(0.2, 0, 0, 1)`) and dismiss faster (`180ms`) with acceleration.
+- **Sync & Conflict States:** Status badges cross-fade smoothly (`200ms`) without shifting surrounding layout. Respect `prefers-reduced-motion` by reducing transitions to instant opacity changes.
+
+```yaml
+motion:
+  press:
+    duration: 100ms
+    delay: 0ms
+    timingFunction: ease-out
+  sheet-enter:
+    duration: 260ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.2, 0, 0, 1)
+  sheet-exit:
+    duration: 180ms
+    delay: 0ms
+    timingFunction: cubic-bezier(0.3, 0, 1, 1)
+  state-fade:
+    duration: 200ms
+    delay: 0ms
+    timingFunction: ease-in-out
+```
+
+## Voice & Content Strategy
+
+- **Tone:** Calm, direct, and reassuring — never cute or robotic. Financial clarity comes first; cryptographic security is explained in plain human terms ("Verify 6-digit code on your other device", never "ECDH key exchange pending").
+- **Capitalization:** Sentence case across all headings, button labels, and chips ("Add expense", "Pending sync", "Device vault").
+- **Currency & Numbers:** Always prefix Indian Rupees with `₹` and format using Indian numbering (`en-IN`, e.g., `₹1,24,500` or `₹450.00`). Omit `.00` on whole-rupee summary totals when space is tight, but keep exact paise in itemized splits.
+- **Offline & Conflict Copy:** State what happened and the exact next step ("Saved offline · Will sync when online", "Edited on 2 devices · Choose version to keep").
+
+## Components
+
+Component implementations live as individual HTML sticker sheet files in
+`components/`. Each file contains the canonical, styled HTML components with
+`<!-- COMPONENT: name -->` comment markers. Read each file before use.
+
+- **Badge** → `@components/badge.html` — `badge-numeric`, `badge-dot`
+- **Button** → `@components/button.html` — `button-primary`, `button-icon`, `button-with-icon`
+- **Card** → `@components/card.html` — `card-elevated`, `card-action`, `card-interactive`, `card-interactive-2`
+- **Drawer** → `@components/drawer.html` — `drawer-left`
+- **Typography** → `@components/typography.html` — `typography-display`, `typography-body`, `typography-label`

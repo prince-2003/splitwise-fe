@@ -1,0 +1,621 @@
+import { useCallback, useEffect, useState } from "react";
+import {
+  getActiveVerifiedToken,
+  hasTrustedAccountToken,
+  isTokenForUser,
+  useAppStore,
+} from "@/core/store";
+import type {
+  DebtEdge,
+  Expense,
+  NavSection,
+  Person,
+  SyncConflict,
+} from "@/core/types";
+import { usePwaBackStack } from "@/hooks/usePwaBackStack";
+import {
+  useAccountDevicesQuery,
+  useAccountKeyReady,
+  useIncomingApprovalsQuery,
+  useSplitrData,
+} from "@/hooks/useSplitrData";
+import { useSyncLifecycle } from "@/hooks/useSyncLifecycle";
+import { ActivityView } from "@/features/activity/ActivityView";
+import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
+import { ConflictBanner } from "@/features/banners/ConflictBanner";
+import { DashboardView } from "@/features/dashboard/DashboardView";
+import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
+import { FriendsView } from "@/features/friends/FriendsView";
+import { GroupLedgerView } from "@/features/group/GroupLedgerView";
+import { AddFriendModal } from "@/features/modals/AddFriendModal";
+import { ConflictDetailModal } from "@/features/modals/ConflictDetailModal";
+import { CreateGroupModal } from "@/features/modals/CreateGroupModal";
+import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
+import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
+import { IdentityModal, JoinGroupModal } from "@/features/modals/IdentityModals";
+import { RecoverMemberModal } from "@/features/modals/RecoverMemberModal";
+import { SettleModal } from "@/features/modals/SettleModal";
+import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
+import { InviteLandingView } from "@/features/onboarding/InviteLandingView";
+import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import { AppShell } from "@/features/shell/AppShell";
+import { ToastStack } from "@/ui/ToastStack";
+
+export default function App() {
+  const {
+    currentUser,
+    accountKeyTrusted,
+    tokens,
+    activeNav,
+    activeGroupId,
+    pendingApprovalRequest,
+    approvalStatus,
+    setActiveNav,
+    ensureDirectGroup,
+    generateMemberRecoveryUrl,
+    pushToast,
+  } = useAppStore();
+
+  const accountKeyReady = useAccountKeyReady();
+  const hasTrustedAccountAccess = hasTrustedAccountToken(
+    tokens,
+    currentUser?.id,
+    accountKeyReady,
+    accountKeyTrusted
+  );
+
+  const {
+    groups,
+    people,
+    expenses,
+    settlements,
+    groupErrors,
+    hasMoreExpensesByGroup,
+    loadingOlderGroupId,
+    loadOlderExpenses,
+    isLoading,
+    isFetching,
+    refreshAll,
+  } = useSplitrData();
+
+  const verifiedEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
+  const verifiedGroupId = verifiedEntry?.[0] ?? null;
+
+  const canAddExpense =
+    !!currentUser &&
+    !!verifiedGroupId &&
+    (activeNav !== "group" ||
+      !!(
+        activeGroupId &&
+        isTokenForUser(tokens[activeGroupId], currentUser.id, true)
+      ));
+
+  const accountDevicesQuery = useAccountDevicesQuery(
+    hasTrustedAccountAccess && activeNav === "devices"
+  );
+
+  const incomingApprovalsQuery = useIncomingApprovalsQuery(
+    hasTrustedAccountAccess && !pendingApprovalRequest && !approvalStatus
+  );
+
+  // Modal & sheet state
+  const [expenseModalOpen, setExpenseModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [identityModalOpen, setIdentityModalOpen] = useState(false);
+  const [groupModalOpen, setGroupModalOpen] = useState(false);
+  const [friendModalOpen, setFriendModalOpen] = useState(false);
+  const [friendTargetGroupId, setFriendTargetGroupId] = useState<string | null>(
+    null
+  );
+  const [joinGroupId, setJoinGroupId] = useState<string | null>(null);
+  const [settleTarget, setSettleTarget] = useState<{
+    edge: DebtEdge;
+    groupId: string;
+  } | null>(null);
+  const [shareMembersState, setShareMembersState] = useState<{
+    groupId: string;
+    initialTab: "share" | "members";
+  } | null>(null);
+  const [recoverState, setRecoverState] = useState<{
+    memberName: string;
+    url: string;
+    loading: boolean;
+    error?: string;
+  } | null>(null);
+  const [inspectingConflict, setInspectingConflict] =
+    useState<SyncConflict | null>(null);
+  const [selectedFriend, setSelectedFriend] = useState<Person | null>(null);
+  const [pairingRefreshKey, setPairingRefreshKey] = useState(0);
+  const [viewOnlyGroupIds, setViewOnlyGroupIds] = useState<
+    Record<string, boolean>
+  >({});
+  const [verifyScreenMode, setVerifyScreenMode] = useState(false);
+  const [verifyDismissed, setVerifyDismissed] = useState(false);
+  const [welcomeRecoveryMode, setWelcomeRecoveryMode] = useState(false);
+
+  const closeAllOverlays = useCallback(() => {
+    setExpenseModalOpen(false);
+    setEditingExpense(null);
+    setIdentityModalOpen(false);
+    setGroupModalOpen(false);
+    setFriendModalOpen(false);
+    setFriendTargetGroupId(null);
+    setJoinGroupId(null);
+    setSettleTarget(null);
+    setShareMembersState(null);
+    setRecoverState(null);
+    setInspectingConflict(null);
+  }, []);
+
+  const anyOverlayOpen =
+    expenseModalOpen ||
+    identityModalOpen ||
+    groupModalOpen ||
+    friendModalOpen ||
+    !!joinGroupId ||
+    !!settleTarget ||
+    !!shareMembersState ||
+    !!recoverState ||
+    !!inspectingConflict;
+
+  const handleOpenNewExpense = useCallback(() => {
+    if (!canAddExpense) return;
+    setEditingExpense(null);
+    setExpenseModalOpen(true);
+  }, [canAddExpense]);
+
+  const handleOpenJoinModal = useCallback(
+    (gid: string) => {
+      if (useAppStore.getState().currentUser) {
+        setJoinGroupId(gid);
+      } else {
+        setViewOnlyGroupIds((prev) => {
+          if (!prev[gid]) return prev;
+          const next = { ...prev };
+          delete next[gid];
+          return next;
+        });
+      }
+    },
+    []
+  );
+
+  const { wsConnected } = useSyncLifecycle({
+    groups,
+    refreshAll,
+    canAddExpense,
+    onOpenJoinModal: handleOpenJoinModal,
+    onCloseAllOverlays: closeAllOverlays,
+    onQuickAddExpense: handleOpenNewExpense,
+  });
+
+  const handleRestoreNav = useCallback(
+    (nav: NavSection, groupId: string | null) => {
+      setActiveNav(nav, groupId);
+    },
+    [setActiveNav]
+  );
+
+  usePwaBackStack({
+    activeNav,
+    activeGroupId,
+    anyOverlayOpen,
+    onCloseAllOverlays: closeAllOverlays,
+    onRestoreNav: handleRestoreNav,
+  });
+
+  // Reset verify override once the user has trusted account access or signed out
+  useEffect(() => {
+    if (hasTrustedAccountAccess || !currentUser) {
+      setVerifyScreenMode(false);
+    }
+  }, [hasTrustedAccountAccess, currentUser]);
+
+  // Reset verification dismissal when approval request or signed-in user changes
+  useEffect(() => {
+    setVerifyDismissed(false);
+  }, [pendingApprovalRequest?.requestId, currentUser?.id]);
+
+  // Reset welcome recovery mode once signed in
+  useEffect(() => {
+    if (currentUser) {
+      setWelcomeRecoveryMode(false);
+    }
+  }, [currentUser]);
+
+  // Keep selectedFriend synced with updated people list
+  useEffect(() => {
+    if (!selectedFriend) return;
+    const fresh = people.find((p) => p.id === selectedFriend.id) ?? null;
+    if (!fresh) {
+      setSelectedFriend(null);
+    } else if (fresh.name !== selectedFriend.name) {
+      setSelectedFriend(fresh);
+    }
+  }, [people, selectedFriend]);
+
+  const handleSplitWithFriend = async (friend: Person) => {
+    try {
+      const groupId = await ensureDirectGroup(friend.id);
+      if (groupId) {
+        setActiveNav("group", groupId);
+        setEditingExpense(null);
+        setExpenseModalOpen(true);
+      }
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not open friend group.",
+        "error"
+      );
+    }
+  };
+
+  const handleRecoverMember = async (
+    groupId: string,
+    targetPersonId: string,
+    memberName: string
+  ) => {
+    setRecoverState({ memberName, url: "", loading: true });
+    try {
+      const url = await generateMemberRecoveryUrl(groupId, targetPersonId);
+      setRecoverState({ memberName, url, loading: false });
+      try {
+        await navigator.clipboard.writeText(url);
+        pushToast(
+          `Recovery link for ${memberName} copied (expires in 5m).`,
+          "success"
+        );
+      } catch {
+        pushToast("Recovery link generated (expires in 5m).", "info");
+      }
+    } catch (err) {
+      setRecoverState({
+        memberName,
+        url: "",
+        loading: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Could not generate recovery link.",
+      });
+    }
+  };
+
+  const activeGroup =
+    activeGroupId ? groups.find((g) => g.id === activeGroupId) ?? null : null;
+  const activeGroupTokens = activeGroupId ? tokens[activeGroupId] : undefined;
+  const joinGroupObj = joinGroupId
+    ? groups.find((g) => g.id === joinGroupId)
+    : undefined;
+
+  const modals = (
+    <>
+      <ExpenseFormModal
+        isOpen={expenseModalOpen}
+        onClose={() => {
+          setExpenseModalOpen(false);
+          setEditingExpense(null);
+        }}
+        editingExpense={editingExpense}
+      />
+
+      <IdentityModal
+        isOpen={identityModalOpen}
+        onClose={() => setIdentityModalOpen(false)}
+        onUseRecoveryLink={() => {
+          setIdentityModalOpen(false);
+          setActiveNav("dashboard", null);
+          setWelcomeRecoveryMode(true);
+        }}
+      />
+
+      <JoinGroupModal
+        groupId={joinGroupId}
+        groupName={joinGroupObj?.name}
+        onClose={() => setJoinGroupId(null)}
+      />
+
+      <CreateGroupModal
+        isOpen={groupModalOpen}
+        onClose={() => setGroupModalOpen(false)}
+      />
+
+      <AddFriendModal
+        isOpen={friendModalOpen}
+        targetGroupId={friendTargetGroupId}
+        onClose={() => {
+          setFriendModalOpen(false);
+          setFriendTargetGroupId(null);
+        }}
+      />
+
+      <SettleModal
+        target={settleTarget}
+        onClose={() => setSettleTarget(null)}
+      />
+
+      <GroupShareMembersModal
+        groupId={shareMembersState?.groupId ?? null}
+        initialTab={shareMembersState?.initialTab ?? "share"}
+        onClose={() => setShareMembersState(null)}
+        onAddMember={(gid) => {
+          setShareMembersState(null);
+          setFriendTargetGroupId(gid);
+          setFriendModalOpen(true);
+        }}
+        onRecoverMember={(personId, name) => {
+          if (!shareMembersState?.groupId) return;
+          void handleRecoverMember(shareMembersState.groupId, personId, name);
+        }}
+      />
+
+      <RecoverMemberModal
+        isOpen={!!recoverState}
+        onClose={() => setRecoverState(null)}
+        memberName={recoverState?.memberName}
+        url={recoverState?.url ?? ""}
+        loading={recoverState?.loading}
+        error={recoverState?.error}
+      />
+
+      <ConflictDetailModal
+        conflict={inspectingConflict}
+        onClose={() => setInspectingConflict(null)}
+      />
+    </>
+  );
+
+  // 1. Standalone Guest Group Invite Landing (when opening ?group=...&secret=... unauthenticated)
+  if (
+    !currentUser &&
+    activeNav === "group" &&
+    activeGroupId &&
+    activeGroupTokens?.groupSecret &&
+    !isTokenForUser(activeGroupTokens, undefined, true) &&
+    !viewOnlyGroupIds[activeGroupId]
+  ) {
+    const ownerName = activeGroup?.owner
+      ? people.find((p) => p.id === activeGroup.owner)?.name
+      : undefined;
+    return (
+      <>
+        <InviteLandingView
+          groupId={activeGroupId}
+          groupName={activeGroup?.name}
+          groupCategory={activeGroup?.category}
+          memberCount={activeGroup?.memberIds.length}
+          inviterName={ownerName}
+          onPreviewViewOnly={() =>
+            setViewOnlyGroupIds((prev) => ({
+              ...prev,
+              [activeGroupId]: true,
+            }))
+          }
+          onUseRecoveryLink={() => {
+            setWelcomeRecoveryMode(true);
+            setActiveNav("dashboard", null);
+          }}
+          onJoined={() => setActiveNav("group", activeGroupId)}
+        />
+        {modals}
+        <ToastStack />
+      </>
+    );
+  }
+
+  // 2. Standalone Unauthenticated Passwordless Entry (or explicit verification mode)
+  if (!currentUser && activeNav !== "group") {
+    if (verifyScreenMode) {
+      return (
+        <>
+          <DeviceVerifyView
+            wsConnected={wsConnected}
+            onCreateGroup={() => setGroupModalOpen(true)}
+            onSwitchAccount={() => setVerifyScreenMode(false)}
+            onUnlocked={() => setVerifyScreenMode(false)}
+            onDismiss={() => setVerifyScreenMode(false)}
+          />
+          {modals}
+          <ToastStack />
+        </>
+      );
+    }
+    return (
+      <>
+        <WelcomeEntryView
+          initialRecoveryMode={welcomeRecoveryMode}
+          onSuccess={() => {
+            setWelcomeRecoveryMode(false);
+            const st = useAppStore.getState();
+            if (
+              st.pendingApprovalRequest ||
+              st.approvalStatus === "expired" ||
+              st.approvalStatus === "denied"
+            ) {
+              setVerifyScreenMode(true);
+            }
+          }}
+        />
+        {modals}
+        <ToastStack />
+      </>
+    );
+  }
+
+  // 3. Standalone Device Verification screen (half-login approval or explicit Verify tab on untrusted device)
+  const needsVerificationScreen =
+    !!currentUser &&
+    (verifyScreenMode ||
+      (!verifiedGroupId &&
+        !verifyDismissed &&
+        ((activeNav === "devices" && !hasTrustedAccountAccess) ||
+          (!!pendingApprovalRequest && activeNav !== "group") ||
+          approvalStatus === "expired" ||
+          approvalStatus === "denied")));
+
+  if (needsVerificationScreen) {
+    return (
+      <>
+        <DeviceVerifyView
+          wsConnected={wsConnected}
+          onCreateGroup={() => setGroupModalOpen(true)}
+          onSwitchAccount={() => setVerifyScreenMode(false)}
+          onUnlocked={() => setVerifyScreenMode(false)}
+          onDismiss={() => {
+            setVerifyScreenMode(false);
+            setVerifyDismissed(true);
+            if (activeNav === "devices" && !hasTrustedAccountAccess) {
+              setActiveNav("dashboard");
+            }
+          }}
+        />
+        {modals}
+        <ToastStack />
+      </>
+    );
+  }
+
+  // 4. Main Responsive Workspace (Mobile < 768px + 3-column Desktop >= 768px)
+  const renderMainContent = () => {
+    switch (activeNav) {
+      case "activity":
+        return (
+          <ActivityView
+            groups={groups}
+            people={people}
+            expenses={expenses}
+            settlements={settlements}
+            isLoading={isLoading}
+          />
+        );
+      case "friends":
+        return (
+          <FriendsView
+            groups={groups}
+            people={people}
+            expenses={expenses}
+            settlements={settlements}
+            selectedFriend={selectedFriend}
+            isLoading={isLoading}
+            onAddFriend={() => {
+              setFriendTargetGroupId(null);
+              setFriendModalOpen(true);
+            }}
+            onSplitWithFriend={(friend) => {
+              void handleSplitWithFriend(friend);
+            }}
+            onSelectFriend={(friend) => setSelectedFriend(friend)}
+          />
+        );
+      case "devices":
+        return (
+          <DevicesVaultView
+            hasTrustedAccountAccess={hasTrustedAccountAccess}
+            devices={accountDevicesQuery.data ?? []}
+            loading={accountDevicesQuery.isLoading}
+            fetching={accountDevicesQuery.isFetching}
+            pairingRefreshKey={pairingRefreshKey}
+            onRefreshDevices={async () => {
+              setPairingRefreshKey((k) => k + 1);
+              await Promise.all([
+                accountDevicesQuery.refetch({ throwOnError: true }),
+                hasTrustedAccountAccess
+                  ? incomingApprovalsQuery.refetch()
+                  : Promise.resolve(),
+              ]);
+            }}
+            groups={groups}
+          />
+        );
+      case "group":
+        return (
+          <GroupLedgerView
+            groups={groups}
+            people={people}
+            expenses={expenses}
+            settlements={settlements}
+            groupErrors={groupErrors}
+            hasMoreExpensesByGroup={hasMoreExpensesByGroup}
+            loadingOlderGroupId={loadingOlderGroupId}
+            isLoading={isLoading}
+            onLoadOlderExpenses={loadOlderExpenses}
+            onNewExpense={handleOpenNewExpense}
+            onEditExpense={(exp) => {
+              setEditingExpense(exp);
+              setExpenseModalOpen(true);
+            }}
+            onNewGroup={() => setGroupModalOpen(true)}
+            onAddMemberToGroup={(gid) => {
+              setFriendTargetGroupId(gid);
+              setFriendModalOpen(true);
+            }}
+            onShareGroup={(gid) =>
+              setShareMembersState({ groupId: gid, initialTab: "share" })
+            }
+            onViewMembers={(gid) =>
+              setShareMembersState({ groupId: gid, initialTab: "members" })
+            }
+            onJoinGroup={(gid) => setJoinGroupId(gid)}
+            onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+          />
+        );
+      case "dashboard":
+      default:
+        return (
+          <DashboardView
+            groups={groups}
+            people={people}
+            expenses={expenses}
+            settlements={settlements}
+            isLoading={isLoading}
+            onNewGroup={() => setGroupModalOpen(true)}
+            onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+            onJoinGroup={(gid) => setJoinGroupId(gid)}
+          />
+        );
+    }
+  };
+
+  return (
+    <>
+      <AppShell
+        groups={groups}
+        people={people}
+        expenses={expenses}
+        settlements={settlements}
+        hasTrustedAccountAccess={hasTrustedAccountAccess}
+        pairingRefreshKey={pairingRefreshKey}
+        isFetching={isFetching}
+        selectedFriend={selectedFriend}
+        onRefresh={refreshAll}
+        onNewExpense={handleOpenNewExpense}
+        onNewGroup={() => setGroupModalOpen(true)}
+        onOpenIdentity={() => setIdentityModalOpen(true)}
+        onOpenAccountLink={() => setActiveNav("devices")}
+        onOpenVerify={() => setVerifyScreenMode(true)}
+        onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+        onJoinGroup={(gid) => setJoinGroupId(gid)}
+        onSplitWithFriend={(friend) => {
+          void handleSplitWithFriend(friend);
+        }}
+        banners={
+          <>
+            <ApprovalBanners
+              groups={groups}
+              hasTrustedAccountAccess={hasTrustedAccountAccess}
+              incomingApprovals={incomingApprovalsQuery.data}
+              wsConnected={wsConnected}
+            />
+            <ConflictBanner
+              groups={groups}
+              onInspectConflict={(c) => setInspectingConflict(c)}
+            />
+          </>
+        }
+      >
+        {renderMainContent()}
+      </AppShell>
+      {modals}
+    </>
+  );
+}

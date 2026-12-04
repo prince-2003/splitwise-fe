@@ -1,0 +1,210 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Splitr — Welcome &amp; Passwordless Entry (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'alabaster': '#F6F5F0',
+        'obsidian': '#121316',
+        'on-obsidian': '#FFFFFF',
+        'warm-stone': '#E6E4DC',
+        'emerald': '#0D9458',
+        'emerald-tint': '#EAF7F0',
+        'on-emerald-tint': '#00522E',
+        'coral': '#D94336',
+        'coral-tint': '#FFEDEA',
+        'on-coral-tint': '#910A09',
+        'amber': '#D97706',
+        'amber-tint': '#FFF4E5',
+        'on-amber-tint': '#6E3900',
+        'light-primary': '#121316',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#464744',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F6F5F0',
+        'light-surface-card': '#FFFFFF',
+        'light-surface-subtle': '#EFECE4',
+        'light-on-surface': '#121316',
+        'light-on-surface-muted': '#5E5F5B',
+        'light-outline': '#E6E4DC',
+        'light-outline-strong': '#C7C7C2',
+        'light-success': '#006D3F',
+        'light-on-success': '#FFFFFF',
+        'light-error': '#B4281F',
+        'light-on-error': '#FFFFFF',
+        'light-warning': '#904D00',
+        'light-on-warning': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit-xs': '4px',
+        'unit-sm': '8px',
+        'unit-md': '12px',
+        'unit-lg': '16px',
+        'unit-xl': '20px',
+        'unit-2xl': '24px',
+        'section-gap': '32px',
+        'page-margin': '16px',
+        'touch-min': '48px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-xl': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'press': '100ms',
+        'sheet-enter': '260ms',
+        'sheet-exit': '180ms',
+        'state-fade': '200ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+        'state-fade': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'state-fade': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 1; }
+  </style>
+</head>
+<body class="bg-alabaster text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full max-w-[1280px] mx-auto px-unit-2xl py-unit-2xl flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Brand Header -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-unit-sm">
+        <div class="w-10 h-10 rounded-lg bg-obsidian text-on-obsidian flex items-center justify-center" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="7" height="16" rx="2" fill="currentColor"></rect>
+            <rect x="13" y="4" width="7" height="9" rx="2" fill="currentColor" fill-opacity="0.55"></rect>
+            <circle cx="16.5" cy="17.5" r="2.5" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tracking-tight">Splitr</span>
+      </div>
+      <div class="flex items-center gap-unit-md">
+        <span class="px-unit-md py-unit-xs rounded-full bg-light-surface-subtle border border-warm-stone font-mono text-mono-sm text-light-on-surface-muted tabular-mono">INR ₹</span>
+        <a href="../desktop-device-verification/DesktopDeviceVerification.html" class="min-h-touch-min px-unit-lg rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface font-label text-label-sm inline-flex items-center hover:bg-light-surface-subtle">
+          <span data-design-text-token="label-sm">Link existing device</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- 2-Column Editorial Hero + Entry Card -->
+    <main class="grid grid-cols-12 items-center gap-section-gap py-section-gap">
+      <!-- Left Editorial Column -->
+      <div class="col-span-7 flex flex-col items-start gap-unit-xl">
+        <div class="inline-flex items-center gap-unit-sm px-unit-md py-unit-xs rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted">
+          <span class="material-symbols-outlined text-[16px] text-light-success" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">verified_user</span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm">Secured automatically by this device</span>
+        </div>
+
+        <h1 data-design-text-token="display-lg" class="font-display text-display-lg text-light-on-surface text-balance max-w-xl">
+          Split trips &amp; rent. Zero passwords.
+        </h1>
+
+        <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted text-pretty max-w-prose">
+          Track flatmate bills, Goa weekends, and UPI settlements offline-first. Your cryptographic identity stays in your browser vault and syncs automatically when you’re back online.
+        </p>
+
+        <!-- Tactile Ledger Preview Strip -->
+        <div class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-lg flex items-center gap-unit-2xl">
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-muted block">Pune Flatmates</span>
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-success tabular-mono">+₹4,120.00</span>
+          </div>
+          <div class="w-px h-10 bg-warm-stone" aria-hidden="true"></div>
+          <div>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-muted block">Goa Long Weekend</span>
+            <span data-design-text-token="mono-lg" class="font-mono text-mono-lg text-light-error tabular-mono">-₹1,680.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Form Card -->
+      <div class="col-span-5">
+        <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-2xl flex flex-col gap-unit-xl">
+          <div>
+            <h2 data-design-text-token="headline-md" class="font-headline text-headline-md text-light-on-surface">Create local profile</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted mt-unit-xs">No OTP spam or passwords required.</p>
+          </div>
+
+          <form action="../desktop-dashboard/DesktopDashboard.html" method="get" class="flex flex-col gap-unit-md">
+            <div class="flex flex-col gap-unit-xs">
+              <label for="d-entry-name" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Your name</label>
+              <input id="d-entry-name" type="text" placeholder="e.g. Ananya Sharma" required class="min-h-touch-min w-full rounded-lg bg-alabaster border border-warm-stone px-unit-lg font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-obsidian focus:ring-1 focus:ring-obsidian">
+            </div>
+
+            <div class="flex flex-col gap-unit-xs">
+              <label for="d-entry-email" data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface">Email address</label>
+              <input id="d-entry-email" type="email" placeholder="ananya@example.in" required class="min-h-touch-min w-full rounded-lg bg-alabaster border border-warm-stone px-unit-lg font-body text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:border-obsidian focus:ring-1 focus:ring-obsidian">
+            </div>
+
+            <button type="submit" class="mt-unit-sm w-full min-h-touch-min px-unit-2xl rounded-full bg-obsidian text-on-obsidian font-label text-label-lg inline-flex items-center justify-center transition-transform duration-press ease-press active:scale-95 hover:opacity-90">
+              <span data-design-text-token="label-lg">Continue</span>
+            </button>
+          </form>
+
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted text-center pt-unit-sm border-t border-warm-stone">
+            Already using Splitr on your phone? <a href="../desktop-device-verification/DesktopDeviceVerification.html" class="text-light-on-surface underline underline-offset-4">Pair this browser</a>
+          </p>
+        </article>
+      </div>
+    </main>
+
+    <footer class="flex items-center justify-between text-light-on-surface-muted border-t border-warm-stone pt-unit-lg">
+      <span data-design-text-token="body-sm" class="font-body text-body-sm">Offline-first local vault • End-to-end device pairing</span>
+      <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-mono">v2.4 PWA</span>
+    </footer>
+
+  </div>
+
+
+</body></html>

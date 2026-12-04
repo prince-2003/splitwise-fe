@@ -1,0 +1,212 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError } from "@/core/apiClient";
+import { useAppStore } from "@/core/store";
+
+describe("useAppStore critical contracts", () => {
+  beforeEach(() => {
+    localStorage.clear();
+    useAppStore.setState({
+      currentUser: { id: "u1", name: "Ananya", email: "ananya@example.com" },
+      accountKeyTrusted: true,
+      tokens: {
+        g1: {
+          groupSecret: "sec-1",
+          keyRegistered: true,
+          trustedForAccount: true,
+          personId: "u1",
+        },
+      },
+      pendingQueue: [],
+      conflicts: [],
+      simplifyDebts: true,
+      activeNav: "dashboard",
+      activeGroupId: null,
+      isSyncingQueue: false,
+      syncingGroupIds: [],
+      isOnline: true,
+      toasts: [],
+      pendingApprovalRequest: null,
+      approvalStatus: null,
+    });
+    vi.restoreAllMocks();
+  });
+
+  it("chains tempId -> server _id across FIFO flushQueue (ADD_EXPENSE then UPDATE_EXPENSE)", async () => {
+    const addSpy = vi
+      .spyOn(api, "addExpense")
+      .mockResolvedValueOnce({ _id: "srv_exp_101" });
+    const updateSpy = vi
+      .spyOn(api, "updateExpense")
+      .mockResolvedValueOnce({});
+
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q1",
+          nonce: "n1",
+          type: "ADD_EXPENSE",
+          tempId: "offline_exp_1",
+          groupId: "g1",
+          payload: {
+            description: "Groceries",
+            amount: 450,
+            paid_by: "u1",
+            split_details: [{ id: "u1", share: 450 }],
+          },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "q2",
+          nonce: "n2",
+          type: "UPDATE_EXPENSE",
+          groupId: "g1",
+          expenseId: "offline_exp_1",
+          payload: {
+            description: "Groceries Updated",
+            amount: 500,
+            paid_by: "u1",
+            split_details: [{ id: "u1", share: 500 }],
+          },
+          createdAt: "2026-01-01T00:01:00.000Z",
+        },
+      ],
+    });
+
+    await useAppStore.getState().flushQueue();
+
+    expect(addSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledWith(
+      "g1",
+      "srv_exp_101",
+      expect.objectContaining({ description: "Groceries Updated", amount: 500 }),
+      "u1",
+      "n2"
+    );
+    expect(useAppStore.getState().pendingQueue).toHaveLength(0);
+    expect(useAppStore.getState().syncingGroupIds).toHaveLength(0);
+    expect(useAppStore.getState().isSyncingQueue).toBe(false);
+  });
+
+  it("routes 409 version_mismatch errors into conflicts[] without dropping data", async () => {
+    vi.spyOn(api, "updateExpense").mockRejectedValueOnce(
+      new ApiError(409, "Version conflict", {
+        reason: "version_mismatch",
+        currentVersion: 4,
+      })
+    );
+
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q_conflict",
+          nonce: "n_conflict",
+          type: "UPDATE_EXPENSE",
+          groupId: "g1",
+          expenseId: "exp_42",
+          payload: {
+            description: "Wifi Bill",
+            amount: 1199,
+            paid_by: "u1",
+            expectedVersion: 2,
+            split_details: [{ id: "u1", share: 1199 }],
+          },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    await useAppStore.getState().flushQueue();
+
+    const st = useAppStore.getState();
+    expect(st.pendingQueue).toHaveLength(0);
+    expect(st.conflicts).toHaveLength(1);
+    expect(st.conflicts[0].reason).toBe("version_mismatch");
+    expect(st.conflicts[0].currentVersion).toBe(4);
+    expect(st.conflicts[0].expenseId).toBe("exp_42");
+  });
+
+  it("preserves expenseId on 400 validation_rejected for UPDATE_EXPENSE and overwrites via updateExpense", async () => {
+    const updateSpy = vi
+      .spyOn(api, "updateExpense")
+      .mockRejectedValueOnce(new ApiError(400, "Validation failed"))
+      .mockResolvedValueOnce({});
+    const addSpy = vi
+      .spyOn(api, "addExpense")
+      .mockResolvedValue({ _id: "new_exp" });
+
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q_val",
+          nonce: "n_val",
+          type: "UPDATE_EXPENSE",
+          groupId: "g1",
+          expenseId: "exp_99",
+          payload: {
+            description: "Edited Dinner",
+            amount: 800,
+            paid_by: "u1",
+            expectedVersion: 1,
+            split_details: [{ id: "u1", share: 800 }],
+          },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    await useAppStore.getState().flushQueue();
+
+    const conflicts = useAppStore.getState().conflicts;
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0].reason).toBe("validation_rejected");
+    expect(conflicts[0].mutationType).toBe("UPDATE_EXPENSE");
+    expect(conflicts[0].expenseId).toBe("exp_99");
+
+    await useAppStore.getState().resolveConflict(conflicts[0].id, "overwrite");
+
+    expect(addSpy).not.toHaveBeenCalled();
+    expect(updateSpy).toHaveBeenCalledTimes(2);
+    expect(updateSpy).toHaveBeenNthCalledWith(
+      2,
+      "g1",
+      "exp_99",
+      expect.objectContaining({
+        description: "Edited Dinner",
+        amount: 800,
+        paid_by: "u1",
+      }),
+      "u1",
+      expect.any(String)
+    );
+    expect(useAppStore.getState().conflicts).toHaveLength(0);
+  });
+
+  it("prunes removed group tokens and exits deleted group view", () => {
+    useAppStore.setState({
+      activeNav: "group",
+      activeGroupId: "g_removed",
+      tokens: {
+        g1: { groupSecret: "s1", keyRegistered: true, personId: "u1" },
+        g_removed: { groupSecret: "s2", keyRegistered: true, personId: "u1" },
+      },
+    });
+
+    useAppStore.getState().pruneRemovedGroupTokens(["g1"]);
+
+    const st = useAppStore.getState();
+    expect(st.tokens.g_removed).toBeUndefined();
+    expect(st.tokens.g1).toBeDefined();
+    expect(st.activeNav).toBe("dashboard");
+    expect(st.activeGroupId).toBeNull();
+  });
+
+  it("wipes local auth state on forced handleDeviceRevoked", async () => {
+    await useAppStore.getState().handleDeviceRevoked(undefined, true);
+    const st = useAppStore.getState();
+    expect(st.currentUser).toBeNull();
+    expect(st.accountKeyTrusted).toBe(false);
+    expect(st.tokens).toEqual({});
+    expect(st.pendingQueue).toEqual([]);
+    expect(st.conflicts).toEqual([]);
+  });
+});

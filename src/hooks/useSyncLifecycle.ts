@@ -1,0 +1,359 @@
+import { useEffect, useRef, useState } from "react";
+import { onlineManager } from "@tanstack/react-query";
+import { api } from "@/core/apiClient";
+import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
+import { invalidateUserGroups, queryClient } from "@/core/queryClient";
+import { STORAGE_KEYS } from "@/core/storageConstants";
+import {
+  getActiveVerifiedToken,
+  hasTrustedAccountToken,
+  useAppStore,
+} from "@/core/store";
+import type { Group } from "@/core/types";
+import { useAccountKeyReady } from "@/hooks/useSplitrData";
+
+export interface UseSyncLifecycleOptions {
+  groups: Group[];
+  refreshAll: () => Promise<void>;
+  canAddExpense: boolean;
+  onOpenJoinModal: (groupId: string) => void;
+  onCloseAllOverlays: () => void;
+  onQuickAddExpense: () => void;
+}
+
+export function useSyncLifecycle({
+  groups,
+  refreshAll,
+  canAddExpense,
+  onOpenJoinModal,
+  onCloseAllOverlays,
+  onQuickAddExpense,
+}: UseSyncLifecycleOptions): { wsConnected: boolean } {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
+  const isOnline = useAppStore((s) => s.isOnline);
+  const pendingQueueLength = useAppStore((s) => s.pendingQueue.length);
+  const tokens = useAppStore((s) => s.tokens);
+  const pendingApprovalRequest = useAppStore((s) => s.pendingApprovalRequest);
+  const setOnlineStatus = useAppStore((s) => s.setOnlineStatus);
+  const flushQueue = useAppStore((s) => s.flushQueue);
+  const pollOutgoingApproval = useAppStore((s) => s.pollOutgoingApproval);
+  const applyApprovedGroups = useAppStore((s) => s.applyApprovedGroups);
+  const handleApprovalOutcome = useAppStore((s) => s.handleApprovalOutcome);
+  const setIncomingApprovals = useAppStore((s) => s.setIncomingApprovals);
+  const handleDeviceRevoked = useAppStore((s) => s.handleDeviceRevoked);
+  const handleGroupKicked = useAppStore((s) => s.handleGroupKicked);
+
+  const accountKeyReady = useAccountKeyReady();
+  const [wsConnected, setWsConnected] = useState(false);
+
+  const lastFocusSyncRef = useRef(0);
+  const bootHandledRef = useRef(false);
+  const hasAuthedOnceRef = useRef(false);
+
+  const onOpenJoinModalRef = useRef(onOpenJoinModal);
+  onOpenJoinModalRef.current = onOpenJoinModal;
+  const onCloseAllOverlaysRef = useRef(onCloseAllOverlays);
+  onCloseAllOverlaysRef.current = onCloseAllOverlays;
+  const onQuickAddExpenseRef = useRef(onQuickAddExpense);
+  onQuickAddExpenseRef.current = onQuickAddExpense;
+
+  // Boot URL param parsing (?accountLink, ?group, ?secret, ?claim, ?link)
+  useEffect(() => {
+    if (bootHandledRef.current) return;
+    bootHandledRef.current = true;
+
+    const st = useAppStore.getState();
+    const params = new URLSearchParams(window.location.search);
+    const inviteGroupId = params.get("group");
+    const inviteSecret = params.get("secret") || undefined;
+    const inviteClaim = params.get("claim") || undefined;
+    const inviteLink = params.get("link") || undefined;
+    const accountLinkToken = params.get("accountLink") || undefined;
+
+    if (accountLinkToken) {
+      params.delete("accountLink");
+      const cleanQuery = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
+      );
+      void st.completeAccountLink(accountLinkToken);
+    } else if (inviteGroupId) {
+      void st
+        .openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink)
+        .then((ok) => {
+          const t = useAppStore.getState().tokens[inviteGroupId];
+          if (!inviteClaim && !inviteLink && t?.groupSecret && !t?.keyRegistered) {
+            onOpenJoinModalRef.current(inviteGroupId);
+          }
+          if (ok && (inviteSecret || inviteClaim || inviteLink)) {
+            params.delete("secret");
+            params.delete("claim");
+            params.delete("link");
+            const cleanQuery = params.toString();
+            window.history.replaceState(
+              {},
+              "",
+              `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
+            );
+          }
+        });
+    } else if (st.currentUser && navigator.onLine && st.pendingQueue.length > 0) {
+      void st.flushQueue();
+    }
+  }, []);
+
+  // Online/offline listeners, throttled focus/visibility refresh (>10s), and cross-tab storage rehydration
+  useEffect(() => {
+    const tryReconnectFlush = async () => {
+      const state = useAppStore.getState();
+      if (!navigator.onLine) {
+        onlineManager.setOnline(false);
+        if (state.isOnline) setOnlineStatus(false);
+        return;
+      }
+      if (!state.isOnline || state.pendingQueue.length > 0) {
+        const reachable = await api.pingHealth();
+        if (reachable) {
+          onlineManager.setOnline(true);
+          setOnlineStatus(true);
+        }
+      }
+      if (state.currentUser && Date.now() - lastFocusSyncRef.current > 10_000) {
+        lastFocusSyncRef.current = Date.now();
+        void refreshAll();
+      }
+    };
+
+    const onOnline = () => {
+      const state = useAppStore.getState();
+      const wasOffline = !state.isOnline;
+      onlineManager.setOnline(true);
+      if (wasOffline) {
+        useAppStore.setState({ isOnline: true });
+        state.pushToast("Back online — syncing changes...", "info");
+      }
+      lastFocusSyncRef.current = Date.now();
+      void flushQueue().then(() => refreshAll());
+    };
+
+    const onOffline = () => {
+      onlineManager.setOnline(false);
+      setOnlineStatus(false);
+    };
+
+    const onVisibilityOrFocus = () => {
+      if (document.visibilityState === "visible") {
+        void tryReconnectFlush();
+      }
+    };
+
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEYS.ZUSTAND_STORE) {
+        void useAppStore.persist.rehydrate();
+      }
+    };
+
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("focus", onVisibilityOrFocus);
+    document.addEventListener("visibilitychange", onVisibilityOrFocus);
+    window.addEventListener("storage", onStorage);
+
+    return () => {
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("focus", onVisibilityOrFocus);
+      document.removeEventListener("visibilitychange", onVisibilityOrFocus);
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [setOnlineStatus, flushQueue, refreshAll]);
+
+  // 4-second health poll when offline or pendingQueue has items
+  useEffect(() => {
+    if (isOnline && pendingQueueLength === 0) return;
+    const timer = window.setInterval(async () => {
+      if (!navigator.onLine) return;
+      const reachable = await api.pingHealth();
+      if (reachable) {
+        onlineManager.setOnline(true);
+        setOnlineStatus(true);
+      }
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [isOnline, pendingQueueLength, setOnlineStatus]);
+
+  // Reset auth-once tracking when active user changes
+  useEffect(() => {
+    hasAuthedOnceRef.current = false;
+  }, [currentUser?.id]);
+
+  // Real-time WebSocket lifecycle + 15s outgoing approval fallback poll
+  const verifiedEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
+  const verifiedGroupId = verifiedEntry?.[0] ?? null;
+  const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
+  const verifiedPersonId = verifiedEntry?.[1]?.personId || currentUser?.id || null;
+  const pendingReqId = pendingApprovalRequest?.requestId ?? null;
+  const pendingPollToken = pendingApprovalRequest?.pollToken;
+  const hasTrustedAccountAccess = hasTrustedAccountToken(
+    tokens,
+    currentUser?.id,
+    accountKeyReady,
+    accountKeyTrusted
+  );
+
+  useEffect(() => {
+    if (!currentUser || !isOnline) {
+      setWsConnected(false);
+      return;
+    }
+    if (!accountKeyReady && !verifiedGroupId && !pendingReqId) {
+      setWsConnected(false);
+      return;
+    }
+
+    const disconnect = connectDeviceAuthWs({
+      personId: verifiedPersonId || currentUser.id,
+      proof:
+        verifiedGroupId && verifiedGroupSecret
+          ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret }
+          : undefined,
+      watchRequestId: pendingReqId ?? undefined,
+      watchPollToken: pendingPollToken,
+      onAuthOk: () => {
+        if (hasAuthedOnceRef.current) {
+          void queryClient.invalidateQueries({ refetchType: "active" });
+        } else {
+          hasAuthedOnceRef.current = true;
+          void queryClient.invalidateQueries({ stale: true });
+        }
+      },
+      onQueryInvalidate: (keys) => {
+        const st = useAppStore.getState();
+        for (const key of keys) {
+          if (
+            st.isSyncingQueue &&
+            key[0] === "group" &&
+            typeof key[1] === "string" &&
+            st.syncingGroupIds.includes(key[1])
+          ) {
+            continue;
+          }
+          void queryClient.invalidateQueries({ queryKey: key, exact: true });
+        }
+      },
+      onPendingApprovals: (requests, replay) => {
+        setIncomingApprovals(requests, replay);
+      },
+      onResolved: (status, resolvedGroups) => {
+        if (status === "approved" && resolvedGroups) {
+          void applyApprovedGroups(resolvedGroups);
+        } else if (status === "completed") {
+          void pollOutgoingApproval();
+        } else if (status === "denied" || status === "expired") {
+          handleApprovalOutcome(status);
+        }
+      },
+      onDeviceRevoked: (kid) => {
+        void handleDeviceRevoked(kid);
+      },
+      onGroupKicked: (groupId) => {
+        handleGroupKicked(groupId);
+      },
+      onAuthError: (_message, code) => {
+        if (
+          code === "poll_token_invalid" ||
+          code === "timestamp_expired" ||
+          code === "nonce_reused"
+        ) {
+          return;
+        }
+        if (hasTrustedAccountAccess) {
+          void handleDeviceRevoked(undefined, true);
+        } else if (verifiedGroupId) {
+          useAppStore
+            .getState()
+            .setGroupTokens(verifiedGroupId, { keyRegistered: false });
+          void invalidateUserGroups(currentUser?.id);
+        }
+      },
+      onStatusChange: (connected) => {
+        setWsConnected(connected);
+      },
+    });
+
+    if (pendingReqId) void pollOutgoingApproval();
+    const onFocus = () => {
+      if (document.visibilityState === "visible" && pendingReqId) {
+        void pollOutgoingApproval();
+      }
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onFocus);
+    const fallbackTimer = window.setInterval(() => {
+      if (pendingReqId) void pollOutgoingApproval();
+    }, 15_000);
+
+    return () => {
+      disconnect();
+      setWsConnected(false);
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onFocus);
+      window.clearInterval(fallbackTimer);
+    };
+  }, [
+    currentUser,
+    accountKeyTrusted,
+    isOnline,
+    accountKeyReady,
+    hasTrustedAccountAccess,
+    verifiedGroupId,
+    verifiedGroupSecret,
+    verifiedPersonId,
+    pendingReqId,
+    pendingPollToken,
+    setIncomingApprovals,
+    applyApprovedGroups,
+    handleApprovalOutcome,
+    pollOutgoingApproval,
+    handleDeviceRevoked,
+    handleGroupKicked,
+  ]);
+
+  // Global keyboard shortcuts (Escape -> close overlays, N -> quick add expense)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      const isTyping =
+        tag === "input" ||
+        tag === "textarea" ||
+        tag === "select" ||
+        !!target?.isContentEditable;
+
+      if (e.key === "Escape") {
+        onCloseAllOverlaysRef.current();
+        return;
+      }
+
+      if (
+        !isTyping &&
+        (e.key === "n" || e.key === "N") &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        if (!canAddExpense) return;
+        e.preventDefault();
+        onQuickAddExpenseRef.current();
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canAddExpense]);
+
+  return { wsConnected };
+}

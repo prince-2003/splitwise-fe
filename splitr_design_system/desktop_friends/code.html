@@ -1,0 +1,268 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Splitr — Friends (Desktop Workspace)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'alabaster': '#F6F5F0',
+        'obsidian': '#121316',
+        'on-obsidian': '#FFFFFF',
+        'warm-stone': '#E6E4DC',
+        'emerald': '#0D9458',
+        'emerald-tint': '#EAF7F0',
+        'on-emerald-tint': '#00522E',
+        'coral': '#D94336',
+        'coral-tint': '#FFEDEA',
+        'on-coral-tint': '#910A09',
+        'amber': '#D97706',
+        'amber-tint': '#FFF4E5',
+        'on-amber-tint': '#6E3900',
+        'light-primary': '#121316',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#464744',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F6F5F0',
+        'light-surface-card': '#FFFFFF',
+        'light-surface-subtle': '#EFECE4',
+        'light-on-surface': '#121316',
+        'light-on-surface-muted': '#5E5F5B',
+        'light-outline': '#E6E4DC',
+        'light-outline-strong': '#C7C7C2',
+        'light-success': '#006D3F',
+        'light-on-success': '#FFFFFF',
+        'light-error': '#B4281F',
+        'light-on-error': '#FFFFFF',
+        'light-warning': '#904D00',
+        'light-on-warning': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit-xs': '4px',
+        'unit-sm': '8px',
+        'unit-md': '12px',
+        'unit-lg': '16px',
+        'unit-xl': '20px',
+        'unit-2xl': '24px',
+        'section-gap': '32px',
+        'page-margin': '16px',
+        'touch-min': '48px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-xl': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'press': '100ms',
+        'sheet-enter': '260ms',
+        'sheet-exit': '180ms',
+        'state-fade': '200ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+        'state-fade': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'state-fade': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 1; }
+  </style>
+</head>
+<body class="bg-alabaster text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full grid grid-cols-[240px_1fr_320px] bg-alabaster" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Left Sticky Sidebar (240px) -->
+    <aside aria-label="Workspace Sidebar" class="min-h-[1024px] sticky top-0 self-start border-r border-warm-stone bg-alabaster px-unit-lg py-unit-xl flex flex-col justify-between gap-unit-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-unit-xl">
+        <div class="flex items-center justify-between gap-unit-xs">
+          <div class="flex items-center gap-unit-sm">
+            <div class="w-8 h-8 rounded-lg bg-obsidian text-on-obsidian flex items-center justify-center shrink-0" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect x="4" y="4" width="7" height="16" rx="2" fill="currentColor"></rect>
+                <rect x="13" y="4" width="7" height="9" rx="2" fill="currentColor" fill-opacity="0.55"></rect>
+                <circle cx="16.5" cy="17.5" r="2.5" fill="currentColor"></circle>
+              </svg>
+            </div>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tracking-tight">Splitr</span>
+          </div>
+          <span class="inline-flex items-center gap-unit-xs px-unit-sm py-unit-xs rounded-full bg-amber-tint text-on-amber-tint">
+            <span class="w-2 h-2 rounded-full bg-amber" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Offline</span>
+          </span>
+        </div>
+
+        <button type="button" class="w-full min-h-touch-min px-unit-lg rounded-full bg-obsidian text-on-obsidian font-label text-label-lg inline-flex items-center justify-between hover:opacity-90">
+          <span class="inline-flex items-center gap-unit-xs">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">New Expense</span>
+          </span>
+          <kbd class="px-unit-sm py-unit-xs rounded-sm bg-light-secondary text-on-obsidian font-mono text-mono-sm">N</kbd>
+        </button>
+
+        <nav aria-label="Workspace Navigation" class="flex flex-col gap-unit-xs">
+          <a href="../desktop-dashboard/DesktopDashboard.html" class="min-h-touch-min px-unit-md rounded-lg flex items-center gap-unit-sm text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">grid_view</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Dashboard</span>
+          </a>
+          <a href="../desktop-activity/DesktopActivity.html" class="min-h-touch-min px-unit-md rounded-lg flex items-center gap-unit-sm text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Activity</span>
+          </a>
+          <a href="DesktopFriends.html" aria-current="page" class="min-h-touch-min px-unit-md rounded-lg bg-light-surface-card border border-warm-stone flex items-center gap-unit-sm text-light-on-surface">
+            <span class="material-symbols-outlined text-[18px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">group</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">Friends</span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-md flex flex-col gap-unit-sm">
+        <div class="flex items-center gap-unit-sm">
+          <div class="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">AS</span>
+          </div>
+          <div class="min-w-0">
+            <p data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface truncate">Ananya S.</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted truncate">2 pending sync</p>
+          </div>
+        </div>
+        <div class="flex flex-col gap-unit-xs pt-unit-xs border-t border-warm-stone">
+          <a href="../desktop-devices-vault/DesktopDevicesVault.html" class="font-label text-label-sm text-light-on-surface hover:underline flex items-center gap-unit-xs py-unit-xs">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">qr_code_2</span>
+            <span data-design-text-token="label-sm">Link Another Device</span>
+          </a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Center Main Feed -->
+    <main class="min-w-0 px-unit-2xl py-unit-xl flex flex-col gap-unit-xl">
+      <header class="flex items-center justify-between">
+        <div>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Friends</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">Cross-group balances &amp; 1-on-1 splits</p>
+        </div>
+        <button type="button" class="min-h-touch-min px-unit-lg rounded-full bg-obsidian text-on-obsidian font-label text-label-lg inline-flex items-center gap-unit-xs">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Add Friend</span>
+        </button>
+      </header>
+
+      <section aria-label="Friends List" class="grid grid-cols-2 gap-unit-md">
+        <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-xl flex items-center justify-between gap-unit-md">
+          <div class="flex items-center gap-unit-md min-w-0">
+            <div class="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">RV</span>
+            </div>
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">Rahul Verma</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted truncate">rahul.verma@gmail.com</p>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-success tabular-mono mt-unit-xs">owes you ₹1,250</p>
+            </div>
+          </div>
+          <button type="button" class="min-h-touch-min px-unit-lg rounded-full bg-alabaster border border-warm-stone text-light-on-surface font-label text-label-sm shrink-0 hover:bg-light-surface-subtle">Split</button>
+        </article>
+
+        <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-xl flex items-center justify-between gap-unit-md">
+          <div class="flex items-center gap-unit-md min-w-0">
+            <div class="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">DN</span>
+            </div>
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">Diya Nair</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted truncate">diya.nair@outlook.com</p>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-error tabular-mono mt-unit-xs">you owe ₹400</p>
+            </div>
+          </div>
+          <button type="button" class="min-h-touch-min px-unit-lg rounded-full bg-alabaster border border-warm-stone text-light-on-surface font-label text-label-sm shrink-0 hover:bg-light-surface-subtle">Split</button>
+        </article>
+
+        <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-xl flex items-center justify-between gap-unit-md">
+          <div class="flex items-center gap-unit-md min-w-0">
+            <div class="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">KM</span>
+            </div>
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">Kabir Mehta</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted truncate">kabir.mehta@hey.com</p>
+              <p data-design-text-token="mono-sm" class="font-mono text-mono-sm text-light-success tabular-mono mt-unit-xs">owes you ₹2,570</p>
+            </div>
+          </div>
+          <button type="button" class="min-h-touch-min px-unit-lg rounded-full bg-alabaster border border-warm-stone text-light-on-surface font-label text-label-sm shrink-0 hover:bg-light-surface-subtle">Split</button>
+        </article>
+
+        <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-xl flex items-center justify-between gap-unit-md">
+          <div class="flex items-center gap-unit-md min-w-0">
+            <div class="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+              <span data-design-text-token="label-lg" class="font-label text-label-lg text-light-on-surface">AK</span>
+            </div>
+            <div class="min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface truncate">Aarav Kulkarni</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted truncate">aarav.k@proton.me</p>
+              <p data-design-text-token="label-sm" class="font-label text-label-sm text-light-success mt-unit-xs">Settled up</p>
+            </div>
+          </div>
+          <button type="button" class="min-h-touch-min px-unit-lg rounded-full bg-alabaster border border-warm-stone text-light-on-surface font-label text-label-sm shrink-0 hover:bg-light-surface-subtle">Split</button>
+        </article>
+      </section>
+    </main>
+
+    <!-- Right Sticky Context Panel (320px) -->
+    <aside aria-label="1-on-1 Quick Split" class="min-h-[1024px] sticky top-0 self-start border-l border-warm-stone bg-alabaster p-unit-xl flex flex-col gap-unit-xl" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-xl flex flex-col gap-unit-md">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">1-on-1 Balances</h2>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-light-on-surface-muted">
+          Select any friend to log a direct split or record an instant UPI settlement.
+        </p>
+      </article>
+    </aside>
+
+  </div>
+
+
+</body></html>

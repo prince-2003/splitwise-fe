@@ -1,0 +1,204 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Splitr — Device Verification (Desktop)</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'alabaster': '#F6F5F0',
+        'obsidian': '#121316',
+        'on-obsidian': '#FFFFFF',
+        'warm-stone': '#E6E4DC',
+        'emerald': '#0D9458',
+        'emerald-tint': '#EAF7F0',
+        'on-emerald-tint': '#00522E',
+        'coral': '#D94336',
+        'coral-tint': '#FFEDEA',
+        'on-coral-tint': '#910A09',
+        'amber': '#D97706',
+        'amber-tint': '#FFF4E5',
+        'on-amber-tint': '#6E3900',
+        'light-primary': '#121316',
+        'light-on-primary': '#FFFFFF',
+        'light-secondary': '#464744',
+        'light-on-secondary': '#FFFFFF',
+        'light-surface': '#F6F5F0',
+        'light-surface-card': '#FFFFFF',
+        'light-surface-subtle': '#EFECE4',
+        'light-on-surface': '#121316',
+        'light-on-surface-muted': '#5E5F5B',
+        'light-outline': '#E6E4DC',
+        'light-outline-strong': '#C7C7C2',
+        'light-success': '#006D3F',
+        'light-on-success': '#FFFFFF',
+        'light-error': '#B4281F',
+        'light-on-error': '#FFFFFF',
+        'light-warning': '#904D00',
+        'light-on-warning': '#FFFFFF',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '16px',
+        'xl': '20px',
+        '2xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'unit-xs': '4px',
+        'unit-sm': '8px',
+        'unit-md': '12px',
+        'unit-lg': '16px',
+        'unit-xl': '20px',
+        'unit-2xl': '24px',
+        'section-gap': '32px',
+        'page-margin': '16px',
+        'touch-min': '48px',
+      },
+      fontFamily: {
+        'display': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'headline': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'title': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'body': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'label': ['"Plus Jakarta Sans"', 'sans-serif'],
+        'mono': ['"JetBrains Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-xl': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'mono-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'mono-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'press': '100ms',
+        'sheet-enter': '260ms',
+        'sheet-exit': '180ms',
+        'state-fade': '200ms',
+      },
+      transitionDelay: {
+        'press': '0ms',
+        'sheet-enter': '0ms',
+        'sheet-exit': '0ms',
+        'state-fade': '0ms',
+      },
+      transitionTimingFunction: {
+        'press': 'ease-out',
+        'sheet-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'sheet-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'state-fade': 'ease-in-out',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    .tabular-mono { font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 1; }
+  </style>
+</head>
+<body class="bg-alabaster text-light-on-surface font-body antialiased">
+  <div class="min-h-[1024px] w-full max-w-[1280px] mx-auto px-unit-2xl py-unit-2xl flex flex-col justify-between" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Top Brand Header -->
+    <header class="flex items-center justify-between">
+      <div class="flex items-center gap-unit-sm">
+        <div class="w-10 h-10 rounded-lg bg-obsidian text-on-obsidian flex items-center justify-center" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="7" height="16" rx="2" fill="currentColor"></rect>
+            <rect x="13" y="4" width="7" height="9" rx="2" fill="currentColor" fill-opacity="0.55"></rect>
+            <circle cx="16.5" cy="17.5" r="2.5" fill="currentColor"></circle>
+          </svg>
+        </div>
+        <span data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface tracking-tight">Splitr</span>
+      </div>
+      <span class="inline-flex items-center gap-unit-xs px-unit-md py-unit-xs rounded-full bg-amber-tint text-on-amber-tint">
+        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">lock</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">New browser</span>
+      </span>
+    </header>
+
+    <!-- Centered Security Verification Layout -->
+    <main class="flex-1 flex flex-col items-center justify-center py-unit-2xl">
+      <div class="w-full max-w-[480px] flex flex-col gap-unit-xl">
+        <div class="text-center flex flex-col gap-unit-xs">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-light-on-surface">Approve this device</h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-light-on-surface-muted">
+            Match this 6-digit code on your signed-in phone or laptop to unlock your encrypted ledger.
+          </p>
+        </div>
+
+        <!-- Obsidian Security Card -->
+        <article class="bg-obsidian text-on-obsidian rounded-xl p-unit-2xl flex flex-col gap-unit-xl">
+          <div class="flex items-center gap-unit-sm">
+            <span class="material-symbols-outlined text-[20px] text-on-obsidian" aria-hidden="true">verified_user</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-warm-stone">Device verification code</span>
+          </div>
+
+          <div class="bg-light-secondary rounded-lg py-unit-2xl px-unit-lg flex items-center justify-center">
+            <span data-design-text-token="mono-xl" class="font-mono text-mono-xl text-on-obsidian tracking-widest tabular-mono select-all">482 915</span>
+          </div>
+
+          <div class="flex items-center gap-unit-sm" role="status" aria-live="polite">
+            <span class="relative flex w-2 h-2 shrink-0" aria-hidden="true">
+              <span class="animate-ping absolute inline-flex w-2 h-2 rounded-full bg-amber opacity-75"></span>
+              <span class="relative inline-flex rounded-full w-2 h-2 bg-amber"></span>
+            </span>
+            <span data-design-text-token="body-sm" class="font-body text-body-sm text-warm-stone">Waiting for approval on Chrome · Windows…</span>
+          </div>
+
+          <footer class="flex items-center justify-between pt-unit-md border-t border-light-secondary">
+            <button type="button" class="min-h-touch-min px-unit-sm font-label text-label-lg text-on-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80">
+              <span data-design-text-token="label-lg">Resend</span>
+            </button>
+            <a href="../desktop-welcome-entry/DesktopWelcomeEntry.html" class="min-h-touch-min px-unit-sm inline-flex items-center font-label text-label-lg text-warm-stone hover:text-on-obsidian">
+              <span data-design-text-token="label-lg">Switch account</span>
+            </a>
+          </footer>
+        </article>
+
+        <!-- Secondary Recovery Link Card -->
+        <article class="bg-light-surface-card border border-warm-stone rounded-xl p-unit-xl flex flex-col gap-unit-md">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-light-on-surface">Have an invite or recovery link?</h2>
+          <form action="../desktop-group-invite/DesktopGroupInvite.html" method="get" class="flex items-center gap-unit-sm">
+            <label for="d-recovery-link" class="sr-only">Paste invite or recovery link</label>
+            <input id="d-recovery-link" type="url" placeholder="Paste splitr.app/r/… link" class="min-h-touch-min flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-unit-lg font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:border-obsidian focus:ring-1 focus:ring-obsidian">
+            <button type="submit" class="min-h-touch-min px-unit-xl rounded-full bg-obsidian text-on-obsidian font-label text-label-lg shrink-0 hover:opacity-90">
+              <span data-design-text-token="label-lg">Unlock</span>
+            </button>
+          </form>
+        </article>
+
+        <div class="text-center">
+          <a href="../desktop-welcome-entry/DesktopWelcomeEntry.html" class="font-label text-label-lg text-light-on-surface-muted hover:text-light-on-surface">
+            <span data-design-text-token="label-lg">Create New Group</span>
+          </a>
+        </div>
+      </div>
+    </main>
+
+    <footer class="text-center text-light-on-surface-muted">
+      <span data-design-text-token="body-sm" class="font-body text-body-sm">End-to-end encrypted device pairing</span>
+    </footer>
+
+  </div>
+
+
+</body></html>

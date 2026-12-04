@@ -1,0 +1,143 @@
+import { useState } from "react";
+import { formatINR } from "@/core/ledger";
+import { useAppStore } from "@/core/store";
+import type { Group, SyncConflict } from "@/core/types";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { Icon } from "@/ui/Icon";
+
+export interface ConflictBannerProps {
+  groups: Group[];
+  onInspectConflict?: (conflict: SyncConflict) => void;
+}
+
+/**
+ * Amber-tinted Stitch alert banner for resolving 409/404/400 offline sync conflicts.
+ */
+export function ConflictBanner({
+  groups,
+  onInspectConflict,
+}: ConflictBannerProps) {
+  const { conflicts, resolveConflict, pushToast } = useAppStore();
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+
+  if (conflicts.length === 0) {
+    return null;
+  }
+
+  const handleResolve = async (
+    conflictId: string,
+    action: "recreate" | "overwrite" | "discard"
+  ) => {
+    if (resolvingId) return;
+    setResolvingId(conflictId);
+    try {
+      await resolveConflict(conflictId, action);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not resolve conflict",
+        "error"
+      );
+    } finally {
+      setResolvingId((cur) => (cur === conflictId ? null : cur));
+    }
+  };
+
+  return (
+    <Card variant="amber" padding="md" role="alert" className="space-y-3">
+      <div className="flex items-center gap-2 text-on-amber-tint">
+        <Icon name="warning" size={18} className="text-amber shrink-0" />
+        <h2 className="text-title-md font-semibold">
+          {conflicts.length} Offline Sync{" "}
+          {conflicts.length === 1 ? "Conflict" : "Conflicts"}
+        </h2>
+      </div>
+
+      <div className="divide-y divide-amber/25">
+        {conflicts.map((c) => {
+          const grp = groups.find((g) => g.id === c.groupId);
+          const isBusy = resolvingId === c.id;
+
+          return (
+            <div
+              key={c.id}
+              className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-on-amber-tint"
+            >
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-body-sm font-semibold text-on-amber-tint truncate">
+                  {c.localPayload.description}{" "}
+                  <span className="tabular-mono font-medium">
+                    ({formatINR(c.localPayload.amount)})
+                  </span>
+                  {grp ? (
+                    <span className="text-on-amber-tint/75 font-normal">
+                      {" "}
+                      · {grp.name}
+                    </span>
+                  ) : null}
+                </p>
+                <p className="text-[12px] text-on-amber-tint/85">
+                  {c.message}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {onInspectConflict && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => onInspectConflict(c)}
+                  >
+                    Inspect diff
+                  </Button>
+                )}
+
+                {c.reason === "version_mismatch" ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleResolve(c.id, "overwrite")}
+                  >
+                    {c.mutationType === "DELETE_EXPENSE"
+                      ? "Force Delete"
+                      : "Keep Mine"}
+                  </Button>
+                ) : c.reason === "validation_rejected" ? (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleResolve(c.id, "overwrite")}
+                  >
+                    Retry
+                  </Button>
+                ) : (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleResolve(c.id, "recreate")}
+                  >
+                    Re-create as New
+                  </Button>
+                )}
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={isBusy}
+                  onClick={() => void handleResolve(c.id, "discard")}
+                  className="bg-coral-tint text-on-coral-tint border-transparent hover:bg-coral/15"
+                >
+                  Discard
+                </Button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}

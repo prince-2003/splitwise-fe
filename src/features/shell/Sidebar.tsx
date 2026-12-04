@@ -1,0 +1,840 @@
+import { useState } from "react";
+import { CATEGORY_META } from "@/core/categories";
+import { computeGroupBalances, formatINR } from "@/core/ledger";
+import { isTokenForUser, useAppStore } from "@/core/store";
+import type {
+  Expense,
+  ExpenseCategory,
+  Group,
+  NavSection,
+  Settlement,
+} from "@/core/types";
+import { BottomSheet } from "@/ui/BottomSheet";
+import { BrandLogo } from "@/ui/BrandLogo";
+import { Icon, type IconName } from "@/ui/Icon";
+
+function getInitials(name?: string | null): string {
+  const trimmed = (name || "").trim();
+  if (!trimmed) return "?";
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? "?";
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+function mapGroupCategory(category: string): ExpenseCategory {
+  const c = category.toLowerCase();
+  if (["trip", "travel", "vacation"].includes(c)) return "transport";
+  if (["rent", "apartment", "house", "home", "stay"].includes(c)) return "stay";
+  if (["food", "restaurant", "dinner"].includes(c)) return "food";
+  if (["groceries"].includes(c)) return "groceries";
+  if (["utilities", "bills"].includes(c)) return "utilities";
+  if (["entertainment", "movie", "sports", "badminton"].includes(c))
+    return "entertainment";
+  return "other";
+}
+
+export interface SidebarProps {
+  groups: Group[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  hasTrustedAccountAccess: boolean;
+  isFetching?: boolean;
+  collapsed?: boolean;
+  onToggleCollapse?: () => void;
+  onRefresh?: () => void | Promise<void>;
+  onNewExpense: () => void;
+  onNewGroup: () => void;
+  onOpenIdentity: () => void;
+  onOpenVerify?: () => void;
+}
+
+export function Sidebar({
+  groups,
+  expenses,
+  settlements,
+  hasTrustedAccountAccess,
+  isFetching = false,
+  collapsed = false,
+  onToggleCollapse,
+  onRefresh,
+  onNewExpense,
+  onNewGroup,
+  onOpenIdentity,
+  onOpenVerify,
+}: SidebarProps) {
+  const {
+    currentUser,
+    tokens,
+    pendingQueue,
+    activeNav,
+    activeGroupId,
+    isSyncingQueue,
+    isOnline,
+    setActiveNav,
+    flushQueue,
+    renameCurrentUser,
+    logoutUser,
+    pushToast,
+  } = useAppStore();
+
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const currentUserId = currentUser?.id ?? "";
+  const visibleGroups = groups.filter((g) =>
+    isTokenForUser(tokens[g.id], currentUserId)
+  );
+  const canCreateExpense =
+    !!currentUser &&
+    visibleGroups.some((g) => isTokenForUser(tokens[g.id], currentUserId, true));
+
+  const navItems: { id: NavSection; label: string; icon: IconName }[] = [
+    { id: "dashboard", label: "Dashboard", icon: "grid_view" },
+    { id: "activity", label: "Activity", icon: "receipt_long" },
+    { id: "friends", label: "Friends", icon: "group" },
+    ...(hasTrustedAccountAccess
+      ? [{ id: "devices" as const, label: "Devices Vault", icon: "devices" as const }]
+      : []),
+  ];
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameInput.trim() || savingName) return;
+    setSavingName(true);
+    try {
+      await renameCurrentUser(nameInput);
+      setEditingName(false);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not update name",
+        "error"
+      );
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  const renderSyncPill = () => {
+    if (!isOnline) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap">
+          <span
+            className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
+            aria-hidden="true"
+          />
+          <span>Offline</span>
+        </span>
+      );
+    }
+
+    if (isSyncingQueue) {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap">
+          <span
+            className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse shrink-0"
+            aria-hidden="true"
+          />
+          <span>Syncing...</span>
+        </span>
+      );
+    }
+
+    if (pendingQueue.length > 0) {
+      return (
+        <button
+          type="button"
+          onClick={() => void flushQueue()}
+          aria-label="Sync pending changes"
+          title="Sync pending changes"
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap cursor-pointer hover:opacity-90 transition-opacity"
+        >
+          <span
+            className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
+            aria-hidden="true"
+          />
+          <span>{pendingQueue.length} pending</span>
+        </button>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => {
+          if (currentUser && onRefresh) {
+            void onRefresh();
+          }
+        }}
+        disabled={!currentUser || !onRefresh || isFetching}
+        aria-label="Sync from server"
+        title="Sync from server"
+        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle text-[11px] font-semibold shrink-0 whitespace-nowrap disabled:opacity-60 cursor-pointer transition-colors"
+      >
+        <span
+          className={`w-1.5 h-1.5 rounded-full bg-emerald shrink-0 ${
+            isFetching ? "animate-pulse" : ""
+          }`}
+          aria-hidden="true"
+        />
+        <span>{isFetching ? "Syncing..." : "Synced"}</span>
+      </button>
+    );
+  };
+
+  const syncDotClass = !isOnline || isSyncingQueue || pendingQueue.length > 0
+    ? `bg-amber ${isSyncingQueue ? "animate-pulse" : ""}`
+    : `bg-emerald ${isFetching ? "animate-pulse" : ""}`;
+
+  const syncTitle = !isOnline
+    ? "Offline"
+    : isSyncingQueue
+    ? "Syncing changes..."
+    : pendingQueue.length > 0
+    ? `${pendingQueue.length} pending — click to sync`
+    : "Synced — click to refresh";
+
+  return (
+    <aside
+      aria-label="Workspace Sidebar"
+      data-collapsible={collapsed ? "icon" : "expanded"}
+      className="relative hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-warm-stone bg-alabaster justify-between select-none"
+    >
+      {/* shadcn-style SidebarRail right-edge toggle */}
+      {onToggleCollapse && (
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
+          className="hidden md:flex absolute inset-y-0 -right-1.5 z-20 w-3 items-center justify-center group cursor-ew-resize focus:outline-none"
+        >
+          <span className="h-full w-px bg-transparent group-hover:bg-obsidian/40 transition-colors" />
+        </button>
+      )}
+
+      {/* Floating outside-sidebar expand trigger when collapsed */}
+      {collapsed && onToggleCollapse && (
+        <button
+          type="button"
+          onClick={onToggleCollapse}
+          aria-label="Expand sidebar"
+          title="Expand sidebar (Ctrl+B)"
+          className="hidden md:flex absolute top-3.5 left-[calc(100%+8px)] z-30 w-8 h-8 rounded-lg bg-light-surface-card border border-warm-stone shadow-sm items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+        >
+          <Icon name="panel_left" size={16} />
+        </button>
+      )}
+
+      <div
+        className={`space-y-4 overflow-y-auto flex-1 min-h-0 ${
+          collapsed ? "px-2.5 py-3" : "p-3 lg:p-4"
+        }`}
+      >
+        {/* Brand Header + Collapse Trigger */}
+        {collapsed ? (
+          <div className="flex flex-col items-center">
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              title="Expand sidebar (Ctrl+B)"
+              aria-label="Expand sidebar"
+              className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-light-surface-subtle transition-colors cursor-pointer"
+            >
+              <BrandLogo size={24} />
+            </button>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2 px-0.5">
+            <div className="flex items-center gap-2 min-w-0">
+              <BrandLogo size={24} />
+              <span className="font-semibold text-[16px] tracking-tight text-light-on-surface whitespace-nowrap">
+                Splitr
+              </span>
+              <span className="hidden xl:inline-flex text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-light-surface-card border border-warm-stone text-light-on-surface-muted shrink-0">
+                INR
+              </span>
+            </div>
+
+            {onToggleCollapse && (
+              <button
+                type="button"
+                onClick={onToggleCollapse}
+                aria-label="Collapse sidebar"
+                title="Collapse sidebar (Ctrl+B)"
+                className="w-7 h-7 rounded-lg flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer shrink-0"
+              >
+                <Icon name="panel_left" size={16} />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Primary CTA: + New Expense */}
+        {collapsed ? (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={onNewExpense}
+              disabled={!canCreateExpense}
+              aria-label="New Expense"
+              title="New Expense (N)"
+              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center transition-transform duration-100 active:scale-[0.96] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Icon name="add" size={18} />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onNewExpense}
+            disabled={!canCreateExpense}
+            className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold flex items-center justify-between transition-transform duration-100 active:scale-[0.98] hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Icon name="add" size={16} />
+              <span>New Expense</span>
+            </span>
+            <kbd className="px-2 py-0.5 rounded-sm bg-light-secondary text-on-obsidian font-mono text-[11px] font-medium">
+              N
+            </kbd>
+          </button>
+        )}
+
+        {/* Primary Navigation */}
+        <nav aria-label="Workspace Navigation" className="space-y-1">
+          {!collapsed && (
+            <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
+              Workspace
+            </p>
+          )}
+          {navItems.map((item) => {
+            const active = activeNav === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-current={active ? "page" : undefined}
+                aria-label={item.label}
+                title={collapsed ? item.label : undefined}
+                onClick={() => setActiveNav(item.id, null)}
+                className={
+                  collapsed
+                    ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                        active
+                          ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                          : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                      }`
+                    : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                          : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                      }`
+                }
+              >
+                <Icon name={item.icon} size={18} />
+                {!collapsed && <span className="truncate">{item.label}</span>}
+              </button>
+            );
+          })}
+          {currentUser && !hasTrustedAccountAccess && (
+            <button
+              type="button"
+              aria-current={activeNav === "devices" ? "page" : undefined}
+              aria-label="Verify device"
+              title={collapsed ? "Verify device" : undefined}
+              onClick={() =>
+                onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
+              }
+              className={
+                collapsed
+                  ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                      activeNav === "devices"
+                        ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                        : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                    }`
+                  : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                      activeNav === "devices"
+                        ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                        : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                    }`
+              }
+            >
+              <Icon name="lock" size={18} />
+              {!collapsed && <span className="truncate">Verify device</span>}
+            </button>
+          )}
+        </nav>
+
+        {/* Groups List */}
+        <div
+          className={`space-y-1.5 ${
+            collapsed ? "pt-2 border-t border-warm-stone" : ""
+          }`}
+        >
+          {collapsed ? (
+            <div className="flex justify-center">
+              <button
+                type="button"
+                onClick={onNewGroup}
+                aria-label="New Group"
+                title="New Group"
+                className="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+              >
+                <Icon name="add" size={16} />
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between px-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
+                Groups
+              </p>
+              <button
+                type="button"
+                onClick={onNewGroup}
+                aria-label="New Group"
+                title="New Group"
+                className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+              >
+                <Icon name="add" size={14} />
+              </button>
+            </div>
+          )}
+
+          {visibleGroups.length === 0 ? (
+            !collapsed && (
+              <p className="px-2.5 py-2 text-[12px] text-light-on-surface-muted">
+                {groups.length > 0
+                  ? "Verify device to unlock groups"
+                  : "No groups yet"}
+              </p>
+            )
+          ) : (
+            <div className="space-y-1">
+              {visibleGroups.map((group) => {
+                const gExpenses = expenses.filter((e) => e.groupId === group.id);
+                const gSettlements = settlements.filter(
+                  (s) => s.groupId === group.id
+                );
+                const balances = computeGroupBalances(
+                  group.memberIds,
+                  gExpenses,
+                  gSettlements
+                );
+                const net = currentUserId ? balances[currentUserId] ?? 0 : 0;
+                const isSelected =
+                  activeNav === "group" && activeGroupId === group.id;
+                const mappedCategory = mapGroupCategory(group.category);
+                const iconName = CATEGORY_META[mappedCategory].iconName;
+                const netText =
+                  Math.abs(net) < 0.01 ? "Settled" : formatINR(net, true);
+
+                if (collapsed) {
+                  return (
+                    <button
+                      key={group.id}
+                      type="button"
+                      aria-current={isSelected ? "page" : undefined}
+                      aria-label={`${group.name} (${netText})`}
+                      title={`${group.name} · ${netText}`}
+                      onClick={() => setActiveNav("group", group.id)}
+                      className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                        isSelected
+                          ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                          : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                      }`}
+                    >
+                      <Icon name={iconName} size={17} />
+                      {Math.abs(net) >= 0.01 && (
+                        <span
+                          aria-hidden="true"
+                          className={`absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full ${
+                            net > 0 ? "bg-emerald" : "bg-coral"
+                          }`}
+                        />
+                      )}
+                    </button>
+                  );
+                }
+
+                return (
+                  <button
+                    key={group.id}
+                    type="button"
+                    aria-current={isSelected ? "page" : undefined}
+                    onClick={() => setActiveNav("group", group.id)}
+                    className={`w-full min-h-[40px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-[13px] transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
+                        : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Icon
+                        name={iconName}
+                        size={15}
+                        className="text-light-on-surface-muted shrink-0"
+                      />
+                      <span className="truncate">{group.name}</span>
+                    </span>
+
+                    <span
+                      className={`text-[11px] font-mono tabular-mono font-medium shrink-0 ${
+                        net > 0.01
+                          ? "text-light-success"
+                          : net < -0.01
+                          ? "text-light-error"
+                          : "text-light-on-surface-muted"
+                      }`}
+                    >
+                      {netText}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Footer: Sync Status + Profile Card */}
+      <div
+        className={`border-t border-warm-stone shrink-0 ${
+          collapsed
+            ? "p-2.5 flex flex-col items-center gap-2"
+            : "p-3 lg:p-3.5 space-y-2.5"
+        }`}
+      >
+        {collapsed ? (
+          <span
+            title={syncTitle}
+            aria-label={syncTitle}
+            className="w-7 h-7 rounded-full bg-light-surface-card border border-warm-stone flex items-center justify-center"
+          >
+            <span
+              className={`w-2 h-2 rounded-full ${syncDotClass}`}
+              aria-hidden="true"
+            />
+          </span>
+        ) : (
+          <div className="flex items-center justify-between px-0.5">
+            {renderSyncPill()}
+          </div>
+        )}
+
+        {currentUser ? (
+          collapsed ? (
+            <button
+              type="button"
+              onClick={onToggleCollapse}
+              title={`${currentUser.name} · Expand sidebar`}
+              aria-label={`${currentUser.name} — Expand sidebar`}
+              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[12px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              {getInitials(currentUser.name)}
+            </button>
+          ) : (
+            <div className="bg-light-surface-card border border-warm-stone rounded-xl p-3 space-y-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[11px] font-semibold shrink-0">
+                  {getInitials(currentUser.name)}
+                </div>
+                <div className="min-w-0 flex-1">
+                  {editingName ? (
+                    <form
+                      onSubmit={(e) => void handleRenameSubmit(e)}
+                      className="flex items-center gap-1"
+                    >
+                      <input
+                        type="text"
+                        autoFocus
+                        value={nameInput}
+                        onChange={(e) => setNameInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Escape") {
+                            setEditingName(false);
+                          }
+                        }}
+                        aria-label="Display name"
+                        className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-warm-stone text-[12px] text-light-on-surface focus:outline-none focus:border-obsidian"
+                      />
+                      <button
+                        type="submit"
+                        disabled={savingName}
+                        aria-label="Save display name"
+                        title="Save"
+                        className="w-7 h-7 rounded-full flex items-center justify-center text-light-success hover:bg-emerald-tint shrink-0 cursor-pointer disabled:opacity-40"
+                      >
+                        <Icon name="check" size={13} />
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center justify-between gap-1">
+                      <p className="text-[13px] font-semibold text-light-on-surface truncate">
+                        {currentUser.name}
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNameInput(currentUser.name);
+                          setEditingName(true);
+                        }}
+                        aria-label="Edit your display name"
+                        title="Edit your display name"
+                        className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle shrink-0 cursor-pointer"
+                      >
+                        <Icon name="edit" size={12} />
+                      </button>
+                    </div>
+                  )}
+                  <p className="text-[11px] text-light-on-surface-muted truncate">
+                    {hasTrustedAccountAccess
+                      ? "Vault active"
+                      : "Group-only access"}
+                  </p>
+                </div>
+              </div>
+
+              <div className="pt-2 border-t border-warm-stone">
+                <button
+                  type="button"
+                  onClick={logoutUser}
+                  className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md text-[12px] font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                >
+                  <Icon name="swap_horiz" size={14} />
+                  <span>Switch account</span>
+                </button>
+              </div>
+            </div>
+          )
+        ) : collapsed ? (
+          <button
+            type="button"
+            onClick={onOpenIdentity}
+            title="Identify yourself"
+            aria-label="Identify yourself"
+            className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            <Icon name="key" size={16} />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenIdentity}
+            className="w-full min-h-[42px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+          >
+            Identify yourself
+          </button>
+        )}
+      </div>
+    </aside>
+  );
+}
+
+export interface MobileAccountSheetProps {
+  isOpen: boolean;
+  onClose: () => void;
+  hasTrustedAccountAccess: boolean;
+  isFetching?: boolean;
+  onRefresh?: () => void | Promise<void>;
+  onOpenIdentity: () => void;
+  onOpenAccountLink: () => void;
+}
+
+/**
+ * Mobile profile & sync drawer triggered from the top-right avatar on < 768px.
+ */
+export function MobileAccountSheet({
+  isOpen,
+  onClose,
+  hasTrustedAccountAccess,
+  isFetching = false,
+  onRefresh,
+  onOpenIdentity,
+  onOpenAccountLink,
+}: MobileAccountSheetProps) {
+  const {
+    currentUser,
+    isOnline,
+    isSyncingQueue,
+    pendingQueue,
+    pendingApprovalRequest,
+    approvalStatus,
+    flushQueue,
+    renameCurrentUser,
+    logoutUser,
+    pushToast,
+  } = useAppStore();
+
+  const [editingName, setEditingName] = useState(false);
+  const [nameInput, setNameInput] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
+  const handleRenameSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nameInput.trim() || savingName) return;
+    setSavingName(true);
+    try {
+      await renameCurrentUser(nameInput);
+      setEditingName(false);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not update name",
+        "error"
+      );
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  return (
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={() => {
+        setEditingName(false);
+        onClose();
+      }}
+      title={currentUser ? currentUser.name : "Account"}
+      subtitle={currentUser?.email}
+    >
+      <div className="p-5 space-y-4">
+        {/* Sync bar */}
+        <div className="bg-alabaster border border-warm-stone rounded-xl p-3.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                !isOnline
+                  ? "bg-amber"
+                  : pendingQueue.length > 0 || isSyncingQueue
+                  ? "bg-amber animate-pulse"
+                  : "bg-emerald"
+              }`}
+              aria-hidden="true"
+            />
+            <span className="text-[13px] font-semibold text-light-on-surface">
+              {!isOnline
+                ? `Offline${pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}`
+                : isSyncingQueue
+                ? "Syncing changes..."
+                : pendingQueue.length > 0
+                ? `${pendingQueue.length} pending sync`
+                : "All changes synced"}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {isOnline && pendingQueue.length > 0 && !isSyncingQueue && (
+              <button
+                type="button"
+                onClick={() => void flushQueue()}
+                className="min-h-[36px] px-3 rounded-full bg-obsidian text-on-obsidian text-[12px] font-semibold cursor-pointer"
+              >
+                Sync now
+              </button>
+            )}
+            {currentUser && onRefresh && (
+              <button
+                type="button"
+                onClick={() => void onRefresh()}
+                disabled={isFetching}
+                className="min-h-[36px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer"
+              >
+                {isFetching ? "Refreshing..." : "Refresh"}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {currentUser ? (
+          <div className="space-y-3">
+            {editingName ? (
+              <form
+                onSubmit={(e) => void handleRenameSubmit(e)}
+                className="flex items-center gap-2"
+              >
+                <input
+                  type="text"
+                  autoFocus
+                  value={nameInput}
+                  onChange={(e) => setNameInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Escape") {
+                      setEditingName(false);
+                    }
+                  }}
+                  aria-label="Edit display name"
+                  className="min-h-[44px] flex-1 px-4 rounded-full bg-alabaster border border-warm-stone text-[14px] text-light-on-surface focus:outline-none focus:border-obsidian"
+                />
+                <button
+                  type="submit"
+                  disabled={savingName}
+                  className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingName(false)}
+                  className="min-h-[44px] px-3 rounded-full bg-alabaster border border-warm-stone text-[13px] font-semibold text-light-on-surface cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </form>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  setNameInput(currentUser.name);
+                  setEditingName(true);
+                }}
+                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between text-[14px] font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer"
+              >
+                <span>Edit display name</span>
+                <span className="text-[12px] text-light-on-surface-muted font-normal truncate max-w-[160px]">
+                  {currentUser.name}
+                </span>
+              </button>
+            )}
+
+            {hasTrustedAccountAccess &&
+              !pendingApprovalRequest &&
+              !approvalStatus && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAccountLink();
+                  }}
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center gap-2 text-[14px] font-semibold cursor-pointer"
+                >
+                  <span>Link Another Device</span>
+                </button>
+              )}
+
+            <button
+              type="button"
+              onClick={() => {
+                logoutUser();
+                onClose();
+              }}
+              className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center text-[14px] font-semibold cursor-pointer"
+            >
+              Switch account
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              onClose();
+              onOpenIdentity();
+            }}
+            className="w-full min-h-[48px] px-4 rounded-full bg-obsidian text-on-obsidian text-[14px] font-semibold cursor-pointer"
+          >
+            Identify yourself
+          </button>
+        )}
+      </div>
+    </BottomSheet>
+  );
+}

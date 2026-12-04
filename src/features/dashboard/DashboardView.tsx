@@ -1,0 +1,477 @@
+import { useMemo, useState, type FormEvent } from "react";
+import {
+  computeGroupBalances,
+  formatINR,
+  getUserImpactOnExpense,
+} from "@/core/ledger";
+import {
+  getActiveVerifiedToken,
+  isTokenForUser,
+  useAppStore,
+} from "@/core/store";
+import type { DebtEdge, Expense, Group, Person, Settlement } from "@/core/types";
+import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
+import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { CurrencyText } from "@/ui/CurrencyText";
+import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
+import { SkeletonCard } from "@/ui/Skeleton";
+
+export interface DashboardViewProps {
+  groups: Group[];
+  people: Person[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  isLoading?: boolean;
+  onNewGroup: () => void;
+  onSettleEdge?: (edge: DebtEdge, groupId: string) => void;
+  onJoinGroup?: (groupId: string) => void;
+}
+
+function getGroupIconName(category: string): IconName {
+  const c = category.toLowerCase();
+  if (["trip", "travel", "vacation"].includes(c)) return "flight";
+  if (["rent", "apartment", "house", "home"].includes(c)) return "home";
+  if (["stay", "hotel"].includes(c)) return "bed";
+  if (["food", "restaurant", "dinner"].includes(c)) return "restaurant";
+  if (["groceries"].includes(c)) return "shopping_cart";
+  if (["utilities", "bills"].includes(c)) return "bolt";
+  if (["entertainment", "movie"].includes(c)) return "movie";
+  return "receipt_long";
+}
+
+export function DashboardView({
+  groups,
+  people,
+  expenses,
+  settlements,
+  isLoading = false,
+  onNewGroup,
+  onSettleEdge,
+  onJoinGroup,
+}: DashboardViewProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const pendingQueue = useAppStore((s) => s.pendingQueue);
+  const simplifyDebts = useAppStore((s) => s.simplifyDebts);
+  const pendingApprovalRequest = useAppStore((s) => s.pendingApprovalRequest);
+  const approvalStatus = useAppStore((s) => s.approvalStatus);
+  const setActiveNav = useAppStore((s) => s.setActiveNav);
+  const toggleSimplifyDebts = useAppStore((s) => s.toggleSimplifyDebts);
+  const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const [pastedLink, setPastedLink] = useState("");
+  const [unlockingLink, setUnlockingLink] = useState(false);
+  const [linkError, setLinkError] = useState("");
+
+  const currentUserId = currentUser?.id ?? "";
+
+  const verifiedEntry = useMemo(
+    () => getActiveVerifiedToken(groups, tokens, currentUserId),
+    [groups, tokens, currentUserId]
+  );
+  const verifiedGroupId = verifiedEntry?.[0] ?? null;
+
+  const accessibleGroups = useMemo(
+    () => groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId)),
+    [groups, tokens, currentUserId]
+  );
+
+  const hasUnverifiedDevice =
+    !!currentUser && groups.length > 0 && accessibleGroups.length === 0;
+
+  const hasApprovalBanner = Boolean(pendingApprovalRequest || approvalStatus);
+
+  const accessibleGroupIds = useMemo(
+    () => new Set(accessibleGroups.map((g) => g.id)),
+    [accessibleGroups]
+  );
+
+  const displayGroups = useMemo(() => {
+    if (verifiedGroupId) return groups;
+    return accessibleGroups;
+  }, [verifiedGroupId, groups, accessibleGroups]);
+
+  const pendingExpenseIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const q of pendingQueue) {
+      if (q.type === "ADD_EXPENSE") ids.add(q.tempId);
+      if (q.type === "UPDATE_EXPENSE") ids.add(q.expenseId);
+    }
+    return ids;
+  }, [pendingQueue]);
+
+  const recentExpenses = useMemo(() => {
+    return expenses
+      .filter((e) => accessibleGroupIds.has(e.groupId))
+      .slice()
+      .sort((a, b) => {
+        const ka = a.createdAt || a.date;
+        const kb = b.createdAt || b.date;
+        return ka < kb ? 1 : ka > kb ? -1 : 0;
+      })
+      .slice(0, 5);
+  }, [expenses, accessibleGroupIds]);
+
+  const personById = (id: string) => people.find((p) => p.id === id);
+  const groupById = (id: string) => groups.find((g) => g.id === id);
+
+  const handleUnlockSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setLinkError("");
+    if (!pastedLink.trim()) {
+      setLinkError("Please paste an invite or recovery link.");
+      return;
+    }
+    setUnlockingLink(true);
+    try {
+      await unlockWithLinkUrl(pastedLink);
+      setPastedLink("");
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Could not unlock with that link.";
+      setLinkError(msg);
+      pushToast(msg, "error");
+    } finally {
+      setUnlockingLink(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Desktop Workspace Header (>= 768px) + Shared Responsive Controls */}
+      <header className="flex flex-wrap items-center justify-between gap-3 md:gap-4 order-2 md:order-1">
+        <div className="hidden md:block">
+          <h1 className="text-headline-lg font-bold text-light-on-surface">
+            Dashboard
+          </h1>
+          <p className="text-body-sm text-light-on-surface-muted">
+            Your cross-group balances in INR ₹
+          </p>
+        </div>
+
+        <h2 className="md:hidden text-headline-md font-semibold text-light-on-surface">
+          Your Groups ({displayGroups.length})
+        </h2>
+
+        <div className="flex items-center gap-1.5 md:gap-2.5">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={simplifyDebts}
+            onClick={toggleSimplifyDebts}
+            className="min-h-[48px] md:min-h-[40px] px-3 md:px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 md:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer"
+          >
+            <Icon
+              name="tune"
+              size={16}
+              className={
+                simplifyDebts ? "text-light-success" : "text-light-on-surface-muted"
+              }
+            />
+            <span>Simplify</span>
+            <span
+              aria-hidden="true"
+              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
+                simplifyDebts
+                  ? "bg-obsidian justify-end"
+                  : "bg-warm-stone justify-start"
+              }`}
+            >
+              <span className="w-3 h-3 rounded-full bg-on-obsidian" />
+            </span>
+          </button>
+
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onNewGroup}
+            className="min-h-[48px] md:min-h-[40px]"
+          >
+            <Icon name="add" size={16} />
+            <span>New Group</span>
+          </Button>
+        </div>
+      </header>
+
+      {/* Mobile Net Position Hero (< 768px) — compact to keep Your Groups visible above the fold */}
+      <div className="md:hidden order-1">
+        <NetPositionAndSettlementsPanel
+          groups={groups}
+          people={people}
+          expenses={expenses}
+          settlements={settlements}
+          onSettleEdge={onSettleEdge ?? (() => {})}
+          onJoinGroup={onJoinGroup}
+          showSettlementsList={false}
+          compactTransfersToggle
+        />
+      </div>
+
+      {/* Groups Hub Section */}
+      <section
+        aria-label="Your Groups"
+        className="space-y-3 order-3 md:order-2 -mt-3 md:mt-0"
+      >
+        <div className="hidden md:flex items-center justify-between gap-2">
+          <h2 className="text-headline-md font-semibold text-light-on-surface">
+            Your Groups ({displayGroups.length})
+          </h2>
+        </div>
+
+        {isLoading && groups.length === 0 ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <SkeletonCard />
+            <SkeletonCard />
+          </div>
+        ) : hasUnverifiedDevice ? (
+          <Card variant="elevated" padding="lg" className="py-8 px-5 text-center space-y-4">
+            <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+              <Icon name="lock" size={20} />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-title-md font-semibold text-light-on-surface">
+                {hasApprovalBanner
+                  ? "Have an invite or recovery link?"
+                  : "Device verification required"}
+              </h3>
+              <p className="text-body-sm text-light-on-surface-muted max-w-md mx-auto">
+                {hasApprovalBanner
+                  ? "Paste a Splitr invite or recovery link below to unlock a group immediately, or create a new group."
+                  : "Your existing groups stay locked until you approve this browser from a verified device or paste a Splitr invite or recovery link below."}
+              </p>
+            </div>
+
+            <form
+              onSubmit={handleUnlockSubmit}
+              className="max-w-md mx-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+            >
+              <label htmlFor="dashboard-unlock-link" className="sr-only">
+                Paste your Splitr invite or device link
+              </label>
+              <input
+                id="dashboard-unlock-link"
+                type="text"
+                value={pastedLink}
+                onChange={(e) => setPastedLink(e.target.value)}
+                placeholder="Paste your Splitr invite or device link"
+                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-warm-stone bg-alabaster font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian"
+              />
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={unlockingLink || !pastedLink.trim()}
+                className="shrink-0"
+              >
+                {unlockingLink ? "Unlocking..." : "Unlock"}
+              </Button>
+            </form>
+
+            {linkError && (
+              <p role="alert" className="text-body-sm text-light-error">
+                {linkError}
+              </p>
+            )}
+
+            <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
+              <Button variant="secondary" size="sm" onClick={onNewGroup}>
+                <Icon name="add" size={15} />
+                <span>Create Group</span>
+              </Button>
+            </div>
+          </Card>
+        ) : groups.length === 0 || displayGroups.length === 0 ? (
+          <Card variant="elevated" padding="lg" className="py-12 px-5 text-center space-y-3">
+            <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+              <Icon name="receipt_long" size={20} />
+            </div>
+            <p className="text-title-md font-semibold text-light-on-surface">
+              No groups on your account yet
+            </p>
+            <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
+              Create your first trip or flat group to start splitting expenses.
+            </p>
+            <div>
+              <Button variant="primary" size="sm" onClick={onNewGroup}>
+                <Icon name="add" size={16} />
+                <span>Create Group</span>
+              </Button>
+            </div>
+          </Card>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            {displayGroups.map((g) => {
+              const gExp = expenses.filter((e) => e.groupId === g.id);
+              const gSet = settlements.filter((s) => s.groupId === g.id);
+              const bal = computeGroupBalances(g.memberIds, gExp, gSet);
+              const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
+              const totalSpend = gExp.reduce((sum, e) => sum + e.amount, 0);
+              const hasAccess = isTokenForUser(
+                tokens[g.id],
+                currentUserId,
+                true
+              );
+
+              return (
+                <button
+                  key={g.id}
+                  type="button"
+                  onClick={() => setActiveNav("group", g.id)}
+                  className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                      <Icon
+                        name={getGroupIconName(g.category)}
+                        size={21}
+                        className="text-light-on-surface"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <h3 className="text-title-md font-semibold text-light-on-surface truncate">
+                        {g.name}
+                      </h3>
+                      <p className="text-body-sm text-light-on-surface-muted truncate">
+                        {hasAccess ? (
+                          <>
+                            {g.memberIds.length}{" "}
+                            {g.memberIds.length === 1 ? "member" : "members"} •{" "}
+                            <span className="tabular-mono">
+                              {formatINR(totalSpend)}
+                            </span>{" "}
+                            • {gExp.length}{" "}
+                            {gExp.length === 1 ? "expense" : "expenses"}
+                          </>
+                        ) : (
+                          `${g.memberIds.length} ${
+                            g.memberIds.length === 1 ? "member" : "members"
+                          } • Invite link needed to view`
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    {!hasAccess ? (
+                      <Badge variant="neutral" size="sm">
+                        Locked
+                      </Badge>
+                    ) : Math.abs(net) < 0.01 ? (
+                      <Badge variant="emerald" size="sm">
+                        Settled
+                      </Badge>
+                    ) : (
+                      <div>
+                        <Badge
+                          variant={net > 0 ? "emerald" : "coral"}
+                          size="sm"
+                        >
+                          <CurrencyText amount={net} showSign />
+                        </Badge>
+                        <span className="hidden md:block text-[11px] text-light-on-surface-muted mt-1">
+                          {net > 0 ? "Owed to you" : "You owe"}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Recent Expenses Preview (Top 5 across accessible groups) */}
+      {recentExpenses.length > 0 && (
+        <section aria-label="Recent Expenses" className="space-y-3 order-4 md:order-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-headline-md font-semibold text-light-on-surface">
+              Recent Expenses
+            </h2>
+            <button
+              type="button"
+              onClick={() => setActiveNav("activity", null)}
+              className="min-h-[48px] md:min-h-[36px] inline-flex items-center gap-1 text-label-lg font-semibold text-light-on-surface hover:opacity-80 cursor-pointer"
+            >
+              <span>View all</span>
+              <Icon name="arrow_forward" size={17} />
+            </button>
+          </div>
+
+          <Card variant="elevated" padding="none" className="divide-y divide-warm-stone">
+            {recentExpenses.map((e) => {
+              const impact = currentUserId
+                ? getUserImpactOnExpense(e, currentUserId)
+                : 0;
+              const payer = personById(e.paidBy);
+              const payerLabel =
+                e.paidBy === currentUserId
+                  ? "You"
+                  : payer?.name.split(" ")[0] ?? "?";
+              const grp = groupById(e.groupId);
+              const isPendingSync =
+                e.id.startsWith("offline_") || pendingExpenseIds.has(e.id);
+
+              return (
+                <button
+                  key={e.id}
+                  type="button"
+                  onClick={() => setActiveNav("group", e.groupId)}
+                  className="w-full text-left p-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                      <CategoryGlyph
+                        category={e.category}
+                        size={19}
+                        className="text-light-on-surface"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-title-md font-semibold text-light-on-surface truncate">
+                          {e.title}
+                        </p>
+                        {isPendingSync && (
+                          <Badge variant="amber" size="sm" dot>
+                            Pending sync
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-body-sm text-light-on-surface-muted truncate">
+                        {grp?.name ? `${grp.name} • ` : ""}Paid by {payerLabel}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    {Math.abs(impact) < 0.01 ? (
+                      <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
+                        —
+                      </span>
+                    ) : (
+                      <CurrencyText
+                        amount={impact}
+                        showSign
+                        semantic
+                        className="text-mono-md font-semibold block"
+                      />
+                    )}
+                    <CurrencyText
+                      amount={e.amount}
+                      className="text-mono-sm text-light-on-surface-muted block"
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </Card>
+        </section>
+      )}
+    </div>
+  );
+}

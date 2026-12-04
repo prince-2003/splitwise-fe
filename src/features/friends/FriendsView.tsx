@@ -1,0 +1,220 @@
+import { useMemo } from "react";
+import { formatINR } from "@/core/ledger";
+import { isTokenForUser, useAppStore } from "@/core/store";
+import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { Icon } from "@/ui/Icon";
+import { SkeletonCard } from "@/ui/Skeleton";
+
+export interface FriendsViewProps {
+  groups: Group[];
+  people: Person[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  selectedFriend?: Person | null;
+  isLoading?: boolean;
+  onAddFriend: () => void;
+  onSplitWithFriend: (friend: Person) => void;
+  onSelectFriend?: (friend: Person) => void;
+}
+
+function getInitials(name?: string | null): string {
+  const trimmed = (name || "").trim();
+  if (!trimmed) return "?";
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? "?";
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+export function FriendsView({
+  groups,
+  people,
+  expenses,
+  settlements,
+  selectedFriend = null,
+  isLoading = false,
+  onAddFriend,
+  onSplitWithFriend,
+  onSelectFriend,
+}: FriendsViewProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+
+  const currentUserId = currentUser?.id ?? "";
+
+  const accessibleGroupIds = useMemo(
+    () =>
+      new Set(
+        groups
+          .filter((g) => isTokenForUser(tokens[g.id], currentUserId))
+          .map((g) => g.id)
+      ),
+    [groups, tokens, currentUserId]
+  );
+
+  const friendBalances = useMemo(() => {
+    const balances: Record<string, number> = {};
+    for (const p of people) {
+      if (p.id !== currentUserId) balances[p.id] = 0;
+    }
+
+    for (const e of expenses) {
+      if (!accessibleGroupIds.has(e.groupId)) continue;
+      if (e.paidBy === currentUserId) {
+        for (const s of e.splits) {
+          if (s.personId !== currentUserId) {
+            balances[s.personId] = (balances[s.personId] ?? 0) + s.share;
+          }
+        }
+      } else {
+        const mySplit = e.splits.find((s) => s.personId === currentUserId);
+        if (mySplit) {
+          balances[e.paidBy] = (balances[e.paidBy] ?? 0) - mySplit.share;
+        }
+      }
+    }
+
+    for (const st of settlements) {
+      if (!accessibleGroupIds.has(st.groupId)) continue;
+      if (st.from === currentUserId) {
+        balances[st.to] = (balances[st.to] ?? 0) + st.amount;
+      } else if (st.to === currentUserId) {
+        balances[st.from] = (balances[st.from] ?? 0) - st.amount;
+      }
+    }
+
+    return balances;
+  }, [people, expenses, settlements, accessibleGroupIds, currentUserId]);
+
+  const friends = useMemo(
+    () => people.filter((p) => p.id !== currentUserId),
+    [people, currentUserId]
+  );
+
+  return (
+    <div className="space-y-5">
+      {/* Header */}
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-headline-lg font-bold text-light-on-surface">
+            Friends
+          </h1>
+          <p className="hidden md:block text-body-sm text-light-on-surface-muted">
+            Cross-group balances &amp; 1-on-1 splits
+          </p>
+        </div>
+
+        <Button
+          variant="primary"
+          size="md"
+          onClick={onAddFriend}
+          className="md:min-h-[42px]"
+        >
+          <Icon name="add" size={18} />
+          <span>Add Friend</span>
+        </Button>
+      </header>
+
+      {/* Friends List: 1-col mobile/tablet / 2-col desktop */}
+      {isLoading && friends.length === 0 ? (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : friends.length === 0 ? (
+        <Card
+          variant="elevated"
+          padding="lg"
+          className="py-12 px-5 text-center space-y-3"
+        >
+          <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+            <Icon name="group" size={20} />
+          </div>
+          <p className="text-title-md font-semibold text-light-on-surface">
+            No friends added yet
+          </p>
+          <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
+            Add a friend or create a group to track 1-on-1 splits across trips
+            and bills.
+          </p>
+          <div>
+            <Button variant="primary" size="sm" onClick={onAddFriend}>
+              <Icon name="person_add" size={16} />
+              <span>Add Friend</span>
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <section
+          aria-label="Friends list"
+          className="grid grid-cols-1 lg:grid-cols-2 gap-3"
+        >
+          {friends.map((friend) => {
+            const net =
+              Math.round((friendBalances[friend.id] ?? 0) * 100) / 100;
+            const isSelected = selectedFriend?.id === friend.id;
+
+            return (
+              <article
+                key={friend.id}
+                className={`bg-light-surface-card rounded-xl p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
+                  isSelected
+                    ? "border border-obsidian ring-1 ring-obsidian/15"
+                    : "border border-warm-stone hover:border-light-outline-strong"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => onSelectFriend?.(friend)}
+                  aria-pressed={isSelected}
+                  className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                >
+                  <div className="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+                    <span className="text-label-lg font-semibold text-light-on-surface">
+                      {getInitials(friend.name)}
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <h2 className="text-title-md font-semibold text-light-on-surface truncate">
+                      {friend.name}
+                    </h2>
+                    {friend.email && (
+                      <p className="text-body-sm text-light-on-surface-muted truncate">
+                        {friend.email}
+                      </p>
+                    )}
+                    <p className="mt-0.5">
+                      {net > 0.01 ? (
+                        <span className="font-mono text-mono-sm text-light-success tabular-mono">
+                          owes you {formatINR(net)}
+                        </span>
+                      ) : net < -0.01 ? (
+                        <span className="font-mono text-mono-sm text-light-error tabular-mono">
+                          you owe {formatINR(Math.abs(net))}
+                        </span>
+                      ) : (
+                        <span className="text-label-sm font-semibold text-light-success">
+                          Settled up
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                </button>
+
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onSplitWithFriend(friend)}
+                  className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster shrink-0"
+                >
+                  Split
+                </Button>
+              </article>
+            );
+          })}
+        </section>
+      )}
+    </div>
+  );
+}

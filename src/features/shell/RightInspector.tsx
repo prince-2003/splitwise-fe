@@ -1,0 +1,602 @@
+import { useState } from "react";
+import {
+  computeDirectDebts,
+  computeGroupBalances,
+  computeSimplifiedDebts,
+  formatINR,
+} from "@/core/ledger";
+import { isTokenForUser, useAppStore } from "@/core/store";
+import type {
+  DebtEdge,
+  Expense,
+  Group,
+  Person,
+  Settlement,
+} from "@/core/types";
+import { Badge } from "@/ui/Badge";
+import { CurrencyText } from "@/ui/CurrencyText";
+import { Icon } from "@/ui/Icon";
+import { AccountPairingCard } from "@/features/devices/DevicesVaultView";
+
+function getInitials(name?: string | null): string {
+  const trimmed = (name || "").trim();
+  if (!trimmed) return "?";
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? "?";
+  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
+}
+
+export interface NetPositionAndSettlementsPanelProps {
+  groups: Group[];
+  people: Person[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  onSettleEdge: (edge: DebtEdge, groupId: string) => void;
+  onJoinGroup?: (groupId: string) => void;
+  showSettlementsList?: boolean;
+  compactTransfersToggle?: boolean;
+}
+
+/**
+ * Shared Net Position & Actionable Settlements panel rendered in the desktop
+ * RightInspector as well as the mobile Group Ledger "Balances & Settle" segment.
+ */
+export function NetPositionAndSettlementsPanel({
+  groups,
+  people,
+  expenses,
+  settlements,
+  onSettleEdge,
+  onJoinGroup,
+  showSettlementsList = true,
+  compactTransfersToggle = false,
+}: NetPositionAndSettlementsPanelProps) {
+  const { currentUser, tokens, activeNav, activeGroupId, simplifyDebts } =
+    useAppStore();
+  const [transfersExpanded, setTransfersExpanded] = useState(false);
+
+  const currentUserId = currentUser?.id ?? "";
+  const personById = (id: string) => people.find((p) => p.id === id);
+
+  const scopedGroups =
+    activeNav === "group" && activeGroupId
+      ? groups.filter((g) => g.id === activeGroupId)
+      : groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId));
+
+  let totalOwedToYou = 0;
+  let totalYouOwe = 0;
+
+  const actionableDebts: {
+    edge: DebtEdge;
+    groupId: string;
+    groupName: string;
+  }[] = [];
+  const groupBalancesById = new Map<string, Record<string, number>>();
+
+  for (const g of scopedGroups) {
+    const gExp = expenses.filter((e) => e.groupId === g.id);
+    const gSet = settlements.filter((s) => s.groupId === g.id);
+    const balances = computeGroupBalances(g.memberIds, gExp, gSet);
+    groupBalancesById.set(g.id, balances);
+
+    const edges = simplifyDebts
+      ? computeSimplifiedDebts(balances)
+      : computeDirectDebts(gExp, gSet);
+
+    for (const edge of edges) {
+      if (currentUserId && edge.to === currentUserId) {
+        totalOwedToYou += edge.amount;
+      }
+      if (currentUserId && edge.from === currentUserId) {
+        totalYouOwe += edge.amount;
+      }
+      actionableDebts.push({ edge, groupId: g.id, groupName: g.name });
+    }
+  }
+
+  totalOwedToYou = Math.round(totalOwedToYou * 100) / 100;
+  totalYouOwe = Math.round(totalYouOwe * 100) / 100;
+  const netTotal = Math.round((totalOwedToYou - totalYouOwe) * 100) / 100;
+  const sumVolume = totalOwedToYou + totalYouOwe;
+  const owedPct = sumVolume > 0 ? (totalOwedToYou / sumVolume) * 100 : 50;
+
+  const isGuestGroupView =
+    !currentUser && activeNav === "group" && !!activeGroupId;
+
+  return (
+    <div className="space-y-4">
+      {isGuestGroupView ? (
+        <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
+          <h2 className="text-[12px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
+            Your Group Position
+          </h2>
+          <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
+            Join this group to see your personal balance and settle up.
+          </p>
+          {activeGroupId && tokens[activeGroupId]?.groupSecret && onJoinGroup && (
+            <button
+              type="button"
+              onClick={() => onJoinGroup(activeGroupId)}
+              className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+            >
+              Join Group
+            </button>
+          )}
+        </article>
+      ) : (
+        <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <h2 className="text-[12px] font-semibold text-light-on-surface-muted">
+                {activeNav === "group"
+                  ? "Group Net Position"
+                  : "Overall Net Position"}
+              </h2>
+              <CurrencyText
+                amount={Math.abs(netTotal) < 0.01 ? 0 : netTotal}
+                showSign={Math.abs(netTotal) >= 0.01}
+                semantic={Math.abs(netTotal) >= 0.01}
+                className="text-[28px] leading-[34px] font-bold tracking-tight block mt-1"
+              />
+            </div>
+
+            <Badge
+              variant={
+                netTotal < -0.01 ? "coral" : "emerald"
+              }
+            >
+              {netTotal > 0.01
+                ? "Net Owed"
+                : netTotal < -0.01
+                ? "Net Owes"
+                : "Settled"}
+            </Badge>
+          </div>
+
+          {/* Segmented Emerald / Coral Bar */}
+          <div
+            className="w-full h-2 rounded-full bg-light-surface-subtle overflow-hidden flex gap-1"
+            aria-hidden="true"
+          >
+            {sumVolume > 0 ? (
+              <>
+                {owedPct > 0 && (
+                  <div
+                    className="h-full bg-emerald rounded-full transition-all duration-300"
+                    style={{ width: `${owedPct}%` }}
+                  />
+                )}
+                {100 - owedPct > 0 && (
+                  <div
+                    className="h-full bg-coral rounded-full transition-all duration-300"
+                    style={{ width: `${100 - owedPct}%` }}
+                  />
+                )}
+              </>
+            ) : (
+              <div className="h-full w-full bg-warm-stone rounded-full" />
+            )}
+          </div>
+
+          {/* Owed / Owe Tiles */}
+          <div className="grid grid-cols-2 gap-2">
+            <div className="bg-alabaster border border-warm-stone rounded-lg p-3">
+              <span className="text-[12px] text-light-on-surface-muted block">
+                You are owed
+              </span>
+              <CurrencyText
+                amount={totalOwedToYou}
+                className="text-[15px] font-semibold text-light-success mt-0.5 block"
+              />
+            </div>
+            <div className="bg-alabaster border border-warm-stone rounded-lg p-3">
+              <span className="text-[12px] text-light-on-surface-muted block">
+                You owe
+              </span>
+              <CurrencyText
+                amount={totalYouOwe}
+                className="text-[15px] font-semibold text-light-error mt-0.5 block"
+              />
+            </div>
+          </div>
+
+          {compactTransfersToggle && !showSettlementsList && (
+            <button
+              type="button"
+              aria-expanded={transfersExpanded}
+              onClick={() => setTransfersExpanded((prev) => !prev)}
+              className="w-full min-h-[44px] pt-2.5 border-t border-warm-stone flex items-center justify-between gap-2 text-left cursor-pointer"
+            >
+              <span className="text-[12px] font-semibold text-light-on-surface">
+                {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-mono tabular-mono text-light-on-surface-muted">
+                <span>
+                  {actionableDebts.length}{" "}
+                  {actionableDebts.length === 1 ? "transfer" : "transfers"}
+                </span>
+                <Icon
+                  name={transfersExpanded ? "expand_less" : "expand_more"}
+                  size={16}
+                />
+              </span>
+            </button>
+          )}
+        </article>
+      )}
+
+      {(showSettlementsList || (compactTransfersToggle && transfersExpanded)) && (
+        <section className="space-y-3" aria-label="Actionable Transfers">
+          <div className="flex items-start justify-between gap-2 px-0.5">
+            <div>
+              <h2 className="text-[14px] font-semibold text-light-on-surface">
+                {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
+              </h2>
+              <p className="text-[11px] text-light-on-surface-muted mt-0.5">
+                {simplifyDebts
+                  ? "Minimized net transfers across members"
+                  : "Pairwise debts from individual expenses"}
+              </p>
+            </div>
+            <span className="text-[12px] font-mono tabular-mono text-light-on-surface-muted shrink-0">
+              {actionableDebts.length}{" "}
+              {actionableDebts.length === 1 ? "transfer" : "transfers"}
+            </span>
+          </div>
+
+          {actionableDebts.length === 0 ? (
+            <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-1.5">
+              <Icon name="check_circle" size={22} className="mx-auto text-emerald" />
+              <p className="text-[14px] font-semibold text-light-on-surface">
+                All settled up
+              </p>
+              <p className="text-[12px] text-light-on-surface-muted">
+                No pending balances to clear.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {actionableDebts.map(({ edge, groupId, groupName }, idx) => {
+                const fromPerson = personById(edge.from);
+                const toPerson = personById(edge.to);
+                const fromYou = edge.from === currentUserId;
+                const toYou = edge.to === currentUserId;
+
+                const fromLabel = fromYou
+                  ? "You"
+                  : fromPerson?.name.split(" ")[0] ?? "?";
+                const toLabel = toYou
+                  ? "You"
+                  : toPerson?.name.split(" ")[0] ?? "?";
+                const hasAccess =
+                  fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
+                const balances = groupBalancesById.get(groupId);
+                const maxNetSettle = (() => {
+                  if (!hasAccess) return 0;
+                  if (simplifyDebts || !balances) return edge.amount;
+                  const myDebt = Math.max(0, -(balances[currentUserId] ?? 0));
+                  const receiverOwed = Math.max(0, balances[edge.to] ?? 0);
+                  return (
+                    Math.round(Math.min(edge.amount, myDebt, receiverOwed) * 100) /
+                    100
+                  );
+                })();
+                const canSettle = hasAccess && maxNetSettle >= 0.01;
+
+                return (
+                  <div
+                    key={`${groupId}-${edge.from}-${edge.to}-${idx}`}
+                    className="bg-light-surface-card border border-warm-stone rounded-xl p-3.5 space-y-2.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="text-[14px] font-semibold text-light-on-surface flex items-center gap-1.5 flex-wrap">
+                          <span>{fromLabel}</span>
+                          <span aria-hidden="true" className="text-light-on-surface-muted">
+                            →
+                          </span>
+                          <span>{toLabel}</span>
+                        </p>
+                        {activeNav !== "group" && (
+                          <p className="text-[12px] text-light-on-surface-muted mt-0.5 truncate">
+                            {groupName}
+                          </p>
+                        )}
+                      </div>
+                      <CurrencyText
+                        amount={edge.amount}
+                        className={`text-[14px] font-semibold shrink-0 ${
+                          toYou
+                            ? "text-light-success"
+                            : fromYou
+                            ? "text-light-error"
+                            : "text-light-on-surface"
+                        }`}
+                      />
+                    </div>
+
+                    {canSettle && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSettleEdge(
+                            maxNetSettle < edge.amount
+                              ? { ...edge, amount: maxNetSettle }
+                              : edge,
+                            groupId
+                          )
+                        }
+                        className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-[12px] font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer"
+                      >
+                        {maxNetSettle < edge.amount
+                          ? `Settle Up (${formatINR(maxNetSettle)})`
+                          : "Settle Up"}
+                      </button>
+                    )}
+
+                    {hasAccess && !canSettle && (
+                      <p className="text-[11px] leading-[16px] text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5">
+                        Covered by group net balance — enable Simplified Debts to
+                        settle net totals.
+                      </p>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+export interface RightInspectorProps {
+  groups: Group[];
+  people: Person[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  hasTrustedAccountAccess: boolean;
+  pairingRefreshKey?: number;
+  selectedFriend?: Person | null;
+  onSettleEdge: (edge: DebtEdge, groupId: string) => void;
+  onJoinGroup?: (groupId: string) => void;
+  onSplitWithFriend?: (friend: Person) => void;
+  onOpenAccountLink?: () => void;
+}
+
+export function RightInspector({
+  groups,
+  people,
+  expenses,
+  settlements,
+  hasTrustedAccountAccess,
+  pairingRefreshKey = 0,
+  selectedFriend = null,
+  onSettleEdge,
+  onJoinGroup,
+  onSplitWithFriend,
+}: RightInspectorProps) {
+  const {
+    currentUser,
+    tokens,
+    activeNav,
+    isOnline,
+    isSyncingQueue,
+    pendingQueue,
+    flushQueue,
+  } = useAppStore();
+
+  const currentUserId = currentUser?.id ?? "";
+
+  const renderContent = () => {
+    if (activeNav === "activity") {
+      return (
+        <div className="space-y-4">
+          {(!isOnline || pendingQueue.length > 0) && (
+            <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-2 h-2 rounded-full bg-amber shrink-0"
+                  aria-hidden="true"
+                />
+                <h2 className="text-[15px] font-semibold text-light-on-surface">
+                  Offline Sync Queue
+                </h2>
+              </div>
+              <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
+                {pendingQueue.length > 0
+                  ? `${pendingQueue.length} local ${
+                      pendingQueue.length === 1 ? "change is" : "changes are"
+                    } stored safely in your browser vault and will sync automatically when reconnected.`
+                  : "You are currently offline. New changes will queue safely and sync when reconnected."}
+              </p>
+              {pendingQueue.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void flushQueue()}
+                  disabled={!isOnline || isSyncingQueue}
+                  className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isSyncingQueue ? "Syncing..." : "Retry Sync Now"}
+                </button>
+              )}
+            </article>
+          )}
+
+          <NetPositionAndSettlementsPanel
+            groups={groups}
+            people={people}
+            expenses={expenses}
+            settlements={settlements}
+            onSettleEdge={onSettleEdge}
+            onJoinGroup={onJoinGroup}
+            showSettlementsList={false}
+          />
+        </div>
+      );
+    }
+
+    if (activeNav === "friends") {
+      if (!selectedFriend) {
+        return (
+          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-2">
+            <h2 className="text-[16px] font-semibold text-light-on-surface">
+              1-on-1 Balances
+            </h2>
+            <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
+              Select any friend to inspect shared group balances.
+            </p>
+          </article>
+        );
+      }
+
+      const sharedGroups = groups.filter(
+        (g) =>
+          isTokenForUser(tokens[g.id], currentUserId) &&
+          g.memberIds.includes(selectedFriend.id)
+      );
+
+      let totalFriendNet = 0;
+      const groupRows = sharedGroups.map((g) => {
+        const gExp = expenses.filter((e) => e.groupId === g.id);
+        const gSet = settlements.filter((s) => s.groupId === g.id);
+        const directEdges = computeDirectDebts(gExp, gSet);
+        let net = 0;
+        for (const edge of directEdges) {
+          if (edge.from === selectedFriend.id && edge.to === currentUserId) {
+            net += edge.amount;
+          } else if (
+            edge.from === currentUserId &&
+            edge.to === selectedFriend.id
+          ) {
+            net -= edge.amount;
+          }
+        }
+        net = Math.round(net * 100) / 100;
+        totalFriendNet = Math.round((totalFriendNet + net) * 100) / 100;
+        return { group: g, net };
+      });
+
+      return (
+        <div className="space-y-4">
+          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center text-[13px] font-semibold text-light-on-surface shrink-0">
+                {getInitials(selectedFriend.name)}
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-[15px] font-semibold text-light-on-surface truncate">
+                  {selectedFriend.name}
+                </h2>
+                <p className="text-[12px] text-light-on-surface-muted truncate">
+                  {selectedFriend.email}
+                </p>
+              </div>
+            </div>
+
+            <div className="bg-alabaster border border-warm-stone rounded-lg p-3 flex items-center justify-between gap-2">
+              <span className="text-[12px] text-light-on-surface-muted">
+                1-on-1 Net
+              </span>
+              {Math.abs(totalFriendNet) < 0.01 ? (
+                <span className="text-[12px] font-semibold text-light-success">
+                  Settled up
+                </span>
+              ) : (
+                <CurrencyText
+                  amount={totalFriendNet}
+                  showSign
+                  semantic
+                  className="text-[15px] font-semibold"
+                />
+              )}
+            </div>
+
+            {onSplitWithFriend && (
+              <button
+                type="button"
+                onClick={() => onSplitWithFriend(selectedFriend)}
+                className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              >
+                Split Expense
+              </button>
+            )}
+          </article>
+
+          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
+            <h3 className="text-[13px] font-semibold text-light-on-surface">
+              Balances by group
+            </h3>
+            {groupRows.length === 0 ? (
+              <p className="text-[12px] text-light-on-surface-muted">
+                No shared groups yet.
+              </p>
+            ) : (
+              <div className="divide-y divide-warm-stone">
+                {groupRows.map(({ group, net }) => (
+                  <div
+                    key={group.id}
+                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                  >
+                    <span className="text-[13px] font-medium text-light-on-surface truncate">
+                      {group.name}
+                    </span>
+                    {Math.abs(net) < 0.01 ? (
+                      <span className="text-[12px] font-semibold text-light-on-surface-muted shrink-0">
+                        Settled
+                      </span>
+                    ) : (
+                      <CurrencyText
+                        amount={net}
+                        showSign
+                        semantic
+                        className="text-[13px] font-semibold shrink-0"
+                      />
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </article>
+        </div>
+      );
+    }
+
+    if (activeNav === "devices") {
+      return hasTrustedAccountAccess ? (
+        <AccountPairingCard refreshTrigger={pairingRefreshKey} />
+      ) : (
+        <article className="bg-obsidian text-on-obsidian rounded-xl p-5 space-y-2">
+          <h2 className="text-[16px] font-semibold text-on-obsidian">
+            Link Another Device
+          </h2>
+          <p className="text-[13px] leading-[18px] text-warm-stone">
+            Verify this device first before linking additional browsers.
+          </p>
+        </article>
+      );
+    }
+
+    return (
+      <NetPositionAndSettlementsPanel
+        groups={groups}
+        people={people}
+        expenses={expenses}
+        settlements={settlements}
+        onSettleEdge={onSettleEdge}
+        onJoinGroup={onJoinGroup}
+        showSettlementsList
+      />
+    );
+  };
+
+  return (
+    <aside
+      aria-label="Context Inspector"
+      className="hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:overflow-y-auto border-l border-warm-stone bg-alabaster/60 p-4 lg:p-5"
+    >
+      {renderContent()}
+    </aside>
+  );
+}

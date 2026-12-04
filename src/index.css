@@ -1,0 +1,182 @@
+@import "@fontsource/plus-jakarta-sans/400.css";
+@import "@fontsource/plus-jakarta-sans/500.css";
+@import "@fontsource/plus-jakarta-sans/600.css";
+@import "@fontsource/plus-jakarta-sans/700.css";
+@import "@fontsource/jetbrains-mono/500.css";
+@import "@fontsource/jetbrains-mono/600.css";
+@import "@fontsource/jetbrains-mono/700.css";
+@import "tailwindcss";
+
+@theme {
+  /* Core Palette — Splitr Tactile Precision Fintech */
+  --color-alabaster: #F6F5F0;
+  --color-obsidian: #121316;
+  --color-on-obsidian: #FFFFFF;
+  --color-warm-stone: #E6E4DC;
+
+  /* Semantic Status Colors */
+  --color-emerald: #0D9458;
+  --color-emerald-tint: #EAF7F0;
+  --color-on-emerald-tint: #00522E;
+  --color-coral: #D94336;
+  --color-coral-tint: #FFEDEA;
+  --color-on-coral-tint: #910A09;
+  --color-amber: #D97706;
+  --color-amber-tint: #FFF4E5;
+  --color-on-amber-tint: #6E3900;
+
+  /* Semantic Light Surface Tokens */
+  --color-light-primary: #121316;
+  --color-light-on-primary: #FFFFFF;
+  --color-light-secondary: #464744;
+  --color-light-on-secondary: #FFFFFF;
+  --color-light-surface: #F6F5F0;
+  --color-light-surface-card: #FFFFFF;
+  --color-light-surface-subtle: #EFECE4;
+  --color-light-on-surface: #121316;
+  --color-light-on-surface-muted: #5E5F5B;
+  --color-light-outline: #E6E4DC;
+  --color-light-outline-strong: #C7C7C2;
+  --color-light-success: #006D3F;
+  --color-light-on-success: #FFFFFF;
+  --color-light-error: #B4281F;
+  --color-light-on-error: #FFFFFF;
+  --color-light-warning: #904D00;
+  --color-light-on-warning: #FFFFFF;
+
+  /* Typography */
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --text-display-lg: 2.25rem;
+  --text-display-lg--line-height: 2.625rem;
+  --text-display-lg--letter-spacing: -0.75px;
+
+  --text-display-lg-mobile: 1.875rem;
+  --text-display-lg-mobile--line-height: 2.25rem;
+  --text-display-lg-mobile--letter-spacing: -0.5px;
+
+  --text-headline-lg: 1.5rem;
+  --text-headline-lg--line-height: 1.875rem;
+  --text-headline-lg--letter-spacing: -0.4px;
+
+  --text-headline-md: 1.25rem;
+  --text-headline-md--line-height: 1.625rem;
+  --text-headline-md--letter-spacing: -0.25px;
+
+  --text-title-md: 1rem;
+  --text-title-md--line-height: 1.375rem;
+  --text-title-md--letter-spacing: -0.1px;
+
+  --text-body-md: 0.9375rem;
+  --text-body-md--line-height: 1.375rem;
+
+  --text-body-sm: 0.8125rem;
+  --text-body-sm--line-height: 1.125rem;
+
+  --text-label-lg: 0.875rem;
+  --text-label-lg--line-height: 1.125rem;
+  --text-label-lg--letter-spacing: 0.1px;
+
+  --text-label-sm: 0.75rem;
+  --text-label-sm--line-height: 1rem;
+  --text-label-sm--letter-spacing: 0.3px;
+
+  --text-mono-xl: 2rem;
+  --text-mono-xl--line-height: 2.375rem;
+  --text-mono-xl--letter-spacing: -0.5px;
+
+  --text-mono-lg: 1.375rem;
+  --text-mono-lg--line-height: 1.75rem;
+  --text-mono-lg--letter-spacing: -0.25px;
+
+  --text-mono-md: 0.9375rem;
+  --text-mono-md--line-height: 1.25rem;
+
+  --text-mono-sm: 0.75rem;
+  --text-mono-sm--line-height: 1rem;
+  --text-mono-sm--letter-spacing: 0.2px;
+
+  /* Spacing & Radii */
+  --spacing-unit-xs: 4px;
+  --spacing-unit-sm: 8px;
+  --spacing-unit-md: 12px;
+  --spacing-unit-lg: 16px;
+  --spacing-unit-xl: 20px;
+  --spacing-unit-2xl: 24px;
+  --spacing-section-gap: 32px;
+  --spacing-page-margin: 16px;
+  --spacing-touch-min: 48px;
+
+  --radius-sm: 8px;
+  --radius-DEFAULT: 12px;
+  --radius-md: 14px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+
+  --ease-sheet-enter: cubic-bezier(0.2, 0, 0, 1);
+  --ease-sheet-exit: cubic-bezier(0.3, 0, 1, 1);
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--color-alabaster);
+    color: var(--color-obsidian);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Custom slim scrollbars matching warm-stone palette */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d8d5cc;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #c7c7c2;
+  }
+}
+
+.tabular-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+.font-mono-nums {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1, "zero" 1;
+}
+
+@keyframes sheetSlideUp {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.animate-sheet-enter {
+  animation: sheetSlideUp 260ms var(--ease-sheet-enter) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sheet-enter,
+  .transition-transform,
+  .transition-all {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

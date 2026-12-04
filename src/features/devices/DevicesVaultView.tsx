@@ -1,0 +1,442 @@
+import { useCallback, useEffect, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  getAccountKeyKid,
+  getCurrentGroupKeyKid,
+} from "@/core/deviceAuth";
+import { formatShortDate } from "@/core/ledger";
+import { getActiveVerifiedToken, useAppStore } from "@/core/store";
+import type { Group, LinkedDevice } from "@/core/types";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { ConfirmAction } from "@/ui/ConfirmAction";
+import { Icon } from "@/ui/Icon";
+import { LedgerSkeletonRows } from "@/ui/Skeleton";
+
+export interface DevicesVaultViewProps {
+  hasTrustedAccountAccess: boolean;
+  devices: LinkedDevice[];
+  loading: boolean;
+  fetching?: boolean;
+  pairingRefreshKey?: number;
+  onRefreshDevices?: () => void | Promise<unknown>;
+  groups?: Group[];
+}
+
+type ExtendedDevice = LinkedDevice & {
+  legacyKid?: string;
+  groupCount?: number;
+};
+
+export interface AccountPairingCardProps {
+  refreshTrigger?: number;
+}
+
+export function AccountPairingCard({
+  refreshTrigger = 0,
+}: AccountPairingCardProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const generateAccountLinkUrl = useAppStore((s) => s.generateAccountLinkUrl);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const [url, setUrl] = useState("");
+  const [linkLoading, setLinkLoading] = useState(false);
+  const [linkError, setLinkError] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(300);
+
+  const loadAccountLink = useCallback(async () => {
+    if (!currentUser) return;
+    setLinkLoading(true);
+    setLinkError("");
+    setUrl("");
+    setCopied(false);
+    setSecondsLeft(300);
+    try {
+      const nextUrl = await generateAccountLinkUrl();
+      setUrl(nextUrl);
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : "Could not create account pairing link.";
+      setLinkError(msg);
+      pushToast(msg, "error");
+    } finally {
+      setLinkLoading(false);
+    }
+  }, [currentUser, generateAccountLinkUrl, pushToast]);
+
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let active = true;
+    setLinkLoading(true);
+    setLinkError("");
+    setUrl("");
+    setCopied(false);
+    setSecondsLeft(300);
+
+    generateAccountLinkUrl()
+      .then((nextUrl) => {
+        if (active) setUrl(nextUrl);
+      })
+      .catch((err) => {
+        if (active) {
+          setLinkError(
+            err instanceof Error
+              ? err.message
+              : "Could not create account pairing link."
+          );
+        }
+      })
+      .finally(() => {
+        if (active) setLinkLoading(false);
+      });
+
+    const countdown = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => {
+      active = false;
+      window.clearInterval(countdown);
+    };
+  }, [currentUser, generateAccountLinkUrl, refreshTrigger]);
+
+  const handleCopy = async () => {
+    if (!url || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    pushToast("Device link copied", "success");
+    window.setTimeout(() => setCopied(false), 2500);
+  };
+
+  const mins = Math.floor(secondsLeft / 60);
+  const secs = String(secondsLeft % 60).padStart(2, "0");
+
+  return (
+    <Card variant="obsidian" padding="lg" className="p-4 lg:p-5 flex flex-col gap-4">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 className="text-title-md font-semibold text-on-obsidian">
+            Link Another Device
+          </h2>
+          <p className="text-body-sm text-warm-stone">
+            Scan on your phone or tablet to authorize without passwords
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono">
+            {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
+          </span>
+          <button
+            type="button"
+            onClick={() => void loadAccountLink()}
+            disabled={linkLoading}
+            aria-label="Regenerate pairing link"
+            title="Regenerate pairing link"
+            className="w-8 h-8 rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity"
+          >
+            <Icon
+              name="refresh"
+              size={14}
+              className={linkLoading ? "animate-spin" : ""}
+            />
+          </button>
+        </div>
+      </header>
+
+      <div className="flex justify-center py-1">
+        {linkLoading ? (
+          <div className="w-[176px] h-[176px] rounded-lg bg-light-secondary flex items-center justify-center text-body-sm text-warm-stone">
+            Generating QR...
+          </div>
+        ) : linkError || !url ? (
+          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-secondary flex flex-col items-center justify-center gap-3 text-center">
+            <span className="text-body-sm text-warm-stone">
+              {linkError || "Pairing link unavailable"}
+            </span>
+            <button
+              type="button"
+              onClick={() => void loadAccountLink()}
+              className="min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Icon name="refresh" size={14} />
+              <span>Generate new</span>
+            </button>
+          </div>
+        ) : secondsLeft === 0 ? (
+          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-secondary flex flex-col items-center justify-center gap-3 text-center">
+            <span className="text-body-sm text-warm-stone">Link expired</span>
+            <button
+              type="button"
+              onClick={() => void loadAccountLink()}
+              className="min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Icon name="refresh" size={14} />
+              <span>Generate new</span>
+            </button>
+          </div>
+        ) : (
+          <div className="bg-on-obsidian rounded-lg p-3 w-fit">
+            <QRCodeSVG
+              value={url}
+              size={152}
+              fgColor="#121316"
+              bgColor="#FFFFFF"
+            />
+          </div>
+        )}
+      </div>
+
+      {url && secondsLeft > 0 && (
+        <div className="flex items-center gap-2 bg-light-secondary rounded-full pl-3.5 pr-1.5 py-1.5">
+          <input
+            type="text"
+            readOnly
+            value={url}
+            aria-label="Account pairing link"
+            onClick={(e) => e.currentTarget.select()}
+            className="flex-1 min-w-0 bg-transparent font-mono text-mono-sm text-on-obsidian focus:outline-none truncate"
+          />
+          <button
+            type="button"
+            onClick={() => void handleCopy()}
+            className="min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+          >
+            <Icon name={copied ? "check" : "content_copy"} size={14} />
+            <span>{copied ? "Copied" : "Copy"}</span>
+          </button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+export function DevicesVaultView({
+  hasTrustedAccountAccess,
+  devices,
+  loading,
+  fetching = false,
+  pairingRefreshKey = 0,
+  onRefreshDevices,
+  groups = [],
+}: DevicesVaultViewProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const revokeAccountDevice = useAppStore((s) => s.revokeAccountDevice);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const [currentKid, setCurrentKid] = useState<string | null>(null);
+  const [revokingKid, setRevokingKid] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const isRefreshing = refreshing || fetching;
+
+  useEffect(() => {
+    if (!hasTrustedAccountAccess || !currentUser) return;
+
+    let active = true;
+    getAccountKeyKid().then((accKid) => {
+      if (accKid) {
+        if (active) setCurrentKid(accKid);
+        return;
+      }
+      const proofEntry = getActiveVerifiedToken(groups, tokens, currentUser.id);
+      if (proofEntry) {
+        getCurrentGroupKeyKid(proofEntry[0]).then((kid) => {
+          if (active) setCurrentKid(kid);
+        });
+      }
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [hasTrustedAccountAccess, currentUser, groups, tokens]);
+
+  // Strict guard: never call fetchAccountDevices or generateAccountLinkUrl on untrusted / group-only browsers
+  if (!hasTrustedAccountAccess) {
+    return (
+      <div className="space-y-4">
+        <header>
+          <h1 className="text-headline-lg font-bold text-light-on-surface">
+            Linked Devices
+          </h1>
+        </header>
+        <Card variant="elevated" padding="lg" className="py-10 px-5 text-center space-y-3">
+          <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+            <Icon name="lock" size={20} />
+          </div>
+          <p className="text-title-md font-semibold text-light-on-surface max-w-md mx-auto">
+            Device vault requires full account access. Approve this browser from
+            a linked device to manage devices.
+          </p>
+        </Card>
+      </div>
+    );
+  }
+
+  const handleRefresh = async () => {
+    if (!onRefreshDevices || isRefreshing) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      pushToast("You are offline — connect to refresh devices", "info");
+      return;
+    }
+    setRefreshing(true);
+    try {
+      await onRefreshDevices();
+      pushToast("Linked devices refreshed", "info");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not refresh devices",
+        "error"
+      );
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const handleRevoke = async (kid: string) => {
+    setRevokingKid(kid);
+    try {
+      await revokeAccountDevice(kid);
+      await onRefreshDevices?.();
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not revoke device",
+        "error"
+      );
+    } finally {
+      setRevokingKid(null);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <header className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-headline-lg font-bold text-light-on-surface">
+            Linked Devices (<span className="tabular-mono">{devices.length}/5</span>)
+          </h1>
+          <p className="text-body-sm text-light-on-surface-muted">
+            Vault active • Manage trusted browsers for your account
+          </p>
+        </div>
+
+        {onRefreshDevices && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => void handleRefresh()}
+            disabled={isRefreshing}
+          >
+            <Icon
+              name="refresh"
+              size={15}
+              className={isRefreshing ? "animate-spin" : ""}
+            />
+            <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+          </Button>
+        )}
+      </header>
+
+      {/* Mobile-only Obsidian "Link Another Device" Card (< 768px); desktop lives in RightInspector */}
+      <div className="md:hidden">
+        <AccountPairingCard refreshTrigger={pairingRefreshKey} />
+      </div>
+
+      {/* Linked Devices List */}
+      <section aria-label="Linked Devices List" className="space-y-2.5">
+
+        {loading && devices.length === 0 ? (
+          <LedgerSkeletonRows count={2} />
+        ) : devices.length === 0 ? (
+          <Card variant="elevated" padding="lg" className="py-8 text-center">
+            <p className="text-body-sm text-light-on-surface-muted">
+              No linked devices found.
+            </p>
+          </Card>
+        ) : (
+          <Card
+            variant="elevated"
+            padding="none"
+            className="divide-y divide-warm-stone"
+          >
+            {devices.map((rawDevice) => {
+              const d = rawDevice as ExtendedDevice;
+              const isCurrent =
+                !!currentKid &&
+                (currentKid === d.kid || currentKid === d.legacyKid);
+
+              const subtitleParts: string[] = [];
+              if (typeof d.groupCount === "number" && d.groupCount > 0) {
+                subtitleParts.push(
+                  `${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
+                );
+              }
+              if (d.addedAt) {
+                subtitleParts.push(`Added ${formatShortDate(d.addedAt)}`);
+              }
+
+              return (
+                <div
+                  key={d.kid}
+                  className="p-4 md:p-5 flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                      <Icon
+                        name="devices"
+                        size={20}
+                        className="text-light-on-surface"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-title-md font-semibold text-light-on-surface truncate">
+                        {d.label}
+                        {isCurrent && (
+                          <span className="ml-1.5 text-label-sm font-semibold text-light-success">
+                            (This device)
+                          </span>
+                        )}
+                      </p>
+                      <p
+                        className={`text-body-sm truncate ${
+                          isCurrent
+                            ? "text-light-success"
+                            : "text-light-on-surface-muted"
+                        }`}
+                      >
+                        {isCurrent
+                          ? subtitleParts.length > 0
+                            ? `Active now • ${subtitleParts.join(" • ")}`
+                            : "Active now"
+                          : subtitleParts.length > 0
+                            ? subtitleParts.join(" • ")
+                            : "Authorized browser"}
+                      </p>
+                    </div>
+                  </div>
+
+                  {!isCurrent && (
+                    <ConfirmAction
+                      idleLabel="Revoke"
+                      confirmLabel="Confirm"
+                      cancelLabel="Cancel"
+                      variant="danger"
+                      busy={revokingKid === d.kid}
+                      ariaLabel={`Revoke ${d.label}`}
+                      onConfirm={() => handleRevoke(d.kid)}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </Card>
+        )}
+      </section>
+    </div>
+  );
+}

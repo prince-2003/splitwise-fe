@@ -1,0 +1,437 @@
+import { useCallback, useMemo, useState } from "react";
+import { getUserImpactOnExpense } from "@/core/ledger";
+import { isTokenForUser, useAppStore } from "@/core/store";
+import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { Badge } from "@/ui/Badge";
+import { Card } from "@/ui/Card";
+import { ConfirmAction } from "@/ui/ConfirmAction";
+import { CurrencyText } from "@/ui/CurrencyText";
+import { CategoryGlyph, Icon } from "@/ui/Icon";
+import { LedgerSkeletonRows } from "@/ui/Skeleton";
+
+export interface ActivityViewProps {
+  groups: Group[];
+  people: Person[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  isLoading?: boolean;
+}
+
+type ActivityFilter = "all" | "expenses" | "settlements";
+
+type ActivityItem =
+  | { kind: "expense"; sortKey: string; dateKey: string; data: Expense }
+  | { kind: "settlement"; sortKey: string; dateKey: string; data: Settlement };
+
+function toLocalYmd(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+function formatDateGroupHeader(dateKey: string): string {
+  const now = new Date();
+  const todayKey = toLocalYmd(now);
+  if (dateKey === todayKey) return "Today";
+
+  const yesterday = new Date(now);
+  yesterday.setDate(now.getDate() - 1);
+  if (dateKey === toLocalYmd(yesterday)) return "Yesterday";
+
+  const parsed = new Date(`${dateKey}T00:00:00`);
+  if (Number.isNaN(parsed.getTime())) return dateKey;
+  return parsed.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year:
+      parsed.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
+  });
+}
+
+export function ActivityView({
+  groups,
+  people,
+  expenses,
+  settlements,
+  isLoading = false,
+}: ActivityViewProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const pendingQueue = useAppStore((s) => s.pendingQueue);
+  const setActiveNav = useAppStore((s) => s.setActiveNav);
+  const voidSettlement = useAppStore((s) => s.voidSettlement);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const [filter, setFilter] = useState<ActivityFilter>("all");
+  const [voidingId, setVoidingId] = useState<string | null>(null);
+
+  const currentUserId = currentUser?.id ?? "";
+
+  const accessibleGroupIds = useMemo(
+    () =>
+      new Set(
+        groups
+          .filter((g) => isTokenForUser(tokens[g.id], currentUserId))
+          .map((g) => g.id)
+      ),
+    [groups, tokens, currentUserId]
+  );
+
+  const pendingExpenseIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const q of pendingQueue) {
+      if (q.type === "ADD_EXPENSE") ids.add(q.tempId);
+      if (q.type === "UPDATE_EXPENSE") ids.add(q.expenseId);
+    }
+    return ids;
+  }, [pendingQueue]);
+
+  const personById = (id: string) => people.find((p) => p.id === id);
+  const groupById = useCallback(
+    (id: string) => groups.find((g) => g.id === id),
+    [groups]
+  );
+
+  const canVoidSettlement = useCallback(
+    (s: Settlement) => {
+      const group = groupById(s.groupId);
+      return (
+        !!currentUserId &&
+        !s.id.startsWith("offline_") &&
+        isTokenForUser(tokens[s.groupId], currentUserId, true) &&
+        (s.from === currentUserId ||
+          s.to === currentUserId ||
+          group?.owner === currentUserId)
+      );
+    },
+    [currentUserId, tokens, groupById]
+  );
+
+  const handleVoidSettlement = useCallback(
+    async (groupId: string, settlementId: string) => {
+      setVoidingId(settlementId);
+      try {
+        await voidSettlement(groupId, settlementId);
+      } catch (err) {
+        pushToast(
+          err instanceof Error ? err.message : "Could not void settlement",
+          "error"
+        );
+      } finally {
+        setVoidingId((cur) => (cur === settlementId ? null : cur));
+      }
+    },
+    [voidSettlement, pushToast]
+  );
+
+  const groupedItems = useMemo(() => {
+    const items: ActivityItem[] = [];
+
+    if (filter === "all" || filter === "expenses") {
+      for (const e of expenses) {
+        if (!accessibleGroupIds.has(e.groupId)) continue;
+        const dateKey = (e.date || e.createdAt || "").slice(0, 10);
+        items.push({
+          kind: "expense",
+          sortKey: e.createdAt || `${dateKey}T00:00:00.000Z`,
+          dateKey,
+          data: e,
+        });
+      }
+    }
+
+    if (filter === "all" || filter === "settlements") {
+      for (const s of settlements) {
+        if (!accessibleGroupIds.has(s.groupId)) continue;
+        const dateKey = (s.date || "").slice(0, 10);
+        items.push({
+          kind: "settlement",
+          sortKey: `${dateKey}T23:59:59.000Z`,
+          dateKey,
+          data: s,
+        });
+      }
+    }
+
+    items.sort((a, b) =>
+      a.sortKey < b.sortKey ? 1 : a.sortKey > b.sortKey ? -1 : 0
+    );
+
+    const buckets: { dateKey: string; label: string; items: ActivityItem[] }[] =
+      [];
+    const indexByDate = new Map<string, number>();
+
+    for (const item of items) {
+      const idx = indexByDate.get(item.dateKey);
+      if (idx === undefined) {
+        indexByDate.set(item.dateKey, buckets.length);
+        buckets.push({
+          dateKey: item.dateKey,
+          label: formatDateGroupHeader(item.dateKey),
+          items: [item],
+        });
+      } else {
+        buckets[idx].items.push(item);
+      }
+    }
+
+    return buckets;
+  }, [expenses, settlements, accessibleGroupIds, filter]);
+
+  const filterOptions: { id: ActivityFilter; label: string }[] = [
+    { id: "all", label: "All" },
+    { id: "expenses", label: "Expenses" },
+    { id: "settlements", label: "Settlements" },
+  ];
+
+  return (
+    <div className="space-y-5">
+      {/* Header + Filter Pills */}
+      <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+        <div className="flex items-center justify-between md:block">
+          <div>
+            <h1 className="text-headline-lg font-bold text-light-on-surface">
+              Activity
+            </h1>
+            <p className="hidden md:block text-body-sm text-light-on-surface-muted">
+              Unified chronological stream across all groups
+            </p>
+          </div>
+          <span className="md:hidden text-label-sm font-semibold text-light-on-surface-muted">
+            All groups
+          </span>
+        </div>
+
+        <div
+          role="tablist"
+          aria-label="Filter activity"
+          className="flex items-center gap-1.5"
+        >
+          {filterOptions.map((opt) => {
+            const active = filter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(opt.id)}
+                className={`min-h-[48px] md:min-h-[40px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? "bg-obsidian text-on-obsidian"
+                    : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* Chronological Grouped Stream */}
+      {isLoading && groupedItems.length === 0 ? (
+        <LedgerSkeletonRows count={5} />
+      ) : groupedItems.length === 0 ? (
+        <Card
+          variant="elevated"
+          padding="lg"
+          className="py-12 px-5 text-center space-y-2.5"
+        >
+          <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+            <Icon name="receipt_long" size={20} />
+          </div>
+          <p className="text-title-md font-semibold text-light-on-surface">
+            {filter === "expenses"
+              ? "No expenses recorded yet"
+              : filter === "settlements"
+                ? "No settlements recorded yet"
+                : "No activity recorded yet"}
+          </p>
+          <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
+            Expenses and settlements across your groups will appear here in
+            chronological order.
+          </p>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          {groupedItems.map((group) => (
+            <section
+              key={group.dateKey}
+              aria-label={group.label}
+              className="space-y-2"
+            >
+              <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
+                {group.label}
+              </h2>
+
+              <Card
+                variant="elevated"
+                padding="none"
+                className="divide-y divide-warm-stone"
+              >
+                {group.items.map((item) => {
+                  if (item.kind === "settlement") {
+                    const s = item.data;
+                    const fromName =
+                      s.from === currentUserId
+                        ? "You"
+                        : personById(s.from)?.name.split(" ")[0] ?? "?";
+                    const toName =
+                      s.to === currentUserId
+                        ? "You"
+                        : personById(s.to)?.name.split(" ")[0] ?? "?";
+                    const grp = groupById(s.groupId);
+                    const isPendingSync = s.id.startsWith("offline_");
+                    const allowVoid = canVoidSettlement(s);
+
+                    return (
+                      <div
+                        key={`stl-${s.id}`}
+                        className="p-4 flex flex-wrap sm:flex-nowrap items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => setActiveNav("group", s.groupId)}
+                          className="flex items-start md:items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                        >
+                          <div className="w-10 h-10 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
+                            <Icon
+                              name="check_circle"
+                              size={20}
+                              filled
+                              className="text-on-emerald-tint"
+                            />
+                          </div>
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <p className="text-title-md font-semibold text-light-on-surface">
+                                {fromName} settled with {toName}
+                              </p>
+                              {s.note && (
+                                <Badge variant="emerald" size="sm">
+                                  {s.note}
+                                </Badge>
+                              )}
+                              {isPendingSync && (
+                                <Badge variant="amber" size="sm" dot>
+                                  Pending sync
+                                </Badge>
+                              )}
+                            </div>
+                            {grp && (
+                              <p className="text-body-sm text-light-on-surface-muted truncate">
+                                {grp.name}
+                              </p>
+                            )}
+                          </div>
+                        </button>
+
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <CurrencyText
+                            amount={s.amount}
+                            className="text-mono-md font-semibold text-light-success shrink-0"
+                          />
+
+                          {allowVoid && (
+                            <ConfirmAction
+                              idleLabel={
+                                <>
+                                  <Icon name="delete" size={13} />
+                                  <span>Void</span>
+                                </>
+                              }
+                              confirmLabel="Confirm Void"
+                              cancelLabel="Cancel"
+                              variant="danger"
+                              busy={voidingId === s.id}
+                              ariaLabel={`Void settlement from ${fromName} to ${toName}`}
+                              onConfirm={() =>
+                                handleVoidSettlement(s.groupId, s.id)
+                              }
+                            />
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const e = item.data;
+                  const impact = currentUserId
+                    ? getUserImpactOnExpense(e, currentUserId)
+                    : 0;
+                  const payerName =
+                    e.paidBy === currentUserId
+                      ? "You"
+                      : personById(e.paidBy)?.name.split(" ")[0] ?? "?";
+                  const grp = groupById(e.groupId);
+                  const isPendingSync =
+                    e.id.startsWith("offline_") ||
+                    pendingExpenseIds.has(e.id);
+
+                  return (
+                    <button
+                      key={`exp-${e.id}`}
+                      type="button"
+                      onClick={() => setActiveNav("group", e.groupId)}
+                      className="w-full text-left p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                    >
+                      <div className="flex items-start md:items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                          <CategoryGlyph
+                            category={e.category}
+                            size={19}
+                            className="text-light-on-surface"
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <p className="text-title-md font-semibold text-light-on-surface truncate">
+                              {e.title}
+                            </p>
+                            {grp && (
+                              <Badge variant="neutral" size="sm">
+                                {grp.name}
+                              </Badge>
+                            )}
+                            {isPendingSync && (
+                              <Badge variant="amber" size="sm" dot>
+                                Pending sync
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-body-sm text-light-on-surface-muted">
+                            Paid by {payerName}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        {Math.abs(impact) < 0.01 ? (
+                          <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
+                            —
+                          </span>
+                        ) : (
+                          <CurrencyText
+                            amount={impact}
+                            showSign
+                            semantic
+                            className="text-mono-md font-semibold block"
+                          />
+                        )}
+                        <span className="text-mono-sm font-mono text-light-on-surface-muted tabular-mono block">
+                          Total <CurrencyText amount={e.amount} />
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </Card>
+            </section>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

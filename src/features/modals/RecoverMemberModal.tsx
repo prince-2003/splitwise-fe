@@ -1,0 +1,130 @@
+import { useEffect, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import { useAppStore } from "@/core/store";
+import { Badge } from "@/ui/Badge";
+import { BottomSheet } from "@/ui/BottomSheet";
+import { Button } from "@/ui/Button";
+import { Icon } from "@/ui/Icon";
+
+export interface RecoverMemberModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  memberName?: string;
+  url: string;
+  loading?: boolean;
+  error?: string;
+}
+
+export function RecoverMemberModal({
+  isOpen,
+  onClose,
+  memberName,
+  url,
+  loading = false,
+  error,
+}: RecoverMemberModalProps) {
+  const { pushToast } = useAppStore();
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) {
+      setCopied(false);
+    }
+  }, [isOpen, url]);
+
+  const handleCopy = async () => {
+    if (!url) return;
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    pushToast("Recovery link copied", "success");
+    window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  return (
+    <BottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      title="Recover member access"
+      subtitle={
+        memberName
+          ? `One-time recovery link for ${memberName}`
+          : "One-time device recovery link"
+      }
+      maxWidthClass="md:max-w-[460px]"
+    >
+      <div className="p-5 space-y-4 overflow-y-auto">
+        <div className="flex justify-center">
+          <Badge variant="amber" dot>
+            Expires in 5 minutes
+          </Badge>
+        </div>
+
+        <p className="text-body-sm text-light-on-surface-muted text-center">
+          Ask{" "}
+          <strong className="text-light-on-surface">
+            {memberName || "this member"}
+          </strong>{" "}
+          to scan this QR code or open the link below on their new phone or
+          browser. It can only be used once.
+        </p>
+
+        <div className="bg-alabaster border border-warm-stone rounded-xl p-5 flex flex-col items-center gap-4">
+          <div className="bg-light-surface-card border border-warm-stone rounded-lg p-4 flex items-center justify-center">
+            {loading ? (
+              <div className="w-[152px] h-[152px] flex items-center justify-center text-body-sm text-light-on-surface-muted">
+                Generating QR...
+              </div>
+            ) : url ? (
+              <QRCodeSVG
+                value={url}
+                size={152}
+                fgColor="#121316"
+                bgColor="#FFFFFF"
+              />
+            ) : (
+              <div className="w-[152px] h-[152px] flex items-center justify-center text-body-sm text-light-on-surface-muted text-center">
+                Link unavailable
+              </div>
+            )}
+          </div>
+
+          <div className="w-full flex items-center gap-1.5 bg-light-surface-card border border-warm-stone rounded-full pl-3.5 pr-1.5 py-1.5">
+            <input
+              type="text"
+              readOnly
+              value={loading ? "Generating recovery link..." : url}
+              onClick={(e) => e.currentTarget.select()}
+              aria-label="Recovery link URL"
+              className="flex-1 min-w-0 bg-transparent border-0 p-0 tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+            />
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => void handleCopy()}
+              disabled={loading || !url}
+              className="shrink-0"
+            >
+              <Icon name={copied ? "check" : "content_copy"} size={14} />
+              <span>{copied ? "Copied" : "Copy"}</span>
+            </Button>
+          </div>
+        </div>
+
+        {error && (
+          <p
+            role="alert"
+            className="text-body-sm text-on-coral-tint bg-coral-tint border border-coral/25 px-3.5 py-2.5 rounded-xl"
+          >
+            {error}
+          </p>
+        )}
+
+        <div className="flex justify-end pt-2 border-t border-warm-stone">
+          <Button variant="secondary" onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      </div>
+    </BottomSheet>
+  );
+}
