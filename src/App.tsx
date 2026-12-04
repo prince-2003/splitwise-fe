@@ -25,7 +25,7 @@ import {
 import { formatINR } from "@/utils/ledger";
 import { api } from "@/api/client";
 import { connectDeviceAuthWs } from "@/utils/deviceAuthWs";
-import { queryClient } from "@/queries/queryClient";
+import { invalidateUserGroups, queryClient } from "@/queries/queryClient";
 import {
   useAccountKeyReady,
   useIncomingApprovalsQuery,
@@ -411,9 +411,18 @@ export default function App() {
         handleGroupKicked(groupId);
       },
       onAuthError: (_message, code) => {
-        if (code === "poll_token_invalid") return;
-        if (verifiedGroupId || hasTrustedAccountAccess) {
+        if (
+          code === "poll_token_invalid" ||
+          code === "timestamp_expired" ||
+          code === "nonce_reused"
+        ) {
+          return;
+        }
+        if (hasTrustedAccountAccess) {
           void handleDeviceRevoked(undefined, true);
+        } else if (verifiedGroupId) {
+          useAppStore.getState().setGroupTokens(verifiedGroupId, { keyRegistered: false });
+          void invalidateUserGroups(currentUser?.id);
         }
       },
       onStatusChange: (connected) => {
@@ -699,7 +708,14 @@ export default function App() {
                           onClick={() => resolveConflict(c.id, "overwrite")}
                           className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
                         >
-                          Keep Mine
+                          {c.mutationType === "DELETE_EXPENSE" ? "Force Delete" : "Keep Mine"}
+                        </button>
+                      ) : c.reason === "validation_rejected" ? (
+                        <button
+                          onClick={() => resolveConflict(c.id, "overwrite")}
+                          className="px-2.5 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] cursor-pointer"
+                        >
+                          Retry
                         </button>
                       ) : (
                         <button

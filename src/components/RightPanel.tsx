@@ -37,11 +37,13 @@ export function RightPanel({ onSettleEdge, onJoinGroup }: RightPanelProps) {
   let totalYouOwe = 0;
 
   const actionableDebts: { edge: DebtEdge; groupId: string; groupName: string }[] = [];
+  const groupBalancesById = new Map<string, Record<string, number>>();
 
   for (const g of scopedGroups) {
     const gExp = expenses.filter((e) => e.groupId === g.id);
     const gSet = settlements.filter((s) => s.groupId === g.id);
     const balances = computeGroupBalances(g.memberIds, gExp, gSet);
+    groupBalancesById.set(g.id, balances);
 
     const edges = simplifyDebts
       ? computeSimplifiedDebts(balances)
@@ -180,7 +182,16 @@ export function RightPanel({ onSettleEdge, onJoinGroup }: RightPanelProps) {
 
               const fromLabel = fromYou ? "You" : fromPerson?.name.split(" ")[0] ?? "?";
               const toLabel = toYou ? "You" : toPerson?.name.split(" ")[0] ?? "?";
-              const canSettle = fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
+              const hasAccess = fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
+              const balances = groupBalancesById.get(groupId);
+              const maxNetSettle = (() => {
+                if (!hasAccess) return 0;
+                if (simplifyDebts || !balances) return edge.amount;
+                const myDebt = Math.max(0, -(balances[currentUserId] ?? 0));
+                const receiverOwed = Math.max(0, balances[edge.to] ?? 0);
+                return Math.round(Math.min(edge.amount, myDebt, receiverOwed) * 100) / 100;
+              })();
+              const canSettle = hasAccess && maxNetSettle >= 0.01;
 
               return (
                 <div
@@ -215,11 +226,25 @@ export function RightPanel({ onSettleEdge, onJoinGroup }: RightPanelProps) {
 
                   {canSettle && (
                     <button
-                      onClick={() => onSettleEdge(edge, groupId)}
+                      onClick={() =>
+                        onSettleEdge(
+                          maxNetSettle < edge.amount
+                            ? { ...edge, amount: maxNetSettle }
+                            : edge,
+                          groupId
+                        )
+                      }
                       className="w-full py-1.5 px-2.5 rounded-md bg-[#09090B] text-white text-[12px] font-medium hover:bg-[#18181B] transition-colors cursor-pointer"
                     >
-                      Settle Up
+                      {maxNetSettle < edge.amount
+                        ? `Settle Up (${formatINR(maxNetSettle)})`
+                        : "Settle Up"}
                     </button>
+                  )}
+                  {hasAccess && !canSettle && (
+                    <p className="text-[11px] text-[#52525B] bg-[#FFFFFF] border border-[#E4E4E7] rounded-md px-2 py-1">
+                      Covered by group net balance — enable Simplified Debts to settle net totals.
+                    </p>
                   )}
                 </div>
               );

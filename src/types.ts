@@ -134,9 +134,12 @@ export type QueuedMutation =
 
 export interface SyncConflict {
   id: string;
+  mutationType?: "UPDATE_EXPENSE" | "ADD_EXPENSE" | "DELETE_EXPENSE" | "RECORD_SETTLEMENT";
   groupId: string;
-  expenseId: string;
-  reason: "deleted" | "version_mismatch" | "not_found";
+  expenseId?: string;
+  settlementTo?: string;
+  settlementNote?: string;
+  reason: "deleted" | "version_mismatch" | "not_found" | "validation_rejected";
   message: string;
   localPayload: {
     description: string;

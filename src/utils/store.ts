@@ -3,6 +3,8 @@ import { createJSONStorage, persist } from "zustand/middleware";
 import {
   api,
   ApiError,
+  unwrapPaginated,
+  type PaginatedResponse,
   type RawExpense,
   type RawGroupDetail,
   type RawPendingApproval,
@@ -189,6 +191,9 @@ interface AppStore {
     amount: number;
     note?: string;
   }) => Promise<void>;
+
+  voidSettlement: (groupId: string, settlementId: string) => Promise<void>;
+  transferOwnership: (groupId: string, newOwnerId: string) => Promise<void>;
 
   createGroup: (payload: {
     name: string;
@@ -531,41 +536,122 @@ export const useAppStore = create<AppStore>()(
                 break;
               }
               if (
-                item.type === "UPDATE_EXPENSE" &&
                 err instanceof ApiError &&
-                (err.status === 409 || err.status === 404)
+                (err.status === 400 || err.status === 404 || err.status === 409)
               ) {
-                const reason: SyncConflict["reason"] =
-                  err.data?.reason === "deleted"
-                    ? "deleted"
-                    : err.data?.reason === "version_mismatch"
-                    ? "version_mismatch"
-                    : "not_found";
-                const currentVersion =
-                  typeof err.data?.currentVersion === "number"
-                    ? err.data.currentVersion
-                    : undefined;
-                set((s) => ({
-                  pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
-                  conflicts: [
-                    ...s.conflicts,
-                    {
-                      id: uid("cnf"),
-                      groupId: item.groupId,
-                      expenseId: item.expenseId,
-                      reason,
-                      message: err.message,
-                      localPayload: {
-                        description: item.payload.description,
-                        amount: item.payload.amount,
-                        paid_by: item.payload.paid_by,
-                        split_details: item.payload.split_details,
+                if (item.type === "UPDATE_EXPENSE" && (err.status === 409 || err.status === 404)) {
+                  const reason: SyncConflict["reason"] =
+                    err.data?.reason === "deleted"
+                      ? "deleted"
+                      : err.data?.reason === "version_mismatch"
+                      ? "version_mismatch"
+                      : "not_found";
+                  const currentVersion =
+                    typeof err.data?.currentVersion === "number"
+                      ? err.data.currentVersion
+                      : undefined;
+                  set((s) => ({
+                    pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+                    conflicts: [
+                      ...s.conflicts,
+                      {
+                        id: uid("cnf"),
+                        mutationType: "UPDATE_EXPENSE",
+                        groupId: item.groupId,
+                        expenseId: item.expenseId,
+                        reason,
+                        message: err.message,
+                        localPayload: {
+                          description: item.payload.description,
+                          amount: item.payload.amount,
+                          paid_by: item.payload.paid_by,
+                          split_details: item.payload.split_details,
+                        },
+                        currentVersion,
+                        createdAt: new Date().toISOString(),
                       },
-                      currentVersion,
-                      createdAt: new Date().toISOString(),
-                    },
-                  ],
-                }));
+                    ],
+                  }));
+                } else if (item.type === "RECORD_SETTLEMENT") {
+                  set((s) => ({
+                    pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+                    conflicts: [
+                      ...s.conflicts,
+                      {
+                        id: uid("cnf"),
+                        mutationType: "RECORD_SETTLEMENT",
+                        groupId: item.groupId,
+                        settlementTo: item.payload.to,
+                        settlementNote: item.payload.note,
+                        reason: "validation_rejected",
+                        message: err.message,
+                        localPayload: {
+                          description: item.payload.note
+                            ? `Settlement (${item.payload.note})`
+                            : "Settlement",
+                          amount: item.payload.amount,
+                          paid_by: item.from || personId,
+                          split_details: [
+                            { id: item.payload.to, share: item.payload.amount },
+                          ],
+                        },
+                        createdAt: new Date().toISOString(),
+                      },
+                    ],
+                  }));
+                } else if (item.type === "DELETE_EXPENSE") {
+                  const currentVersion =
+                    typeof err.data?.currentVersion === "number"
+                      ? err.data.currentVersion
+                      : undefined;
+                  set((s) => ({
+                    pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+                    conflicts: [
+                      ...s.conflicts,
+                      {
+                        id: uid("cnf"),
+                        mutationType: "DELETE_EXPENSE",
+                        groupId: item.groupId,
+                        expenseId: item.expenseId,
+                        reason:
+                          err.status === 409 ? "version_mismatch" : "validation_rejected",
+                        message: err.message,
+                        localPayload: {
+                          description: "Delete expense",
+                          amount: 0,
+                          paid_by: personId,
+                          split_details: [],
+                        },
+                        currentVersion,
+                        createdAt: new Date().toISOString(),
+                      },
+                    ],
+                  }));
+                } else {
+                  const payload = item.payload;
+                  set((s) => ({
+                    pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+                    conflicts: [
+                      ...s.conflicts,
+                      {
+                        id: uid("cnf"),
+                        mutationType: item.type,
+                        groupId: item.groupId,
+                        expenseId:
+                          item.type === "UPDATE_EXPENSE" ? item.expenseId : undefined,
+                        reason: "validation_rejected",
+                        message: err.message,
+                        localPayload: {
+                          description: payload.description,
+                          amount: payload.amount,
+                          paid_by: payload.paid_by,
+                          split_details: payload.split_details,
+                        },
+                        createdAt: new Date().toISOString(),
+                      },
+                    ],
+                  }));
+                }
                 get().pushToast("Sync conflict needs your review", "error");
                 continue;
               }
@@ -884,10 +970,11 @@ export const useAppStore = create<AppStore>()(
           throw new Error("Only the person who paid can edit this expense.");
         }
 
-        const cachedExps =
-          queryClient.getQueryData<RawExpense[]>(
+        const cachedExps = unwrapPaginated(
+          queryClient.getQueryData<RawExpense[] | PaginatedResponse<RawExpense>>(
             queryKeys.groupExpenses(groupId)
-          ) ?? [];
+          )
+        ).items;
         const existingExp = cachedExps.find((e) => e._id === expenseId);
         const nonce = generateNonce();
         const apiPayload = {
@@ -955,9 +1042,11 @@ export const useAppStore = create<AppStore>()(
           return;
         }
 
-        const cachedExp = (
-          queryClient.getQueryData<RawExpense[]>(queryKeys.groupExpenses(groupId)) || []
-        ).find((e) => e._id === expenseId);
+        const cachedExp = unwrapPaginated(
+          queryClient.getQueryData<RawExpense[] | PaginatedResponse<RawExpense>>(
+            queryKeys.groupExpenses(groupId)
+          )
+        ).items.find((e) => e._id === expenseId);
         const expectedVersion = cachedExp?.version;
 
         const nonce = generateNonce();
@@ -1083,6 +1172,20 @@ export const useAppStore = create<AppStore>()(
           }
           throw err;
         }
+      },
+
+      voidSettlement: async (groupId, settlementId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to void a settlement.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        await api.voidSettlement(groupId, settlementId, personId, generateNonce());
+        await invalidateGroupQueries(groupId);
+        get().pushToast("Settlement voided", "info");
       },
 
       createGroup: async ({ name, category, members }) => {
@@ -1263,6 +1366,16 @@ export const useAppStore = create<AppStore>()(
           set((s) => ({
             conflicts: s.conflicts.filter((c) => c.id !== conflictId),
           }));
+          if (conflict.mutationType === "RECORD_SETTLEMENT" && conflict.settlementTo) {
+            await get().recordSettlement({
+              groupId: conflict.groupId,
+              from: conflict.localPayload.paid_by,
+              to: conflict.settlementTo,
+              amount: conflict.localPayload.amount,
+              note: conflict.settlementNote,
+            });
+            return;
+          }
           await get().addExpense({
             groupId: conflict.groupId,
             title: conflict.localPayload.description,
@@ -1281,21 +1394,49 @@ export const useAppStore = create<AppStore>()(
           const personId = t?.personId || get().currentUser?.id;
           if (!t?.keyRegistered || !personId) return;
           const nonce = generateNonce();
-          await api.updateExpense(
-            conflict.groupId,
-            conflict.expenseId,
-            {
-              ...conflict.localPayload,
-              expectedVersion: conflict.currentVersion,
-            },
-            personId,
-            nonce
-          );
+          if (conflict.mutationType === "RECORD_SETTLEMENT" && conflict.settlementTo) {
+            await api.recordSettlement(
+              conflict.groupId,
+              {
+                to: conflict.settlementTo,
+                amount: conflict.localPayload.amount,
+                note: conflict.settlementNote,
+              },
+              personId,
+              nonce
+            );
+          } else if (conflict.mutationType === "DELETE_EXPENSE" && conflict.expenseId) {
+            await api.deleteExpense(
+              conflict.groupId,
+              conflict.expenseId,
+              personId,
+              nonce,
+              conflict.currentVersion
+            );
+          } else if (conflict.mutationType === "ADD_EXPENSE" || !conflict.expenseId) {
+            await api.addExpense(
+              conflict.groupId,
+              conflict.localPayload,
+              personId,
+              nonce
+            );
+          } else {
+            await api.updateExpense(
+              conflict.groupId,
+              conflict.expenseId,
+              {
+                ...conflict.localPayload,
+                expectedVersion: conflict.currentVersion,
+              },
+              personId,
+              nonce
+            );
+          }
           set((s) => ({
             conflicts: s.conflicts.filter((c) => c.id !== conflictId),
           }));
           await invalidateGroupQueries(conflict.groupId);
-          get().pushToast("Kept your offline edit", "success");
+          get().pushToast("Retried offline change", "success");
         }
       },
 
@@ -1428,6 +1569,28 @@ export const useAppStore = create<AppStore>()(
           generateNonce()
         );
         get().pushToast("Member removed from group", "info");
+        await Promise.all([
+          invalidateGroupQueries(groupId),
+          invalidateUserGroups(get().currentUser?.id),
+        ]);
+      },
+
+      transferOwnership: async (groupId, newOwnerId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to transfer ownership.");
+        }
+        const t = get().tokens[groupId];
+        const ownerId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !ownerId) {
+          throw new Error("Only the group owner can transfer ownership.");
+        }
+        await api.transferGroupOwnership(
+          groupId,
+          newOwnerId,
+          ownerId,
+          generateNonce()
+        );
+        get().pushToast("Group ownership transferred", "success");
         await Promise.all([
           invalidateGroupQueries(groupId),
           invalidateUserGroups(get().currentUser?.id),

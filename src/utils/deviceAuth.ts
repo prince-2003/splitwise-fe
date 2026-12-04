@@ -164,13 +164,14 @@ async function signWithSlot(
   method: string,
   apiPath: string,
   nonce: string,
-  bodyString: string
+  bodyString: string,
+  timestamp: string = String(Date.now())
 ): Promise<string> {
   const kp = await getOrCreateGroupKeyPair(slot);
   const enc = new TextEncoder();
   const bodyDigest = await crypto.subtle.digest("SHA-256", enc.encode(bodyString));
   const bodyHash = toHex(bodyDigest);
-  const canonical = `${method.toUpperCase()}:${apiPath}:${nonce}:${bodyHash}`;
+  const canonical = `${method.toUpperCase()}:${apiPath}:${timestamp}:${nonce}:${bodyHash}`;
 
   const sigBuf = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
@@ -183,29 +184,31 @@ async function signWithSlot(
 
 /**
  * Signs a group-scoped API request with the device's private ECDSA P-256 key.
- * Canonical format: `${METHOD}:${apiPath}:${nonce}:${sha256Hex(bodyString)}`
+ * Canonical format: `${METHOD}:${apiPath}:${timestamp}:${nonce}:${sha256Hex(bodyString)}`
  */
 export async function signDeviceRequest(
   groupId: string,
   method: string,
   apiPath: string,
   nonce: string,
-  bodyString: string
+  bodyString: string,
+  timestamp: string = String(Date.now())
 ): Promise<string> {
-  return signWithSlot(groupId, method, apiPath, nonce, bodyString);
+  return signWithSlot(groupId, method, apiPath, nonce, bodyString, timestamp);
 }
 
 /**
  * Signs an account-scoped API or WebSocket request using `ACCOUNT_KEY_SLOT`.
- * Canonical format: `${METHOD}:${apiPath}:${nonce}:${sha256Hex(bodyString)}`
+ * Canonical format: `${METHOD}:${apiPath}:${timestamp}:${nonce}:${sha256Hex(bodyString)}`
  */
 export async function signAccountRequest(
   method: string,
   apiPath: string,
   nonce: string,
-  bodyString: string
+  bodyString: string,
+  timestamp: string = String(Date.now())
 ): Promise<string> {
-  return signWithSlot(ACCOUNT_KEY_SLOT, method, apiPath, nonce, bodyString);
+  return signWithSlot(ACCOUNT_KEY_SLOT, method, apiPath, nonce, bodyString, timestamp);
 }
 
 export function generateNonce(): string {

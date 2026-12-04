@@ -69,6 +69,7 @@ export function MainFeed({
     setActiveNav,
     toggleSimplifyDebts,
     deleteExpense,
+    voidSettlement,
     unlockWithLinkUrl,
     pushToast,
   } = useAppStore();
@@ -79,6 +80,9 @@ export function MainFeed({
     expenses,
     settlements,
     groupErrors,
+    hasMoreExpensesByGroup,
+    loadingOlderGroupId,
+    loadOlderExpenses,
     isLoading,
   } = useSplitrData();
 
@@ -90,6 +94,8 @@ export function MainFeed({
   const [statusFilter, setStatusFilter] = useState<"all" | "unsettled" | "settled">("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [confirmVoidId, setConfirmVoidId] = useState<string | null>(null);
+  const [voidingId, setVoidingId] = useState<string | null>(null);
   const [pastedLink, setPastedLink] = useState("");
   const [unlockingLink, setUnlockingLink] = useState(false);
 
@@ -101,6 +107,7 @@ export function MainFeed({
     setStatusFilter("all");
     setExpandedId(null);
     setConfirmDeleteId(null);
+    setConfirmVoidId(null);
   }, [activeNav, activeGroupId]);
 
   const personById = useCallback(
@@ -159,6 +166,125 @@ export function MainFeed({
     }
     return map;
   }, [groups, expenses, settlements]);
+
+  const canVoidSettlement = useCallback(
+    (s: (typeof settlements)[0]) => {
+      if (!currentUserId || s.id.startsWith("offline_")) return false;
+      if (!isTokenForUser(tokens[s.groupId], currentUserId, true)) return false;
+      const grp = groupById(s.groupId);
+      const ownerId = grp?.owner || grp?.memberIds[0];
+      return (
+        s.from === currentUserId ||
+        s.to === currentUserId ||
+        ownerId === currentUserId
+      );
+    },
+    [currentUserId, tokens, groupById]
+  );
+
+  const handleVoidSettlement = useCallback(
+    async (groupId: string, settlementId: string) => {
+      setVoidingId(settlementId);
+      try {
+        await voidSettlement(groupId, settlementId);
+        setConfirmVoidId(null);
+      } catch (err) {
+        pushToast(
+          err instanceof Error ? err.message : "Could not void settlement",
+          "error"
+        );
+        setConfirmVoidId(null);
+      } finally {
+        setVoidingId(null);
+      }
+    },
+    [voidSettlement, pushToast]
+  );
+
+  const renderSettlementRow = (
+    s: (typeof settlements)[0],
+    showGroupName: boolean
+  ) => {
+    const fromName =
+      s.from === currentUserId ? "You" : personById(s.from)?.name.split(" ")[0] ?? "?";
+    const toName =
+      s.to === currentUserId ? "You" : personById(s.to)?.name.split(" ")[0] ?? "?";
+    const grp = showGroupName ? groupById(s.groupId) : undefined;
+    const allowVoid = canVoidSettlement(s);
+    const isConfirmingVoid = confirmVoidId === s.id;
+    const isVoiding = voidingId === s.id;
+
+    return (
+      <div
+        key={s.id}
+        className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
+            {formatShortDate(s.date)}
+          </span>
+          <div className="w-7 h-7 rounded-md bg-[#10B981]/10 border border-[#10B981]/25 flex items-center justify-center flex-shrink-0">
+            <CheckCircle2 size={14} className="text-[#10B981]" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <p className="text-[13px] text-[#09090B] truncate">
+                <span className="font-medium">{fromName}</span> settled with{" "}
+                <span className="font-medium">{toName}</span>
+              </p>
+              {s.id.startsWith("offline_") && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-medium text-amber-800 flex-shrink-0">
+                  Pending sync
+                </span>
+              )}
+            </div>
+            {(grp || s.note) && (
+              <p className="text-[11px] text-[#52525B] truncate">
+                {grp?.name}
+                {grp && s.note ? " · " : ""}
+                {s.note || ""}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="flex items-center gap-2 flex-shrink-0">
+          <span className="text-[13px] font-semibold font-mono-nums text-[#047857]">
+            {formatINR(s.amount)}
+          </span>
+          {allowVoid &&
+            (isConfirmingVoid ? (
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  disabled={isVoiding}
+                  onClick={() => handleVoidSettlement(s.groupId, s.id)}
+                  className="px-2 py-0.5 rounded bg-[#BE123C] text-white text-[10px] font-medium hover:bg-[#9F1239] disabled:opacity-50 cursor-pointer"
+                >
+                  {isVoiding ? "..." : "Confirm Void"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmVoidId(null)}
+                  className="px-1.5 py-0.5 rounded border border-[#E4E4E7] text-[10px] text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                >
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmVoidId(s.id)}
+                title="Void settlement"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[#E4E4E7] text-[10px] font-medium text-[#BE123C] hover:bg-[#FFF1F2] cursor-pointer"
+              >
+                <Trash2 size={10} />
+                Void
+              </button>
+            ))}
+        </div>
+      </div>
+    );
+  };
 
   const filteredExpenses = useMemo(() => {
     return expenses
@@ -388,48 +514,7 @@ export function MainFeed({
           ) : (
             items.map((item) => {
               if (item.kind === "settlement") {
-                const s = item.data;
-                const fromName =
-                  s.from === currentUserId ? "You" : personById(s.from)?.name.split(" ")[0] ?? "?";
-                const toName =
-                  s.to === currentUserId ? "You" : personById(s.to)?.name.split(" ")[0] ?? "?";
-                const grp = groupById(s.groupId);
-
-                return (
-                  <div
-                    key={s.id}
-                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFAFA] transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span className="w-12 text-[11px] font-mono-nums text-[#71717A] flex-shrink-0">
-                        {formatShortDate(s.date)}
-                      </span>
-                      <div className="w-7 h-7 rounded-md bg-[#10B981]/10 border border-[#10B981]/25 flex items-center justify-center flex-shrink-0">
-                        <CheckCircle2 size={14} className="text-[#10B981]" />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <p className="text-[13px] text-[#09090B] truncate">
-                            <span className="font-medium">{fromName}</span> settled with{" "}
-                            <span className="font-medium">{toName}</span>
-                          </p>
-                          {s.id.startsWith("offline_") && (
-                            <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-[10px] font-medium text-amber-800 flex-shrink-0">
-                              Pending sync
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-[#52525B] truncate">
-                          {grp?.name}
-                          {s.note ? ` · ${s.note}` : ""}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="text-[13px] font-semibold font-mono-nums text-[#047857] flex-shrink-0">
-                      {formatINR(s.amount)}
-                    </span>
-                  </div>
-                );
+                return renderSettlementRow(item.data, true);
               }
 
               const e = item.data;
@@ -1163,7 +1248,43 @@ export function MainFeed({
             })}
           </div>
         )}
+        {activeNav === "group" && activeGroupId && hasMoreExpensesByGroup[activeGroupId] && (
+          <div className="px-4 py-3 border-t border-[#E4E4E7] bg-[#FAFAFA] flex justify-center">
+            <button
+              type="button"
+              disabled={loadingOlderGroupId === activeGroupId}
+              onClick={() => void loadOlderExpenses(activeGroupId)}
+              className="px-3.5 py-1.5 rounded-lg border border-[#E4E4E7] bg-[#FFFFFF] text-[12px] font-medium text-[#09090B] hover:bg-[#FAFAFA] disabled:opacity-50 cursor-pointer"
+            >
+              {loadingOlderGroupId === activeGroupId
+                ? "Loading older expenses..."
+                : "Load older expenses"}
+            </button>
+          </div>
+        )}
       </div>
+
+      {activeNav === "group" && activeGroupId && (() => {
+        const groupSettlements = settlements
+          .filter((s) => s.groupId === activeGroupId)
+          .slice(0, 10);
+        if (groupSettlements.length === 0) return null;
+        return (
+          <div className="bg-[#FFFFFF] border border-[#E4E4E7] rounded-xl overflow-hidden">
+            <div className="px-4 py-2.5 bg-[#FAFAFA] border-b border-[#E4E4E7] flex items-center justify-between">
+              <span className="text-[12px] font-semibold text-[#09090B]">
+                Recorded Settlements
+              </span>
+              <span className="text-[11px] text-[#52525B]">
+                {groupSettlements.length} shown
+              </span>
+            </div>
+            <div className="divide-y divide-[#E4E4E7]">
+              {groupSettlements.map((s) => renderSettlementRow(s, false))}
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

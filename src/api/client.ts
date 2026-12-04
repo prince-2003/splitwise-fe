@@ -1,6 +1,5 @@
 import { signAccountRequest, signDeviceRequest } from "@/utils/deviceAuth";
-
-const BASE = (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
+import { API_BASE_URL as BASE } from "@/utils/env";
 
 function buildHeaders(groupSecret?: string) {
   const h: Record<string, string> = { "Content-Type": "application/json" };
@@ -13,7 +12,8 @@ async function buildSignedHeaders(
     method: string,
     apiPath: string,
     nonce: string,
-    bodyString: string
+    bodyString: string,
+    timestamp: string
   ) => Promise<string>,
   method: string,
   apiPath: string,
@@ -22,11 +22,13 @@ async function buildSignedHeaders(
   nonce: string,
   groupSecret?: string
 ) {
-  const signature = await sign(method, apiPath, nonce, bodyString);
+  const timestamp = String(Date.now());
+  const signature = await sign(method, apiPath, nonce, bodyString, timestamp);
   const h: Record<string, string> = {
     "Content-Type": "application/json",
     "x-person-id": personId,
     "x-nonce": nonce,
+    "x-timestamp": timestamp,
     "x-signature": signature,
   };
   if (groupSecret) h["x-group-secret"] = groupSecret;
@@ -43,7 +45,7 @@ function buildSignedGroupHeaders(
   groupSecret?: string
 ) {
   return buildSignedHeaders(
-    (m, p, n, b) => signDeviceRequest(groupId, m, p, n, b),
+    (m, p, n, b, ts) => signDeviceRequest(groupId, m, p, n, b, ts),
     method,
     apiPath,
     bodyString,
@@ -109,6 +111,25 @@ async function handleJson<T>(res: Response): Promise<T> {
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
+}
+
+export interface PaginatedResponse<T> {
+  items: T[];
+  nextCursor: string | null;
+  hasMore: boolean;
+}
+
+/** Normalizes both paginated envelopes and legacy plain arrays into `{ items, nextCursor, hasMore }`. */
+export function unwrapPaginated<T>(
+  raw: T[] | PaginatedResponse<T> | undefined | null
+): PaginatedResponse<T> {
+  if (!raw) return { items: [], nextCursor: null, hasMore: false };
+  if (Array.isArray(raw)) return { items: raw, nextCursor: null, hasMore: false };
+  return {
+    items: Array.isArray(raw.items) ? raw.items : [],
+    nextCursor: raw.nextCursor ?? null,
+    hasMore: Boolean(raw.hasMore),
+  };
 }
 
 export interface RawMember {
@@ -497,9 +518,43 @@ export const api = {
     return handleJson<void>(res);
   },
 
+  async transferGroupOwnership(
+    groupId: string,
+    newOwnerId: string,
+    ownerPersonId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/owner`;
+    const bodyString = JSON.stringify({ newOwnerId });
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "PATCH",
+      apiPath,
+      bodyString,
+      ownerPersonId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "PATCH",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawGroupDetail>(res);
+  },
+
   // Expenses & Balances
-  async getGroupExpenses(groupId: string, personId: string, nonce: string) {
-    const apiPath = `/groups/${groupId}/expenses`;
+  async getGroupExpenses(
+    groupId: string,
+    personId: string,
+    nonce: string,
+    opts?: { limit?: number; before?: string }
+  ) {
+    const params = new URLSearchParams({
+      paginated: "1",
+      limit: String(opts?.limit ?? 50),
+    });
+    if (opts?.before) params.set("before", opts.before);
+    const apiPath = `/groups/${groupId}/expenses?${params.toString()}`;
     const headers = await buildSignedGroupHeaders(
       groupId,
       "GET",
@@ -509,7 +564,7 @@ export const api = {
       nonce
     );
     const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
-    return handleJson<RawExpense[]>(res);
+    return handleJson<PaginatedResponse<RawExpense>>(res);
   },
 
   async getGroupBalances(groupId: string, personId: string, nonce: string) {
@@ -609,7 +664,11 @@ export const api = {
     nonce: string,
     expectedVersion?: number
   ) {
-    const apiPath = `/groups/${groupId}/expenses/${expenseId}`;
+    const qs =
+      expectedVersion !== undefined
+        ? `?expectedVersion=${encodeURIComponent(String(expectedVersion))}`
+        : "";
+    const apiPath = `/groups/${groupId}/expenses/${expenseId}${qs}`;
     const headers = await buildSignedGroupHeaders(
       groupId,
       "DELETE",
@@ -618,11 +677,7 @@ export const api = {
       personId,
       nonce
     );
-    const qs =
-      expectedVersion !== undefined
-        ? `?expectedVersion=${encodeURIComponent(String(expectedVersion))}`
-        : "";
-    const res = await fetch(`${BASE}${apiPath}${qs}`, {
+    const res = await fetch(`${BASE}${apiPath}`, {
       method: "DELETE",
       headers,
     });
@@ -630,8 +685,18 @@ export const api = {
   },
 
   // Settlements
-  async getSettlementHistory(groupId: string, personId: string, nonce: string) {
-    const apiPath = `/groups/${groupId}/settlements/history`;
+  async getSettlementHistory(
+    groupId: string,
+    personId: string,
+    nonce: string,
+    opts?: { limit?: number; before?: string }
+  ) {
+    const params = new URLSearchParams({
+      paginated: "1",
+      limit: String(opts?.limit ?? 50),
+    });
+    if (opts?.before) params.set("before", opts.before);
+    const apiPath = `/groups/${groupId}/settlements/history?${params.toString()}`;
     const headers = await buildSignedGroupHeaders(
       groupId,
       "GET",
@@ -641,7 +706,29 @@ export const api = {
       nonce
     );
     const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
-    return handleJson<RawSettlementHistoryItem[]>(res);
+    return handleJson<PaginatedResponse<RawSettlementHistoryItem>>(res);
+  },
+
+  async voidSettlement(
+    groupId: string,
+    settlementId: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/settlements/${settlementId}`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "DELETE",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "DELETE",
+      headers,
+    });
+    return handleJson<void>(res);
   },
 
   async recordSettlement(

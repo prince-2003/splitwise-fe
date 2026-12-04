@@ -2,8 +2,63 @@ import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { ApiError } from "@/api/client";
 import { queryKeys } from "@/queries/queryKeys";
 
-const CACHE_STORAGE_KEY = "splitr-rq-cache-v1";
+const LEGACY_LOCALSTORAGE_KEY = "splitr-rq-cache-v1";
+const IDB_NAME = "splitr-rq-cache";
+const IDB_STORE = "snapshots";
+const IDB_SNAPSHOT_KEY = "cache-v1";
 const MAX_CACHE_AGE_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+
+function openCacheDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === "undefined") {
+      reject(new Error("IndexedDB unavailable"));
+      return;
+    }
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGetSnapshot(): Promise<PersistedSnapshot | undefined> {
+  const db = await openCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readonly");
+    const req = tx.objectStore(IDB_STORE).get(IDB_SNAPSHOT_KEY);
+    req.onsuccess = () => resolve(req.result as PersistedSnapshot | undefined);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbPutSnapshot(snapshot: PersistedSnapshot): Promise<void> {
+  const db = await openCacheDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, "readwrite");
+    const req = tx.objectStore(IDB_STORE).put(snapshot, IDB_SNAPSHOT_KEY);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbClearSnapshot(): Promise<void> {
+  try {
+    const db = await openCacheDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(IDB_STORE, "readwrite");
+      const req = tx.objectStore(IDB_STORE).clear();
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+  } catch {
+    // Ignore IDB unavailability
+  }
+}
 
 // Sync TanStack Query onlineManager with browser online/offline events
 if (typeof window !== "undefined") {
@@ -43,12 +98,16 @@ interface PersistedSnapshot {
   entries: PersistedEntry[];
 }
 
-function hydrateQueryCache(): void {
+async function hydrateQueryCache(): Promise<void> {
   if (typeof window === "undefined") return;
   try {
-    const raw = window.localStorage.getItem(CACHE_STORAGE_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as PersistedSnapshot;
+    // Clean up legacy 5 MB localStorage cache key if present
+    window.localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
+    const parsed = await idbGetSnapshot();
     if (!parsed || !Array.isArray(parsed.entries)) return;
     const now = Date.now();
     for (const entry of parsed.entries) {
@@ -61,16 +120,18 @@ function hydrateQueryCache(): void {
         continue;
       }
       if (now - entry.dataUpdatedAt > MAX_CACHE_AGE_MS) continue;
+      // Never overwrite fresher live data already fetched during boot
+      if (queryClient.getQueryData(entry.queryKey) !== undefined) continue;
       queryClient.setQueryData(entry.queryKey, entry.data, {
         updatedAt: entry.dataUpdatedAt,
       });
     }
   } catch {
-    // Ignore corrupted cache snapshot
+    // Ignore corrupted IDB snapshot
   }
 }
 
-hydrateQueryCache();
+void hydrateQueryCache();
 
 let persistTimer: number | null = null;
 
@@ -95,9 +156,9 @@ function schedulePersist(): void {
         savedAt: Date.now(),
         entries,
       };
-      window.localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(snapshot));
+      void idbPutSnapshot(snapshot).catch(() => {});
     } catch {
-      // Ignore quota or serialization failures
+      // Ignore serialization errors
     }
   }, 250);
 }
@@ -113,10 +174,11 @@ export function clearPersistedQueryCache(): void {
       persistTimer = null;
     }
     try {
-      window.localStorage.removeItem(CACHE_STORAGE_KEY);
+      window.localStorage.removeItem(LEGACY_LOCALSTORAGE_KEY);
     } catch {
       // Ignore
     }
+    void idbClearSnapshot();
   }
   queryClient.clear();
 }

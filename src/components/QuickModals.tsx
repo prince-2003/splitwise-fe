@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, Copy, RefreshCw, ShieldAlert, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
+import { Check, Copy, Crown, RefreshCw, ShieldAlert, Trash2, UserMinus, UserPlus, Users, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { ModalShell } from "@/components/ModalShell";
 import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/utils/store";
@@ -691,6 +691,7 @@ export function GroupMembersModal({
     tokens,
     generateMemberRecoveryUrl,
     kickMember,
+    transferOwnership,
     pushToast,
   } = useAppStore();
   const { groups, people, expenses, settlements } = useSplitrData();
@@ -698,10 +699,14 @@ export function GroupMembersModal({
   const [recoveringId, setRecoveringId] = useState<string | null>(null);
   const [confirmKickId, setConfirmKickId] = useState<string | null>(null);
   const [kickingId, setKickingId] = useState<string | null>(null);
+  const [confirmOwnerId, setConfirmOwnerId] = useState<string | null>(null);
+  const [transferringId, setTransferringId] = useState<string | null>(null);
 
   useEffect(() => {
     setConfirmKickId(null);
     setKickingId(null);
+    setConfirmOwnerId(null);
+    setTransferringId(null);
     setRecoveringId(null);
   }, [groupId]);
 
@@ -769,6 +774,22 @@ export function GroupMembersModal({
     }
   };
 
+  const handleTransferOwnership = async (targetPersonId: string) => {
+    setTransferringId(targetPersonId);
+    try {
+      await transferOwnership(groupId, targetPersonId);
+      setConfirmOwnerId(null);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not transfer ownership",
+        "error"
+      );
+      setConfirmOwnerId(null);
+    } finally {
+      setTransferringId(null);
+    }
+  };
+
   return (
     <ModalShell
       isOpen={!!(groupId && group)}
@@ -801,6 +822,8 @@ export function GroupMembersModal({
           const settled = Math.abs(m.net) < 0.01;
           const isConfirming = confirmKickId === m.id;
           const isKicking = kickingId === m.id;
+          const isConfirmingOwner = confirmOwnerId === m.id;
+          const isTransferring = transferringId === m.id;
           const isRecovering = recoveringId === m.id;
 
           return (
@@ -843,7 +866,7 @@ export function GroupMembersModal({
               </div>
 
               {isOwner && !m.isOwner && !isSelf && (
-                <div className="flex items-center gap-1.5 flex-shrink-0">
+                <div className="flex items-center gap-1.5 flex-shrink-0 flex-wrap justify-end">
                   <button
                     type="button"
                     onClick={() => handleRecover(m.id, m.name)}
@@ -854,6 +877,39 @@ export function GroupMembersModal({
                     <ShieldAlert size={11} />
                     {isRecovering ? "..." : "Recover"}
                   </button>
+
+                  {isConfirmingOwner ? (
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => handleTransferOwnership(m.id)}
+                        disabled={isTransferring}
+                        className="px-2 py-1 rounded-md bg-[#09090B] text-white text-[11px] font-medium hover:bg-[#18181B] disabled:opacity-50 cursor-pointer"
+                      >
+                        {isTransferring ? "..." : "Confirm Owner"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmOwnerId(null)}
+                        className="px-1.5 py-1 rounded-md border border-[#E4E4E7] text-[11px] text-[#52525B] hover:text-[#09090B] cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setConfirmKickId(null);
+                        setConfirmOwnerId(m.id);
+                      }}
+                      title="Transfer group ownership to this member"
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-md border border-[#E4E4E7] text-[11px] font-medium text-[#09090B] hover:bg-[#FAFAFA] cursor-pointer"
+                    >
+                      <Crown size={11} />
+                      Make Owner
+                    </button>
+                  )}
 
                   {isConfirming ? (
                     <div className="flex items-center gap-1">
@@ -881,6 +937,7 @@ export function GroupMembersModal({
                           pushToast("Settle this member's balance before removing them.", "error");
                           return;
                         }
+                        setConfirmOwnerId(null);
                         setConfirmKickId(m.id);
                       }}
                       title={

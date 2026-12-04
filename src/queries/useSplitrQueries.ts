@@ -3,6 +3,8 @@ import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query
 import {
   api,
   ApiError,
+  unwrapPaginated,
+  type PaginatedResponse,
   type RawExpense,
   type RawGroupDetail,
   type RawSettlementHistoryItem,
@@ -443,7 +445,7 @@ export function useSplitrData() {
   }, [rawUserGroups, localVerifiedGroupIds, localGroupDetailQueries, activeDetailQuery.data, tokens, userId]);
 
   const combineExpenseQueries = useCallback(
-    (results: UseQueryResult<RawExpense[]>[]) =>
+    (results: UseQueryResult<RawExpense[] | PaginatedResponse<RawExpense>>[]) =>
       results.map((r) => ({
         data: r.data,
         error: r.error,
@@ -454,8 +456,11 @@ export function useSplitrData() {
   );
 
   const combineSettlementQueries = useCallback(
-    (results: UseQueryResult<RawSettlementHistoryItem[]>[]) =>
-      results.map((r) => r.data),
+    (
+      results: UseQueryResult<
+        RawSettlementHistoryItem[] | PaginatedResponse<RawSettlementHistoryItem>
+      >[]
+    ) => results.map((r) => r.data),
     []
   );
 
@@ -494,6 +499,46 @@ export function useSplitrData() {
     queries: settlementQueryOptions,
     combine: combineSettlementQueries,
   });
+
+  const [loadingOlderGroupId, setLoadingOlderGroupId] = useState<string | null>(null);
+
+  const loadOlderExpenses = useCallback(async (groupId: string) => {
+    if (!navigator.onLine) return;
+    const raw = queryClient.getQueryData<
+      RawExpense[] | PaginatedResponse<RawExpense>
+    >(queryKeys.groupExpenses(groupId));
+    const current = unwrapPaginated(raw);
+    if (!current.hasMore || !current.nextCursor) return;
+
+    const st = useAppStore.getState();
+    const personId = st.tokens[groupId]?.personId || st.currentUser?.id;
+    if (!personId) return;
+
+    setLoadingOlderGroupId(groupId);
+    try {
+      const older = await api.getGroupExpenses(
+        groupId,
+        personId,
+        generateNonce(),
+        { limit: 50, before: current.nextCursor }
+      );
+      const seen = new Set(current.items.map((e) => e._id));
+      const merged = [
+        ...current.items,
+        ...older.items.filter((e) => !seen.has(e._id)),
+      ];
+      queryClient.setQueryData<PaginatedResponse<RawExpense>>(
+        queryKeys.groupExpenses(groupId),
+        {
+          items: merged,
+          nextCursor: older.nextCursor,
+          hasMore: older.hasMore,
+        }
+      );
+    } finally {
+      setLoadingOlderGroupId((cur) => (cur === groupId ? null : cur));
+    }
+  }, []);
 
   const refreshAll = useCallback(async () => {
     if (!navigator.onLine) return;
@@ -577,6 +622,7 @@ export function useSplitrData() {
     }
 
     const groupErrors: Record<string, string> = {};
+    const hasMoreExpensesByGroup: Record<string, boolean> = {};
     let expenses: Expense[] = [];
     let settlements: Settlement[] = [];
 
@@ -593,23 +639,22 @@ export function useSplitrData() {
         }
       }
 
-      if (Array.isArray(expQ?.data)) {
-        for (const raw of expQ.data) {
-          if (raw.paid_by && !peopleMap.has(raw.paid_by._id)) {
-            peopleMap.set(raw.paid_by._id, {
-              id: raw.paid_by._id,
-              name: raw.paid_by.name,
-              email: raw.paid_by.email || "",
-            });
-          }
-          expenses.push(mapRawExpense(g._id, raw));
+      const expPage = unwrapPaginated(expQ?.data);
+      hasMoreExpensesByGroup[g._id] = expPage.hasMore;
+      for (const raw of expPage.items) {
+        if (raw.paid_by && !peopleMap.has(raw.paid_by._id)) {
+          peopleMap.set(raw.paid_by._id, {
+            id: raw.paid_by._id,
+            name: raw.paid_by.name,
+            email: raw.paid_by.email || "",
+          });
         }
+        expenses.push(mapRawExpense(g._id, raw));
       }
 
-      if (Array.isArray(stlData)) {
-        for (const raw of stlData) {
-          settlements.push(mapRawSettlement(g._id, raw));
-        }
+      const stlPage = unwrapPaginated(stlData);
+      for (const raw of stlPage.items) {
+        settlements.push(mapRawSettlement(g._id, raw));
       }
     });
 
@@ -682,6 +727,9 @@ export function useSplitrData() {
       expenses,
       settlements,
       groupErrors,
+      hasMoreExpensesByGroup,
+      loadingOlderGroupId,
+      loadOlderExpenses,
       isLoading,
       isFetching,
       refreshAll,
@@ -700,6 +748,8 @@ export function useSplitrData() {
     pendingQueue,
     userGroupsQuery.isLoading,
     userGroupsQuery.isFetching,
+    loadingOlderGroupId,
+    loadOlderExpenses,
     refreshAll,
   ]);
 

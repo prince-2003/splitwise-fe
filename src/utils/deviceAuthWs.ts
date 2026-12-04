@@ -4,10 +4,9 @@ import {
   signAccountRequest,
   signDeviceRequest,
 } from "@/utils/deviceAuth";
+import { getWsUrl } from "@/utils/env";
 
-const HTTP_BASE =
-  (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
-const WS_URL = `${HTTP_BASE.replace(/^http/i, "ws").replace(/\/+$/, "")}/ws`;
+const WS_URL = getWsUrl();
 
 export interface DeviceAuthWsCallbacks {
   personId: string;
@@ -59,25 +58,29 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
         const useAccountKey = await hasAccountKey();
         if (useAccountKey) {
           const nonce = generateNonce();
-          const signature = await signAccountRequest("WS", "/ws", nonce, "");
+          const timestamp = String(Date.now());
+          const signature = await signAccountRequest("WS", "/ws", nonce, "", timestamp);
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
                 type: "auth_device",
                 personId: cb.personId,
                 nonce,
+                timestamp,
                 signature,
               })
             );
           }
         } else if (cb.proof) {
           const nonce = generateNonce();
+          const timestamp = String(Date.now());
           const signature = await signDeviceRequest(
             cb.proof.groupId,
             "WS",
             "/ws",
             nonce,
-            ""
+            "",
+            timestamp
           );
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(
@@ -85,8 +88,8 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
                 type: "auth_device",
                 personId: cb.personId,
                 groupId: cb.proof.groupId,
-                groupSecret: cb.proof.groupSecret,
                 nonce,
+                timestamp,
                 signature,
               })
             );
