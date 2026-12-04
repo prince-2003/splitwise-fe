@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { motion } from "motion/react";
 import { getDeviceLabel } from "@/core/deviceAuth";
 import { useAppStore } from "@/core/store";
 import { Badge } from "@/ui/Badge";
@@ -6,6 +7,7 @@ import { BrandLogo } from "@/ui/BrandLogo";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface DeviceVerifyViewProps {
   wsConnected?: boolean;
@@ -94,6 +96,13 @@ export function DeviceVerifyView({
   };
 
   const formattedCode = formatApprovalCode(pendingApprovalRequest?.code);
+  const cleanedCode =
+    pendingApprovalRequest?.code?.replace(/\s+/g, "").toUpperCase() ?? "";
+  const hasSixDigitCode = cleanedCode.length === 6;
+  const isWaitingForApproval =
+    Boolean(pendingApprovalRequest) &&
+    (!approvalStatus || approvalStatus === "waiting") &&
+    isOnline;
   const deviceLabel = getDeviceLabel();
 
   const renderApprovalStatus = () => {
@@ -233,11 +242,26 @@ export function DeviceVerifyView({
             <Card variant="obsidian" padding="lg" className="p-6 flex flex-col gap-5">
               <header className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <Icon
-                    name="verified_user"
-                    size={20}
-                    className="text-on-obsidian"
-                  />
+                  <span className="relative inline-flex items-center justify-center w-6 h-6 shrink-0">
+                    {isWaitingForApproval && (
+                      <motion.span
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full border border-emerald/70 pointer-events-none"
+                        initial={{ scale: 1, opacity: 0.45 }}
+                        animate={{ scale: [1, 1.35], opacity: [0.45, 0] }}
+                        transition={{
+                          duration: 2.2,
+                          repeat: Infinity,
+                          ease: "easeOut",
+                        }}
+                      />
+                    )}
+                    <Icon
+                      name="verified_user"
+                      size={20}
+                      className="relative text-on-obsidian"
+                    />
+                  </span>
                   <span className="text-label-sm font-semibold text-warm-stone">
                     Device verification code
                   </span>
@@ -259,9 +283,32 @@ export function DeviceVerifyView({
               </header>
 
               <div className="bg-light-secondary rounded-lg py-6 px-4 flex items-center justify-center">
-                <span className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest tabular-mono select-all">
-                  {formattedCode}
-                </span>
+                {hasSixDigitCode ? (
+                  <span
+                    key={cleanedCode}
+                    className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest tabular-mono select-all inline-flex items-center whitespace-pre"
+                  >
+                    <motion.span
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...SNAPPY_SPRING, delay: staggerDelay(0, 0.06) }}
+                    >
+                      {cleanedCode.slice(0, 3)}
+                    </motion.span>
+                    {" "}
+                    <motion.span
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ ...SNAPPY_SPRING, delay: staggerDelay(1, 0.06) }}
+                    >
+                      {cleanedCode.slice(3, 6)}
+                    </motion.span>
+                  </span>
+                ) : (
+                  <span className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest tabular-mono select-all">
+                    {formattedCode}
+                  </span>
+                )}
               </div>
 
               {renderApprovalStatus()}

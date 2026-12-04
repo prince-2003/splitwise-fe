@@ -1,3 +1,4 @@
+import { LayoutGroup, motion } from "motion/react";
 import { formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, SplitMethod } from "@/core/types";
@@ -8,6 +9,7 @@ import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import { SNAPPY_SPRING } from "@/ui/motion";
 import { SelectDropdown } from "@/ui/SelectDropdown";
 
 export interface ExpenseFormModalProps {
@@ -213,31 +215,41 @@ export function ExpenseFormModal({
           </div>
 
           {/* 4-Tab Segmented Control */}
-          <div
-            role="tablist"
-            aria-label="Split method"
-            className="grid grid-cols-4 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
-          >
-            {SPLIT_TABS.map((tab) => {
-              const active = form.splitMethod === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => form.handleTabChange(tab.id)}
-                  className={`min-h-[48px] md:min-h-[40px] px-2 rounded-full text-label-sm transition-colors cursor-pointer ${
-                    active
-                      ? "bg-obsidian text-on-obsidian"
-                      : "text-light-on-surface-muted hover:text-light-on-surface"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+          <LayoutGroup id="expense-split-tabs">
+            <div
+              role="tablist"
+              aria-label="Split method"
+              className="grid grid-cols-4 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+            >
+              {SPLIT_TABS.map((tab) => {
+                const active = form.splitMethod === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => form.handleTabChange(tab.id)}
+                    className={`relative min-h-[48px] md:min-h-[40px] px-2 rounded-full text-label-sm transition-colors cursor-pointer ${
+                      active
+                        ? "text-on-obsidian"
+                        : "text-light-on-surface-muted hover:text-light-on-surface"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="expense-split-pill"
+                        transition={SNAPPY_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-obsidian"
+                      />
+                    )}
+                    <span className="relative z-10">{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
 
           {/* Member Checklist */}
           <div className="bg-alabaster border border-warm-stone rounded-xl divide-y divide-warm-stone max-h-52 overflow-y-auto">
@@ -370,7 +382,13 @@ export function ExpenseFormModal({
 
         {/* Live Share & Impact Bar */}
         {form.amountNum > 0 && form.splitPreview.isValid && currentUserId && (
-          <div className="px-4 py-3 rounded-xl bg-alabaster border border-warm-stone flex items-center justify-between gap-2 text-body-sm">
+          <motion.div
+            key={form.splitPreview.remainingOk ? "valid" : "pending"}
+            initial={{ opacity: 0.72, scale: 0.988 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={SNAPPY_SPRING}
+            className="px-4 py-3 rounded-xl bg-alabaster border border-warm-stone flex items-center justify-between gap-2 text-body-sm"
+          >
             <span className="text-light-on-surface-muted">
               Your share:{" "}
               <CurrencyText
@@ -393,7 +411,7 @@ export function ExpenseFormModal({
                   ? `You owe ${formatINR(Math.abs(form.myNetImpact))}`
                   : "Settled"}
             </span>
-          </div>
+          </motion.div>
         )}
 
         {form.error && (

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import {
   computeDirectDebts,
   computeGroupBalances,
@@ -16,6 +17,12 @@ import type {
 import { Badge } from "@/ui/Badge";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import {
+  FADE_TRANSITION,
+  LIST_SPRING,
+  SHEET_SPRING,
+  SNAPPY_SPRING,
+} from "@/ui/motion";
 import { AccountPairingCard } from "@/features/devices/DevicesVaultView";
 
 function getInitials(name?: string | null): string {
@@ -161,15 +168,19 @@ export function NetPositionAndSettlementsPanel({
             {sumVolume > 0 ? (
               <>
                 {owedPct > 0 && (
-                  <div
-                    className="h-full bg-emerald rounded-full transition-all duration-300"
-                    style={{ width: `${owedPct}%` }}
+                  <motion.div
+                    className="h-full bg-emerald rounded-full"
+                    initial={false}
+                    animate={{ width: `${owedPct}%` }}
+                    transition={SNAPPY_SPRING}
                   />
                 )}
                 {100 - owedPct > 0 && (
-                  <div
-                    className="h-full bg-coral rounded-full transition-all duration-300"
-                    style={{ width: `${100 - owedPct}%` }}
+                  <motion.div
+                    className="h-full bg-coral rounded-full"
+                    initial={false}
+                    animate={{ width: `${100 - owedPct}%` }}
+                    transition={SNAPPY_SPRING}
                   />
                 )}
               </>
@@ -225,128 +236,147 @@ export function NetPositionAndSettlementsPanel({
         </article>
       )}
 
-      {(showSettlementsList || (compactTransfersToggle && transfersExpanded)) && (
-        <section className="space-y-3" aria-label="Actionable Transfers">
-          <div className="flex items-start justify-between gap-2 px-0.5">
-            <div>
-              <h2 className="text-[14px] font-semibold text-light-on-surface">
-                {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
-              </h2>
-              <p className="text-[11px] text-light-on-surface-muted mt-0.5">
-                {simplifyDebts
-                  ? "Minimized net transfers across members"
-                  : "Pairwise debts from individual expenses"}
-              </p>
+      <AnimatePresence initial={false}>
+        {(showSettlementsList || (compactTransfersToggle && transfersExpanded)) && (
+          <motion.section
+            key="actionable-transfers"
+            aria-label="Actionable Transfers"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ height: SHEET_SPRING, opacity: FADE_TRANSITION }}
+            className="space-y-3 overflow-hidden"
+          >
+            <div className="flex items-start justify-between gap-2 px-0.5">
+              <div>
+                <h2 className="text-[14px] font-semibold text-light-on-surface">
+                  {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
+                </h2>
+                <p className="text-[11px] text-light-on-surface-muted mt-0.5">
+                  {simplifyDebts
+                    ? "Minimized net transfers across members"
+                    : "Pairwise debts from individual expenses"}
+                </p>
+              </div>
+              <span className="text-[12px] font-mono tabular-mono text-light-on-surface-muted shrink-0">
+                {actionableDebts.length}{" "}
+                {actionableDebts.length === 1 ? "transfer" : "transfers"}
+              </span>
             </div>
-            <span className="text-[12px] font-mono tabular-mono text-light-on-surface-muted shrink-0">
-              {actionableDebts.length}{" "}
-              {actionableDebts.length === 1 ? "transfer" : "transfers"}
-            </span>
-          </div>
 
-          {actionableDebts.length === 0 ? (
-            <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-1.5">
-              <Icon name="check_circle" size={22} className="mx-auto text-emerald" />
-              <p className="text-[14px] font-semibold text-light-on-surface">
-                All settled up
-              </p>
-              <p className="text-[12px] text-light-on-surface-muted">
-                No pending balances to clear.
-              </p>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {actionableDebts.map(({ edge, groupId, groupName }, idx) => {
-                const fromPerson = personById(edge.from);
-                const toPerson = personById(edge.to);
-                const fromYou = edge.from === currentUserId;
-                const toYou = edge.to === currentUserId;
+            {actionableDebts.length === 0 ? (
+              <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-1.5">
+                <Icon name="check_circle" size={22} className="mx-auto text-emerald" />
+                <p className="text-[14px] font-semibold text-light-on-surface">
+                  All settled up
+                </p>
+                <p className="text-[12px] text-light-on-surface-muted">
+                  No pending balances to clear.
+                </p>
+              </div>
+            ) : (
+              <LayoutGroup id="inspector-transfers">
+                <div className="space-y-2.5">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                  {actionableDebts.map(({ edge, groupId, groupName }) => {
+                    const fromPerson = personById(edge.from);
+                    const toPerson = personById(edge.to);
+                    const fromYou = edge.from === currentUserId;
+                    const toYou = edge.to === currentUserId;
 
-                const fromLabel = fromYou
-                  ? "You"
-                  : fromPerson?.name.split(" ")[0] ?? "?";
-                const toLabel = toYou
-                  ? "You"
-                  : toPerson?.name.split(" ")[0] ?? "?";
-                const hasAccess =
-                  fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
-                const balances = groupBalancesById.get(groupId);
-                const maxNetSettle = (() => {
-                  if (!hasAccess) return 0;
-                  if (simplifyDebts || !balances) return edge.amount;
-                  const myDebt = Math.max(0, -(balances[currentUserId] ?? 0));
-                  const receiverOwed = Math.max(0, balances[edge.to] ?? 0);
-                  return (
-                    Math.round(Math.min(edge.amount, myDebt, receiverOwed) * 100) /
-                    100
-                  );
-                })();
-                const canSettle = hasAccess && maxNetSettle >= 0.01;
+                    const fromLabel = fromYou
+                      ? "You"
+                      : fromPerson?.name.split(" ")[0] ?? "?";
+                    const toLabel = toYou
+                      ? "You"
+                      : toPerson?.name.split(" ")[0] ?? "?";
+                    const hasAccess =
+                      fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
+                    const balances = groupBalancesById.get(groupId);
+                    const maxNetSettle = (() => {
+                      if (!hasAccess) return 0;
+                      if (simplifyDebts || !balances) return edge.amount;
+                      const myDebt = Math.max(0, -(balances[currentUserId] ?? 0));
+                      const receiverOwed = Math.max(0, balances[edge.to] ?? 0);
+                      return (
+                        Math.round(Math.min(edge.amount, myDebt, receiverOwed) * 100) /
+                        100
+                      );
+                    })();
+                    const canSettle = hasAccess && maxNetSettle >= 0.01;
 
-                return (
-                  <div
-                    key={`${groupId}-${edge.from}-${edge.to}-${idx}`}
-                    className="bg-light-surface-card border border-warm-stone rounded-xl p-3.5 space-y-2.5"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <p className="text-[14px] font-semibold text-light-on-surface flex items-center gap-1.5 flex-wrap">
-                          <span>{fromLabel}</span>
-                          <span aria-hidden="true" className="text-light-on-surface-muted">
-                            →
-                          </span>
-                          <span>{toLabel}</span>
-                        </p>
-                        {activeNav !== "group" && (
-                          <p className="text-[12px] text-light-on-surface-muted mt-0.5 truncate">
-                            {groupName}
+                    return (
+                      <motion.div
+                        key={`${groupId}-${edge.from}-${edge.to}`}
+                        layout
+                        initial={{ opacity: 0, scale: 0.96 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        exit={{ opacity: 0, scale: 0.96 }}
+                        transition={LIST_SPRING}
+                        className="bg-light-surface-card border border-warm-stone rounded-xl p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-[14px] font-semibold text-light-on-surface flex items-center gap-1.5 flex-wrap">
+                              <span>{fromLabel}</span>
+                              <span aria-hidden="true" className="text-light-on-surface-muted">
+                                →
+                              </span>
+                              <span>{toLabel}</span>
+                            </p>
+                            {activeNav !== "group" && (
+                              <p className="text-[12px] text-light-on-surface-muted mt-0.5 truncate">
+                                {groupName}
+                              </p>
+                            )}
+                          </div>
+                          <CurrencyText
+                            amount={edge.amount}
+                            className={`text-[14px] font-semibold shrink-0 ${
+                              toYou
+                                ? "text-light-success"
+                                : fromYou
+                                ? "text-light-error"
+                                : "text-light-on-surface"
+                            }`}
+                          />
+                        </div>
+
+                        {canSettle && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSettleEdge(
+                                maxNetSettle < edge.amount
+                                  ? { ...edge, amount: maxNetSettle }
+                                  : edge,
+                                groupId
+                              )
+                            }
+                            className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-[12px] font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer"
+                          >
+                            {maxNetSettle < edge.amount
+                              ? `Settle Up (${formatINR(maxNetSettle)})`
+                              : "Settle Up"}
+                          </button>
+                        )}
+
+                        {hasAccess && !canSettle && (
+                          <p className="text-[11px] leading-[16px] text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5">
+                            Covered by group net balance — enable Simplified Debts to
+                            settle net totals.
                           </p>
                         )}
-                      </div>
-                      <CurrencyText
-                        amount={edge.amount}
-                        className={`text-[14px] font-semibold shrink-0 ${
-                          toYou
-                            ? "text-light-success"
-                            : fromYou
-                            ? "text-light-error"
-                            : "text-light-on-surface"
-                        }`}
-                      />
-                    </div>
-
-                    {canSettle && (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onSettleEdge(
-                            maxNetSettle < edge.amount
-                              ? { ...edge, amount: maxNetSettle }
-                              : edge,
-                            groupId
-                          )
-                        }
-                        className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-[12px] font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer"
-                      >
-                        {maxNetSettle < edge.amount
-                          ? `Settle Up (${formatINR(maxNetSettle)})`
-                          : "Settle Up"}
-                      </button>
-                    )}
-
-                    {hasAccess && !canSettle && (
-                      <p className="text-[11px] leading-[16px] text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5">
-                        Covered by group net balance — enable Simplified Debts to
-                        settle net totals.
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
+                      </motion.div>
+                    );
+                  })}
+                  </AnimatePresence>
+                </div>
+              </LayoutGroup>
+            )}
+          </motion.section>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

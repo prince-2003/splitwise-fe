@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from "motion/react";
 import {
   formatINR,
   formatShortDate,
@@ -9,6 +10,7 @@ import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
+import { FADE_TRANSITION, LIST_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface ExpenseRowProps {
   expense: Expense;
@@ -17,6 +19,8 @@ export interface ExpenseRowProps {
   isExpanded: boolean;
   onToggle: () => void;
   isPendingSync: boolean;
+  isRecentlySynced?: boolean;
+  index?: number;
   hasWriteAccess: boolean;
   groupName?: string;
   onEdit: (expense: Expense) => void;
@@ -34,6 +38,8 @@ export function ExpenseRow({
   isExpanded,
   onToggle,
   isPendingSync,
+  isRecentlySynced = false,
+  index = 0,
   hasWriteAccess,
   groupName,
   onEdit,
@@ -57,8 +63,15 @@ export function ExpenseRow({
   const memberCount = expense.splits.length;
 
   return (
-    <article
-      className={`bg-light-surface-card rounded-xl transition-colors ${
+    <motion.article
+      initial={{ opacity: 0, y: 8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ ...LIST_SPRING, delay: staggerDelay(index) }}
+      className={`rounded-xl transition-[background-color,border-color,box-shadow] duration-500 ${
+        isRecentlySynced
+          ? "bg-emerald-tint/20 ring-2 ring-emerald/35"
+          : "bg-light-surface-card ring-0 ring-emerald/0"
+      } ${
         isExpanded
           ? "border border-obsidian"
           : "border border-warm-stone hover:border-light-outline-strong"
@@ -129,66 +142,83 @@ export function ExpenseRow({
         </div>
       </button>
 
-      {isExpanded && (
-        <div className="px-4 pb-4 pt-3 border-t border-warm-stone flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {expense.splits.map((s) => {
-                const member = people.find((p) => p.id === s.personId);
-                const displayName =
-                  s.personId === currentUserId
-                    ? "You"
-                    : s.name || member?.name.split(" ")[0] || "?";
-                const isPayer = s.personId === expense.paidBy;
+      <AnimatePresence initial={false}>
+        {isExpanded && (
+          <motion.div
+            key="splits-panel"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ height: LIST_SPRING, opacity: FADE_TRANSITION }}
+            className="overflow-hidden"
+          >
+            <div className="px-4 pb-4 pt-3 border-t border-warm-stone flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {expense.splits.map((s, idx) => {
+                  const member = people.find((p) => p.id === s.personId);
+                  const displayName =
+                    s.personId === currentUserId
+                      ? "You"
+                      : s.name || member?.name.split(" ")[0] || "?";
+                  const isPayer = s.personId === expense.paidBy;
 
-                return (
-                  <span
-                    key={s.personId}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-alabaster border border-warm-stone text-mono-sm text-light-on-surface tabular-mono"
-                  >
-                    <span className="font-sans font-medium">
-                      {displayName}
-                      {isPayer && (
-                        <span className="ml-1 text-light-on-surface-muted font-normal">
-                          (paid)
-                        </span>
-                      )}
-                    </span>
-                    <span className="font-semibold">{formatINR(s.share)}</span>
-                  </span>
-                );
-              })}
-            </div>
-
-            {canMutate && (
-              <div className="flex items-center gap-2 shrink-0">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onEdit(expense)}
-                >
-                  <Icon name="edit" size={15} />
-                  <span>Edit</span>
-                </Button>
-
-                <ConfirmAction
-                  idleLabel={
-                    <>
-                      <Icon name="delete" size={15} />
-                      <span>Delete</span>
-                    </>
-                  }
-                  confirmLabel="Confirm Delete"
-                  cancelLabel="Cancel"
-                  variant="danger"
-                  ariaLabel={`Delete ${expense.title}`}
-                  onConfirm={() => onDelete(expense.groupId, expense.id)}
-                />
+                  return (
+                    <motion.span
+                      key={s.personId}
+                      initial={{ opacity: 0, scale: 0.94 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{
+                        ...FADE_TRANSITION,
+                        delay: staggerDelay(idx, 0.018, 8),
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-alabaster border border-warm-stone text-mono-sm text-light-on-surface tabular-mono"
+                    >
+                      <span className="font-sans font-medium">
+                        {displayName}
+                        {isPayer && (
+                          <span className="ml-1 text-light-on-surface-muted font-normal">
+                            (paid)
+                          </span>
+                        )}
+                      </span>
+                      <span className="font-semibold">{formatINR(s.share)}</span>
+                    </motion.span>
+                  );
+                })}
               </div>
-            )}
-          </div>
-        </div>
-      )}
-    </article>
+
+              {canMutate && (
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onEdit(expense)}
+                  >
+                    <Icon name="edit" size={15} />
+                    <span>Edit</span>
+                  </Button>
+
+                  <ConfirmAction
+                    idleLabel={
+                      <>
+                        <Icon name="delete" size={15} />
+                        <span>Delete</span>
+                      </>
+                    }
+                    confirmLabel="Confirm Delete"
+                    cancelLabel="Cancel"
+                    variant="danger"
+                    ariaLabel={`Delete ${expense.title}`}
+                    onConfirm={() => onDelete(expense.groupId, expense.id)}
+                  />
+                </div>
+              )}
+            </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.article>
   );
 }

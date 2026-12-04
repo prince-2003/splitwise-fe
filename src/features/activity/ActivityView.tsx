@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { getUserImpactOnExpense } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
@@ -8,6 +9,7 @@ import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
+import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface ActivityViewProps {
   groups: Group[];
@@ -203,31 +205,41 @@ export function ActivityView({
           </span>
         </div>
 
-        <div
-          role="tablist"
-          aria-label="Filter activity"
-          className="flex items-center gap-1.5"
-        >
-          {filterOptions.map((opt) => {
-            const active = filter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setFilter(opt.id)}
-                className={`min-h-[48px] md:min-h-[40px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "bg-obsidian text-on-obsidian"
-                    : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <LayoutGroup id="activity-filters">
+          <div
+            role="tablist"
+            aria-label="Filter activity"
+            className="flex items-center gap-1.5"
+          >
+            {filterOptions.map((opt) => {
+              const active = filter === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setFilter(opt.id)}
+                  className={`relative min-h-[48px] md:min-h-[40px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? "text-on-obsidian border border-transparent"
+                      : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="activity-filter-pill"
+                      transition={SNAPPY_SPRING}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-full bg-obsidian"
+                    />
+                  )}
+                  <span className="relative z-10">{opt.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
       </header>
 
       {/* Chronological Grouped Stream */}
@@ -256,7 +268,9 @@ export function ActivityView({
         </Card>
       ) : (
         <div className="space-y-6">
-          {groupedItems.map((group) => (
+          {(() => {
+            let rowIndex = 0;
+            return groupedItems.map((group) => (
             <section
               key={group.dateKey}
               aria-label={group.label}
@@ -272,6 +286,7 @@ export function ActivityView({
                 className="divide-y divide-warm-stone"
               >
                 {group.items.map((item) => {
+                  const idx = rowIndex++;
                   if (item.kind === "settlement") {
                     const s = item.data;
                     const fromName =
@@ -287,8 +302,14 @@ export function ActivityView({
                     const allowVoid = canVoidSettlement(s);
 
                     return (
-                      <div
+                      <motion.div
                         key={`stl-${s.id}`}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{
+                          ...LIST_SPRING,
+                          delay: staggerDelay(idx),
+                        }}
                         className="p-4 flex flex-wrap sm:flex-nowrap items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors"
                       >
                         <button
@@ -353,7 +374,7 @@ export function ActivityView({
                             />
                           )}
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   }
 
@@ -371,9 +392,15 @@ export function ActivityView({
                     pendingExpenseIds.has(e.id);
 
                   return (
-                    <button
+                    <motion.button
                       key={`exp-${e.id}`}
                       type="button"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{
+                        ...LIST_SPRING,
+                        delay: staggerDelay(idx),
+                      }}
                       onClick={() => setActiveNav("group", e.groupId)}
                       className="w-full text-left p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
                     >
@@ -424,12 +451,13 @@ export function ActivityView({
                           Total <CurrencyText amount={e.amount} />
                         </span>
                       </div>
-                    </button>
+                    </motion.button>
                   );
                 })}
               </Card>
             </section>
-          ))}
+            ));
+          })()}
         </div>
       )}
     </div>

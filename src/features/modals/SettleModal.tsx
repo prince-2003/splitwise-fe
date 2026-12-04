@@ -1,4 +1,5 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { motion } from "motion/react";
 import { formatINR } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import type { DebtEdge } from "@/core/types";
@@ -6,6 +7,7 @@ import { useSplitrData } from "@/hooks/useSplitrData";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
+import { EASE_TACTILE } from "@/ui/motion";
 
 export interface SettleModalProps {
   target: { edge: DebtEdge; groupId: string } | null;
@@ -29,13 +31,26 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
   const [note, setNote] = useState("");
   const [customAmt, setCustomAmt] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [settledSuccess, setSettledSuccess] = useState(false);
   const [error, setError] = useState("");
+  const closeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     setNote("");
     setCustomAmt(target ? String(target.edge.amount) : "");
     setError("");
     setSubmitting(false);
+    setSettledSuccess(false);
+    return () => {
+      if (closeTimerRef.current !== null) {
+        window.clearTimeout(closeTimerRef.current);
+        closeTimerRef.current = null;
+      }
+    };
   }, [target]);
 
   if (!target) return null;
@@ -60,6 +75,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
 
   const handleConfirm = async (e: FormEvent) => {
     e.preventDefault();
+    if (submitting || settledSuccess) return;
     setError("");
     if (amt <= 0) {
       setError("Amount must be greater than ₹0.");
@@ -76,7 +92,11 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
       });
       setNote("");
       setCustomAmt("");
-      onClose();
+      setSettledSuccess(true);
+      closeTimerRef.current = window.setTimeout(() => {
+        closeTimerRef.current = null;
+        onClose();
+      }, 380);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not record settlement."
@@ -220,12 +240,39 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
         {/* Full-Width Primary CTA */}
         <Button
           type="submit"
-          variant="primary"
+          variant={settledSuccess ? "emerald" : "primary"}
           disabled={submitting}
-          className="w-full"
+          aria-disabled={settledSuccess || undefined}
+          className={`w-full ${settledSuccess ? "pointer-events-none" : ""}`.trim()}
         >
-          <Icon name="check_circle" size={20} filled className="text-emerald" />
-          <span>{submitting ? "Recording..." : "Mark as Settled"}</span>
+          {settledSuccess ? (
+            <>
+              <motion.svg
+                width={20}
+                height={20}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2.5}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <motion.path
+                  d="M5 13l4 4L19 7"
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.32, ease: EASE_TACTILE }}
+                />
+              </motion.svg>
+              <span>Settled!</span>
+            </>
+          ) : (
+            <>
+              <Icon name="check_circle" size={20} filled className="text-emerald" />
+              <span>{submitting ? "Recording..." : "Mark as Settled"}</span>
+            </>
+          )}
         </Button>
       </form>
     </BottomSheet>

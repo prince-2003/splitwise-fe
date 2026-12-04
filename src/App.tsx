@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { MotionConfig } from "motion/react";
 import {
   getActiveVerifiedToken,
   hasTrustedAccountToken,
@@ -577,8 +578,9 @@ export default function App() {
   };
 
   return (
-    <>
-      <AppShell
+    <MotionConfig reducedMotion="user">
+      <>
+        <AppShell
         groups={groups}
         people={people}
         expenses={expenses}
@@ -617,5 +619,6 @@ export default function App() {
       </AppShell>
       {modals}
     </>
+    </MotionConfig>
   );
 }

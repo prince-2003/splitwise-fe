@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { motion } from "motion/react";
 import { formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
@@ -6,6 +7,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
 import { SkeletonCard } from "@/ui/Skeleton";
+import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface FriendsViewProps {
   groups: Group[];
@@ -150,67 +152,73 @@ export function FriendsView({
           aria-label="Friends list"
           className="grid grid-cols-1 lg:grid-cols-2 gap-3"
         >
-          {friends.map((friend) => {
+          {friends.map((friend, idx) => {
             const net =
               Math.round((friendBalances[friend.id] ?? 0) * 100) / 100;
             const isSelected = selectedFriend?.id === friend.id;
 
             return (
-              <article
+              <motion.div
                 key={friend.id}
-                className={`bg-light-surface-card rounded-xl p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
-                  isSelected
-                    ? "border border-obsidian ring-1 ring-obsidian/15"
-                    : "border border-warm-stone hover:border-light-outline-strong"
-                }`}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ ...LIST_SPRING, delay: staggerDelay(idx) }}
               >
-                <button
-                  type="button"
-                  onClick={() => onSelectFriend?.(friend)}
-                  aria-pressed={isSelected}
-                  className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                <article
+                  className={`h-full bg-light-surface-card rounded-xl p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
+                    isSelected
+                      ? "border border-obsidian ring-1 ring-obsidian/15"
+                      : "border border-warm-stone hover:border-light-outline-strong"
+                  }`}
                 >
-                  <div className="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
-                    <span className="text-label-lg font-semibold text-light-on-surface">
-                      {getInitials(friend.name)}
-                    </span>
-                  </div>
-                  <div className="min-w-0">
-                    <h2 className="text-title-md font-semibold text-light-on-surface truncate">
-                      {friend.name}
-                    </h2>
-                    {friend.email && (
-                      <p className="text-body-sm text-light-on-surface-muted truncate">
-                        {friend.email}
-                      </p>
-                    )}
-                    <p className="mt-0.5">
-                      {net > 0.01 ? (
-                        <span className="font-mono text-mono-sm text-light-success tabular-mono">
-                          owes you {formatINR(net)}
-                        </span>
-                      ) : net < -0.01 ? (
-                        <span className="font-mono text-mono-sm text-light-error tabular-mono">
-                          you owe {formatINR(Math.abs(net))}
-                        </span>
-                      ) : (
-                        <span className="text-label-sm font-semibold text-light-success">
-                          Settled up
-                        </span>
+                  <button
+                    type="button"
+                    onClick={() => onSelectFriend?.(friend)}
+                    aria-pressed={isSelected}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                  >
+                    <div className="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+                      <span className="text-label-lg font-semibold text-light-on-surface">
+                        {getInitials(friend.name)}
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-title-md font-semibold text-light-on-surface truncate">
+                        {friend.name}
+                      </h2>
+                      {friend.email && (
+                        <p className="text-body-sm text-light-on-surface-muted truncate">
+                          {friend.email}
+                        </p>
                       )}
-                    </p>
-                  </div>
-                </button>
+                      <p className="mt-0.5">
+                        {net > 0.01 ? (
+                          <span className="font-mono text-mono-sm text-light-success tabular-mono">
+                            owes you {formatINR(net)}
+                          </span>
+                        ) : net < -0.01 ? (
+                          <span className="font-mono text-mono-sm text-light-error tabular-mono">
+                            you owe {formatINR(Math.abs(net))}
+                          </span>
+                        ) : (
+                          <span className="text-label-sm font-semibold text-light-success">
+                            Settled up
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </button>
 
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onSplitWithFriend(friend)}
-                  className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster shrink-0"
-                >
-                  Split
-                </Button>
-              </article>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onSplitWithFriend(friend)}
+                    className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster shrink-0"
+                  >
+                    Split
+                  </Button>
+                </article>
+              </motion.div>
             );
           })}
         </section>

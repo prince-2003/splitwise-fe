@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { motion } from "motion/react";
 import {
   computeGroupBalances,
   formatINR,
@@ -16,6 +17,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
+import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
 import { SkeletonCard } from "@/ui/Skeleton";
 
 export interface DashboardViewProps {
@@ -182,7 +184,11 @@ export function DashboardView({
                   : "bg-warm-stone justify-start"
               }`}
             >
-              <span className="w-3 h-3 rounded-full bg-on-obsidian" />
+              <motion.span
+                layout
+                transition={SNAPPY_SPRING}
+                className="w-3 h-3 rounded-full bg-on-obsidian"
+              />
             </span>
           </button>
 
@@ -304,7 +310,7 @@ export function DashboardView({
           </Card>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {displayGroups.map((g) => {
+            {displayGroups.map((g, idx) => {
               const gExp = expenses.filter((e) => e.groupId === g.id);
               const gSet = settlements.filter((s) => s.groupId === g.id);
               const bal = computeGroupBalances(g.memberIds, gExp, gSet);
@@ -317,9 +323,12 @@ export function DashboardView({
               );
 
               return (
-                <button
+                <motion.button
                   key={g.id}
                   type="button"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...LIST_SPRING, delay: staggerDelay(idx) }}
                   onClick={() => setActiveNav("group", g.id)}
                   className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer"
                 >
@@ -378,7 +387,7 @@ export function DashboardView({
                       </div>
                     )}
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>
@@ -403,7 +412,7 @@ export function DashboardView({
           </div>
 
           <Card variant="elevated" padding="none" className="divide-y divide-warm-stone">
-            {recentExpenses.map((e) => {
+            {recentExpenses.map((e, idx) => {
               const impact = currentUserId
                 ? getUserImpactOnExpense(e, currentUserId)
                 : 0;
@@ -417,9 +426,12 @@ export function DashboardView({
                 e.id.startsWith("offline_") || pendingExpenseIds.has(e.id);
 
               return (
-                <button
+                <motion.button
                   key={e.id}
                   type="button"
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...LIST_SPRING, delay: staggerDelay(idx) }}
                   onClick={() => setActiveNav("group", e.groupId)}
                   className="w-full text-left p-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
                 >
@@ -466,7 +478,7 @@ export function DashboardView({
                       className="text-mono-sm text-light-on-surface-muted block"
                     />
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </Card>

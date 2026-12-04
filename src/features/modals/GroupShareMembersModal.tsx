@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { computeGroupBalances } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
@@ -9,6 +10,7 @@ import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import { SNAPPY_SPRING } from "@/ui/motion";
 
 export interface GroupShareMembersModalProps {
   groupId: string | null;
@@ -182,38 +184,58 @@ export function GroupShareMembersModal({
     >
       <div className="p-5 space-y-5 overflow-y-auto">
         {/* Mobile (< 768px) Segmented Control */}
-        <div
-          role="tablist"
-          aria-label="Share or manage members"
-          className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "share"}
-            onClick={() => setActiveTab("share")}
-            className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors cursor-pointer ${
-              activeTab === "share"
-                ? "bg-obsidian text-on-obsidian"
-                : "text-light-on-surface-muted hover:text-light-on-surface"
-            }`}
+        <LayoutGroup id="share-members-tabs">
+          <div
+            role="tablist"
+            aria-label="Share or manage members"
+            className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
           >
-            Share Link
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "members"}
-            onClick={() => setActiveTab("members")}
-            className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors cursor-pointer ${
-              activeTab === "members"
-                ? "bg-obsidian text-on-obsidian"
-                : "text-light-on-surface-muted hover:text-light-on-surface"
-            }`}
-          >
-            Members ({memberRows.length})
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "share"}
+              onClick={() => setActiveTab("share")}
+              className={`relative min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors cursor-pointer ${
+                activeTab === "share"
+                  ? "text-on-obsidian"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
+            >
+              {activeTab === "share" && (
+                <motion.span
+                  layoutId="share-members-pill"
+                  transition={SNAPPY_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-obsidian"
+                />
+              )}
+              <span className="relative z-10">Share Link</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "members"}
+              onClick={() => setActiveTab("members")}
+              className={`relative min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors cursor-pointer ${
+                activeTab === "members"
+                  ? "text-on-obsidian"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
+            >
+              {activeTab === "members" && (
+                <motion.span
+                  layoutId="share-members-pill"
+                  transition={SNAPPY_SPRING}
+                  aria-hidden="true"
+                  className="absolute inset-0 rounded-full bg-obsidian"
+                />
+              )}
+              <span className="relative z-10">
+                Members ({memberRows.length})
+              </span>
+            </button>
+          </div>
+        </LayoutGroup>
 
         {/* Desktop 12-Col Grid / Mobile Tab Panels */}
         <div className="md:grid md:grid-cols-12 md:gap-5">

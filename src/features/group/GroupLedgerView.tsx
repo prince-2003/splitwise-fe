@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
 import { formatINR, formatShortDate } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
@@ -20,6 +21,7 @@ import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon, type IconName } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
 import { SelectDropdown } from "@/ui/SelectDropdown";
+import { SNAPPY_SPRING } from "@/ui/motion";
 
 function getGroupIconName(category: string): IconName {
   const c = category.toLowerCase();
@@ -100,6 +102,33 @@ export function GroupLedgerView({
   const [payerFilter, setPayerFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [voidingId, setVoidingId] = useState<string | null>(null);
+  const [recentlySyncedIds, setRecentlySyncedIds] = useState<Set<string>>(
+    () => new Set()
+  );
+
+  const seenSignaturesRef = useRef<Map<string, string>>(new Map());
+  const initializedGroupRef = useRef<string | null>(null);
+  const syncTimersRef = useRef<Map<string, number>>(new Map());
+
+  const clearSyncTimers = useCallback(() => {
+    for (const timerId of syncTimersRef.current.values()) {
+      window.clearTimeout(timerId);
+    }
+    syncTimersRef.current.clear();
+  }, []);
+
+  useEffect(() => {
+    clearSyncTimers();
+    seenSignaturesRef.current.clear();
+    initializedGroupRef.current = null;
+    setRecentlySyncedIds(new Set());
+  }, [activeGroupId, clearSyncTimers]);
+
+  useEffect(() => {
+    return () => {
+      clearSyncTimers();
+    };
+  }, [clearSyncTimers]);
 
   useEffect(() => {
     setMobileTab("expenses");
@@ -147,6 +176,61 @@ export function GroupLedgerView({
     if (!activeGroup) return [];
     return expenses.filter((e) => e.groupId === activeGroup.id);
   }, [expenses, activeGroup]);
+
+  useEffect(() => {
+    if (!activeGroup) return;
+
+    const serverExpenses = groupExpenses.filter(
+      (e) => !e.id.startsWith("offline_")
+    );
+
+    if (initializedGroupRef.current !== activeGroup.id) {
+      if (serverExpenses.length === 0) return;
+      const initialMap = new Map<string, string>();
+      for (const e of serverExpenses) {
+        initialMap.set(e.id, `${e.version ?? ""}:${e.amount}:${e.title}`);
+      }
+      seenSignaturesRef.current = initialMap;
+      initializedGroupRef.current = activeGroup.id;
+      return;
+    }
+
+    const changedIds: string[] = [];
+    const nextSeen = new Map<string, string>();
+    for (const e of serverExpenses) {
+      const sig = `${e.version ?? ""}:${e.amount}:${e.title}`;
+      nextSeen.set(e.id, sig);
+      if (seenSignaturesRef.current.get(e.id) !== sig) {
+        changedIds.push(e.id);
+      }
+    }
+    seenSignaturesRef.current = nextSeen;
+
+    if (changedIds.length === 0) return;
+
+    setRecentlySyncedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of changedIds) next.add(id);
+      return next;
+    });
+
+    for (const id of changedIds) {
+      const existingTimer = syncTimersRef.current.get(id);
+      if (existingTimer !== undefined) {
+        window.clearTimeout(existingTimer);
+      }
+      const timerId = window.setTimeout(() => {
+        syncTimersRef.current.delete(id);
+        setRecentlySyncedIds((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }, 1800);
+      syncTimersRef.current.set(id, timerId);
+    }
+  }, [activeGroup, groupExpenses]);
 
   const totalSpend = useMemo(
     () => groupExpenses.reduce((sum, e) => sum + e.amount, 0),
@@ -348,7 +432,11 @@ export function GroupLedgerView({
                   : "bg-warm-stone justify-start"
               }`}
             >
-              <span className="w-3 h-3 rounded-full bg-on-obsidian" />
+              <motion.span
+                layout
+                transition={SNAPPY_SPRING}
+                className="w-3 h-3 rounded-full bg-on-obsidian"
+              />
             </span>
           </button>
         </div>
@@ -405,38 +493,46 @@ export function GroupLedgerView({
       )}
 
       {/* Mobile Segmented Tabs (Expenses vs Balances & Settle) */}
-      <div
-        role="tablist"
-        aria-label="Group view sections"
-        className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-subtle border border-warm-stone"
-      >
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === "expenses"}
-          onClick={() => setMobileTab("expenses")}
-          className={`min-h-[48px] rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
-            mobileTab === "expenses"
-              ? "bg-obsidian text-on-obsidian"
-              : "text-light-on-surface-muted hover:text-light-on-surface"
-          }`}
+      <LayoutGroup id="group-mobile-tabs">
+        <div
+          role="tablist"
+          aria-label="Group view sections"
+          className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-subtle border border-warm-stone"
         >
-          Expenses
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={mobileTab === "balances"}
-          onClick={() => setMobileTab("balances")}
-          className={`min-h-[48px] rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
-            mobileTab === "balances"
-              ? "bg-obsidian text-on-obsidian"
-              : "text-light-on-surface-muted hover:text-light-on-surface"
-          }`}
-        >
-          Balances &amp; Settle
-        </button>
-      </div>
+          {(
+            [
+              { id: "expenses", label: "Expenses" },
+              { id: "balances", label: "Balances & Settle" },
+            ] as const
+          ).map((tab) => {
+            const active = mobileTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setMobileTab(tab.id)}
+                className={`relative min-h-[48px] rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                  active
+                    ? "text-on-obsidian"
+                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="group-mobile-tab-pill"
+                    transition={SNAPPY_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-obsidian"
+                  />
+                )}
+                <span className="relative z-10">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
 
       {/* Mobile Balances & Settle Panel */}
       {mobileTab === "balances" && (
@@ -496,49 +592,69 @@ export function GroupLedgerView({
           </div>
 
           {/* Category Filter Pills */}
-          <div
-            role="group"
-            aria-label="Filter by category"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1"
-          >
-            <button
-              type="button"
-              onClick={() => setCategoryFilter("all")}
-              aria-pressed={categoryFilter === "all"}
-              className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                categoryFilter === "all"
-                  ? "bg-obsidian text-on-obsidian"
-                  : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
-              }`}
+          <LayoutGroup id="group-category-pills">
+            <div
+              role="group"
+              aria-label="Filter by category"
+              className="flex items-center gap-1.5 overflow-x-auto pb-1"
             >
-              All
-            </button>
+              <button
+                type="button"
+                onClick={() => setCategoryFilter("all")}
+                aria-pressed={categoryFilter === "all"}
+                className={`relative min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  categoryFilter === "all"
+                    ? "text-on-obsidian border border-transparent"
+                    : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                {categoryFilter === "all" && (
+                  <motion.span
+                    layoutId="group-category-active"
+                    transition={SNAPPY_SPRING}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-obsidian"
+                  />
+                )}
+                <span className="relative z-10">All</span>
+              </button>
 
-            {(
-              Object.entries(CATEGORY_META) as [
-                ExpenseCategory,
-                { label: string; iconName: IconName },
-              ][]
-            ).map(([key, meta]) => {
-              const active = categoryFilter === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setCategoryFilter(key)}
-                  aria-pressed={active}
-                  className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                    active
-                      ? "bg-obsidian text-on-obsidian"
-                      : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
-                  }`}
-                >
-                  <Icon name={meta.iconName} size={14} />
-                  <span>{meta.label}</span>
-                </button>
-              );
-            })}
-          </div>
+              {(
+                Object.entries(CATEGORY_META) as [
+                  ExpenseCategory,
+                  { label: string; iconName: IconName },
+                ][]
+              ).map(([key, meta]) => {
+                const active = categoryFilter === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setCategoryFilter(key)}
+                    aria-pressed={active}
+                    className={`relative min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
+                      active
+                        ? "text-on-obsidian border border-transparent"
+                        : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                    }`}
+                  >
+                    {active && (
+                      <motion.span
+                        layoutId="group-category-active"
+                        transition={SNAPPY_SPRING}
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-obsidian"
+                      />
+                    )}
+                    <span className="relative z-10 inline-flex items-center gap-1.5">
+                      <Icon name={meta.iconName} size={14} />
+                      <span>{meta.label}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
         </div>
 
         {/* Expenses List */}
@@ -582,9 +698,10 @@ export function GroupLedgerView({
             </Card>
           ) : (
             <div className="space-y-3">
-              {filteredExpenses.map((expense) => (
+              {filteredExpenses.map((expense, idx) => (
                 <ExpenseRow
                   key={expense.id}
+                  index={idx}
                   expense={expense}
                   people={people}
                   currentUserId={currentUserId}
@@ -598,6 +715,7 @@ export function GroupLedgerView({
                     expense.id.startsWith("offline_") ||
                     pendingExpenseIds.has(expense.id)
                   }
+                  isRecentlySynced={recentlySyncedIds.has(expense.id)}
                   hasWriteAccess={hasWriteAccess}
                   onEdit={onEditExpense}
                   onDelete={handleDeleteExpense}

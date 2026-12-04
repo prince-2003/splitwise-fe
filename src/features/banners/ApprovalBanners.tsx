@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { getActiveVerifiedToken, useAppStore } from "@/core/store";
 import type { Group, IncomingApprovalRequest } from "@/core/types";
 import { useIncomingApprovalsQuery } from "@/hooks/useSplitrData";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { SHEET_SPRING } from "@/ui/motion";
 
 function formatCode(code: string): string {
   const clean = code.replace(/\s+/g, "");
@@ -78,10 +80,6 @@ export function ApprovalBanners({
   const showIncomingBanners =
     hasTrustedAccountAccess && incomingApprovals.length > 0;
 
-  if (!showOutgoingBanner && !showIncomingBanners) {
-    return null;
-  }
-
   const handleResend = async () => {
     if (resending || !isOnline) return;
     setResending(true);
@@ -113,153 +111,168 @@ export function ApprovalBanners({
   };
 
   return (
-    <div className="space-y-3">
+    <AnimatePresence initial={false}>
       {showOutgoingBanner && (
-        <Card
-          variant="elevated"
-          padding="md"
-          role="status"
-          className="border-warm-stone flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        <motion.div
+          key="outgoing-approval-banner"
+          initial={{ opacity: 0, y: -12, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+          transition={SHEET_SPRING}
         >
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
-              <Icon
-                name="devices"
-                size={18}
-                className="text-light-on-surface"
-              />
+          <Card
+            variant="elevated"
+            padding="md"
+            role="status"
+            className="border-warm-stone flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                <Icon
+                  name="devices"
+                  size={18}
+                  className="text-light-on-surface"
+                />
+              </div>
+
+              <div className="min-w-0">
+                <p className="text-body-sm text-light-on-surface">
+                  {!isOnline ? (
+                    <span className="font-medium text-on-amber-tint">
+                      You are offline — approval sync paused. Reconnect to finish
+                      linking this device.
+                    </span>
+                  ) : pendingApprovalRequest ? (
+                    <>
+                      <span>Approve this device on your other device · Code: </span>
+                      <span className="tabular-mono font-semibold tracking-wider text-obsidian">
+                        {formatCode(pendingApprovalRequest.code)}
+                      </span>
+                      <span className="ml-2 text-[12px] text-light-on-surface-muted">
+                        ({wsConnected ? "Waiting for approval…" : "Checking…"})
+                      </span>
+                    </>
+                  ) : approvalStatus === "expired" ? (
+                    <span>
+                      Approval code expired. Resend a new code to your other
+                      device.
+                    </span>
+                  ) : approvalStatus === "denied" ? (
+                    <span className="font-medium text-light-error">
+                      Sign-in request was denied. You can resend or log out.
+                    </span>
+                  ) : approvalStatus === "no_device" ? (
+                    <span>
+                      First-time setup: open or paste your group invite link to
+                      unlock your groups.
+                    </span>
+                  ) : (
+                    <span>
+                      Approval needed on your other device to add or edit expenses
+                      here.
+                    </span>
+                  )}
+                </p>
+              </div>
             </div>
 
-            <div className="min-w-0">
-              <p className="text-body-sm text-light-on-surface">
-                {!isOnline ? (
-                  <span className="font-medium text-on-amber-tint">
-                    You are offline — approval sync paused. Reconnect to finish
-                    linking this device.
-                  </span>
-                ) : pendingApprovalRequest ? (
-                  <>
-                    <span>Approve this device on your other device · Code: </span>
-                    <span className="tabular-mono font-semibold tracking-wider text-obsidian">
-                      {formatCode(pendingApprovalRequest.code)}
-                    </span>
-                    <span className="ml-2 text-[12px] text-light-on-surface-muted">
-                      ({wsConnected ? "Waiting for approval…" : "Checking…"})
-                    </span>
-                  </>
-                ) : approvalStatus === "expired" ? (
-                  <span>
-                    Approval code expired. Resend a new code to your other
-                    device.
-                  </span>
-                ) : approvalStatus === "denied" ? (
-                  <span className="font-medium text-light-error">
-                    Sign-in request was denied. You can resend or log out.
-                  </span>
-                ) : approvalStatus === "no_device" ? (
-                  <span>
-                    First-time setup: open or paste your group invite link to
-                    unlock your groups.
-                  </span>
-                ) : (
-                  <span>
-                    Approval needed on your other device to add or edit expenses
-                    here.
-                  </span>
-                )}
-              </p>
-            </div>
-          </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {approvalStatus !== "no_device" && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  disabled={!isOnline || resending}
+                  onClick={() => void handleResend()}
+                >
+                  {resending ? "Sending..." : "Resend"}
+                </Button>
+              )}
 
-          <div className="flex items-center gap-2 shrink-0">
-            {approvalStatus !== "no_device" && (
-              <Button
-                variant="primary"
-                size="sm"
-                disabled={!isOnline || resending}
-                onClick={() => void handleResend()}
-              >
-                {resending ? "Sending..." : "Resend"}
+              <Button variant="secondary" size="sm" onClick={logoutUser}>
+                Log out
               </Button>
-            )}
 
-            <Button variant="secondary" size="sm" onClick={logoutUser}>
-              Log out
-            </Button>
-
-            {pendingApprovalRequest && (
-              <button
-                type="button"
-                onClick={dismissOutgoingApproval}
-                aria-label="Dismiss approval banner"
-                title="Dismiss"
-                className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
-              >
-                <Icon name="close" size={16} />
-              </button>
-            )}
-          </div>
-        </Card>
+              {pendingApprovalRequest && (
+                <button
+                  type="button"
+                  onClick={dismissOutgoingApproval}
+                  aria-label="Dismiss approval banner"
+                  title="Dismiss"
+                  className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              )}
+            </div>
+          </Card>
+        </motion.div>
       )}
 
       {showIncomingBanners &&
         incomingApprovals.map((req) => {
           const isBusy = respondingId === req._id;
           return (
-            <Card
+            <motion.div
               key={req._id}
-              variant="obsidian"
-              padding="md"
-              role="alert"
-              className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              initial={{ opacity: 0, y: -12, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -10, scale: 0.98 }}
+              transition={SHEET_SPRING}
             >
-              <div className="flex items-start sm:items-center gap-3 min-w-0">
-                <div className="w-9 h-9 rounded-lg bg-light-secondary flex items-center justify-center shrink-0">
-                  <Icon
-                    name="verified_user"
-                    size={18}
-                    className="text-emerald"
-                  />
+              <Card
+                variant="obsidian"
+                padding="md"
+                role="alert"
+                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              >
+                <div className="flex items-start sm:items-center gap-3 min-w-0">
+                  <div className="w-9 h-9 rounded-lg bg-light-secondary flex items-center justify-center shrink-0">
+                    <Icon
+                      name="verified_user"
+                      size={18}
+                      className="text-emerald"
+                    />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-body-sm text-on-obsidian">
+                      Approve sign-in from{" "}
+                      <strong className="font-semibold">{req.deviceLabel}</strong>
+                      ?
+                    </p>
+                    <p className="text-body-sm text-warm-stone mt-0.5">
+                      Code:{" "}
+                      <span className="tabular-mono font-semibold tracking-wider text-on-obsidian">
+                        {formatCode(req.code)}
+                      </span>
+                    </p>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <p className="text-body-sm text-on-obsidian">
-                    Approve sign-in from{" "}
-                    <strong className="font-semibold">{req.deviceLabel}</strong>
-                    ?
-                  </p>
-                  <p className="text-body-sm text-warm-stone mt-0.5">
-                    Code:{" "}
-                    <span className="tabular-mono font-semibold tracking-wider text-on-obsidian">
-                      {formatCode(req.code)}
-                    </span>
-                  </p>
+
+                <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleRespond(req._id, "deny")}
+                    className="bg-light-secondary text-on-obsidian hover:bg-light-secondary/80"
+                  >
+                    Deny
+                  </Button>
+
+                  <Button
+                    variant="emerald"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={() => void handleRespond(req._id, "approve")}
+                  >
+                    <Icon name="check" size={15} />
+                    <span>{isBusy ? "..." : "Approve"}</span>
+                  </Button>
                 </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => void handleRespond(req._id, "deny")}
-                  className="bg-light-secondary text-on-obsidian hover:bg-light-secondary/80"
-                >
-                  Deny
-                </Button>
-
-                <Button
-                  variant="emerald"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => void handleRespond(req._id, "approve")}
-                >
-                  <Icon name="check" size={15} />
-                  <span>{isBusy ? "..." : "Approve"}</span>
-                </Button>
-              </div>
-            </Card>
+              </Card>
+            </motion.div>
           );
         })}
-    </div>
+    </AnimatePresence>
   );
 }

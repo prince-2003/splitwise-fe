@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { LayoutGroup, motion } from "motion/react";
 import { hasTrustedAccountToken, isTokenForUser, useAppStore } from "@/core/store";
 import type {
   DebtEdge,
@@ -9,6 +10,7 @@ import type {
 } from "@/core/types";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Icon } from "@/ui/Icon";
+import { SNAPPY_SPRING } from "@/ui/motion";
 import { ToastStack } from "@/ui/ToastStack";
 import {
   MobileAccountSheet,
@@ -300,112 +302,156 @@ export function AppShell({
           </div>
 
           {/* Elevated Obsidian + FAB centered strictly at (50%, 0) of the cradle */}
-          <button
+          <motion.button
             type="button"
             onClick={onNewExpense}
             disabled={!canCreateExpense}
             aria-label="New Expense"
-            className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-[0_6px_18px_rgba(18,19,22,0.22)] transition-transform duration-100 active:scale-95 disabled:bg-light-outline-strong disabled:text-light-on-surface-muted disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+            whileTap={canCreateExpense ? { scale: 0.92 } : undefined}
+            transition={SNAPPY_SPRING}
+            className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-[0_6px_18px_rgba(18,19,22,0.22)] disabled:bg-light-outline-strong disabled:text-light-on-surface-muted disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
           >
             <Icon name="add" size={24} />
-          </button>
+          </motion.button>
 
-          <div className="relative z-10 grid grid-cols-5 items-end px-2 pt-2 pb-[env(safe-area-inset-bottom,12px)]">
-            {/* Slot 1: Dashboard */}
-            <button
-              type="button"
-              aria-current={
-                activeNav === "dashboard" || activeNav === "group"
-                  ? "page"
-                  : undefined
-              }
-              onClick={() => setActiveNav("dashboard", null)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                activeNav === "dashboard" || activeNav === "group"
-                  ? "text-light-on-surface"
-                  : "text-light-on-surface-muted hover:text-light-on-surface"
-              }`}
-            >
-              <Icon name="grid_view" size={22} />
-              <span className="text-[11px] font-semibold">Dashboard</span>
-            </button>
-
-            {/* Slot 2: Activity */}
-            <button
-              type="button"
-              aria-current={activeNav === "activity" ? "page" : undefined}
-              onClick={() => setActiveNav("activity", null)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                activeNav === "activity"
-                  ? "text-light-on-surface"
-                  : "text-light-on-surface-muted hover:text-light-on-surface"
-              }`}
-            >
-              <Icon name="receipt_long" size={22} />
-              <span className="text-[11px] font-semibold">Activity</span>
-            </button>
-
-            {/* Slot 3: Spacer under the concentric cradled + FAB */}
-            <div aria-hidden="true" className="h-[48px]" />
-
-            {/* Slot 4: Friends */}
-            <button
-              type="button"
-              aria-current={activeNav === "friends" ? "page" : undefined}
-              onClick={() => setActiveNav("friends", null)}
-              className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                activeNav === "friends"
-                  ? "text-light-on-surface"
-                  : "text-light-on-surface-muted hover:text-light-on-surface"
-              }`}
-            >
-              <Icon name="group" size={22} />
-              <span className="text-[11px] font-semibold">Friends</span>
-            </button>
-
-            {/* Slot 5: Devices (or Verify when untrusted; disabled when signed out) */}
-            {trustedAccess ? (
+          <LayoutGroup id="mobile-dock">
+            <div className="relative z-10 grid grid-cols-5 items-end px-2 pt-2 pb-[env(safe-area-inset-bottom,12px)]">
+              {/* Slot 1: Dashboard */}
               <button
                 type="button"
-                aria-current={activeNav === "devices" ? "page" : undefined}
-                onClick={() => setActiveNav("devices", null)}
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeNav === "devices"
+                aria-current={
+                  activeNav === "dashboard" || activeNav === "group"
+                    ? "page"
+                    : undefined
+                }
+                onClick={() => setActiveNav("dashboard", null)}
+                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeNav === "dashboard" || activeNav === "group"
                     ? "text-light-on-surface"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
                 }`}
               >
-                <Icon name="devices" size={22} />
-                <span className="text-[11px] font-semibold">Devices</span>
+                {(activeNav === "dashboard" || activeNav === "group") && (
+                  <motion.span
+                    layoutId="mobile-dock-active"
+                    transition={SNAPPY_SPRING}
+                    aria-hidden="true"
+                    className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
+                  />
+                )}
+                <Icon name="grid_view" size={22} />
+                <span className="text-[11px] font-semibold">Dashboard</span>
               </button>
-            ) : currentUser ? (
+
+              {/* Slot 2: Activity */}
               <button
                 type="button"
-                aria-current={activeNav === "devices" ? "page" : undefined}
-                onClick={() =>
-                  onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
-                }
-                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeNav === "devices"
+                aria-current={activeNav === "activity" ? "page" : undefined}
+                onClick={() => setActiveNav("activity", null)}
+                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeNav === "activity"
                     ? "text-light-on-surface"
-                    : "text-on-amber-tint hover:text-light-on-surface"
+                    : "text-light-on-surface-muted hover:text-light-on-surface"
                 }`}
               >
-                <Icon name="lock" size={22} />
-                <span className="text-[11px] font-semibold">Verify</span>
+                {activeNav === "activity" && (
+                  <motion.span
+                    layoutId="mobile-dock-active"
+                    transition={SNAPPY_SPRING}
+                    aria-hidden="true"
+                    className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
+                  />
+                )}
+                <Icon name="receipt_long" size={22} />
+                <span className="text-[11px] font-semibold">Activity</span>
               </button>
-            ) : (
+
+              {/* Slot 3: Spacer under the concentric cradled + FAB */}
+              <div aria-hidden="true" className="h-[48px]" />
+
+              {/* Slot 4: Friends */}
               <button
                 type="button"
-                disabled
-                aria-disabled="true"
-                className="min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
+                aria-current={activeNav === "friends" ? "page" : undefined}
+                onClick={() => setActiveNav("friends", null)}
+                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeNav === "friends"
+                    ? "text-light-on-surface"
+                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
               >
-                <Icon name="devices" size={22} />
-                <span className="text-[11px] font-semibold">Devices</span>
+                {activeNav === "friends" && (
+                  <motion.span
+                    layoutId="mobile-dock-active"
+                    transition={SNAPPY_SPRING}
+                    aria-hidden="true"
+                    className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
+                  />
+                )}
+                <Icon name="group" size={22} />
+                <span className="text-[11px] font-semibold">Friends</span>
               </button>
-            )}
-          </div>
+
+              {/* Slot 5: Devices (or Verify when untrusted; disabled when signed out) */}
+              {trustedAccess ? (
+                <button
+                  type="button"
+                  aria-current={activeNav === "devices" ? "page" : undefined}
+                  onClick={() => setActiveNav("devices", null)}
+                  className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                    activeNav === "devices"
+                      ? "text-light-on-surface"
+                      : "text-light-on-surface-muted hover:text-light-on-surface"
+                  }`}
+                >
+                  {activeNav === "devices" && (
+                    <motion.span
+                      layoutId="mobile-dock-active"
+                      transition={SNAPPY_SPRING}
+                      aria-hidden="true"
+                      className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
+                    />
+                  )}
+                  <Icon name="devices" size={22} />
+                  <span className="text-[11px] font-semibold">Devices</span>
+                </button>
+              ) : currentUser ? (
+                <button
+                  type="button"
+                  aria-current={activeNav === "devices" ? "page" : undefined}
+                  onClick={() =>
+                    onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
+                  }
+                  className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                    activeNav === "devices"
+                      ? "text-light-on-surface"
+                      : "text-on-amber-tint hover:text-light-on-surface"
+                  }`}
+                >
+                  {activeNav === "devices" && (
+                    <motion.span
+                      layoutId="mobile-dock-active"
+                      transition={SNAPPY_SPRING}
+                      aria-hidden="true"
+                      className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
+                    />
+                  )}
+                  <Icon name="lock" size={22} />
+                  <span className="text-[11px] font-semibold">Verify</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled
+                  aria-disabled="true"
+                  className="relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
+                >
+                  <Icon name="devices" size={22} />
+                  <span className="text-[11px] font-semibold">Devices</span>
+                </button>
+              )}
+            </div>
+          </LayoutGroup>
         </div>
       </nav>
 

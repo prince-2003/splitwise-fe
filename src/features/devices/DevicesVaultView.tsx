@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import {
   getAccountKeyKid,
@@ -12,6 +13,12 @@ import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
+import {
+  FADE_TRANSITION,
+  LIST_SPRING,
+  SNAPPY_SPRING,
+  staggerDelay,
+} from "@/ui/motion";
 
 export interface DevicesVaultViewProps {
   hasTrustedAccountAccess: boolean;
@@ -127,9 +134,19 @@ export function AccountPairingCard({
           </p>
         </div>
         <div className="flex items-center gap-1.5">
-          <span className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono">
+          <motion.span
+            key={secondsLeft <= 10 ? secondsLeft : "steady"}
+            initial={
+              secondsLeft > 0 && secondsLeft <= 10
+                ? { scale: 1.06, opacity: 0.75 }
+                : false
+            }
+            animate={{ scale: 1, opacity: 1 }}
+            transition={SNAPPY_SPRING}
+            className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono"
+          >
             {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
-          </span>
+          </motion.span>
           <button
             type="button"
             onClick={() => void loadAccountLink()}
@@ -362,78 +379,98 @@ export function DevicesVaultView({
           <Card
             variant="elevated"
             padding="none"
-            className="divide-y divide-warm-stone"
+            className="divide-y divide-warm-stone overflow-hidden"
           >
-            {devices.map((rawDevice) => {
-              const d = rawDevice as ExtendedDevice;
-              const isCurrent =
-                !!currentKid &&
-                (currentKid === d.kid || currentKid === d.legacyKid);
+            <AnimatePresence initial={false}>
+              {devices.map((rawDevice, idx) => {
+                const d = rawDevice as ExtendedDevice;
+                const isCurrent =
+                  !!currentKid &&
+                  (currentKid === d.kid || currentKid === d.legacyKid);
 
-              const subtitleParts: string[] = [];
-              if (typeof d.groupCount === "number" && d.groupCount > 0) {
-                subtitleParts.push(
-                  `${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
+                const subtitleParts: string[] = [];
+                if (typeof d.groupCount === "number" && d.groupCount > 0) {
+                  subtitleParts.push(
+                    `${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
+                  );
+                }
+                if (d.addedAt) {
+                  subtitleParts.push(`Added ${formatShortDate(d.addedAt)}`);
+                }
+
+                return (
+                  <motion.div
+                    key={d.kid}
+                    layout
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      transition: {
+                        ...LIST_SPRING,
+                        delay: staggerDelay(idx),
+                      },
+                    }}
+                    exit={{
+                      opacity: 0,
+                      height: 0,
+                      transition: FADE_TRANSITION,
+                    }}
+                    transition={LIST_SPRING}
+                    className="overflow-hidden"
+                  >
+                    <div className="p-4 md:p-5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                          <Icon
+                            name="devices"
+                            size={20}
+                            className="text-light-on-surface"
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-title-md font-semibold text-light-on-surface truncate">
+                            {d.label}
+                            {isCurrent && (
+                              <span className="ml-1.5 text-label-sm font-semibold text-light-success">
+                                (This device)
+                              </span>
+                            )}
+                          </p>
+                          <p
+                            className={`text-body-sm truncate ${
+                              isCurrent
+                                ? "text-light-success"
+                                : "text-light-on-surface-muted"
+                            }`}
+                          >
+                            {isCurrent
+                              ? subtitleParts.length > 0
+                                ? `Active now • ${subtitleParts.join(" • ")}`
+                                : "Active now"
+                              : subtitleParts.length > 0
+                                ? subtitleParts.join(" • ")
+                                : "Authorized browser"}
+                          </p>
+                        </div>
+                      </div>
+
+                      {!isCurrent && (
+                        <ConfirmAction
+                          idleLabel="Revoke"
+                          confirmLabel="Confirm"
+                          cancelLabel="Cancel"
+                          variant="danger"
+                          busy={revokingKid === d.kid}
+                          ariaLabel={`Revoke ${d.label}`}
+                          onConfirm={() => handleRevoke(d.kid)}
+                        />
+                      )}
+                    </div>
+                  </motion.div>
                 );
-              }
-              if (d.addedAt) {
-                subtitleParts.push(`Added ${formatShortDate(d.addedAt)}`);
-              }
-
-              return (
-                <div
-                  key={d.kid}
-                  className="p-4 md:p-5 flex items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
-                      <Icon
-                        name="devices"
-                        size={20}
-                        className="text-light-on-surface"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-title-md font-semibold text-light-on-surface truncate">
-                        {d.label}
-                        {isCurrent && (
-                          <span className="ml-1.5 text-label-sm font-semibold text-light-success">
-                            (This device)
-                          </span>
-                        )}
-                      </p>
-                      <p
-                        className={`text-body-sm truncate ${
-                          isCurrent
-                            ? "text-light-success"
-                            : "text-light-on-surface-muted"
-                        }`}
-                      >
-                        {isCurrent
-                          ? subtitleParts.length > 0
-                            ? `Active now • ${subtitleParts.join(" • ")}`
-                            : "Active now"
-                          : subtitleParts.length > 0
-                            ? subtitleParts.join(" • ")
-                            : "Authorized browser"}
-                      </p>
-                    </div>
-                  </div>
-
-                  {!isCurrent && (
-                    <ConfirmAction
-                      idleLabel="Revoke"
-                      confirmLabel="Confirm"
-                      cancelLabel="Cancel"
-                      variant="danger"
-                      busy={revokingKid === d.kid}
-                      ariaLabel={`Revoke ${d.label}`}
-                      onConfirm={() => handleRevoke(d.kid)}
-                    />
-                  )}
-                </div>
-              );
-            })}
+              })}
+            </AnimatePresence>
           </Card>
         )}
       </section>

@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { formatINR } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import type { Group, SyncConflict } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { LIST_SPRING, SHEET_SPRING } from "@/ui/motion";
 
 export interface ConflictBannerProps {
   groups: Group[];
@@ -20,10 +22,6 @@ export function ConflictBanner({
 }: ConflictBannerProps) {
   const { conflicts, resolveConflict, pushToast } = useAppStore();
   const [resolvingId, setResolvingId] = useState<string | null>(null);
-
-  if (conflicts.length === 0) {
-    return null;
-  }
 
   const handleResolve = async (
     conflictId: string,
@@ -44,100 +42,118 @@ export function ConflictBanner({
   };
 
   return (
-    <Card variant="amber" padding="md" role="alert" className="space-y-3">
-      <div className="flex items-center gap-2 text-on-amber-tint">
-        <Icon name="warning" size={18} className="text-amber shrink-0" />
-        <h2 className="text-title-md font-semibold">
-          {conflicts.length} Offline Sync{" "}
-          {conflicts.length === 1 ? "Conflict" : "Conflicts"}
-        </h2>
-      </div>
-
-      <div className="divide-y divide-amber/25">
-        {conflicts.map((c) => {
-          const grp = groups.find((g) => g.id === c.groupId);
-          const isBusy = resolvingId === c.id;
-
-          return (
-            <div
-              key={c.id}
-              className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-on-amber-tint"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-body-sm font-semibold text-on-amber-tint truncate">
-                  {c.localPayload.description}{" "}
-                  <span className="tabular-mono font-medium">
-                    ({formatINR(c.localPayload.amount)})
-                  </span>
-                  {grp ? (
-                    <span className="text-on-amber-tint/75 font-normal">
-                      {" "}
-                      · {grp.name}
-                    </span>
-                  ) : null}
-                </p>
-                <p className="text-[12px] text-on-amber-tint/85">
-                  {c.message}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {onInspectConflict && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => onInspectConflict(c)}
-                  >
-                    Inspect diff
-                  </Button>
-                )}
-
-                {c.reason === "version_mismatch" ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => void handleResolve(c.id, "overwrite")}
-                  >
-                    {c.mutationType === "DELETE_EXPENSE"
-                      ? "Force Delete"
-                      : "Keep Mine"}
-                  </Button>
-                ) : c.reason === "validation_rejected" ? (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => void handleResolve(c.id, "overwrite")}
-                  >
-                    Retry
-                  </Button>
-                ) : (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isBusy}
-                    onClick={() => void handleResolve(c.id, "recreate")}
-                  >
-                    Re-create as New
-                  </Button>
-                )}
-
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  disabled={isBusy}
-                  onClick={() => void handleResolve(c.id, "discard")}
-                  className="bg-coral-tint text-on-coral-tint border-transparent hover:bg-coral/15"
-                >
-                  Discard
-                </Button>
-              </div>
+    <AnimatePresence initial={false}>
+      {conflicts.length > 0 && (
+        <motion.div
+          key="conflict-banner"
+          initial={{ opacity: 0, y: -12, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -10, scale: 0.98 }}
+          transition={SHEET_SPRING}
+        >
+          <Card variant="amber" padding="md" role="alert" className="space-y-3">
+            <div className="flex items-center gap-2 text-on-amber-tint">
+              <Icon name="warning" size={18} className="text-amber shrink-0" />
+              <h2 className="text-title-md font-semibold">
+                {conflicts.length} Offline Sync{" "}
+                {conflicts.length === 1 ? "Conflict" : "Conflicts"}
+              </h2>
             </div>
-          );
-        })}
-      </div>
-    </Card>
+
+            <div className="divide-y divide-amber/25">
+              <AnimatePresence initial={false}>
+                {conflicts.map((c) => {
+                  const grp = groups.find((g) => g.id === c.groupId);
+                  const isBusy = resolvingId === c.id;
+
+                  return (
+                    <motion.div
+                      key={c.id}
+                      initial={{ opacity: 0, y: -6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={LIST_SPRING}
+                      className="py-2.5 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-on-amber-tint"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="text-body-sm font-semibold text-on-amber-tint truncate">
+                          {c.localPayload.description}{" "}
+                          <span className="tabular-mono font-medium">
+                            ({formatINR(c.localPayload.amount)})
+                          </span>
+                          {grp ? (
+                            <span className="text-on-amber-tint/75 font-normal">
+                              {" "}
+                              · {grp.name}
+                            </span>
+                          ) : null}
+                        </p>
+                        <p className="text-[12px] text-on-amber-tint/85">
+                          {c.message}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2 shrink-0">
+                        {onInspectConflict && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => onInspectConflict(c)}
+                          >
+                            Inspect diff
+                          </Button>
+                        )}
+
+                        {c.reason === "version_mismatch" ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => void handleResolve(c.id, "overwrite")}
+                          >
+                            {c.mutationType === "DELETE_EXPENSE"
+                              ? "Force Delete"
+                              : "Keep Mine"}
+                          </Button>
+                        ) : c.reason === "validation_rejected" ? (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => void handleResolve(c.id, "overwrite")}
+                          >
+                            Retry
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => void handleResolve(c.id, "recreate")}
+                          >
+                            Re-create as New
+                          </Button>
+                        )}
+
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={isBusy}
+                          onClick={() => void handleResolve(c.id, "discard")}
+                          className="bg-coral-tint text-on-coral-tint border-transparent hover:bg-coral/15"
+                        >
+                          Discard
+                        </Button>
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </AnimatePresence>
+            </div>
+          </Card>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
