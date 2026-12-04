@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import {
   formatINR,
   formatShortDate,
@@ -10,7 +10,7 @@ import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
-import { FADE_TRANSITION, LIST_SPRING, staggerDelay } from "@/ui/motion";
+import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface ExpenseRowProps {
   expense: Expense;
@@ -64,27 +64,29 @@ export function ExpenseRow({
 
   return (
     <motion.article
-      initial={{ opacity: 0, y: 8 }}
+      initial={index < 6 ? { opacity: 0, y: 8 } : false}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ ...LIST_SPRING, delay: staggerDelay(index) }}
-      className={`rounded-xl transition-[background-color,border-color,box-shadow] duration-500 ${
+      transition={
+        index < 6
+          ? { ...LIST_SPRING, delay: staggerDelay(index) }
+          : { duration: 0 }
+      }
+      className={`rounded-xl border transition-colors duration-300 ${
         isRecentlySynced
-          ? "bg-emerald-tint/20 ring-2 ring-emerald/35"
-          : "bg-light-surface-card ring-0 ring-emerald/0"
-      } ${
-        isExpanded
-          ? "border border-obsidian"
-          : "border border-warm-stone hover:border-light-outline-strong"
+          ? "bg-emerald-tint/25 border-emerald/50"
+          : isExpanded
+            ? "bg-light-surface-card border-obsidian"
+            : "bg-light-surface-card border-warm-stone hover:border-light-outline-strong"
       }`}
     >
       <button
         type="button"
         aria-expanded={isExpanded}
         onClick={onToggle}
-        className="w-full text-left p-4 flex items-center justify-between gap-3 cursor-pointer"
+        className="w-full text-left p-3 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 cursor-pointer"
       >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
             <CategoryGlyph
               category={expense.category}
               size={20}
@@ -94,7 +96,7 @@ export function ExpenseRow({
 
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-title-md font-semibold text-light-on-surface truncate">
+              <h3 className="text-title-md font-semibold text-light-on-surface truncate min-w-0 max-w-full">
                 {expense.title}
               </h3>
               {isPendingSync && (
@@ -108,7 +110,7 @@ export function ExpenseRow({
                 </Badge>
               )}
             </div>
-            <p className="text-body-sm text-light-on-surface-muted truncate mt-0.5">
+            <p className="text-body-sm text-light-on-surface-muted sm:truncate mt-0.5">
               {formatShortDate(expense.date)} • Paid by {payerLabel} •{" "}
               {memberCount} {memberCount === 1 ? "member" : "members"}
             </p>
@@ -142,20 +144,17 @@ export function ExpenseRow({
         </div>
       </button>
 
-      <AnimatePresence initial={false}>
-        {isExpanded && (
-          <motion.div
-            key="splits-panel"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ height: LIST_SPRING, opacity: FADE_TRANSITION }}
-            className="overflow-hidden"
-          >
-            <div className="px-4 pb-4 pt-3 border-t border-warm-stone flex flex-col gap-3">
+      <div
+        className={`grid transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+          isExpanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+        }`}
+        aria-hidden={!isExpanded}
+      >
+        <div className="min-h-0 overflow-hidden" inert={!isExpanded}>
+          <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-3 border-t border-warm-stone flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5">
-                {expense.splits.map((s, idx) => {
+                {expense.splits.map((s) => {
                   const member = people.find((p) => p.id === s.personId);
                   const displayName =
                     s.personId === currentUserId
@@ -164,14 +163,8 @@ export function ExpenseRow({
                   const isPayer = s.personId === expense.paidBy;
 
                   return (
-                    <motion.span
+                    <span
                       key={s.personId}
-                      initial={{ opacity: 0, scale: 0.94 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{
-                        ...FADE_TRANSITION,
-                        delay: staggerDelay(idx, 0.018, 8),
-                      }}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-alabaster border border-warm-stone text-mono-sm text-light-on-surface tabular-mono"
                     >
                       <span className="font-sans font-medium">
@@ -183,13 +176,13 @@ export function ExpenseRow({
                         )}
                       </span>
                       <span className="font-semibold">{formatINR(s.share)}</span>
-                    </motion.span>
+                    </span>
                   );
                 })}
               </div>
 
               {canMutate && (
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
                   <Button
                     variant="secondary"
                     size="sm"
@@ -215,10 +208,9 @@ export function ExpenseRow({
                 </div>
               )}
             </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          </div>
+        </div>
+      </div>
     </motion.article>
   );
 }

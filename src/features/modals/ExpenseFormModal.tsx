@@ -1,4 +1,4 @@
-import { LayoutGroup, motion } from "motion/react";
+import { motion } from "motion/react";
 import { formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, SplitMethod } from "@/core/types";
@@ -80,7 +80,7 @@ export function ExpenseFormModal({
     >
       <form
         onSubmit={(e) => void form.handleSubmit(e)}
-        className="p-5 space-y-4 overflow-y-auto"
+        className="p-4 sm:p-5 space-y-4"
       >
         {/* Hero INR Amount Input */}
         <div className="space-y-1.5">
@@ -215,41 +215,31 @@ export function ExpenseFormModal({
           </div>
 
           {/* 4-Tab Segmented Control */}
-          <LayoutGroup id="expense-split-tabs">
-            <div
-              role="tablist"
-              aria-label="Split method"
-              className="grid grid-cols-4 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
-            >
-              {SPLIT_TABS.map((tab) => {
-                const active = form.splitMethod === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => form.handleTabChange(tab.id)}
-                    className={`relative min-h-[48px] md:min-h-[40px] px-2 rounded-full text-label-sm transition-colors cursor-pointer ${
-                      active
-                        ? "text-on-obsidian"
-                        : "text-light-on-surface-muted hover:text-light-on-surface"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="expense-split-pill"
-                        transition={SNAPPY_SPRING}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-obsidian"
-                      />
-                    )}
-                    <span className="relative z-10">{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </LayoutGroup>
+          <div
+            role="tablist"
+            aria-label="Split method"
+            className="grid grid-cols-4 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+          >
+            {SPLIT_TABS.map((tab) => {
+              const active = form.splitMethod === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => form.handleTabChange(tab.id)}
+                  className={`min-h-[48px] md:min-h-[40px] px-1 sm:px-2 whitespace-nowrap rounded-full text-[clamp(0.6875rem,0.625rem+0.3vw,0.75rem)] leading-4 tracking-[0.3px] transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? "bg-obsidian text-on-obsidian"
+                      : "text-light-on-surface-muted hover:text-light-on-surface"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
 
           {/* Member Checklist */}
           <div className="bg-alabaster border border-warm-stone rounded-xl divide-y divide-warm-stone max-h-52 overflow-y-auto">
@@ -262,7 +252,7 @@ export function ExpenseFormModal({
               return (
                 <div
                   key={m.id}
-                  className={`px-3.5 py-2.5 flex items-center justify-between gap-3 transition-opacity ${
+                  className={`px-3 sm:px-3.5 py-2.5 flex items-center justify-between gap-2 sm:gap-3 transition-opacity ${
                     isInc ? "bg-light-surface-card" : "bg-alabaster opacity-65"
                   }`}
                 >
@@ -296,7 +286,7 @@ export function ExpenseFormModal({
                       )}
 
                       {form.splitMethod === "exact" && (
-                        <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5 focus-within:border-obsidian">
+                        <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian">
                           <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
                             ₹
                           </span>
@@ -312,18 +302,18 @@ export function ExpenseFormModal({
                             }
                             placeholder="0"
                             aria-label={`Exact amount for ${m.name}`}
-                            className="w-20 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                            className="w-16 sm:w-20 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
                           />
                         </div>
                       )}
 
                       {form.splitMethod === "percentage" && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
                           <CurrencyText
                             amount={computed ? computed.share : 0}
                             className="text-mono-sm text-light-on-surface-muted"
                           />
-                          <div className="flex items-center gap-0.5 bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5 focus-within:border-obsidian">
+                          <div className="flex items-center gap-0.5 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian">
                             <input
                               type="number"
                               step="0.1"
@@ -337,7 +327,7 @@ export function ExpenseFormModal({
                               }
                               placeholder="0"
                               aria-label={`Percentage for ${m.name}`}
-                              className="w-14 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                              className="w-11 sm:w-14 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
                             />
                             <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
                               %
@@ -347,12 +337,12 @@ export function ExpenseFormModal({
                       )}
 
                       {form.splitMethod === "shares" && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5 sm:gap-2">
                           <CurrencyText
                             amount={computed ? computed.share : 0}
                             className="text-mono-sm text-light-on-surface-muted"
                           />
-                          <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5 focus-within:border-obsidian">
+                          <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian">
                             <input
                               type="number"
                               step="0.5"
@@ -364,7 +354,7 @@ export function ExpenseFormModal({
                                 form.handleShareChange(m.id, e.target.value)
                               }
                               aria-label={`Shares for ${m.name}`}
-                              className="w-12 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                              className="w-10 sm:w-12 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
                             />
                             <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
                               x
@@ -387,7 +377,7 @@ export function ExpenseFormModal({
             initial={{ opacity: 0.72, scale: 0.988 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={SNAPPY_SPRING}
-            className="px-4 py-3 rounded-xl bg-alabaster border border-warm-stone flex items-center justify-between gap-2 text-body-sm"
+            className="px-3 sm:px-4 py-3 rounded-xl bg-alabaster border border-warm-stone flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm"
           >
             <span className="text-light-on-surface-muted">
               Your share:{" "}

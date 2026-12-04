@@ -111,7 +111,7 @@ export function FriendsView({
           variant="primary"
           size="md"
           onClick={onAddFriend}
-          className="md:min-h-[42px]"
+          className="md:min-h-[42px] px-3.5 sm:px-5"
         >
           <Icon name="add" size={18} />
           <span>Add Friend</span>
@@ -160,12 +160,16 @@ export function FriendsView({
             return (
               <motion.div
                 key={friend.id}
-                initial={{ opacity: 0, y: 8 }}
+                initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ ...LIST_SPRING, delay: staggerDelay(idx) }}
+                transition={
+                  idx < 6
+                    ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                    : { duration: 0 }
+                }
               >
                 <article
-                  className={`h-full bg-light-surface-card rounded-xl p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
+                  className={`h-full bg-light-surface-card rounded-xl p-3.5 sm:p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
                     isSelected
                       ? "border border-obsidian ring-1 ring-obsidian/15"
                       : "border border-warm-stone hover:border-light-outline-strong"
@@ -177,7 +181,7 @@ export function FriendsView({
                     aria-pressed={isSelected}
                     className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
                   >
-                    <div className="w-11 h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
                       <span className="text-label-lg font-semibold text-light-on-surface">
                         {getInitials(friend.name)}
                       </span>
@@ -194,11 +198,17 @@ export function FriendsView({
                       <p className="mt-0.5">
                         {net > 0.01 ? (
                           <span className="font-mono text-mono-sm text-light-success tabular-mono">
-                            owes you {formatINR(net)}
+                            owes you{" "}
+                            <span className="whitespace-nowrap">
+                              {formatINR(net)}
+                            </span>
                           </span>
                         ) : net < -0.01 ? (
                           <span className="font-mono text-mono-sm text-light-error tabular-mono">
-                            you owe {formatINR(Math.abs(net))}
+                            you owe{" "}
+                            <span className="whitespace-nowrap">
+                              {formatINR(Math.abs(net))}
+                            </span>
                           </span>
                         ) : (
                           <span className="text-label-sm font-semibold text-light-success">

@@ -53,29 +53,28 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     };
   }, [target]);
 
-  if (!target) return null;
-
-  const { edge, groupId } = target;
+  const edge = target?.edge;
+  const groupId = target?.groupId ?? "";
   const currentUserId = currentUser?.id ?? "";
-  const fromPerson = people.find((p) => p.id === edge.from);
-  const toPerson = people.find((p) => p.id === edge.to);
-  const group = groups.find((g) => g.id === groupId);
+  const fromPerson = edge ? people.find((p) => p.id === edge.from) : undefined;
+  const toPerson = edge ? people.find((p) => p.id === edge.to) : undefined;
+  const group = groupId ? groups.find((g) => g.id === groupId) : undefined;
 
   const fromLabel =
-    edge.from === currentUserId
+    edge?.from === currentUserId
       ? "You"
       : fromPerson?.name.split(" ")[0] || "Member";
   const toLabel =
-    edge.to === currentUserId
+    edge?.to === currentUserId
       ? "You"
       : toPerson?.name.split(" ")[0] || "Member";
 
   const amt = parseFloat(customAmt) || 0;
-  const maxAmount = edge.amount;
+  const maxAmount = edge?.amount ?? 0;
 
   const handleConfirm = async (e: FormEvent) => {
     e.preventDefault();
-    if (submitting || settledSuccess) return;
+    if (!target || submitting || settledSuccess) return;
     setError("");
     if (amt <= 0) {
       setError("Amount must be greater than ₹0.");
@@ -84,9 +83,9 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     setSubmitting(true);
     try {
       await recordSettlement({
-        groupId,
-        from: edge.from,
-        to: edge.to,
+        groupId: target.groupId,
+        from: target.edge.from,
+        to: target.edge.to,
         amount: Math.round(amt * 100) / 100,
         note: note.trim() || undefined,
       });
@@ -113,39 +112,40 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
       title="Record settlement"
       maxWidthClass="md:max-w-[460px]"
     >
-      <form
-        onSubmit={(e) => void handleConfirm(e)}
-        className="p-5 space-y-5 overflow-y-auto"
-      >
-        {/* Visual Transfer Header Card */}
-        <div className="bg-alabaster border border-warm-stone rounded-xl p-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
-              <span className="text-label-sm">
-                {edge.from === currentUserId ? "You" : getInitials(fromPerson?.name)}
+      {target && edge && (
+        <form
+          onSubmit={(e) => void handleConfirm(e)}
+          className="p-4 sm:p-5 space-y-5"
+        >
+          {/* Visual Transfer Header Card */}
+          <div className="bg-alabaster border border-warm-stone rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
+                <span className="text-label-sm">
+                  {edge.from === currentUserId ? "You" : getInitials(fromPerson?.name)}
+                </span>
+              </div>
+              <Icon
+                name="arrow_forward"
+                size={16}
+                className="text-light-on-surface-muted"
+              />
+              <div className="w-8 h-8 rounded-full bg-light-surface-card border border-warm-stone flex items-center justify-center shrink-0">
+                <span className="text-label-sm text-light-on-surface">
+                  {edge.to === currentUserId ? "You" : getInitials(toPerson?.name)}
+                </span>
+              </div>
+              <span className="text-title-md text-light-on-surface truncate ml-1">
+                {fromLabel} → {toLabel}
               </span>
             </div>
-            <Icon
-              name="arrow_forward"
-              size={16}
-              className="text-light-on-surface-muted"
-            />
-            <div className="w-8 h-8 rounded-full bg-light-surface-card border border-warm-stone flex items-center justify-center shrink-0">
-              <span className="text-label-sm text-light-on-surface">
-                {edge.to === currentUserId ? "You" : getInitials(toPerson?.name)}
-              </span>
-            </div>
-            <span className="text-title-md text-light-on-surface truncate ml-1">
-              {fromLabel} → {toLabel}
-            </span>
-          </div>
 
-          {group?.name && (
-            <span className="px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-label-sm text-light-on-surface-muted whitespace-nowrap shrink-0 max-w-[140px] truncate">
-              {group.name}
-            </span>
-          )}
-        </div>
+            {group?.name && (
+              <span className="px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-label-sm text-light-on-surface-muted whitespace-nowrap shrink-0 max-w-full sm:max-w-[140px] truncate">
+                {group.name}
+              </span>
+            )}
+          </div>
 
         {/* Editable Tabular Monospace Amount Input */}
         <div className="space-y-1.5">
@@ -274,7 +274,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             </>
           )}
         </Button>
-      </form>
+        </form>
+      )}
     </BottomSheet>
   );
 }

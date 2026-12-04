@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { LayoutGroup, motion } from "motion/react";
+import { motion } from "motion/react";
 import { getUserImpactOnExpense } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
@@ -9,7 +9,7 @@ import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
+import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface ActivityViewProps {
   groups: Group[];
@@ -205,41 +205,31 @@ export function ActivityView({
           </span>
         </div>
 
-        <LayoutGroup id="activity-filters">
-          <div
-            role="tablist"
-            aria-label="Filter activity"
-            className="flex items-center gap-1.5"
-          >
-            {filterOptions.map((opt) => {
-              const active = filter === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  onClick={() => setFilter(opt.id)}
-                  className={`relative min-h-[48px] md:min-h-[40px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
-                    active
-                      ? "text-on-obsidian border border-transparent"
-                      : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
-                  }`}
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="activity-filter-pill"
-                      transition={SNAPPY_SPRING}
-                      aria-hidden="true"
-                      className="absolute inset-0 rounded-full bg-obsidian"
-                    />
-                  )}
-                  <span className="relative z-10">{opt.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </LayoutGroup>
+        <div
+          role="tablist"
+          aria-label="Filter activity"
+          className="flex items-center gap-1.5"
+        >
+          {filterOptions.map((opt) => {
+            const active = filter === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setFilter(opt.id)}
+                className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer ${
+                  active
+                    ? "bg-obsidian text-on-obsidian border border-transparent"
+                    : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
       </header>
 
       {/* Chronological Grouped Stream */}
@@ -304,20 +294,21 @@ export function ActivityView({
                     return (
                       <motion.div
                         key={`stl-${s.id}`}
-                        initial={{ opacity: 0, y: 8 }}
+                        initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{
-                          ...LIST_SPRING,
-                          delay: staggerDelay(idx),
-                        }}
-                        className="p-4 flex flex-wrap sm:flex-nowrap items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors"
+                        transition={
+                          idx < 6
+                            ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                            : { duration: 0 }
+                        }
+                        className="p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors"
                       >
                         <button
                           type="button"
                           onClick={() => setActiveNav("group", s.groupId)}
-                          className="flex items-start md:items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                          className="flex items-start md:items-center gap-3 flex-1 min-w-[180px] text-left cursor-pointer"
                         >
-                          <div className="w-10 h-10 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
+                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
                             <Icon
                               name="check_circle"
                               size={20}
@@ -349,7 +340,7 @@ export function ActivityView({
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="flex items-center gap-2.5 shrink-0 ml-auto">
                           <CurrencyText
                             amount={s.amount}
                             className="text-mono-md font-semibold text-light-success shrink-0"
@@ -395,17 +386,18 @@ export function ActivityView({
                     <motion.button
                       key={`exp-${e.id}`}
                       type="button"
-                      initial={{ opacity: 0, y: 8 }}
+                      initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                       animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        ...LIST_SPRING,
-                        delay: staggerDelay(idx),
-                      }}
+                      transition={
+                        idx < 6
+                          ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                          : { duration: 0 }
+                      }
                       onClick={() => setActiveNav("group", e.groupId)}
-                      className="w-full text-left p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                      className="w-full text-left p-3 sm:p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
                     >
                       <div className="flex items-start md:items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                           <CategoryGlyph
                             category={e.category}
                             size={19}

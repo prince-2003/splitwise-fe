@@ -13,12 +13,7 @@ import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import {
-  FADE_TRANSITION,
-  LIST_SPRING,
-  SNAPPY_SPRING,
-  staggerDelay,
-} from "@/ui/motion";
+import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface DevicesVaultViewProps {
   hasTrustedAccountAccess: boolean;
@@ -153,7 +148,7 @@ export function AccountPairingCard({
             disabled={linkLoading}
             aria-label="Regenerate pairing link"
             title="Regenerate pairing link"
-            className="w-8 h-8 rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity"
+            className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity"
           >
             <Icon
               name="refresh"
@@ -332,8 +327,8 @@ export function DevicesVaultView({
 
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-3">
-        <div>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-headline-lg font-bold text-light-on-surface">
             Linked Devices (<span className="tabular-mono">{devices.length}/5</span>)
           </h1>
@@ -348,6 +343,7 @@ export function DevicesVaultView({
             size="sm"
             onClick={() => void handleRefresh()}
             disabled={isRefreshing}
+            className="shrink-0"
           >
             <Icon
               name="refresh"
@@ -401,26 +397,23 @@ export function DevicesVaultView({
                 return (
                   <motion.div
                     key={d.kid}
-                    layout
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                     animate={{
                       opacity: 1,
                       y: 0,
-                      transition: {
-                        ...LIST_SPRING,
-                        delay: staggerDelay(idx),
-                      },
+                      transition:
+                        idx < 6
+                          ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                          : { duration: 0 },
                     }}
                     exit={{
                       opacity: 0,
-                      height: 0,
-                      transition: FADE_TRANSITION,
+                      scale: 0.97,
+                      transition: { duration: 0.15 },
                     }}
-                    transition={LIST_SPRING}
-                    className="overflow-hidden"
                   >
-                    <div className="p-4 md:p-5 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0">
+                    <div className="p-4 md:p-5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 flex-1 min-w-[170px]">
                         <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                           <Icon
                             name="devices"
@@ -464,6 +457,7 @@ export function DevicesVaultView({
                           busy={revokingKid === d.kid}
                           ariaLabel={`Revoke ${d.label}`}
                           onConfirm={() => handleRevoke(d.kid)}
+                          className="ml-auto"
                         />
                       )}
                     </div>

@@ -176,7 +176,7 @@ export function ApprovalBanners({
               </div>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {approvalStatus !== "no_device" && (
                 <Button
                   variant="primary"
@@ -198,7 +198,7 @@ export function ApprovalBanners({
                   onClick={dismissOutgoingApproval}
                   aria-label="Dismiss approval banner"
                   title="Dismiss"
-                  className="min-h-[40px] min-w-[40px] rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                  className="min-h-[48px] min-w-[48px] md:min-h-[40px] md:min-w-[40px] rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
                 >
                   <Icon name="close" size={16} />
                 </button>

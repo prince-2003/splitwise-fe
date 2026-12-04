@@ -64,7 +64,7 @@ export function SelectDropdown({
 
   const triggerClass =
     variant === "pill"
-      ? "min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle"
+      ? "min-h-[48px] md:min-h-[40px] w-full px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle"
       : "min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface hover:border-light-outline-strong";
 
   return (

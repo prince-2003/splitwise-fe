@@ -56,7 +56,7 @@ export function IdentityModal({
     >
       <form
         onSubmit={(e) => void handleSubmit(e)}
-        className="p-5 space-y-4 overflow-y-auto"
+        className="p-4 sm:p-5 space-y-4"
       >
         <p className="text-body-sm text-light-on-surface-muted">
           No password required. Your email loads your groups and balances.
@@ -168,10 +168,9 @@ export function JoinGroupModal({
     setEmail(currentUser?.email || "");
   }, [groupId, currentUser]);
 
-  if (!groupId) return null;
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!groupId) return;
     setError("");
     if (!name.trim() || !email.trim()) {
       setError("Name and email are required.");
@@ -198,10 +197,11 @@ export function JoinGroupModal({
       title={`Join ${groupName || "Group"}`}
       maxWidthClass="md:max-w-[460px]"
     >
-      <form
-        onSubmit={(e) => void handleSubmit(e)}
-        className="p-5 space-y-4 overflow-y-auto"
-      >
+      {groupId && (
+        <form
+          onSubmit={(e) => void handleSubmit(e)}
+          className="p-4 sm:p-5 space-y-4"
+        >
         <p className="text-body-sm text-light-on-surface-muted">
           Enter your name and email to join this group and start splitting
           expenses.
@@ -274,7 +274,8 @@ export function JoinGroupModal({
             {submitting ? "Joining..." : "Join Group"}
           </Button>
         </div>
-      </form>
+        </form>
+      )}
     </BottomSheet>
   );
 }

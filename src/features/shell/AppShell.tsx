@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { LayoutGroup, motion } from "motion/react";
+import { motion } from "motion/react";
 import { hasTrustedAccountToken, isTokenForUser, useAppStore } from "@/core/store";
 import type {
   DebtEdge,
@@ -133,10 +133,10 @@ export function AppShell({
   const renderMobileStatusPill = () => {
     if (!isOnline) {
       return (
-        <span className="min-h-[48px] inline-flex items-center">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
+        <span className="min-h-[48px] min-w-0 inline-flex items-center">
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
-            <span>
+            <span className="truncate">
               Offline{pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}
             </span>
           </span>
@@ -146,13 +146,13 @@ export function AppShell({
 
     if (isSyncingQueue) {
       return (
-        <span className="min-h-[48px] inline-flex items-center">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
+        <span className="min-h-[48px] min-w-0 inline-flex items-center">
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
             <span
               className="w-2 h-2 rounded-full bg-amber animate-pulse shrink-0"
               aria-hidden="true"
             />
-            <span>Syncing</span>
+            <span className="truncate">Syncing</span>
           </span>
         </span>
       );
@@ -163,11 +163,11 @@ export function AppShell({
         <button
           type="button"
           onClick={() => void flushQueue()}
-          className="min-h-[48px] inline-flex items-center cursor-pointer"
+          className="min-h-[48px] min-w-0 inline-flex items-center cursor-pointer"
         >
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
-            <span>{pendingQueue.length} pending</span>
+            <span className="truncate">{pendingQueue.length} pending</span>
           </span>
         </button>
       );
@@ -177,11 +177,11 @@ export function AppShell({
       <button
         type="button"
         onClick={() => (onRefresh ? void onRefresh() : undefined)}
-        className="min-h-[48px] inline-flex items-center cursor-pointer"
+        className="min-h-[48px] min-w-0 inline-flex items-center cursor-pointer"
       >
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted text-[12px] font-semibold">
+        <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted text-[12px] font-semibold">
           <span className="w-2 h-2 rounded-full bg-emerald shrink-0" aria-hidden="true" />
-          <span>Synced</span>
+          <span className="truncate">Synced</span>
         </span>
       </button>
     );
@@ -196,15 +196,15 @@ export function AppShell({
       }`}
     >
       {/* Mobile Sticky Top Header (< 768px) */}
-      <header className="md:hidden sticky top-0 z-30 h-14 bg-alabaster/95 backdrop-blur border-b border-warm-stone px-4 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+      <header className="md:hidden sticky top-0 z-30 h-14 bg-alabaster border-b border-warm-stone px-[clamp(0.75rem,3.5vw,1rem)] flex items-center justify-between gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
           <BrandLogo size={28} />
-          <span className="font-semibold text-[16px] tracking-tight text-light-on-surface">
+          <span className="font-semibold text-[16px] tracking-tight text-light-on-surface truncate">
             Splitr
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
           {renderMobileStatusPill()}
 
           <button
@@ -242,7 +242,7 @@ export function AppShell({
 
       {/* Center Main Feed */}
       <main
-        className={`min-w-0 w-full max-w-[480px] mx-auto px-4 pt-4 pb-28 md:max-w-[920px] md:py-5 ${
+        className={`min-w-0 w-full max-w-[480px] mx-auto px-[clamp(0.75rem,3.5vw,1rem)] pt-4 pb-[calc(7.75rem+env(safe-area-inset-bottom,0px))] md:max-w-[920px] md:pt-5 md:pb-5 ${
           sidebarCollapsed
             ? "md:pl-12 md:pr-4 lg:pl-14 lg:pr-6"
             : "md:px-4 lg:px-6"
@@ -275,10 +275,12 @@ export function AppShell({
           {/* Background dock strip with exact concentric SVG cradle wrapping the + FAB */}
           <div
             aria-hidden="true"
-            className="absolute inset-x-0 top-0 bottom-0 flex flex-col pointer-events-none drop-shadow-[0_-8px_24px_rgba(18,19,22,0.08)]"
+            className="absolute inset-x-0 top-0 bottom-0 flex flex-col pointer-events-none"
           >
             <div className="flex items-stretch h-[56px]">
-              <div className="flex-1 bg-light-surface-card border-t border-warm-stone" />
+              <div className="relative flex-1 bg-light-surface-card border-t border-warm-stone">
+                <span className="pointer-events-none absolute inset-x-0 -top-2.5 h-2.5 bg-gradient-to-t from-obsidian/[0.04] to-transparent" />
+              </div>
               <svg
                 width="116"
                 height="56"
@@ -296,7 +298,9 @@ export function AppShell({
                   strokeWidth="1"
                 />
               </svg>
-              <div className="flex-1 bg-light-surface-card border-t border-warm-stone" />
+              <div className="relative flex-1 bg-light-surface-card border-t border-warm-stone">
+                <span className="pointer-events-none absolute inset-x-0 -top-2.5 h-2.5 bg-gradient-to-t from-obsidian/[0.04] to-transparent" />
+              </div>
             </div>
             <div className="flex-1 bg-light-surface-card" />
           </div>
@@ -314,144 +318,154 @@ export function AppShell({
             <Icon name="add" size={24} />
           </motion.button>
 
-          <LayoutGroup id="mobile-dock">
-            <div className="relative z-10 grid grid-cols-5 items-end px-2 pt-2 pb-[env(safe-area-inset-bottom,12px)]">
-              {/* Slot 1: Dashboard */}
-              <button
-                type="button"
-                aria-current={
+          <div className="relative z-10 grid grid-cols-5 items-end px-1 sm:px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            {/* Slot 1: Dashboard */}
+            <button
+              type="button"
+              aria-current={
+                activeNav === "dashboard" || activeNav === "group"
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => setActiveNav("dashboard", null)}
+              className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                activeNav === "dashboard" || activeNav === "group"
+                  ? "text-light-on-surface"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                   activeNav === "dashboard" || activeNav === "group"
-                    ? "page"
-                    : undefined
-                }
-                onClick={() => setActiveNav("dashboard", null)}
-                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeNav === "dashboard" || activeNav === "group"
-                    ? "text-light-on-surface"
-                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                    ? "scale-x-100 opacity-100"
+                    : "scale-x-0 opacity-0"
                 }`}
-              >
-                {(activeNav === "dashboard" || activeNav === "group") && (
-                  <motion.span
-                    layoutId="mobile-dock-active"
-                    transition={SNAPPY_SPRING}
-                    aria-hidden="true"
-                    className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
-                  />
-                )}
-                <Icon name="grid_view" size={22} />
-                <span className="text-[11px] font-semibold">Dashboard</span>
-              </button>
+              />
+              <Icon name="grid_view" size={22} />
+              <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                Dashboard
+              </span>
+            </button>
 
-              {/* Slot 2: Activity */}
-              <button
-                type="button"
-                aria-current={activeNav === "activity" ? "page" : undefined}
-                onClick={() => setActiveNav("activity", null)}
-                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+            {/* Slot 2: Activity */}
+            <button
+              type="button"
+              aria-current={activeNav === "activity" ? "page" : undefined}
+              onClick={() => setActiveNav("activity", null)}
+              className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                activeNav === "activity"
+                  ? "text-light-on-surface"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                   activeNav === "activity"
-                    ? "text-light-on-surface"
-                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                    ? "scale-x-100 opacity-100"
+                    : "scale-x-0 opacity-0"
                 }`}
-              >
-                {activeNav === "activity" && (
-                  <motion.span
-                    layoutId="mobile-dock-active"
-                    transition={SNAPPY_SPRING}
-                    aria-hidden="true"
-                    className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
-                  />
-                )}
-                <Icon name="receipt_long" size={22} />
-                <span className="text-[11px] font-semibold">Activity</span>
-              </button>
+              />
+              <Icon name="receipt_long" size={22} />
+              <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                Activity
+              </span>
+            </button>
 
-              {/* Slot 3: Spacer under the concentric cradled + FAB */}
-              <div aria-hidden="true" className="h-[48px]" />
+            {/* Slot 3: Spacer under the concentric cradled + FAB */}
+            <div aria-hidden="true" className="h-[48px]" />
 
-              {/* Slot 4: Friends */}
+            {/* Slot 4: Friends */}
+            <button
+              type="button"
+              aria-current={activeNav === "friends" ? "page" : undefined}
+              onClick={() => setActiveNav("friends", null)}
+              className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                activeNav === "friends"
+                  ? "text-light-on-surface"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                  activeNav === "friends"
+                    ? "scale-x-100 opacity-100"
+                    : "scale-x-0 opacity-0"
+                }`}
+              />
+              <Icon name="group" size={22} />
+              <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                Friends
+              </span>
+            </button>
+
+            {/* Slot 5: Devices (or Verify when untrusted; disabled when signed out) */}
+            {trustedAccess ? (
               <button
                 type="button"
-                aria-current={activeNav === "friends" ? "page" : undefined}
-                onClick={() => setActiveNav("friends", null)}
-                className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                  activeNav === "friends"
+                aria-current={activeNav === "devices" ? "page" : undefined}
+                onClick={() => setActiveNav("devices", null)}
+                className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeNav === "devices"
                     ? "text-light-on-surface"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
                 }`}
               >
-                {activeNav === "friends" && (
-                  <motion.span
-                    layoutId="mobile-dock-active"
-                    transition={SNAPPY_SPRING}
-                    aria-hidden="true"
-                    className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
-                  />
-                )}
-                <Icon name="group" size={22} />
-                <span className="text-[11px] font-semibold">Friends</span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
+                    activeNav === "devices"
+                      ? "scale-x-100 opacity-100"
+                      : "scale-x-0 opacity-0"
+                  }`}
+                />
+                <Icon name="devices" size={22} />
+                <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                  Devices
+                </span>
               </button>
-
-              {/* Slot 5: Devices (or Verify when untrusted; disabled when signed out) */}
-              {trustedAccess ? (
-                <button
-                  type="button"
-                  aria-current={activeNav === "devices" ? "page" : undefined}
-                  onClick={() => setActiveNav("devices", null)}
-                  className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+            ) : currentUser ? (
+              <button
+                type="button"
+                aria-current={activeNav === "devices" ? "page" : undefined}
+                onClick={() =>
+                  onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
+                }
+                className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  activeNav === "devices"
+                    ? "text-light-on-surface"
+                    : "text-on-amber-tint hover:text-light-on-surface"
+                }`}
+              >
+                <span
+                  aria-hidden="true"
+                  className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
                     activeNav === "devices"
-                      ? "text-light-on-surface"
-                      : "text-light-on-surface-muted hover:text-light-on-surface"
+                      ? "scale-x-100 opacity-100"
+                      : "scale-x-0 opacity-0"
                   }`}
-                >
-                  {activeNav === "devices" && (
-                    <motion.span
-                      layoutId="mobile-dock-active"
-                      transition={SNAPPY_SPRING}
-                      aria-hidden="true"
-                      className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
-                    />
-                  )}
-                  <Icon name="devices" size={22} />
-                  <span className="text-[11px] font-semibold">Devices</span>
-                </button>
-              ) : currentUser ? (
-                <button
-                  type="button"
-                  aria-current={activeNav === "devices" ? "page" : undefined}
-                  onClick={() =>
-                    onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
-                  }
-                  className={`relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
-                    activeNav === "devices"
-                      ? "text-light-on-surface"
-                      : "text-on-amber-tint hover:text-light-on-surface"
-                  }`}
-                >
-                  {activeNav === "devices" && (
-                    <motion.span
-                      layoutId="mobile-dock-active"
-                      transition={SNAPPY_SPRING}
-                      aria-hidden="true"
-                      className="absolute top-0 w-6 h-0.5 rounded-full bg-obsidian"
-                    />
-                  )}
-                  <Icon name="lock" size={22} />
-                  <span className="text-[11px] font-semibold">Verify</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled
-                  aria-disabled="true"
-                  className="relative min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
-                >
-                  <Icon name="devices" size={22} />
-                  <span className="text-[11px] font-semibold">Devices</span>
-                </button>
-              )}
-            </div>
-          </LayoutGroup>
+                />
+                <Icon name="lock" size={22} />
+                <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                  Verify
+                </span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
+              >
+                <Icon name="devices" size={22} />
+                <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                  Devices
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </nav>
 

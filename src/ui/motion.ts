@@ -37,9 +37,15 @@ export const MICRO_PRESS = {
   transition: { duration: 0.1, ease: EASE_TACTILE },
 } as const;
 
+export const MAX_STAGGER_ITEMS = 6;
+
 /**
  * Tightly capped list stagger so initial transitions feel crisp without delaying long lists.
  */
-export function staggerDelay(index: number, stepSeconds = 0.022, maxItems = 6): number {
+export function staggerDelay(
+  index: number,
+  stepSeconds = 0.022,
+  maxItems = MAX_STAGGER_ITEMS
+): number {
   return Math.min(Math.max(index, 0), maxItems) * stepSeconds;
 }

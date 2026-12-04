@@ -38,9 +38,7 @@ export function ConflictDetailModal({
     setError("");
   }, [conflict?.id]);
 
-  if (!conflict) return null;
-
-  const group = groups.find((g) => g.id === conflict.groupId);
+  const group = conflict ? groups.find((g) => g.id === conflict.groupId) : undefined;
   const currentUserId = currentUser?.id ?? "";
   const resolvePersonName = (personId: string) => {
     if (personId && personId === currentUserId) return "You";
@@ -51,7 +49,7 @@ export function ConflictDetailModal({
     action: "overwrite" | "recreate";
     label: string;
   } =
-    conflict.reason === "version_mismatch"
+    conflict?.reason === "version_mismatch"
       ? {
           action: "overwrite",
           label:
@@ -59,13 +57,14 @@ export function ConflictDetailModal({
               ? "Force Delete"
               : "Keep Mine",
         }
-      : conflict.reason === "validation_rejected"
+      : conflict?.reason === "validation_rejected"
         ? { action: "overwrite", label: "Retry" }
         : { action: "recreate", label: "Re-create as New" };
 
   const handleResolve = async (
     action: "overwrite" | "recreate" | "discard"
   ) => {
+    if (!conflict) return;
     setError("");
     setResolvingAction(action);
     try {
@@ -90,7 +89,8 @@ export function ConflictDetailModal({
       subtitle={group ? `${group.name} • Review local change` : "Review local change"}
       maxWidthClass="md:max-w-[520px]"
     >
-      <div className="p-5 space-y-4 overflow-y-auto">
+      {conflict && (
+        <div className="p-4 sm:p-5 space-y-4">
         {/* Conflict Reason & Message */}
         <Card variant="amber" padding="md" className="space-y-2">
           <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -191,7 +191,8 @@ export function ConflictDetailModal({
               : primaryAction.label}
           </Button>
         </div>
-      </div>
+        </div>
+      )}
     </BottomSheet>
   );
 }

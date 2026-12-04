@@ -131,7 +131,7 @@ export function InviteLandingView({
               </div>
             </div>
 
-            <Card variant="elevated" padding="lg" className="p-5 md:p-6 flex flex-col gap-4">
+            <Card variant="elevated" padding="lg" className="p-4 sm:p-5 md:p-6 flex flex-col gap-4">
               <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1">
                   <label

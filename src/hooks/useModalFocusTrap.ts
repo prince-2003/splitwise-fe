@@ -29,20 +29,44 @@ export function useModalFocusTrap(
     if (!isOpen) return;
     previousFocusRef.current = document.activeElement as HTMLElement | null;
 
+    let focusTimer: ReturnType<typeof setTimeout> | undefined;
     const container = targetContainerRef.current.current;
     if (container) {
       const autoFocused = container.querySelector<HTMLElement>(
         "[data-autofocus], input[autofocus]"
       );
-      if (autoFocused) {
-        autoFocused.focus();
-      } else {
-        const allFocusable = Array.from(
-          container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
-        );
-        const firstVisible =
-          allFocusable.find((el) => el.offsetParent !== null) ?? allFocusable[0];
-        firstVisible?.focus();
+      const focusTarget =
+        autoFocused ??
+        (() => {
+          const allFocusable = Array.from(
+            container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+          );
+          return (
+            allFocusable.find((el) => el.offsetParent !== null) ?? allFocusable[0]
+          );
+        })();
+
+      if (focusTarget) {
+        const isCoarsePointer =
+          typeof window !== "undefined" &&
+          window.matchMedia?.("(pointer: coarse)").matches;
+        const isTextInput =
+          focusTarget instanceof HTMLInputElement ||
+          focusTarget instanceof HTMLTextAreaElement;
+
+        if (isCoarsePointer && isTextInput) {
+          if (!container.hasAttribute("tabindex")) {
+            container.setAttribute("tabindex", "-1");
+          }
+          container.focus({ preventScroll: true });
+          focusTimer = setTimeout(() => {
+            if (focusTarget.isConnected) {
+              focusTarget.focus({ preventScroll: true });
+            }
+          }, 240);
+        } else {
+          focusTarget.focus({ preventScroll: true });
+        }
       }
     }
 
@@ -67,18 +91,21 @@ export function useModalFocusTrap(
 
         if (e.shiftKey && document.activeElement === first) {
           e.preventDefault();
-          last.focus();
+          last.focus({ preventScroll: true });
         } else if (!e.shiftKey && document.activeElement === last) {
           e.preventDefault();
-          first.focus();
+          first.focus({ preventScroll: true });
         }
       }
     };
 
     document.addEventListener("keydown", handleKeyDown);
     return () => {
+      if (focusTimer !== undefined) {
+        clearTimeout(focusTimer);
+      }
       document.removeEventListener("keydown", handleKeyDown);
-      previousFocusRef.current?.focus?.();
+      previousFocusRef.current?.focus?.({ preventScroll: true });
     };
   }, [isOpen]);
 }

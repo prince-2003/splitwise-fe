@@ -239,21 +239,14 @@ export function DeviceVerifyView({
             </div>
 
             {/* Obsidian 6-Digit Approval Card */}
-            <Card variant="obsidian" padding="lg" className="p-6 flex flex-col gap-5">
+            <Card variant="obsidian" padding="lg" className="p-4 sm:p-6 flex flex-col gap-5">
               <header className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="relative inline-flex items-center justify-center w-6 h-6 shrink-0">
                     {isWaitingForApproval && (
-                      <motion.span
+                      <span
                         aria-hidden="true"
-                        className="absolute inset-0 rounded-full border border-emerald/70 pointer-events-none"
-                        initial={{ scale: 1, opacity: 0.45 }}
-                        animate={{ scale: [1, 1.35], opacity: [0.45, 0] }}
-                        transition={{
-                          duration: 2.2,
-                          repeat: Infinity,
-                          ease: "easeOut",
-                        }}
+                        className="absolute inset-0 rounded-full border border-emerald/60 animate-pulse pointer-events-none"
                       />
                     )}
                     <Icon
@@ -340,7 +333,7 @@ export function DeviceVerifyView({
                 </h2>
                 <form
                   onSubmit={handleUnlockSubmit}
-                  className="flex items-center gap-2"
+                  className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
                 >
                   <label htmlFor="recovery-link" className="sr-only">
                     Paste invite or recovery link
@@ -352,7 +345,7 @@ export function DeviceVerifyView({
                     value={linkInput}
                     onChange={(e) => setLinkInput(e.target.value)}
                     placeholder="Paste invite or recovery link"
-                    className="min-h-[48px] flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                    className="min-h-[48px] flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
                   />
                   <Button
                     type="submit"

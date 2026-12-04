@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
   computeGroupBalances,
@@ -17,12 +17,7 @@ import type {
 import { Badge } from "@/ui/Badge";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
-import {
-  FADE_TRANSITION,
-  LIST_SPRING,
-  SHEET_SPRING,
-  SNAPPY_SPRING,
-} from "@/ui/motion";
+import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
 import { AccountPairingCard } from "@/features/devices/DevicesVaultView";
 
 function getInitials(name?: string | null): string {
@@ -110,8 +105,11 @@ export function NetPositionAndSettlementsPanel({
   const isGuestGroupView =
     !currentUser && activeNav === "group" && !!activeGroupId;
 
+  const showList =
+    showSettlementsList || (compactTransfersToggle && transfersExpanded);
+
   return (
-    <div className="space-y-4">
+    <div>
       {isGuestGroupView ? (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
           <h2 className="text-[12px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
@@ -133,7 +131,7 @@ export function NetPositionAndSettlementsPanel({
       ) : (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
           <div className="flex items-start justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h2 className="text-[12px] font-semibold text-light-on-surface-muted">
                 {activeNav === "group"
                   ? "Group Net Position"
@@ -143,7 +141,7 @@ export function NetPositionAndSettlementsPanel({
                 amount={Math.abs(netTotal) < 0.01 ? 0 : netTotal}
                 showSign={Math.abs(netTotal) >= 0.01}
                 semantic={Math.abs(netTotal) >= 0.01}
-                className="text-[28px] leading-[34px] font-bold tracking-tight block mt-1"
+                className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1"
               />
             </div>
 
@@ -151,6 +149,7 @@ export function NetPositionAndSettlementsPanel({
               variant={
                 netTotal < -0.01 ? "coral" : "emerald"
               }
+              className="shrink-0"
             >
               {netTotal > 0.01
                 ? "Net Owed"
@@ -162,27 +161,25 @@ export function NetPositionAndSettlementsPanel({
 
           {/* Segmented Emerald / Coral Bar */}
           <div
-            className="w-full h-2 rounded-full bg-light-surface-subtle overflow-hidden flex gap-1"
+            className="relative w-full h-2 rounded-full bg-light-surface-subtle overflow-hidden"
             aria-hidden="true"
           >
             {sumVolume > 0 ? (
               <>
-                {owedPct > 0 && (
-                  <motion.div
-                    className="h-full bg-emerald rounded-full"
-                    initial={false}
-                    animate={{ width: `${owedPct}%` }}
-                    transition={SNAPPY_SPRING}
-                  />
-                )}
-                {100 - owedPct > 0 && (
-                  <motion.div
-                    className="h-full bg-coral rounded-full"
-                    initial={false}
-                    animate={{ width: `${100 - owedPct}%` }}
-                    transition={SNAPPY_SPRING}
-                  />
-                )}
+                <motion.div
+                  className="absolute inset-0 bg-emerald"
+                  style={{ transformOrigin: "left" }}
+                  initial={false}
+                  animate={{ scaleX: owedPct / 100 }}
+                  transition={SNAPPY_SPRING}
+                />
+                <motion.div
+                  className="absolute inset-0 bg-coral"
+                  style={{ transformOrigin: "right" }}
+                  initial={false}
+                  animate={{ scaleX: (100 - owedPct) / 100 }}
+                  transition={SNAPPY_SPRING}
+                />
               </>
             ) : (
               <div className="h-full w-full bg-warm-stone rounded-full" />
@@ -191,22 +188,22 @@ export function NetPositionAndSettlementsPanel({
 
           {/* Owed / Owe Tiles */}
           <div className="grid grid-cols-2 gap-2">
-            <div className="bg-alabaster border border-warm-stone rounded-lg p-3">
+            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-2.5 sm:p-3">
               <span className="text-[12px] text-light-on-surface-muted block">
                 You are owed
               </span>
               <CurrencyText
                 amount={totalOwedToYou}
-                className="text-[15px] font-semibold text-light-success mt-0.5 block"
+                className="text-[clamp(0.8125rem,0.72rem+0.45vw,0.9375rem)] font-semibold text-light-success mt-0.5 block"
               />
             </div>
-            <div className="bg-alabaster border border-warm-stone rounded-lg p-3">
+            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-2.5 sm:p-3">
               <span className="text-[12px] text-light-on-surface-muted block">
                 You owe
               </span>
               <CurrencyText
                 amount={totalYouOwe}
-                className="text-[15px] font-semibold text-light-error mt-0.5 block"
+                className="text-[clamp(0.8125rem,0.72rem+0.45vw,0.9375rem)] font-semibold text-light-error mt-0.5 block"
               />
             </div>
           </div>
@@ -236,16 +233,18 @@ export function NetPositionAndSettlementsPanel({
         </article>
       )}
 
-      <AnimatePresence initial={false}>
-        {(showSettlementsList || (compactTransfersToggle && transfersExpanded)) && (
-          <motion.section
-            key="actionable-transfers"
+      <div
+        className={`grid ${
+          showList
+            ? "grid-rows-[1fr] opacity-100 mt-4"
+            : "grid-rows-[0fr] opacity-0 pointer-events-none"
+        } transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)]`}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <section
             aria-label="Actionable Transfers"
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            transition={{ height: SHEET_SPRING, opacity: FADE_TRANSITION }}
-            className="space-y-3 overflow-hidden"
+            aria-hidden={!showList}
+            className="space-y-3"
           >
             <div className="flex items-start justify-between gap-2 px-0.5">
               <div>
@@ -275,9 +274,8 @@ export function NetPositionAndSettlementsPanel({
                 </p>
               </div>
             ) : (
-              <LayoutGroup id="inspector-transfers">
-                <div className="space-y-2.5">
-                  <AnimatePresence mode="popLayout" initial={false}>
+              <div className="space-y-2.5">
+                <AnimatePresence initial={false}>
                   {actionableDebts.map(({ edge, groupId, groupName }) => {
                     const fromPerson = personById(edge.from);
                     const toPerson = personById(edge.to);
@@ -308,11 +306,10 @@ export function NetPositionAndSettlementsPanel({
                     return (
                       <motion.div
                         key={`${groupId}-${edge.from}-${edge.to}`}
-                        layout
-                        initial={{ opacity: 0, scale: 0.96 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        exit={{ opacity: 0, scale: 0.96 }}
-                        transition={LIST_SPRING}
+                        initial={{ opacity: 0, y: 6 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        transition={FADE_TRANSITION}
                         className="bg-light-surface-card border border-warm-stone rounded-xl p-3.5 space-y-2.5"
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -370,13 +367,12 @@ export function NetPositionAndSettlementsPanel({
                       </motion.div>
                     );
                   })}
-                  </AnimatePresence>
-                </div>
-              </LayoutGroup>
+                </AnimatePresence>
+              </div>
             )}
-          </motion.section>
-        )}
-      </AnimatePresence>
+          </section>
+        </div>
+      </div>
     </div>
   );
 }

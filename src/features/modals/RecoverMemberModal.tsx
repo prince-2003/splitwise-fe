@@ -52,7 +52,7 @@ export function RecoverMemberModal({
       }
       maxWidthClass="md:max-w-[460px]"
     >
-      <div className="p-5 space-y-4 overflow-y-auto">
+      <div className="p-4 sm:p-5 space-y-4">
         <div className="flex justify-center">
           <Badge variant="amber" dot>
             Expires in 5 minutes

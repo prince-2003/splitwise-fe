@@ -71,6 +71,15 @@ export function BottomSheet({
 
   useModalFocusTrap(isOpen, onClose, sheetRef);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -89,7 +98,7 @@ export function BottomSheet({
             exit={{ opacity: 0 }}
             transition={FADE_TRANSITION}
             onClick={onClose}
-            className="fixed inset-0 bg-obsidian/45"
+            className="fixed inset-0 bg-obsidian/45 touch-none"
           />
           <motion.div
             ref={sheetRef}
@@ -101,17 +110,17 @@ export function BottomSheet({
             initial={
               isDesktop
                 ? { opacity: 0, scale: 0.96, y: 10 }
-                : { y: "100%", opacity: 0.96 }
+                : { y: "100%" }
             }
             animate={
               isDesktop
                 ? { opacity: 1, scale: 1, y: 0 }
-                : { y: 0, opacity: 1 }
+                : { y: 0 }
             }
             exit={
               isDesktop
                 ? { opacity: 0, scale: 0.96, y: 10 }
-                : { y: "100%", opacity: 0.96 }
+                : { y: "100%" }
             }
             drag={isDesktop ? false : "y"}
             dragControls={dragControls}
@@ -123,7 +132,7 @@ export function BottomSheet({
                 onClose();
               }
             }}
-            className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] md:max-h-[88vh] flex flex-col overflow-hidden bg-light-surface-card border-t border-warm-stone rounded-t-2xl shadow-[0_-8px_24px_rgba(18,19,22,0.08)] md:rounded-2xl md:border md:border-warm-stone md:shadow-xl`}
+            className={`relative z-10 w-full ${maxWidthClass} max-h-[92dvh] md:max-h-[88vh] flex flex-col overflow-hidden bg-light-surface-card border-t border-warm-stone rounded-t-2xl shadow-[0_-8px_24px_rgba(18,19,22,0.08)] md:rounded-2xl md:border md:border-warm-stone md:shadow-xl will-change-transform`}
           >
             {/* Mobile-only grab handle: drag-to-dismiss is strictly scoped to this handle */}
             <div
@@ -138,7 +147,7 @@ export function BottomSheet({
               <div className="min-w-0 flex-1">
                 <h2
                   id={titleId}
-                  className="text-[18px] leading-[24px] font-semibold tracking-tight text-light-on-surface truncate"
+                  className="text-[clamp(1rem,0.92rem+0.4vw,1.125rem)] leading-[1.35] font-semibold tracking-tight text-light-on-surface truncate"
                 >
                   {title}
                 </h2>
@@ -169,7 +178,7 @@ export function BottomSheet({
               )}
             </header>
 
-            <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)] md:pb-0 flex flex-col">
               {children}
             </div>
           </motion.div>

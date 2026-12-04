@@ -121,11 +121,9 @@ export function Sidebar({
     if (!isOnline) {
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap">
-          <motion.span
+          <span
             className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
             aria-hidden="true"
-            animate={{ opacity: [1, 0.35, 1], scale: [1, 1.25, 1] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
           />
           <span>Offline</span>
         </span>
@@ -153,11 +151,9 @@ export function Sidebar({
           title="Sync pending changes"
           className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap cursor-pointer hover:opacity-90 transition-opacity"
         >
-          <motion.span
+          <span
             className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
             aria-hidden="true"
-            animate={{ opacity: [1, 0.35, 1], scale: [1, 1.25, 1] }}
-            transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
           />
           <span>{pendingQueue.length} pending</span>
         </button>
@@ -574,19 +570,10 @@ export function Sidebar({
               aria-label={syncTitle}
               className="w-7 h-7 rounded-full bg-light-surface-card border border-warm-stone flex items-center justify-center"
             >
-              {!isOnline || pendingQueue.length > 0 ? (
-                <motion.span
-                  className="w-2 h-2 rounded-full bg-amber"
-                  aria-hidden="true"
-                  animate={{ opacity: [1, 0.35, 1], scale: [1, 1.25, 1] }}
-                  transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-                />
-              ) : (
-                <span
-                  className={`w-2 h-2 rounded-full ${syncDotClass}`}
-                  aria-hidden="true"
-                />
-              )}
+              <span
+                className={`w-2 h-2 rounded-full ${syncDotClass}`}
+                aria-hidden="true"
+              />
             </span>
           ) : (
             <div className="flex items-center justify-between px-0.5">
@@ -774,21 +761,18 @@ export function MobileAccountSheet({
         {/* Sync bar */}
         <div className="bg-alabaster border border-warm-stone rounded-xl p-3.5 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            {!isOnline || pendingQueue.length > 0 ? (
-              <motion.span
-                className="w-2.5 h-2.5 rounded-full bg-amber shrink-0"
-                aria-hidden="true"
-                animate={{ opacity: [1, 0.35, 1], scale: [1, 1.25, 1] }}
-                transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
-              />
-            ) : (
-              <span
-                className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                  isSyncingQueue ? "bg-amber animate-pulse" : "bg-emerald"
-                }`}
-                aria-hidden="true"
-              />
-            )}
+            <span
+              className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                isSyncingQueue
+                  ? "bg-amber animate-pulse"
+                  : !isOnline || pendingQueue.length > 0
+                  ? "bg-amber"
+                  : isFetching
+                  ? "bg-emerald animate-pulse"
+                  : "bg-emerald"
+              }`}
+              aria-hidden="true"
+            />
             <span className="text-[13px] font-semibold text-light-on-surface">
               {!isOnline
                 ? `Offline${pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}`

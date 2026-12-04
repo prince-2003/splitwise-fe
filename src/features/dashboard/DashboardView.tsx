@@ -160,13 +160,13 @@ export function DashboardView({
           Your Groups ({displayGroups.length})
         </h2>
 
-        <div className="flex items-center gap-1.5 md:gap-2.5">
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 md:gap-2.5">
           <button
             type="button"
             role="switch"
             aria-checked={simplifyDebts}
             onClick={toggleSimplifyDebts}
-            className="min-h-[48px] md:min-h-[40px] px-3 md:px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 md:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer"
+            className="min-h-[48px] md:min-h-[40px] px-2.5 sm:px-3 md:px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 md:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer"
           >
             <Icon
               name="tune"
@@ -178,14 +178,13 @@ export function DashboardView({
             <span>Simplify</span>
             <span
               aria-hidden="true"
-              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
-                simplifyDebts
-                  ? "bg-obsidian justify-end"
-                  : "bg-warm-stone justify-start"
+              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center justify-start ${
+                simplifyDebts ? "bg-obsidian" : "bg-warm-stone"
               }`}
             >
               <motion.span
-                layout
+                initial={false}
+                animate={{ x: simplifyDebts ? 12 : 0 }}
                 transition={SNAPPY_SPRING}
                 className="w-3 h-3 rounded-full bg-on-obsidian"
               />
@@ -196,7 +195,7 @@ export function DashboardView({
             variant="primary"
             size="sm"
             onClick={onNewGroup}
-            className="min-h-[48px] md:min-h-[40px]"
+            className="min-h-[48px] md:min-h-[40px] px-3 sm:px-3.5"
           >
             <Icon name="add" size={16} />
             <span>New Group</span>
@@ -265,7 +264,7 @@ export function DashboardView({
                 value={pastedLink}
                 onChange={(e) => setPastedLink(e.target.value)}
                 placeholder="Paste your Splitr invite or device link"
-                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-warm-stone bg-alabaster font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian"
+                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-warm-stone bg-alabaster font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian"
               />
               <Button
                 type="submit"
@@ -326,14 +325,18 @@ export function DashboardView({
                 <motion.button
                   key={g.id}
                   type="button"
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...LIST_SPRING, delay: staggerDelay(idx) }}
+                  transition={
+                    idx < 6
+                      ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                      : undefined
+                  }
                   onClick={() => setActiveNav("group", g.id)}
-                  className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer"
+                  className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                       <Icon
                         name={getGroupIconName(g.category)}
                         size={21}
@@ -429,14 +432,18 @@ export function DashboardView({
                 <motion.button
                   key={e.id}
                   type="button"
-                  initial={{ opacity: 0, y: 8 }}
+                  initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...LIST_SPRING, delay: staggerDelay(idx) }}
+                  transition={
+                    idx < 6
+                      ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                      : undefined
+                  }
                   onClick={() => setActiveNav("group", e.groupId)}
-                  className="w-full text-left p-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                  className="w-full text-left p-3.5 sm:p-4 md:p-5 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                       <CategoryGlyph
                         category={e.category}
                         size={19}
@@ -444,7 +451,7 @@ export function DashboardView({
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
                         <p className="text-title-md font-semibold text-light-on-surface truncate">
                           {e.title}
                         </p>

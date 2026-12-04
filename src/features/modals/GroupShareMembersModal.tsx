@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { LayoutGroup, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { computeGroupBalances } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
@@ -10,7 +9,6 @@ import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
-import { SNAPPY_SPRING } from "@/ui/motion";
 
 export interface GroupShareMembersModalProps {
   groupId: string | null;
@@ -114,12 +112,12 @@ export function GroupShareMembersModal({
     });
   }, [group, people, expenses, settlements]);
 
-  if (!groupId || !group) return null;
-
   const currentUserId = currentUser?.id ?? "";
-  const ownerId = group.owner || group.memberIds[0];
+  const ownerId = group ? group.owner || group.memberIds[0] : "";
   const hasWriteAccess = !!(
-    currentUserId && isTokenForUser(tokens[groupId], currentUserId, true)
+    groupId &&
+    currentUserId &&
+    isTokenForUser(tokens[groupId], currentUserId, true)
   );
   const isOwner = !!(currentUserId && ownerId === currentUserId && hasWriteAccess);
 
@@ -132,6 +130,7 @@ export function GroupShareMembersModal({
   };
 
   const handleRotate = async () => {
+    if (!groupId) return;
     setRotating(true);
     try {
       const nextUrl = await rotateInviteLink(groupId);
@@ -147,6 +146,7 @@ export function GroupShareMembersModal({
   };
 
   const handleKick = async (targetPersonId: string) => {
+    if (!groupId) return;
     setKickingId(targetPersonId);
     try {
       await kickMember(groupId, targetPersonId);
@@ -161,6 +161,7 @@ export function GroupShareMembersModal({
   };
 
   const handleTransferOwnership = async (targetPersonId: string) => {
+    if (!groupId) return;
     setTransferringId(targetPersonId);
     try {
       await transferOwnership(groupId, targetPersonId);
@@ -178,13 +179,13 @@ export function GroupShareMembersModal({
     <BottomSheet
       isOpen={!!(groupId && group)}
       onClose={onClose}
-      title={group.name}
+      title={group?.name ?? ""}
       subtitle="Invite link & member access"
       maxWidthClass="md:max-w-[780px]"
     >
-      <div className="p-5 space-y-5 overflow-y-auto">
-        {/* Mobile (< 768px) Segmented Control */}
-        <LayoutGroup id="share-members-tabs">
+      {groupId && group && (
+        <div className="p-4 sm:p-5 space-y-5">
+          {/* Mobile (< 768px) Segmented Control */}
           <div
             role="tablist"
             aria-label="Share or manage members"
@@ -195,47 +196,28 @@ export function GroupShareMembersModal({
               role="tab"
               aria-selected={activeTab === "share"}
               onClick={() => setActiveTab("share")}
-              className={`relative min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors cursor-pointer ${
+              className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                 activeTab === "share"
-                  ? "text-on-obsidian"
+                  ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
-              {activeTab === "share" && (
-                <motion.span
-                  layoutId="share-members-pill"
-                  transition={SNAPPY_SPRING}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full bg-obsidian"
-                />
-              )}
-              <span className="relative z-10">Share Link</span>
+              Share Link
             </button>
             <button
               type="button"
               role="tab"
               aria-selected={activeTab === "members"}
               onClick={() => setActiveTab("members")}
-              className={`relative min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors cursor-pointer ${
+              className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                 activeTab === "members"
-                  ? "text-on-obsidian"
+                  ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
-              {activeTab === "members" && (
-                <motion.span
-                  layoutId="share-members-pill"
-                  transition={SNAPPY_SPRING}
-                  aria-hidden="true"
-                  className="absolute inset-0 rounded-full bg-obsidian"
-                />
-              )}
-              <span className="relative z-10">
-                Members ({memberRows.length})
-              </span>
+              Members ({memberRows.length})
             </button>
           </div>
-        </LayoutGroup>
 
         {/* Desktop 12-Col Grid / Mobile Tab Panels */}
         <div className="md:grid md:grid-cols-12 md:gap-5">
@@ -453,7 +435,8 @@ export function GroupShareMembersModal({
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      )}
     </BottomSheet>
   );
 }

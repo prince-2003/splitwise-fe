@@ -13,7 +13,7 @@ export function ToastStack() {
 
   return (
     <div className="fixed top-16 right-4 left-4 md:top-auto md:bottom-6 md:right-6 md:left-auto z-[60] flex flex-col items-end gap-2 pointer-events-none max-w-sm ml-auto">
-      <AnimatePresence mode="popLayout">
+      <AnimatePresence>
         {toasts.map((t) => {
           const dotClass =
             t.type === "error"
@@ -25,11 +25,10 @@ export function ToastStack() {
           return (
             <motion.div
               key={t.id}
-              layout
               transition={SHEET_SPRING}
-              initial={{ opacity: 0, y: -12, scale: 0.95 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.92, x: 40 }}
+              initial={{ opacity: 0, y: -12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, x: 40 }}
               drag="x"
               dragConstraints={{ left: -120, right: 200 }}
               dragElastic={0.3}
@@ -40,7 +39,7 @@ export function ToastStack() {
               }}
               role="status"
               aria-live="polite"
-              className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2.5 border border-light-secondary shadow-xl flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
+              className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2.5 border border-light-secondary shadow-[0_8px_20px_rgba(18,19,22,0.18)] will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <span

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutGroup, motion } from "motion/react";
+import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
 import { formatINR, formatShortDate } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
@@ -388,10 +388,12 @@ export function GroupLedgerView({
               </h1>
               <p className="text-body-sm text-light-on-surface-muted mt-0.5">
                 {activeGroup.memberIds.length}{" "}
-                {activeGroup.memberIds.length === 1 ? "member" : "members"} ·
-                Total spend{" "}
-                <span className="tabular-mono font-semibold text-light-on-surface">
-                  {formatINR(totalSpend)}
+                {activeGroup.memberIds.length === 1 ? "member" : "members"} ·{" "}
+                <span className="whitespace-nowrap">
+                  Total spend{" "}
+                  <span className="tabular-mono font-semibold text-light-on-surface">
+                    {formatINR(totalSpend)}
+                  </span>
                 </span>
               </p>
             </div>
@@ -404,6 +406,7 @@ export function GroupLedgerView({
             variant="secondary"
             size="sm"
             onClick={() => onShareGroup(activeGroup.id)}
+            className="px-3 sm:px-3.5 gap-1.5 sm:gap-2"
           >
             <Icon name="group" size={15} />
             <span>Share &amp; Members ({activeGroup.memberIds.length})</span>
@@ -414,7 +417,7 @@ export function GroupLedgerView({
             role="switch"
             aria-checked={simplifyDebts}
             onClick={toggleSimplifyDebts}
-            className="min-h-[48px] md:min-h-[40px] px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer active:scale-[0.98]"
+            className="min-h-[48px] md:min-h-[40px] px-3 sm:px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 sm:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer active:scale-[0.98]"
           >
             <Icon
               name="tune"
@@ -426,14 +429,13 @@ export function GroupLedgerView({
             <span>Simplify</span>
             <span
               aria-hidden="true"
-              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center ${
-                simplifyDebts
-                  ? "bg-obsidian justify-end"
-                  : "bg-warm-stone justify-start"
+              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center justify-start ${
+                simplifyDebts ? "bg-obsidian" : "bg-warm-stone"
               }`}
             >
               <motion.span
-                layout
+                initial={false}
+                animate={{ x: simplifyDebts ? 12 : 0 }}
                 transition={SNAPPY_SPRING}
                 className="w-3 h-3 rounded-full bg-on-obsidian"
               />
@@ -493,46 +495,36 @@ export function GroupLedgerView({
       )}
 
       {/* Mobile Segmented Tabs (Expenses vs Balances & Settle) */}
-      <LayoutGroup id="group-mobile-tabs">
-        <div
-          role="tablist"
-          aria-label="Group view sections"
-          className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-subtle border border-warm-stone"
-        >
-          {(
-            [
-              { id: "expenses", label: "Expenses" },
-              { id: "balances", label: "Balances & Settle" },
-            ] as const
-          ).map((tab) => {
-            const active = mobileTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setMobileTab(tab.id)}
-                className={`relative min-h-[48px] rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
-                  active
-                    ? "text-on-obsidian"
-                    : "text-light-on-surface-muted hover:text-light-on-surface"
-                }`}
-              >
-                {active && (
-                  <motion.span
-                    layoutId="group-mobile-tab-pill"
-                    transition={SNAPPY_SPRING}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-full bg-obsidian"
-                  />
-                )}
-                <span className="relative z-10">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </LayoutGroup>
+      <div
+        role="tablist"
+        aria-label="Group view sections"
+        className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-subtle border border-warm-stone"
+      >
+        {(
+          [
+            { id: "expenses", label: "Expenses" },
+            { id: "balances", label: "Balances & Settle" },
+          ] as const
+        ).map((tab) => {
+          const active = mobileTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setMobileTab(tab.id)}
+              className={`min-h-[48px] rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer ${
+                active
+                  ? "bg-obsidian text-on-obsidian"
+                  : "text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
 
       {/* Mobile Balances & Settle Panel */}
       {mobileTab === "balances" && (
@@ -579,7 +571,7 @@ export function GroupLedgerView({
               variant="pill"
               value={payerFilter}
               onChange={setPayerFilter}
-              className="shrink-0"
+              className="w-full sm:w-auto shrink-0"
               options={[
                 { value: "all", label: "All payers" },
                 ...activeGroupMembers.map((member) => ({
@@ -592,69 +584,49 @@ export function GroupLedgerView({
           </div>
 
           {/* Category Filter Pills */}
-          <LayoutGroup id="group-category-pills">
-            <div
-              role="group"
-              aria-label="Filter by category"
-              className="flex items-center gap-1.5 overflow-x-auto pb-1"
+          <div
+            role="group"
+            aria-label="Filter by category"
+            className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+          >
+            <button
+              type="button"
+              onClick={() => setCategoryFilter("all")}
+              aria-pressed={categoryFilter === "all"}
+              className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                categoryFilter === "all"
+                  ? "bg-obsidian text-on-obsidian border border-transparent"
+                  : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+              }`}
             >
-              <button
-                type="button"
-                onClick={() => setCategoryFilter("all")}
-                aria-pressed={categoryFilter === "all"}
-                className={`relative min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  categoryFilter === "all"
-                    ? "text-on-obsidian border border-transparent"
-                    : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
-                }`}
-              >
-                {categoryFilter === "all" && (
-                  <motion.span
-                    layoutId="group-category-active"
-                    transition={SNAPPY_SPRING}
-                    aria-hidden="true"
-                    className="absolute inset-0 rounded-full bg-obsidian"
-                  />
-                )}
-                <span className="relative z-10">All</span>
-              </button>
+              All
+            </button>
 
-              {(
-                Object.entries(CATEGORY_META) as [
-                  ExpenseCategory,
-                  { label: string; iconName: IconName },
-                ][]
-              ).map(([key, meta]) => {
-                const active = categoryFilter === key;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setCategoryFilter(key)}
-                    aria-pressed={active}
-                    className={`relative min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer ${
-                      active
-                        ? "text-on-obsidian border border-transparent"
-                        : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
-                    }`}
-                  >
-                    {active && (
-                      <motion.span
-                        layoutId="group-category-active"
-                        transition={SNAPPY_SPRING}
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-full bg-obsidian"
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center gap-1.5">
-                      <Icon name={meta.iconName} size={14} />
-                      <span>{meta.label}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </LayoutGroup>
+            {(
+              Object.entries(CATEGORY_META) as [
+                ExpenseCategory,
+                { label: string; iconName: IconName },
+              ][]
+            ).map(([key, meta]) => {
+              const active = categoryFilter === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setCategoryFilter(key)}
+                  aria-pressed={active}
+                  className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+                    active
+                      ? "bg-obsidian text-on-obsidian border border-transparent"
+                      : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                  }`}
+                >
+                  <Icon name={meta.iconName} size={14} />
+                  <span>{meta.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         {/* Expenses List */}
@@ -774,7 +746,7 @@ export function GroupLedgerView({
                     key={s.id}
                     className="p-4 flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
+                    <div className="flex items-center gap-3 flex-1 min-w-[180px]">
                       <div className="w-9 h-9 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
                         <Icon
                           name="check_circle"
@@ -805,7 +777,7 @@ export function GroupLedgerView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0">
+                    <div className="flex items-center gap-2.5 shrink-0 ml-auto">
                       <CurrencyText
                         amount={s.amount}
                         className="text-mono-md font-semibold text-light-success"

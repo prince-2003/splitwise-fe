@@ -88,7 +88,7 @@ export function WelcomeEntryView({
 
   return (
     <div className="min-h-screen bg-alabaster text-light-on-surface">
-      <div className="min-h-screen w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-6 flex flex-col justify-between gap-8 md:gap-0">
+      <div className="min-h-screen w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-4 md:py-6 flex flex-col justify-between gap-5 md:gap-0">
         {/* Top Brand Header */}
         <header className="flex items-center justify-between pt-2 md:pt-0">
           <div className="flex items-center gap-2.5">
@@ -115,7 +115,7 @@ export function WelcomeEntryView({
         {/* Main Content: Mobile Stacked / Desktop 12-Col Split */}
         <main className="flex-1 flex flex-col justify-center py-4 md:py-8 md:grid md:grid-cols-12 md:items-center md:gap-8">
           {/* Editorial Hero (Mobile top / Desktop Left 7 cols) */}
-          <div className="md:col-span-7 flex flex-col items-start gap-4 md:gap-5 mb-6 md:mb-0">
+          <div className="md:col-span-7 flex flex-col items-start gap-4 md:gap-5 mb-4 md:mb-0">
             <div
               role="status"
               className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted order-3 md:order-1"
@@ -201,7 +201,7 @@ export function WelcomeEntryView({
                         value={recoveryLink}
                         onChange={(e) => setRecoveryLink(e.target.value)}
                         placeholder="Paste https://…?accountLink=… or group link"
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
                       />
                     </div>
 
@@ -225,7 +225,7 @@ export function WelcomeEntryView({
                     <button
                       type="button"
                       onClick={() => setRecoveryMode(false)}
-                      className="text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer"
+                      className="inline-flex items-center justify-center min-h-[44px] px-2 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer"
                     >
                       Back to name &amp; email sign in
                     </button>
@@ -312,7 +312,7 @@ export function WelcomeEntryView({
                       <button
                         type="button"
                         onClick={handlePairTrigger}
-                        className="text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer"
+                        className="inline-flex items-center min-h-[44px] text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer"
                       >
                         Pair this browser
                       </button>
