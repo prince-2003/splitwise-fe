@@ -140,6 +140,11 @@ export interface AppStore {
 
   pendingApprovalRequest: PendingApproval | null;
   approvalStatus: ApprovalStatus | null;
+  accountPairingCache: {
+    userId: string;
+    url: string;
+    expiresAt: number;
+  } | null;
 
   setActiveNav: (nav: NavSection, groupId?: string | null) => void;
   setOnlineStatus: (online: boolean) => void;
@@ -243,6 +248,9 @@ export interface AppStore {
   handleDeviceRevoked: (revokedKid?: string, force?: boolean) => Promise<void>;
   handleGroupKicked: (groupId: string) => void;
   generateAccountLinkUrl: () => Promise<string>;
+  fetchAccountPairingLink: (
+    forceRefresh?: boolean
+  ) => Promise<{ url: string; expiresAt: number }>;
   completeAccountLink: (accountLinkToken: string) => Promise<void>;
   hydrateRecoveredSession: (payload: {
     person: { _id: string; name: string; email: string };
@@ -257,7 +265,20 @@ export interface AppStore {
 const uid = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
+export const PAIRING_LINK_TTL_MS = 5 * 60 * 1000;
+
 const directGroupInFlight = new Map<string, Promise<string>>();
+let pairingInFlight: {
+  userId: string;
+  seq: number;
+  promise: Promise<{ url: string; expiresAt: number }>;
+} | null = null;
+let pairingRequestSeq = 0;
+
+function clearPairingInFlight() {
+  pairingInFlight = null;
+  pairingRequestSeq += 1;
+}
 
 export const useAppStore = create<AppStore>()(
   persist(
@@ -278,6 +299,7 @@ export const useAppStore = create<AppStore>()(
       toasts: [],
       pendingApprovalRequest: null,
       approvalStatus: null,
+      accountPairingCache: null,
 
       setActiveNav: (nav, groupId = null) =>
         set({ activeNav: nav, activeGroupId: groupId }),
@@ -390,6 +412,7 @@ export const useAppStore = create<AppStore>()(
         const switchedAccount = !!prevUserId && prevUserId !== u._id;
         if (switchedAccount) {
           clearPersistedQueryCache();
+          clearPairingInFlight();
         }
         const scopedTokens = purgeForeignSessionTokens(get().tokens, u._id);
         const hasExistingTrustedToken = Object.values(scopedTokens).some(
@@ -398,22 +421,26 @@ export const useAppStore = create<AppStore>()(
             !!t.keyRegistered &&
             t.trustedForAccount !== false
         );
-        set({
+        set((s) => ({
           currentUser: { id: u._id, name: u.name, email: u.email },
           accountKeyTrusted: !!u.keyRegistered || hasExistingTrustedToken,
           accountKeyOwnerEmail: u.email.trim().toLowerCase(),
           tokens: scopedTokens,
+          ...(s.accountPairingCache && s.accountPairingCache.userId !== u._id
+            ? { accountPairingCache: null }
+            : {}),
           ...(switchedAccount
             ? {
                 pendingQueue: [],
                 conflicts: [],
                 pendingApprovalRequest: null,
                 approvalStatus: null,
+                accountPairingCache: null,
                 activeNav: "dashboard" as const,
                 activeGroupId: null,
               }
             : {}),
-        });
+        }));
         get().pushToast(`Signed in as ${u.name}`, "success");
 
         if (u.keyRegistered) {
@@ -508,6 +535,7 @@ export const useAppStore = create<AppStore>()(
       },
 
       logoutUser: () => {
+        clearPairingInFlight();
         set((s) => {
           const retainedTokens: Record<string, GroupTokens> = {};
           for (const [gid, tok] of Object.entries(s.tokens)) {
@@ -528,6 +556,7 @@ export const useAppStore = create<AppStore>()(
             conflicts: [],
             pendingApprovalRequest: null,
             approvalStatus: null,
+            accountPairingCache: null,
             activeNav: "dashboard",
             activeGroupId: null,
           };
@@ -537,6 +566,7 @@ export const useAppStore = create<AppStore>()(
       },
 
       switchAccountCleanly: async () => {
+        clearPairingInFlight();
         set({
           currentUser: null,
           accountKeyTrusted: false,
@@ -546,6 +576,7 @@ export const useAppStore = create<AppStore>()(
           conflicts: [],
           pendingApprovalRequest: null,
           approvalStatus: null,
+          accountPairingCache: null,
           activeNav: "dashboard",
           activeGroupId: null,
         });
@@ -813,6 +844,7 @@ export const useAppStore = create<AppStore>()(
               const switchedAccount = !!prevUserId && prevUserId !== linked.person._id;
               if (switchedAccount) {
                 clearPersistedQueryCache();
+                clearPairingInFlight();
               }
               set((s) => ({
                 currentUser: {
@@ -822,6 +854,10 @@ export const useAppStore = create<AppStore>()(
                 },
                 accountKeyTrusted: linked.trustedForAccount ?? false,
                 accountKeyOwnerEmail: linked.person.email.trim().toLowerCase(),
+                ...(s.accountPairingCache &&
+                s.accountPairingCache.userId !== linked.person._id
+                  ? { accountPairingCache: null }
+                  : {}),
                 ...(switchedAccount
                   ? {
                       tokens: purgeForeignSessionTokens(s.tokens, linked.person._id),
@@ -829,6 +865,7 @@ export const useAppStore = create<AppStore>()(
                       conflicts: [],
                       pendingApprovalRequest: null,
                       approvalStatus: null,
+                      accountPairingCache: null,
                     }
                   : {}),
               }));
@@ -867,6 +904,7 @@ export const useAppStore = create<AppStore>()(
                 !!prevUserId && prevUserId !== claimed.personId;
               if (switchedAccount) {
                 clearPersistedQueryCache();
+                clearPairingInFlight();
               }
               const claimedPerson = claimed.person;
               if (claimedPerson) {
@@ -878,6 +916,10 @@ export const useAppStore = create<AppStore>()(
                   },
                   accountKeyTrusted: claimed.trustedForAccount ?? true,
                   accountKeyOwnerEmail: claimedPerson.email.trim().toLowerCase(),
+                  ...(s.accountPairingCache &&
+                  s.accountPairingCache.userId !== claimedPerson._id
+                    ? { accountPairingCache: null }
+                    : {}),
                   ...(switchedAccount
                     ? {
                         tokens: purgeForeignSessionTokens(s.tokens, claimedPerson._id),
@@ -885,6 +927,7 @@ export const useAppStore = create<AppStore>()(
                         conflicts: [],
                         pendingApprovalRequest: null,
                         approvalStatus: null,
+                        accountPairingCache: null,
                       }
                     : {}),
                 }));
@@ -895,6 +938,7 @@ export const useAppStore = create<AppStore>()(
                   conflicts: [],
                   pendingApprovalRequest: null,
                   approvalStatus: null,
+                  accountPairingCache: null,
                 }));
               }
               get().setGroupTokens(groupId, {
@@ -2091,6 +2135,7 @@ export const useAppStore = create<AppStore>()(
 
         if (!force && matchedGroupIds.length === 0 && !revokedKid) return;
 
+        clearPairingInFlight();
         set((s) => {
           const nextTokens = { ...s.tokens };
           for (const gid of matchedGroupIds) {
@@ -2105,6 +2150,7 @@ export const useAppStore = create<AppStore>()(
             conflicts: [],
             pendingApprovalRequest: null,
             approvalStatus: null,
+            accountPairingCache: null,
             activeNav: "dashboard" as const,
             activeGroupId: null,
           };
@@ -2180,6 +2226,54 @@ export const useAppStore = create<AppStore>()(
         return `${window.location.origin}/?accountLink=${res.accountLinkToken}`;
       },
 
+      fetchAccountPairingLink: async (forceRefresh = false) => {
+        const user = get().currentUser;
+        if (!user) {
+          throw new Error(
+            "Please sign in first before linking another device."
+          );
+        }
+
+        const cache = get().accountPairingCache;
+        if (
+          !forceRefresh &&
+          cache &&
+          cache.userId === user.id &&
+          cache.expiresAt - Date.now() > 1000
+        ) {
+          return { url: cache.url, expiresAt: cache.expiresAt };
+        }
+
+        if (
+          !forceRefresh &&
+          pairingInFlight &&
+          pairingInFlight.userId === user.id
+        ) {
+          return pairingInFlight.promise;
+        }
+
+        const seq = ++pairingRequestSeq;
+        const requestPromise = (async () => {
+          const url = await get().generateAccountLinkUrl();
+          const expiresAt = Date.now() + PAIRING_LINK_TTL_MS;
+          if (get().currentUser?.id === user.id && seq === pairingRequestSeq) {
+            set({
+              accountPairingCache: { userId: user.id, url, expiresAt },
+            });
+          }
+          return { url, expiresAt };
+        })();
+
+        pairingInFlight = { userId: user.id, seq, promise: requestPromise };
+        try {
+          return await requestPromise;
+        } finally {
+          if (pairingInFlight?.seq === seq) {
+            pairingInFlight = null;
+          }
+        }
+      },
+
       completeAccountLink: async (accountLinkToken) => {
         try {
           const pubJwk = await exportAccountPublicKeyJwk();
@@ -2211,6 +2305,7 @@ export const useAppStore = create<AppStore>()(
         );
         if (switchedAccount || hasForeignTokens) {
           clearPersistedQueryCache();
+          clearPairingInFlight();
         }
         set((s) => ({
           currentUser: {
@@ -2223,10 +2318,15 @@ export const useAppStore = create<AppStore>()(
           pendingApprovalRequest: null,
           approvalStatus: null,
           tokens: purgeForeignSessionTokens(s.tokens, person._id),
+          ...(s.accountPairingCache &&
+          s.accountPairingCache.userId !== person._id
+            ? { accountPairingCache: null }
+            : {}),
           ...(switchedAccount
             ? {
                 pendingQueue: [],
                 conflicts: [],
+                accountPairingCache: null,
                 activeNav: "dashboard" as const,
                 activeGroupId: null,
               }

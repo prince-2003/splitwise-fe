@@ -14,6 +14,7 @@ import type {
   Person,
   Settlement,
 } from "@/core/types";
+import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
@@ -131,33 +132,34 @@ export function NetPositionAndSettlementsPanel({
       ) : (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
           <div className="min-w-0">
-            <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
-              {activeNav === "group" ? "Group Balance" : "Net Balance"}
-            </h2>
+            <div className="flex items-center justify-between gap-2 min-w-0">
+              <h2 className="text-label-sm font-semibold text-light-on-surface-muted truncate">
+                {activeNav === "group" ? "Group Balance" : "Net Balance"}
+              </h2>
+              {netTotal > 0.01 ? (
+                <Badge variant="emerald" size="sm" className="shrink-0">
+                  In your favour
+                </Badge>
+              ) : netTotal < -0.01 ? (
+                <Badge variant="coral" size="sm" className="shrink-0">
+                  You owe overall
+                </Badge>
+              ) : sumVolume < 0.01 ? (
+                <Badge variant="emerald" dot size="sm" className="shrink-0">
+                  All settled
+                </Badge>
+              ) : (
+                <Badge variant="neutral" size="sm" className="shrink-0">
+                  Balanced net
+                </Badge>
+              )}
+            </div>
             <CurrencyText
               amount={Math.abs(netTotal) < 0.01 ? 0 : netTotal}
               showSign={Math.abs(netTotal) >= 0.01}
               semantic={Math.abs(netTotal) >= 0.01}
-              className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1"
+              className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1.5"
             />
-            {netTotal > 0.01 ? (
-              <p className="text-label-sm font-semibold text-light-success mt-1">
-                In your favour
-              </p>
-            ) : netTotal < -0.01 ? (
-              <p className="text-label-sm font-semibold text-light-error mt-1">
-                You owe overall
-              </p>
-            ) : sumVolume < 0.01 ? (
-              <p className="inline-flex items-center gap-1 text-label-sm font-medium text-light-on-surface-muted mt-1">
-                <Icon name="check_circle" size={14} className="text-emerald" />
-                <span>All settled</span>
-              </p>
-            ) : (
-              <p className="text-label-sm font-medium text-light-on-surface-muted mt-1">
-                Balanced net (transfers pending)
-              </p>
-            )}
           </div>
 
           {/* Segmented Emerald / Coral Bar */}

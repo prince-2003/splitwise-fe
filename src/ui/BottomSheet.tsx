@@ -143,7 +143,7 @@ export function BottomSheet({
               <div className="w-9 h-1 rounded-full bg-light-outline-strong" />
             </div>
 
-            <header className="px-5 py-3 md:py-4 border-b border-warm-stone flex items-start justify-between gap-3 shrink-0">
+            <header className="px-5 py-3 md:py-4 border-b border-warm-stone flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0 flex-1">
                 <h2
                   id={titleId}
@@ -169,9 +169,9 @@ export function BottomSheet({
                       type="button"
                       onClick={onClose}
                       aria-label="Close"
-                      className="min-w-[48px] min-h-[48px] md:min-w-[36px] md:min-h-[36px] rounded-full bg-light-surface-subtle text-light-on-surface hover:border hover:border-warm-stone flex items-center justify-center transition-colors cursor-pointer -mr-1"
+                      className="relative w-8 h-8 rounded-full bg-light-surface-subtle border border-transparent hover:border-warm-stone text-light-on-surface flex items-center justify-center transition-colors cursor-pointer after:content-[''] after:absolute after:-inset-2 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                     >
-                      <Icon name="close" size={18} />
+                      <Icon name="close" size={16} />
                     </button>
                   )}
                 </div>

@@ -46,6 +46,7 @@ import { RecoverMemberModal } from "@/features/modals/RecoverMemberModal";
 import { SettleModal } from "@/features/modals/SettleModal";
 import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
 import { InviteLandingView } from "@/features/onboarding/InviteLandingView";
+import { OnboardingCarousel } from "@/features/onboarding/OnboardingCarousel";
 import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
 import { AppShell } from "@/features/shell/AppShell";
 import { ToastStack } from "@/ui/ToastStack";
@@ -144,8 +145,24 @@ export default function App() {
   const [verifyScreenMode, setVerifyScreenMode] = useState(false);
   const [verifyDismissed, setVerifyDismissed] = useState(false);
   const [welcomeRecoveryMode, setWelcomeRecoveryMode] = useState(false);
+  const [onboarded, setOnboarded] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("splitr_onboarded") === "1";
+    } catch {
+      return false;
+    }
+  });
   const [pendingExternalInvite, setPendingExternalInvite] =
     useState<ExternalInvitePromptPayload | null>(null);
+
+  const handleCompleteOnboarding = useCallback(() => {
+    try {
+      localStorage.setItem("splitr_onboarded", "1");
+    } catch {
+      // Ignore storage errors in restricted contexts
+    }
+    setOnboarded(true);
+  }, []);
 
   const closeAllOverlays = useCallback(() => {
     setExpenseModalOpen(false);
@@ -458,6 +475,15 @@ export default function App() {
             onUnlocked={() => setVerifyScreenMode(false)}
             onDismiss={() => setVerifyScreenMode(false)}
           />
+          {modals}
+          <ToastStack />
+        </>
+      );
+    }
+    if (!welcomeRecoveryMode && !onboarded) {
+      return (
+        <>
+          <OnboardingCarousel onComplete={handleCompleteOnboarding} />
           {modals}
           <ToastStack />
         </>

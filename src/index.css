@@ -179,12 +179,6 @@
 
 .bg-ledger-paper {
   background-color: var(--color-alabaster);
-  background-image: linear-gradient(
-    to bottom,
-    oklch(91.82% 0.0109 95.2 / 0.45) 1px,
-    transparent 1px
-  );
-  background-size: 100% 32px;
 }
 
 .tabular-mono {

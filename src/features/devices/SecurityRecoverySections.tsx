@@ -160,45 +160,45 @@ export function SecurityRecoverySections({
     <>
       {/* Section A — Multi-Passkey Backup */}
       <section aria-label="Passkeys" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="min-w-0">
-            <h2 className="text-headline-md font-semibold text-light-on-surface">
+        <header className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
               Passkeys (
               <span className="tabular-mono">
                 {passkeyCount}/{passkeyMax}
               </span>
               )
             </h2>
-            <p className="text-body-sm text-light-on-surface-muted">
-              Sign in quickly with Face ID, Touch ID, Windows Hello, or a nearby
-              phone
-            </p>
-          </div>
 
-          {passkeySupported && (
-            <Button
-              variant="primary"
-              size="sm"
-              loading={addingPasskey}
-              loadingText="Adding..."
-              onClick={() => void handleAddPasskey()}
-              disabled={addingPasskey || passkeyLimitReached}
-              title={
-                passkeyLimitReached
-                  ? `Maximum of ${passkeyMax} passkeys reached`
-                  : undefined
-              }
-              className="shrink-0"
-            >
-              <Icon name="key" size={15} />
-              <span>
-                {passkeyLimitReached
-                  ? `Limit (${passkeyMax}/${passkeyMax})`
-                  : "Add Passkey"}
-              </span>
-            </Button>
-          )}
-        </div>
+            {passkeySupported && (
+              <Button
+                variant="primary"
+                size="sm"
+                loading={addingPasskey}
+                loadingText="Adding..."
+                onClick={() => void handleAddPasskey()}
+                disabled={addingPasskey || passkeyLimitReached}
+                title={
+                  passkeyLimitReached
+                    ? `Maximum of ${passkeyMax} passkeys reached`
+                    : undefined
+                }
+                className="shrink-0 !min-h-[36px] !px-3"
+              >
+                <Icon name="key" size={15} />
+                <span>
+                  {passkeyLimitReached
+                    ? `Limit (${passkeyMax}/${passkeyMax})`
+                    : "Add Passkey"}
+                </span>
+              </Button>
+            )}
+          </div>
+          <p className="text-body-sm text-light-on-surface-muted">
+            Sign in quickly with Face ID, Touch ID, Windows Hello, or a nearby
+            phone
+          </p>
+        </header>
 
         {!passkeySupported && (
           <Card variant="subtle" padding="sm" className="px-4 py-3">
@@ -270,9 +270,9 @@ export function SecurityRecoverySections({
                       transition: { duration: 0.15 },
                     }}
                   >
-                    <div className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col md:flex-row md:items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-                      <div className="flex items-center gap-[clamp(0.5rem,2.2vw,0.875rem)] flex-1 min-w-0">
-                        <div className="w-[clamp(2.25rem,8vw,2.5rem)] h-[clamp(2.25rem,8vw,2.5rem)] rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="p-[clamp(0.875rem,3vw,1.25rem)] flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <div className="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                           <Icon
                             name="key"
                             size={19}
@@ -300,8 +300,9 @@ export function SecurityRecoverySections({
                         </div>
                       </div>
 
-                      <div className="w-full md:w-auto flex justify-end pt-2 border-t border-warm-stone/60 md:pt-0 md:border-t-0 md:ml-auto shrink-0">
+                      <div className="shrink-0">
                         <ConfirmAction
+                          compact
                           idleLabel="Remove"
                           confirmLabel="Confirm"
                           cancelLabel="Cancel"
@@ -323,32 +324,33 @@ export function SecurityRecoverySections({
 
       {/* Section B — One-Time Backup Codes */}
       <section aria-label="Backup Codes" className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="min-w-0">
-            <h2 className="text-headline-md font-semibold text-light-on-surface">
+        <header className="space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
               Backup Codes
             </h2>
-            <p className="text-body-sm text-light-on-surface-muted">
-              8 one-time codes to get back into your account anytime
-            </p>
-          </div>
 
-          {recoveryStatus?.hasCodes ? (
-            <Badge
-              variant={isLowRemainingCodes ? "amber" : "emerald"}
-              size="sm"
-            >
-              <span className="tabular-mono">
-                {recoveryStatus.remainingCount} of {recoveryStatus.totalCount}{" "}
-                remaining
-              </span>
-            </Badge>
-          ) : (
-            <Badge variant="neutral" size="sm">
-              Not generated
-            </Badge>
-          )}
-        </div>
+            {recoveryStatus?.hasCodes ? (
+              <Badge
+                variant={isLowRemainingCodes ? "amber" : "emerald"}
+                size="sm"
+                className="shrink-0"
+              >
+                <span className="tabular-mono">
+                  {recoveryStatus.remainingCount} of {recoveryStatus.totalCount}{" "}
+                  remaining
+                </span>
+              </Badge>
+            ) : (
+              <Badge variant="neutral" size="sm" className="shrink-0">
+                Not generated
+              </Badge>
+            )}
+          </div>
+          <p className="text-body-sm text-light-on-surface-muted">
+            8 one-time codes to get back into your account anytime
+          </p>
+        </header>
 
         <Card
           variant={isLowRemainingCodes ? "amber" : "elevated"}

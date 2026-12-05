@@ -37,6 +37,7 @@ export function WelcomeEntryView({
   const [recoveryError, setRecoveryError] = useState("");
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [backupCodeOpen, setBackupCodeOpen] = useState(false);
+  const [showRecoverOptions, setShowRecoverOptions] = useState(false);
 
   const passkeySupported = isPasskeySupported();
 
@@ -174,9 +175,8 @@ export function WelcomeEntryView({
             </h1>
 
             <p className="text-body-md text-light-on-surface-muted text-pretty max-w-prose order-2 md:order-3">
-              Track flatmate bills, Goa weekends, and UPI settlements — even
-              without signal. Everything saves privately on your device and
-              syncs the moment you&apos;re back online.
+              Track flatmate bills and group trips cleanly — works offline, zero
+              passwords.
             </p>
 
             {/* Itemized Ledger Specimen Card (Desktop) */}
@@ -322,9 +322,6 @@ export function WelcomeEntryView({
                     <h2 className="text-headline-md font-semibold text-light-on-surface">
                       Get started
                     </h2>
-                    <p className="text-body-sm text-light-on-surface-muted mt-1">
-                      Just your name and email — no OTPs or passwords.
-                    </p>
                   </div>
 
                   <form
@@ -391,47 +388,56 @@ export function WelcomeEntryView({
 
                   <div className="space-y-2.5 pt-2 border-t border-warm-stone">
                     {passkeySupported && (
-                      <div className="space-y-1.5">
-                        <Button
-                          type="button"
-                          variant="secondary"
-                          loading={passkeyLoading}
-                          loadingText="Checking passkey..."
-                          disabled={submitting || passkeyLoading}
-                          onClick={() => void handlePasskeySignIn()}
-                          className="w-full min-h-[48px]"
-                        >
-                          <Icon name="key" size={16} />
-                          <span>Sign in with Passkey</span>
-                        </Button>
-                        <p className="text-label-sm text-light-on-surface-muted text-center">
-                          Passkey on your phone? Tap &lsquo;Use a phone or
-                          tablet&rsquo; to scan a quick QR code.
-                        </p>
-                      </div>
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        loading={passkeyLoading}
+                        loadingText="Checking passkey..."
+                        disabled={submitting || passkeyLoading}
+                        onClick={() => void handlePasskeySignIn()}
+                        className="w-full min-h-[48px]"
+                      >
+                        <Icon name="key" size={16} />
+                        <span>Sign in with Passkey</span>
+                      </Button>
                     )}
 
                     <div className="flex flex-col items-center gap-1 text-center">
                       <button
                         type="button"
+                        aria-expanded={showRecoverOptions}
                         disabled={submitting || passkeyLoading}
-                        onClick={() => setBackupCodeOpen(true)}
-                        className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                        onClick={() => setShowRecoverOptions((prev) => !prev)}
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                       >
-                        Use a backup code
+                        <span>Recover account</span>
+                        <Icon
+                          name={showRecoverOptions ? "expand_less" : "expand_more"}
+                          size={16}
+                        />
                       </button>
 
-                      <p className="text-body-sm text-light-on-surface-muted">
-                        Already using Splitr on another device?{" "}
-                        <button
-                          type="button"
-                          disabled={submitting || passkeyLoading}
-                          onClick={handlePairTrigger}
-                          className="inline-flex items-center min-h-[44px] px-1 rounded-md text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                        >
-                          Sign in with a link
-                        </button>
-                      </p>
+                      {showRecoverOptions && (
+                        <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-4 pt-1">
+                          <button
+                            type="button"
+                            disabled={submitting || passkeyLoading}
+                            onClick={() => setBackupCodeOpen(true)}
+                            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          >
+                            Use a backup code
+                          </button>
+
+                          <button
+                            type="button"
+                            disabled={submitting || passkeyLoading}
+                            onClick={handlePairTrigger}
+                            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          >
+                            Sign in with a link
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>

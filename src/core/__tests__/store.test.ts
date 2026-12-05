@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk, hasAccountKey } from "@/core/deviceAuth";
 import { queryKeys } from "@/core/queryKeys";
-import { purgeForeignSessionTokens, useAppStore } from "@/core/store";
+import { PAIRING_LINK_TTL_MS, purgeForeignSessionTokens, useAppStore } from "@/core/store";
 
 describe("useAppStore critical contracts", () => {
   beforeEach(() => {
@@ -29,6 +29,7 @@ describe("useAppStore critical contracts", () => {
       toasts: [],
       pendingApprovalRequest: null,
       approvalStatus: null,
+      accountPairingCache: null,
     });
     vi.restoreAllMocks();
   });
@@ -287,5 +288,45 @@ describe("useAppStore critical contracts", () => {
       keyRegistered: true,
       personId: "u1",
     });
+  });
+
+  it("caches account pairing link for 5 minutes, supports forceRefresh, and rotates on expiry", async () => {
+    const nowSpy = vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const linkSpy = vi
+      .spyOn(api, "createAccountLink")
+      .mockResolvedValueOnce({ accountLinkToken: "tok_1" })
+      .mockResolvedValueOnce({ accountLinkToken: "tok_2" })
+      .mockResolvedValueOnce({ accountLinkToken: "tok_3" });
+
+    // Concurrent non-forced calls share one request
+    const [first, concurrent] = await Promise.all([
+      useAppStore.getState().fetchAccountPairingLink(),
+      useAppStore.getState().fetchAccountPairingLink(),
+    ]);
+    expect(linkSpy).toHaveBeenCalledTimes(1);
+    expect(first.url).toContain("accountLink=tok_1");
+    expect(concurrent).toEqual(first);
+    expect(first.expiresAt).toBe(1_000_000 + PAIRING_LINK_TTL_MS);
+
+    // Within 5-minute window: reuses cached link without backend call
+    nowSpy.mockReturnValue(1_000_000 + PAIRING_LINK_TTL_MS - 10_000);
+    const cached = await useAppStore.getState().fetchAccountPairingLink();
+    expect(linkSpy).toHaveBeenCalledTimes(1);
+    expect(cached).toEqual(first);
+
+    // Manual forceRefresh fetches a fresh link
+    const forced = await useAppStore.getState().fetchAccountPairingLink(true);
+    expect(linkSpy).toHaveBeenCalledTimes(2);
+    expect(forced.url).toContain("accountLink=tok_2");
+
+    // Once expired (<= 1s remaining): rotates automatically
+    nowSpy.mockReturnValue(forced.expiresAt);
+    const rotated = await useAppStore.getState().fetchAccountPairingLink();
+    expect(linkSpy).toHaveBeenCalledTimes(3);
+    expect(rotated.url).toContain("accountLink=tok_3");
+
+    // Cleared on logoutUser
+    useAppStore.getState().logoutUser();
+    expect(useAppStore.getState().accountPairingCache).toBeNull();
   });
 });

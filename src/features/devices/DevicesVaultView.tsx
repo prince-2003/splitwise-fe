@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -42,73 +42,113 @@ export function AccountPairingCard({
   refreshTrigger = 0,
 }: AccountPairingCardProps) {
   const currentUser = useAppStore((s) => s.currentUser);
-  const generateAccountLinkUrl = useAppStore((s) => s.generateAccountLinkUrl);
+  const fetchAccountPairingLink = useAppStore(
+    (s) => s.fetchAccountPairingLink
+  );
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [url, setUrl] = useState("");
+  const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [linkLoading, setLinkLoading] = useState(false);
   const [linkError, setLinkError] = useState("");
   const [copied, setCopied] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(300);
 
-  const loadAccountLink = useCallback(async () => {
-    if (!currentUser) return;
-    setLinkLoading(true);
-    setLinkError("");
-    setUrl("");
-    setCopied(false);
-    setSecondsLeft(300);
-    try {
-      const nextUrl = await generateAccountLinkUrl();
-      setUrl(nextUrl);
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Could not create account pairing link.";
-      setLinkError(msg);
-      pushToast(msg, "error");
-    } finally {
-      setLinkLoading(false);
-    }
-  }, [currentUser, generateAccountLinkUrl, pushToast]);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const prevRefreshTriggerRef = useRef(refreshTrigger);
 
   useEffect(() => {
-    if (!currentUser) return;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
-    let active = true;
-    setLinkLoading(true);
-    setLinkError("");
-    setUrl("");
-    setCopied(false);
-    setSecondsLeft(300);
+  const loadAccountLink = useCallback(
+    async (forceRefresh = false, showToastOnError = forceRefresh) => {
+      if (!currentUser) return;
+      const reqId = ++requestIdRef.current;
+      const cache = useAppStore.getState().accountPairingCache;
+      const hasValidCache =
+        !forceRefresh &&
+        !!cache &&
+        cache.userId === currentUser.id &&
+        cache.expiresAt - Date.now() > 1000;
 
-    generateAccountLinkUrl()
-      .then((nextUrl) => {
-        if (active) setUrl(nextUrl);
-      })
-      .catch((err) => {
-        if (active) {
-          setLinkError(
-            err instanceof Error
-              ? err.message
-              : "Could not create account pairing link."
-          );
+      if (hasValidCache) {
+        setUrl(cache.url);
+        setExpiresAt(cache.expiresAt);
+        setSecondsLeft(
+          Math.max(0, Math.ceil((cache.expiresAt - Date.now()) / 1000))
+        );
+        setLinkError("");
+        setLinkLoading(false);
+      } else {
+        setLinkLoading(true);
+        setLinkError("");
+        setUrl("");
+        setExpiresAt(null);
+        setCopied(false);
+        setSecondsLeft(300);
+      }
+
+      try {
+        const res = await fetchAccountPairingLink(forceRefresh);
+        if (!mountedRef.current || reqId !== requestIdRef.current) return;
+        setUrl(res.url);
+        setExpiresAt(res.expiresAt);
+        setSecondsLeft(
+          Math.max(0, Math.ceil((res.expiresAt - Date.now()) / 1000))
+        );
+      } catch (err) {
+        if (!mountedRef.current || reqId !== requestIdRef.current) return;
+        const msg =
+          err instanceof Error
+            ? err.message
+            : "Could not create account pairing link.";
+        setLinkError(msg);
+        if (showToastOnError) {
+          pushToast(msg, "error");
         }
-      })
-      .finally(() => {
-        if (active) setLinkLoading(false);
-      });
+      } finally {
+        if (mountedRef.current && reqId === requestIdRef.current) {
+          setLinkLoading(false);
+        }
+      }
+    },
+    [currentUser, fetchAccountPairingLink, pushToast]
+  );
+
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    void loadAccountLink(false, false);
+  }, [currentUser?.id, loadAccountLink]);
+
+  useEffect(() => {
+    const prev = prevRefreshTriggerRef.current;
+    prevRefreshTriggerRef.current = refreshTrigger;
+    if (refreshTrigger > 0 && refreshTrigger !== prev) {
+      void loadAccountLink(true, false);
+    }
+  }, [refreshTrigger, loadAccountLink]);
+
+  useEffect(() => {
+    if (!currentUser || !expiresAt) return;
 
     const countdown = window.setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
+      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (expiresAt <= Date.now()) {
+        window.clearInterval(countdown);
+        void loadAccountLink(true, false);
+      }
     }, 1000);
 
     return () => {
-      active = false;
       window.clearInterval(countdown);
     };
-  }, [currentUser, generateAccountLinkUrl, refreshTrigger]);
+  }, [currentUser, expiresAt, loadAccountLink]);
 
   const handleCopy = async () => {
     if (!url || !navigator.clipboard) return;
@@ -153,7 +193,7 @@ export function AccountPairingCard({
           </motion.span>
           <button
             type="button"
-            onClick={() => void loadAccountLink()}
+            onClick={() => void loadAccountLink(true)}
             disabled={linkLoading}
             aria-label="Regenerate pairing link"
             title="Regenerate pairing link"
@@ -181,7 +221,7 @@ export function AccountPairingCard({
             <button
               type="button"
               disabled={linkLoading}
-              onClick={() => void loadAccountLink()}
+              onClick={() => void loadAccountLink(true)}
               className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               <Icon name="refresh" size={14} />
@@ -194,7 +234,7 @@ export function AccountPairingCard({
             <button
               type="button"
               disabled={linkLoading}
-              onClick={() => void loadAccountLink()}
+              onClick={() => void loadAccountLink(true)}
               className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               <Icon name="refresh" size={14} />
@@ -353,35 +393,35 @@ export function DevicesVaultView({
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-headline-lg font-bold text-light-on-surface">
+      <header className="space-y-1">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-headline-lg font-bold text-light-on-surface min-w-0 truncate">
             Trusted Devices (
             <span className="tabular-mono">{devices.length}/5</span>)
           </h1>
-          <p className="text-body-sm text-light-on-surface-muted">
-            Account protected • Browsers and phones signed in to your Splitr
-          </p>
-        </div>
 
-        {onRefreshDevices && (
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={isRefreshing}
-            loadingText="Refreshing..."
-            onClick={() => void handleRefresh()}
-            disabled={isRefreshing}
-            className="shrink-0"
-          >
-            <Icon
-              name="refresh"
-              size={15}
-              className={isRefreshing ? "animate-spin" : ""}
-            />
-            <span>Refresh</span>
-          </Button>
-        )}
+          {onRefreshDevices && (
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={isRefreshing}
+              loadingText="Refreshing..."
+              onClick={() => void handleRefresh()}
+              disabled={isRefreshing}
+              className="shrink-0 !min-h-[36px] !px-3"
+            >
+              <Icon
+                name="refresh"
+                size={15}
+                className={isRefreshing ? "animate-spin" : ""}
+              />
+              <span>Refresh</span>
+            </Button>
+          )}
+        </div>
+        <p className="text-body-sm text-light-on-surface-muted">
+          Account protected • Browsers and phones signed in to your Splitr
+        </p>
       </header>
 
       {/* Mobile-only Obsidian "Link Another Device" Card (< 768px); desktop lives in RightInspector */}
@@ -441,9 +481,9 @@ export function DevicesVaultView({
                       transition: { duration: 0.15 },
                     }}
                   >
-                    <div className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col md:flex-row md:items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-                      <div className="flex items-center gap-[clamp(0.5rem,2.2vw,0.875rem)] flex-1 min-w-0">
-                        <div className="w-[clamp(2.25rem,8vw,2.5rem)] h-[clamp(2.25rem,8vw,2.5rem)] rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="p-[clamp(0.875rem,3vw,1.25rem)] flex items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                        <div className="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                           <Icon
                             name="devices"
                             size={20}
@@ -484,8 +524,9 @@ export function DevicesVaultView({
                       </div>
 
                       {!isCurrent && (
-                        <div className="w-full md:w-auto flex justify-end pt-2 border-t border-warm-stone/60 md:pt-0 md:border-t-0 md:ml-auto shrink-0">
+                        <div className="shrink-0">
                           <ConfirmAction
+                            compact
                             idleLabel="Remove"
                             confirmLabel="Confirm"
                             cancelLabel="Cancel"

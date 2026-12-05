@@ -63,10 +63,10 @@ export function ExpenseFormModal({
     onClose,
   });
 
-  const showSplitEvenly =
-    (form.splitMethod === "exact" ||
-      form.splitMethod === "percentage" ||
-      form.splitMethod === "shares") &&
+  const showBalanceEvenly =
+    (form.splitMethod === "exact" || form.splitMethod === "percentage") &&
+    !form.splitPreview.remainingOk &&
+    form.amountNum > 0 &&
     form.activeMembers.length > 0;
 
   return (
@@ -194,14 +194,14 @@ export function ExpenseFormModal({
               Split method
             </span>
 
-            <div className="flex items-center gap-2">
-              {showSplitEvenly && (
+            <div className="flex items-center gap-2.5">
+              {showBalanceEvenly && (
                 <button
                   type="button"
                   onClick={form.handleAutoFillEvenly}
-                  className="min-h-[48px] md:min-h-[40px] px-3 py-1 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm text-light-on-surface hover:bg-warm-stone/50 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  className="text-label-sm font-medium text-light-on-surface-muted hover:text-light-on-surface underline underline-offset-4 transition-colors cursor-pointer rounded focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
-                  Split evenly
+                  Balance evenly
                 </button>
               )}
               <Badge
@@ -334,32 +334,55 @@ export function ExpenseFormModal({
                         </div>
                       )}
 
-                      {form.splitMethod === "shares" && (
-                        <div className="flex items-center gap-1.5 sm:gap-2">
-                          <CurrencyText
-                            amount={computed ? computed.share : 0}
-                            className="text-mono-sm text-light-on-surface-muted"
-                          />
-                          <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
-                            <input
-                              type="number"
-                              step="0.5"
-                              min="0"
-                              inputMode="decimal"
-                              onWheel={(e) => e.currentTarget.blur()}
-                              value={form.shareValues[m.id] ?? "1"}
-                              onChange={(e) =>
-                                form.handleShareChange(m.id, e.target.value)
-                              }
-                              aria-label={`Shares for ${m.name}`}
-                              className="w-10 sm:w-12 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                      {form.splitMethod === "shares" && (() => {
+                        const currentShare =
+                          parseFloat(form.shareValues[m.id] ?? "1") || 0;
+                        const stepShare = (delta: number) => {
+                          const next = Math.max(0, currentShare + delta);
+                          const rounded = Math.round(next * 100) / 100;
+                          form.handleShareChange(m.id, String(rounded));
+                        };
+                        return (
+                          <div className="flex items-center gap-1.5 sm:gap-2">
+                            <CurrencyText
+                              amount={computed ? computed.share : 0}
+                              className="text-mono-sm text-light-on-surface-muted"
                             />
-                            <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
-                              x
-                            </span>
+                            <div className="flex items-center gap-0.5 bg-alabaster border border-warm-stone rounded-lg p-0.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
+                              <button
+                                type="button"
+                                onClick={() => stepShare(-1)}
+                                disabled={currentShare <= 0}
+                                aria-label={`Decrease shares for ${m.name}`}
+                                className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-body-md font-semibold text-light-on-surface hover:bg-warm-stone/60 transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                inputMode="decimal"
+                                onWheel={(e) => e.currentTarget.blur()}
+                                value={form.shareValues[m.id] ?? "1"}
+                                onChange={(e) =>
+                                  form.handleShareChange(m.id, e.target.value)
+                                }
+                                aria-label={`Shares for ${m.name}`}
+                                className="w-10 sm:w-11 bg-transparent border-0 p-0 text-center tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                              />
+                              <button
+                                type="button"
+                                onClick={() => stepShare(1)}
+                                aria-label={`Increase shares for ${m.name}`}
+                                className="w-8 h-8 min-w-[32px] min-h-[32px] rounded-md flex items-center justify-center text-body-md font-semibold text-light-on-surface hover:bg-warm-stone/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
+                              >
+                                +
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
                     </div>
                   )}
                 </div>

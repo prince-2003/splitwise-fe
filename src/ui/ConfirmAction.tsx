@@ -14,6 +14,7 @@ export interface ConfirmActionProps {
   onConfirm: () => void | Promise<void>;
   variant?: "danger" | "neutral";
   busy?: boolean;
+  compact?: boolean;
   ariaLabel?: string;
   className?: string;
 }
@@ -32,6 +33,7 @@ export function ConfirmAction({
   onConfirm,
   variant = "danger",
   busy = false,
+  compact = false,
   ariaLabel,
   className = "",
 }: ConfirmActionProps) {
@@ -76,6 +78,9 @@ export function ConfirmAction({
       : "bg-alabaster border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle";
 
   const useAriaDisabled = disabled && !!onDisabledClick;
+  const buttonSizeClasses = compact
+    ? "min-h-[36px] px-2.5"
+    : "min-h-[48px] md:min-h-[36px] px-3";
 
   if (confirming) {
     return (
@@ -84,7 +89,7 @@ export function ConfirmAction({
         transition={{ duration: 0.12, ease: EASE_TACTILE }}
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className={`inline-flex items-center gap-2 shrink-0 ${className}`}
+        className={`inline-flex items-center ${compact ? "gap-1.5" : "gap-2"} shrink-0 ${className}`}
       >
         <motion.button
           type="button"
@@ -93,7 +98,7 @@ export function ConfirmAction({
           onClick={() => void handleConfirm()}
           disabled={isBusy}
           aria-busy={isBusy ? true : undefined}
-          className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold inline-flex items-center justify-center gap-2 touch-manipulation transition-colors duration-150 disabled:opacity-50 cursor-pointer ${confirmClasses}`}
+          className={`${buttonSizeClasses} rounded-full text-label-sm font-semibold inline-flex items-center justify-center gap-2 touch-manipulation transition-colors duration-150 disabled:opacity-50 cursor-pointer ${confirmClasses}`}
         >
           {isBusy ? (
             <motion.span
@@ -116,7 +121,7 @@ export function ConfirmAction({
           transition={{ duration: 0.12, ease: EASE_TACTILE }}
           onClick={() => setConfirming(false)}
           disabled={isBusy}
-          className="min-h-[48px] md:min-h-[36px] px-3 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle touch-manipulation transition-colors disabled:opacity-50 cursor-pointer"
+          className={`${buttonSizeClasses} rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle touch-manipulation transition-colors disabled:opacity-50 cursor-pointer`}
         >
           {cancelLabel}
         </motion.button>
@@ -135,7 +140,7 @@ export function ConfirmAction({
       aria-disabled={useAriaDisabled ? true : undefined}
       aria-label={ariaLabel}
       title={disabled ? disabledTitle : undefined}
-      className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 touch-manipulation ${idleVariantClasses} ${
+      className={`${buttonSizeClasses} rounded-full text-label-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 touch-manipulation ${idleVariantClasses} ${
         disabled ? "opacity-45 cursor-not-allowed" : "cursor-pointer"
       } ${className}`}
     >
