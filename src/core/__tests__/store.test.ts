@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
-import { useAppStore } from "@/core/store";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk, hasAccountKey } from "@/core/deviceAuth";
+import { queryKeys } from "@/core/queryKeys";
+import { purgeForeignSessionTokens, useAppStore } from "@/core/store";
 
 describe("useAppStore critical contracts", () => {
   beforeEach(() => {
@@ -208,5 +210,44 @@ describe("useAppStore critical contracts", () => {
     expect(st.tokens).toEqual({});
     expect(st.pendingQueue).toEqual([]);
     expect(st.conflicts).toEqual([]);
+  });
+
+  it("isolates queryKeys, drops unowned/foreign tokens, and clears keys on switchAccountCleanly", async () => {
+    expect(queryKeys.accountDevices("u1")).toEqual(["account", "u1", "devices"]);
+    expect(queryKeys.accountDevices("u2")).toEqual(["account", "u2", "devices"]);
+    expect(queryKeys.accountApprovals("u1")).toEqual(["account", "u1", "approvals"]);
+
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+    expect(await hasAccountKey()).toBe(true);
+
+    const pruned = purgeForeignSessionTokens(
+      {
+        g1: { groupSecret: "sec-1", keyRegistered: true, personId: "u1" },
+        g_guest: { groupSecret: "sec-guest", keyRegistered: false },
+        g_other: { groupSecret: "sec-other", keyRegistered: true, personId: "u2" },
+      },
+      "u1"
+    );
+    expect(Object.keys(pruned)).toEqual(["g1"]);
+
+    useAppStore.setState({
+      tokens: {
+        g1: { groupSecret: "sec-1", keyRegistered: true, personId: "u1" },
+        g_guest: { groupSecret: "sec-guest", keyRegistered: false },
+      },
+    });
+    useAppStore.getState().logoutUser();
+    expect(useAppStore.getState().tokens).toEqual({
+      g1: { groupSecret: "sec-1", keyRegistered: true, personId: "u1" },
+    });
+
+    await useAppStore.getState().switchAccountCleanly();
+    const afterSwitch = useAppStore.getState();
+    expect(afterSwitch.currentUser).toBeNull();
+    expect(afterSwitch.tokens).toEqual({});
+    expect(afterSwitch.pendingQueue).toEqual([]);
+    expect(afterSwitch.conflicts).toEqual([]);
+    expect(await hasAccountKey()).toBe(false);
   });
 });

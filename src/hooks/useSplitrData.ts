@@ -231,7 +231,7 @@ export function useAccountDevicesQuery(enabled: boolean) {
   );
 
   const query = useQuery({
-    queryKey: queryKeys.accountDevices(),
+    queryKey: queryKeys.accountDevices(userId || "__anon__"),
     enabled: enabled && !!userId && accountKeyReady && isTrusted,
     queryFn: () => api.listAccountDevices(userId, generateNonce()),
   });
@@ -264,7 +264,7 @@ export function useIncomingApprovalsQuery(enabled: boolean) {
   );
 
   const query = useQuery({
-    queryKey: queryKeys.accountApprovals(),
+    queryKey: queryKeys.accountApprovals(userId || "__anon__"),
     enabled: enabled && !!userId && accountKeyReady && isTrusted && isOnline,
     queryFn: () => api.listPendingDeviceApprovals(userId, generateNonce()),
     refetchInterval: 15_000,

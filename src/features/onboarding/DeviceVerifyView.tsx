@@ -2,12 +2,18 @@ import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { getDeviceLabel } from "@/core/deviceAuth";
 import { useAppStore } from "@/core/store";
+import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
 import { Badge } from "@/ui/Badge";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
 import { SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
+import {
+  isPasskeyCancelledError,
+  isPasskeySupported,
+  loginWithPasskey,
+} from "@/utils/accountRecovery";
 
 export interface DeviceVerifyViewProps {
   wsConnected?: boolean;
@@ -38,7 +44,7 @@ export function DeviceVerifyView({
   const pendingApprovalRequest = useAppStore((s) => s.pendingApprovalRequest);
   const approvalStatus = useAppStore((s) => s.approvalStatus);
   const resendOutgoingApproval = useAppStore((s) => s.resendOutgoingApproval);
-  const logoutUser = useAppStore((s) => s.logoutUser);
+  const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
   const setActiveNav = useAppStore((s) => s.setActiveNav);
   const pushToast = useAppStore((s) => s.pushToast);
@@ -47,6 +53,11 @@ export function DeviceVerifyView({
   const [linkInput, setLinkInput] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [linkError, setLinkError] = useState("");
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [passkeyError, setPasskeyError] = useState("");
+  const [backupCodeOpen, setBackupCodeOpen] = useState(false);
+
+  const passkeySupported = isPasskeySupported();
 
   const handleResend = async () => {
     if (resending) return;
@@ -59,8 +70,9 @@ export function DeviceVerifyView({
   };
 
   const handleSwitchAccount = () => {
-    logoutUser();
-    onSwitchAccount?.();
+    void switchAccountCleanly().then(() => {
+      onSwitchAccount?.();
+    });
   };
 
   const handleUnlockSubmit = async (e: FormEvent) => {
@@ -93,6 +105,30 @@ export function DeviceVerifyView({
       return;
     }
     setActiveNav("dashboard", null);
+  };
+
+  const handlePasskeySignIn = async () => {
+    if (passkeyLoading) return;
+    setPasskeyError("");
+    if (!isOnline) {
+      setPasskeyError("You are offline — reconnect to sign in with a passkey.");
+      return;
+    }
+    setPasskeyLoading(true);
+    try {
+      await loginWithPasskey(currentUser?.email);
+      onUnlocked?.();
+    } catch (err) {
+      if (isPasskeyCancelledError(err)) {
+        return;
+      }
+      const msg =
+        err instanceof Error ? err.message : "Could not sign in with passkey.";
+      setPasskeyError(msg);
+      pushToast(msg, "error");
+    } finally {
+      setPasskeyLoading(false);
+    }
   };
 
   const formattedCode = formatApprovalCode(pendingApprovalRequest?.code);
@@ -325,6 +361,53 @@ export function DeviceVerifyView({
               </footer>
             </Card>
 
+            {/* Self-service Passkey & Backup Recovery Code */}
+            <section aria-label="Self-service account recovery">
+              <Card variant="elevated" padding="lg" className="flex flex-col gap-3">
+                <h2 className="text-title-md font-semibold text-light-on-surface">
+                  Lost access to your old device?
+                </h2>
+
+                {passkeySupported && (
+                  <div className="space-y-1.5">
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={!isOnline || passkeyLoading}
+                      onClick={() => void handlePasskeySignIn()}
+                      className="w-full min-h-[48px]"
+                    >
+                      <Icon name="key" size={16} />
+                      <span>
+                        {passkeyLoading
+                          ? "Checking passkey..."
+                          : "Sign in with Passkey"}
+                      </span>
+                    </Button>
+                    <p className="text-[12px] leading-[16px] text-light-on-surface-muted text-center">
+                      Passkey on another phone? Choose &lsquo;Use a phone or
+                      tablet&rsquo; (QR) to sign in nearby.
+                    </p>
+                  </div>
+                )}
+
+                {passkeyError && (
+                  <p role="alert" className="text-body-sm text-light-error">
+                    {passkeyError}
+                  </p>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setBackupCodeOpen(true)}
+                  className="min-h-[44px] w-full rounded-full border border-warm-stone bg-alabaster px-4 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                >
+                  <Icon name="shield" size={15} />
+                  <span>Use a Backup Recovery Code</span>
+                </button>
+              </Card>
+            </section>
+
             {/* Secondary Recovery Link Card */}
             <section aria-label="Unlock with invite or recovery link">
               <Card variant="elevated" padding="lg" className="flex flex-col gap-3">
@@ -393,6 +476,13 @@ export function DeviceVerifyView({
           </span>
         </footer>
       </div>
+
+      <RecoveryCodeModal
+        isOpen={backupCodeOpen}
+        onClose={() => setBackupCodeOpen(false)}
+        initialEmail={currentUser?.email ?? ""}
+        onSuccess={onUnlocked}
+      />
     </div>
   );
 }

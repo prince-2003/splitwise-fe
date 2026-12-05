@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import {
   computeGroupBalances,
@@ -7,11 +7,17 @@ import {
 } from "@/core/ledger";
 import {
   getActiveVerifiedToken,
+  hasTrustedAccountToken,
   isTokenForUser,
   useAppStore,
 } from "@/core/store";
 import type { DebtEdge, Expense, Group, Person, Settlement } from "@/core/types";
 import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
+import {
+  useAccountPasskeysQuery,
+  useAccountRecoveryCodesStatusQuery,
+} from "@/hooks/useAccountRecoveryQueries";
+import { useAccountKeyReady } from "@/hooks/useSplitrData";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -25,6 +31,7 @@ export interface DashboardViewProps {
   people: Person[];
   expenses: Expense[];
   settlements: Settlement[];
+  hasTrustedAccountAccess?: boolean;
   isLoading?: boolean;
   onNewGroup: () => void;
   onSettleEdge?: (edge: DebtEdge, groupId: string) => void;
@@ -48,12 +55,14 @@ export function DashboardView({
   people,
   expenses,
   settlements,
+  hasTrustedAccountAccess,
   isLoading = false,
   onNewGroup,
   onSettleEdge,
   onJoinGroup,
 }: DashboardViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
   const tokens = useAppStore((s) => s.tokens);
   const pendingQueue = useAppStore((s) => s.pendingQueue);
   const simplifyDebts = useAppStore((s) => s.simplifyDebts);
@@ -69,6 +78,65 @@ export function DashboardView({
   const [linkError, setLinkError] = useState("");
 
   const currentUserId = currentUser?.id ?? "";
+  const accountKeyReady = useAccountKeyReady();
+  const isTrustedAccount =
+    hasTrustedAccountAccess ??
+    hasTrustedAccountToken(
+      tokens,
+      currentUserId,
+      accountKeyReady,
+      accountKeyTrusted
+    );
+
+  const [nudgeDismissed, setNudgeDismissed] = useState(false);
+
+  useEffect(() => {
+    if (!currentUserId) {
+      setNudgeDismissed(true);
+      return;
+    }
+    try {
+      setNudgeDismissed(
+        localStorage.getItem(
+          `splitr_recovery_nudge_dismissed_${currentUserId}`
+        ) === "1"
+      );
+    } catch {
+      setNudgeDismissed(false);
+    }
+  }, [currentUserId]);
+
+  const shouldCheckRecoveryNudge =
+    isTrustedAccount &&
+    !!currentUserId &&
+    groups.length >= 1 &&
+    !nudgeDismissed;
+
+  const passkeysQuery = useAccountPasskeysQuery(shouldCheckRecoveryNudge);
+  const recoveryStatusQuery = useAccountRecoveryCodesStatusQuery(
+    shouldCheckRecoveryNudge
+  );
+
+  const showRecoveryNudge =
+    shouldCheckRecoveryNudge &&
+    passkeysQuery.isSuccess &&
+    passkeysQuery.data.count === 0 &&
+    recoveryStatusQuery.isSuccess &&
+    !recoveryStatusQuery.data.hasCodes;
+
+  const handleDismissRecoveryNudge = () => {
+    if (currentUserId) {
+      try {
+        localStorage.setItem(
+          `splitr_recovery_nudge_dismissed_${currentUserId}`,
+          "1"
+        );
+      } catch {
+        // Ignore storage unavailability
+      }
+    }
+    setNudgeDismissed(true);
+  };
 
   const verifiedEntry = useMemo(
     () => getActiveVerifiedToken(groups, tokens, currentUserId),
@@ -216,6 +284,54 @@ export function DashboardView({
           compactTransfersToggle
         />
       </div>
+
+      {/* Deferred Post-Value Account Protection Nudge */}
+      {showRecoveryNudge && (
+        <section
+          aria-label="Account backup reminder"
+          className="order-4 md:order-2"
+        >
+          <Card
+            variant="elevated"
+            padding="md"
+            className="p-4 flex flex-wrap items-center justify-between gap-3 border-warm-stone"
+          >
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-lg bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
+                <Icon name="verified_user" size={19} />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <h2 className="text-title-md font-semibold text-light-on-surface">
+                  Back up your account access
+                </h2>
+                <p className="text-body-sm text-light-on-surface-muted">
+                  Add a Passkey or save 8 backup codes so you never lose your
+                  groups if you clear browser data.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 ml-auto">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDismissRecoveryNudge}
+                className="min-h-[44px] md:min-h-[40px]"
+              >
+                Later
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setActiveNav("devices")}
+                className="min-h-[44px] md:min-h-[40px]"
+              >
+                Set up
+              </Button>
+            </div>
+          </Card>
+        </section>
+      )}
 
       {/* Groups Hub Section */}
       <section
@@ -399,7 +515,7 @@ export function DashboardView({
 
       {/* Recent Expenses Preview (Top 5 across accessible groups) */}
       {recentExpenses.length > 0 && (
-        <section aria-label="Recent Expenses" className="space-y-3 order-4 md:order-3">
+        <section aria-label="Recent Expenses" className="space-y-3 order-5 md:order-3">
           <div className="flex items-center justify-between">
             <h2 className="text-headline-md font-semibold text-light-on-surface">
               Recent Expenses

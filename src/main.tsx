@@ -6,6 +6,10 @@ import { queryClient } from "@/core/queryClient";
 import App from "@/App";
 import "./index.css";
 
+if (typeof navigator !== "undefined") {
+  navigator.storage?.persist?.().catch(() => {});
+}
+
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {

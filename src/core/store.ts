@@ -18,6 +18,7 @@ import {
   getAccountKeyKid,
   getCurrentGroupKeyKid,
   getDeviceLabel,
+  hasAccountKey,
   prepareGroupKeyForRegistration,
 } from "@/core/deviceAuth";
 import {
@@ -52,6 +53,20 @@ export interface PendingApproval {
 export type ApprovalStatus = "waiting" | "expired" | "denied" | "no_device";
 
 export type IncomingApproval = IncomingApprovalRequest;
+
+export function purgeForeignSessionTokens(
+  tokens: Record<string, GroupTokens>,
+  targetUserId?: string | null
+): Record<string, GroupTokens> {
+  if (!targetUserId) return {};
+  const cleaned: Record<string, GroupTokens> = {};
+  for (const [gid, tok] of Object.entries(tokens)) {
+    if (tok && tok.personId === targetUserId) {
+      cleaned[gid] = tok;
+    }
+  }
+  return cleaned;
+}
 
 export function isTokenForUser(
   t: GroupTokens | undefined,
@@ -101,6 +116,8 @@ function isNetworkError(err: unknown): boolean {
   return err instanceof TypeError;
 }
 
+let lastLoggedOutEmail: string | null = null;
+
 function getCachedUserGroups(userId: string): RawUserGroup[] {
   return (
     queryClient.getQueryData<RawUserGroup[]>(queryKeys.userGroups(userId)) ?? []
@@ -132,6 +149,7 @@ export interface AppStore {
   loginUser: (name: string, email: string) => Promise<void>;
   renameCurrentUser: (name: string) => Promise<void>;
   logoutUser: () => void;
+  switchAccountCleanly: () => Promise<void>;
   setGroupTokens: (groupId: string, tokens: Partial<GroupTokens>) => void;
   pruneRemovedGroupTokens: (serverGroupIds: string[]) => void;
 
@@ -227,6 +245,11 @@ export interface AppStore {
   handleGroupKicked: (groupId: string) => void;
   generateAccountLinkUrl: () => Promise<string>;
   completeAccountLink: (accountLinkToken: string) => Promise<void>;
+  hydrateRecoveredSession: (payload: {
+    person: { _id: string; name: string; email: string };
+    groups: { groupId: string; groupSecret: string }[];
+    toastMessage?: string;
+  }) => Promise<void>;
 
   pushToast: (message: string, type?: ToastMessage["type"]) => void;
   dismissToast: (id: string) => void;
@@ -335,6 +358,22 @@ export const useAppStore = create<AppStore>()(
       },
 
       loginUser: async (name, email) => {
+        const prevUser = get().currentUser;
+        const prevUserId = prevUser?.id;
+        const normalizedEmail = email.trim().toLowerCase();
+        const isSwitchingFromActive =
+          !!prevUser && prevUser.email.trim().toLowerCase() !== normalizedEmail;
+        const isSwitchingAfterLogout =
+          !prevUser &&
+          ((lastLoggedOutEmail !== null &&
+            lastLoggedOutEmail !== normalizedEmail) ||
+            (Object.keys(get().tokens).length === 0 && (await hasAccountKey())));
+
+        if (isSwitchingFromActive || isSwitchingAfterLogout) {
+          await get().switchAccountCleanly();
+        }
+        lastLoggedOutEmail = null;
+
         const pubJwk = await exportAccountPublicKeyJwk();
         const label = getDeviceLabel();
         const u = await api.createOrFindUser(
@@ -343,7 +382,12 @@ export const useAppStore = create<AppStore>()(
           pubJwk,
           label
         );
-        const hasExistingTrustedToken = Object.values(get().tokens).some(
+        const switchedAccount = !!prevUserId && prevUserId !== u._id;
+        if (switchedAccount) {
+          clearPersistedQueryCache();
+        }
+        const scopedTokens = purgeForeignSessionTokens(get().tokens, u._id);
+        const hasExistingTrustedToken = Object.values(scopedTokens).some(
           (t) =>
             t.personId === u._id &&
             !!t.keyRegistered &&
@@ -352,6 +396,17 @@ export const useAppStore = create<AppStore>()(
         set({
           currentUser: { id: u._id, name: u.name, email: u.email },
           accountKeyTrusted: !!u.keyRegistered || hasExistingTrustedToken,
+          tokens: scopedTokens,
+          ...(switchedAccount
+            ? {
+                pendingQueue: [],
+                conflicts: [],
+                pendingApprovalRequest: null,
+                approvalStatus: null,
+                activeNav: "dashboard" as const,
+                activeGroupId: null,
+              }
+            : {}),
         });
         get().pushToast(`Signed in as ${u.name}`, "success");
 
@@ -444,9 +499,42 @@ export const useAppStore = create<AppStore>()(
       },
 
       logoutUser: () => {
+        lastLoggedOutEmail =
+          get().currentUser?.email?.trim().toLowerCase() ?? null;
+        let retainedCount = 0;
+        set((s) => {
+          const retainedTokens: Record<string, GroupTokens> = {};
+          for (const [gid, tok] of Object.entries(s.tokens)) {
+            if (tok && tok.keyRegistered && tok.personId) {
+              retainedTokens[gid] = tok;
+              retainedCount += 1;
+            }
+          }
+          return {
+            currentUser: null,
+            accountKeyTrusted: false,
+            tokens: retainedTokens,
+            pendingQueue: [],
+            conflicts: [],
+            pendingApprovalRequest: null,
+            approvalStatus: null,
+            activeNav: "dashboard",
+            activeGroupId: null,
+          };
+        });
+        if (retainedCount === 0) {
+          void clearAllDeviceKeys();
+        }
+        clearPersistedQueryCache();
+        get().pushToast("Signed out", "info");
+      },
+
+      switchAccountCleanly: async () => {
+        lastLoggedOutEmail = null;
         set({
           currentUser: null,
           accountKeyTrusted: false,
+          tokens: {},
           pendingQueue: [],
           conflicts: [],
           pendingApprovalRequest: null,
@@ -455,7 +543,7 @@ export const useAppStore = create<AppStore>()(
           activeGroupId: null,
         });
         clearPersistedQueryCache();
-        get().pushToast("Signed out", "info");
+        await clearAllDeviceKeys();
       },
 
       flushQueue: async () => {
@@ -706,6 +794,7 @@ export const useAppStore = create<AppStore>()(
 
           if (linkToken && activeSecret) {
             try {
+              const prevUserId = get().currentUser?.id;
               const pubJwk = await prepareGroupKeyForRegistration(groupId);
               const linked = await api.completeDeviceLink(
                 groupId,
@@ -714,14 +803,27 @@ export const useAppStore = create<AppStore>()(
                 pubJwk,
                 getDeviceLabel()
               );
-              set({
+              const switchedAccount = !!prevUserId && prevUserId !== linked.person._id;
+              if (switchedAccount) {
+                clearPersistedQueryCache();
+              }
+              set((s) => ({
                 currentUser: {
                   id: linked.person._id,
                   name: linked.person.name,
                   email: linked.person.email,
                 },
                 accountKeyTrusted: linked.trustedForAccount ?? false,
-              });
+                ...(switchedAccount
+                  ? {
+                      tokens: purgeForeignSessionTokens(s.tokens, linked.person._id),
+                      pendingQueue: [],
+                      conflicts: [],
+                      pendingApprovalRequest: null,
+                      approvalStatus: null,
+                    }
+                  : {}),
+              }));
               get().setGroupTokens(groupId, {
                 groupSecret: activeSecret,
                 keyRegistered: true,
@@ -743,6 +845,7 @@ export const useAppStore = create<AppStore>()(
             }
           } else if (claimToken && activeSecret) {
             try {
+              const prevUserId = get().currentUser?.id;
               const pubJwk = await prepareGroupKeyForRegistration(groupId);
               const claimed = await api.claimMemberToken(
                 groupId,
@@ -752,15 +855,38 @@ export const useAppStore = create<AppStore>()(
                 getDeviceLabel()
               );
               claimedPersonId = claimed.personId;
-              if (claimed.person) {
-                set({
+              const switchedAccount =
+                !!prevUserId && prevUserId !== claimed.personId;
+              if (switchedAccount) {
+                clearPersistedQueryCache();
+              }
+              const claimedPerson = claimed.person;
+              if (claimedPerson) {
+                set((s) => ({
                   currentUser: {
-                    id: claimed.person._id,
-                    name: claimed.person.name,
-                    email: claimed.person.email,
+                    id: claimedPerson._id,
+                    name: claimedPerson.name,
+                    email: claimedPerson.email,
                   },
                   accountKeyTrusted: claimed.trustedForAccount ?? true,
-                });
+                  ...(switchedAccount
+                    ? {
+                        tokens: purgeForeignSessionTokens(s.tokens, claimedPerson._id),
+                        pendingQueue: [],
+                        conflicts: [],
+                        pendingApprovalRequest: null,
+                        approvalStatus: null,
+                      }
+                    : {}),
+                }));
+              } else if (switchedAccount) {
+                set((s) => ({
+                  tokens: purgeForeignSessionTokens(s.tokens, claimed.personId),
+                  pendingQueue: [],
+                  conflicts: [],
+                  pendingApprovalRequest: null,
+                  approvalStatus: null,
+                }));
               }
               get().setGroupTokens(groupId, {
                 groupSecret: activeSecret,
@@ -878,10 +1004,24 @@ export const useAppStore = create<AppStore>()(
             }
           : { id: personId, name: trimmedName, email: trimmedEmail };
 
-        set({
+        const prevUserId = get().currentUser?.id;
+        const switchedAccount = !!prevUserId && prevUserId !== personId;
+        if (switchedAccount) {
+          clearPersistedQueryCache();
+        }
+        set((s) => ({
           currentUser: userObj,
           accountKeyTrusted: joined.trustedForAccount ?? true,
-        });
+          ...(switchedAccount
+            ? {
+                tokens: purgeForeignSessionTokens(s.tokens, personId),
+                pendingQueue: [],
+                conflicts: [],
+                pendingApprovalRequest: null,
+                approvalStatus: null,
+              }
+            : {}),
+        }));
         get().setGroupTokens(groupId, {
           groupSecret: secret,
           keyRegistered: true,
@@ -1622,7 +1762,7 @@ export const useAppStore = create<AppStore>()(
         const user = get().currentUser;
         if (!user) return [];
         return queryClient.fetchQuery({
-          queryKey: queryKeys.accountDevices(),
+          queryKey: queryKeys.accountDevices(user.id),
           queryFn: () => api.listAccountDevices(user.id, generateNonce()),
         });
       },
@@ -1637,7 +1777,7 @@ export const useAppStore = create<AppStore>()(
         }
         await api.revokeAccountDevice(kid, user.id, generateNonce());
         await queryClient.invalidateQueries({
-          queryKey: queryKeys.accountDevices(),
+          queryKey: queryKeys.accountDevices(user.id),
           exact: true,
         });
         get().pushToast("Device revoked", "info");
@@ -1721,6 +1861,16 @@ export const useAppStore = create<AppStore>()(
         const claim = params.get("claim") || undefined;
         const link = params.get("link") || undefined;
 
+        if (accountLink || (groupId && (claim || link))) {
+          const st = get();
+          if (st.currentUser && !st.accountKeyTrusted) {
+            // Avoid reusing a pending approval device key if this link belongs to a different account
+            await st.switchAccountCleanly();
+          } else if (!st.currentUser && Object.keys(st.tokens).length === 0 && (await hasAccountKey())) {
+            await clearAllDeviceKeys();
+          }
+        }
+
         if (accountLink) {
           await get().completeAccountLink(accountLink);
           return;
@@ -1773,12 +1923,14 @@ export const useAppStore = create<AppStore>()(
       },
 
       setIncomingApprovals: (list, replay = true) => {
+        const userId = get().currentUser?.id;
+        if (!userId) return;
         if (replay) {
-          queryClient.setQueryData(queryKeys.accountApprovals(), list);
+          queryClient.setQueryData(queryKeys.accountApprovals(userId), list);
           return;
         }
         queryClient.setQueryData<IncomingApproval[]>(
-          queryKeys.accountApprovals(),
+          queryKeys.accountApprovals(userId),
           (prev) => {
             const existing = Array.isArray(prev) ? prev : [];
             const seen = new Set(list.map((r) => r._id));
@@ -1811,7 +1963,7 @@ export const useAppStore = create<AppStore>()(
         if (!user || !navigator.onLine) return;
         try {
           await queryClient.invalidateQueries({
-            queryKey: queryKeys.accountApprovals(),
+            queryKey: queryKeys.accountApprovals(user.id),
             exact: true,
           });
         } catch (err) {
@@ -1924,11 +2076,11 @@ export const useAppStore = create<AppStore>()(
           generateNonce()
         );
         queryClient.setQueryData<IncomingApproval[]>(
-          queryKeys.accountApprovals(),
+          queryKeys.accountApprovals(user.id),
           (prev = []) => prev.filter((r) => r._id !== requestId)
         );
         void queryClient.invalidateQueries({
-          queryKey: queryKeys.accountApprovals(),
+          queryKey: queryKeys.accountApprovals(user.id),
           exact: true,
         });
         get().pushToast(
@@ -1958,30 +2110,11 @@ export const useAppStore = create<AppStore>()(
             pubJwk,
             getDeviceLabel()
           );
-          set({
-            currentUser: {
-              id: res.person._id,
-              name: res.person.name,
-              email: res.person.email,
-            },
-            accountKeyTrusted: true,
-            pendingApprovalRequest: null,
-            approvalStatus: null,
+          await get().hydrateRecoveredSession({
+            person: res.person,
+            groups: res.groups,
+            toastMessage: `All groups linked for ${res.person.name}`,
           });
-          for (const g of res.groups) {
-            await bindAccountKeyToGroup(g.groupId);
-            get().setGroupTokens(g.groupId, {
-              groupSecret: g.groupSecret,
-              keyRegistered: true,
-              trustedForAccount: true,
-              personId: res.person._id,
-            });
-          }
-          await invalidateUserGroups(res.person._id);
-          await Promise.all(
-            res.groups.map((g) => invalidateGroupQueries(g.groupId))
-          );
-          get().pushToast(`All groups linked for ${res.person.name}`, "success");
         } catch (err) {
           get().pushToast(
             err instanceof Error
@@ -1989,6 +2122,52 @@ export const useAppStore = create<AppStore>()(
               : "Account link expired or invalid",
             "error"
           );
+        }
+      },
+
+      hydrateRecoveredSession: async ({ person, groups, toastMessage }) => {
+        const prevUserId = get().currentUser?.id;
+        const switchedAccount = !!prevUserId && prevUserId !== person._id;
+        const hasForeignTokens = Object.values(get().tokens).some(
+          (t) => !!t.personId && t.personId !== person._id
+        );
+        if (switchedAccount || hasForeignTokens) {
+          clearPersistedQueryCache();
+        }
+        set((s) => ({
+          currentUser: {
+            id: person._id,
+            name: person.name,
+            email: person.email,
+          },
+          accountKeyTrusted: true,
+          pendingApprovalRequest: null,
+          approvalStatus: null,
+          tokens: purgeForeignSessionTokens(s.tokens, person._id),
+          ...(switchedAccount
+            ? {
+                pendingQueue: [],
+                conflicts: [],
+                activeNav: "dashboard" as const,
+                activeGroupId: null,
+              }
+            : {}),
+        }));
+        for (const g of groups) {
+          await bindAccountKeyToGroup(g.groupId);
+          get().setGroupTokens(g.groupId, {
+            groupSecret: g.groupSecret,
+            keyRegistered: true,
+            trustedForAccount: true,
+            personId: person._id,
+          });
+        }
+        await invalidateUserGroups(person._id);
+        await Promise.all(
+          groups.map((g) => invalidateGroupQueries(g.groupId))
+        );
+        if (toastMessage) {
+          get().pushToast(toastMessage, "success");
         }
       },
 

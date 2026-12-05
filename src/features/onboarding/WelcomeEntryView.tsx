@@ -1,10 +1,16 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAppStore } from "@/core/store";
+import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import {
+  isPasskeyCancelledError,
+  isPasskeySupported,
+  loginWithPasskey,
+} from "@/utils/accountRecovery";
 
 export interface WelcomeEntryViewProps {
   initialRecoveryMode?: boolean;
@@ -29,6 +35,10 @@ export function WelcomeEntryView({
   const [recoveryLink, setRecoveryLink] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
+  const [passkeyLoading, setPasskeyLoading] = useState(false);
+  const [backupCodeOpen, setBackupCodeOpen] = useState(false);
+
+  const passkeySupported = isPasskeySupported();
 
   useEffect(() => {
     setRecoveryMode(initialRecoveryMode);
@@ -83,6 +93,33 @@ export function WelcomeEntryView({
       );
     } finally {
       setUnlocking(false);
+    }
+  };
+
+  const handlePasskeySignIn = async () => {
+    if (passkeyLoading) return;
+    setError("");
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setError("You are offline — reconnect to sign in with a passkey.");
+      return;
+    }
+    setPasskeyLoading(true);
+    try {
+      const candidateEmail = email.trim();
+      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidateEmail)
+        ? candidateEmail
+        : undefined;
+      await loginWithPasskey(validEmail);
+      onSuccess?.();
+    } catch (err) {
+      if (isPasskeyCancelledError(err)) {
+        return;
+      }
+      setError(
+        err instanceof Error ? err.message : "Could not sign in with passkey."
+      );
+    } finally {
+      setPasskeyLoading(false);
     }
   };
 
@@ -295,34 +332,74 @@ export function WelcomeEntryView({
                     <Button
                       type="submit"
                       variant="primary"
-                      disabled={submitting}
+                      disabled={submitting || passkeyLoading}
                       className="mt-1 w-full"
                     >
                       {submitting ? "Connecting..." : "Continue"}
                     </Button>
                   </form>
 
-                  <div className="space-y-2 pt-2 border-t border-warm-stone text-center">
-                    <p className="md:hidden text-body-sm text-light-on-surface-muted">
-                      No OTP spam or passwords. Your key stays in this browser’s
-                      vault.
-                    </p>
-                    <p className="text-body-sm text-light-on-surface-muted">
-                      Already using Splitr on your phone?{" "}
+                  <div className="space-y-2.5 pt-2 border-t border-warm-stone">
+                    {passkeySupported && (
+                      <div className="space-y-1.5">
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          disabled={submitting || passkeyLoading}
+                          onClick={() => void handlePasskeySignIn()}
+                          className="w-full min-h-[48px]"
+                        >
+                          <Icon name="key" size={16} />
+                          <span>
+                            {passkeyLoading
+                              ? "Checking passkey..."
+                              : "Sign in with Passkey"}
+                          </span>
+                        </Button>
+                        <p className="text-[12px] leading-[16px] text-light-on-surface-muted text-center">
+                          Passkey on another phone? Choose &lsquo;Use a phone or
+                          tablet&rsquo; (QR) to sign in nearby.
+                        </p>
+                      </div>
+                    )}
+
+                    <div className="flex flex-col items-center gap-1 text-center">
                       <button
                         type="button"
-                        onClick={handlePairTrigger}
-                        className="inline-flex items-center min-h-[44px] text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer"
+                        onClick={() => setBackupCodeOpen(true)}
+                        className="inline-flex items-center justify-center min-h-[44px] px-3 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer"
                       >
-                        Pair this browser
+                        Use a Backup Recovery Code
                       </button>
-                    </p>
+
+                      <p className="md:hidden text-body-sm text-light-on-surface-muted">
+                        No OTP spam or passwords. Your key stays in this
+                        browser&rsquo;s vault.
+                      </p>
+                      <p className="text-body-sm text-light-on-surface-muted">
+                        Already using Splitr on your phone?{" "}
+                        <button
+                          type="button"
+                          onClick={handlePairTrigger}
+                          className="inline-flex items-center min-h-[44px] text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer"
+                        >
+                          Pair this browser
+                        </button>
+                      </p>
+                    </div>
                   </div>
                 </>
               )}
             </Card>
           </section>
         </main>
+
+        <RecoveryCodeModal
+          isOpen={backupCodeOpen}
+          onClose={() => setBackupCodeOpen(false)}
+          initialEmail={email.trim()}
+          onSuccess={onSuccess}
+        />
 
         {/* Desktop Footer */}
         <footer className="hidden md:flex items-center justify-between text-light-on-surface-muted border-t border-warm-stone pt-4">

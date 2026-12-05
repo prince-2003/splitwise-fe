@@ -32,6 +32,23 @@ export interface LinkedDevice {
   addedAt: string | null;
 }
 
+export interface PasskeyMetadata {
+  credentialId: string;
+  label: string;
+  backedUp: boolean;
+  deviceType?: string;
+  transports?: string[];
+  createdAt: string | null;
+  lastUsedAt?: string | null;
+}
+
+export interface RecoveryCodesStatus {
+  hasCodes: boolean;
+  remainingCount: number;
+  totalCount: number;
+  generatedAt: string | null;
+}
+
 export interface ExpenseSplit {
   personId: string;
   name?: string;

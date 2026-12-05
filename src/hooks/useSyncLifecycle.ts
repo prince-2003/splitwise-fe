@@ -12,11 +12,20 @@ import {
 import type { Group } from "@/core/types";
 import { useAccountKeyReady } from "@/hooks/useSplitrData";
 
+export interface ExternalInvitePromptPayload {
+  groupId?: string;
+  groupSecret?: string;
+  claimToken?: string;
+  linkToken?: string;
+  accountLinkToken?: string;
+}
+
 export interface UseSyncLifecycleOptions {
   groups: Group[];
   refreshAll: () => Promise<void>;
   canAddExpense: boolean;
   onOpenJoinModal: (groupId: string) => void;
+  onConfirmExternalInvite?: (payload: ExternalInvitePromptPayload) => void;
   onCloseAllOverlays: () => void;
   onQuickAddExpense: () => void;
 }
@@ -26,6 +35,7 @@ export function useSyncLifecycle({
   refreshAll,
   canAddExpense,
   onOpenJoinModal,
+  onConfirmExternalInvite,
   onCloseAllOverlays,
   onQuickAddExpense,
 }: UseSyncLifecycleOptions): { wsConnected: boolean } {
@@ -53,6 +63,8 @@ export function useSyncLifecycle({
 
   const onOpenJoinModalRef = useRef(onOpenJoinModal);
   onOpenJoinModalRef.current = onOpenJoinModal;
+  const onConfirmExternalInviteRef = useRef(onConfirmExternalInvite);
+  onConfirmExternalInviteRef.current = onConfirmExternalInvite;
   const onCloseAllOverlaysRef = useRef(onCloseAllOverlays);
   onCloseAllOverlaysRef.current = onCloseAllOverlays;
   const onQuickAddExpenseRef = useRef(onQuickAddExpense);
@@ -71,7 +83,29 @@ export function useSyncLifecycle({
     const inviteLink = params.get("link") || undefined;
     const accountLinkToken = params.get("accountLink") || undefined;
 
-    if (accountLinkToken) {
+    if (
+      st.currentUser &&
+      (accountLinkToken || (inviteGroupId && (inviteClaim || inviteLink))) &&
+      onConfirmExternalInviteRef.current
+    ) {
+      params.delete("accountLink");
+      params.delete("secret");
+      params.delete("claim");
+      params.delete("link");
+      const cleanQuery = params.toString();
+      window.history.replaceState(
+        {},
+        "",
+        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
+      );
+      onConfirmExternalInviteRef.current({
+        groupId: inviteGroupId || undefined,
+        groupSecret: inviteSecret,
+        claimToken: inviteClaim,
+        linkToken: inviteLink,
+        accountLinkToken,
+      });
+    } else if (accountLinkToken) {
       params.delete("accountLink");
       const cleanQuery = params.toString();
       window.history.replaceState(
@@ -233,6 +267,15 @@ export function useSyncLifecycle({
       onQueryInvalidate: (keys) => {
         const st = useAppStore.getState();
         for (const key of keys) {
+          if (key[0] === "account" && typeof key[1] === "string") {
+            const uid = st.currentUser?.id;
+            if (!uid) continue;
+            void queryClient.invalidateQueries({
+              queryKey: ["account", uid, ...key.slice(1)],
+              exact: true,
+            });
+            continue;
+          }
           if (
             st.isSyncingQueue &&
             key[0] === "group" &&

@@ -1,0 +1,246 @@
+import {
+  browserSupportsWebAuthn,
+  startAuthentication,
+  startRegistration,
+  WebAuthnError,
+} from "@simplewebauthn/browser";
+import { api } from "@/core/apiClient";
+import {
+  clearAllDeviceKeys,
+  exportAccountPublicKeyJwk,
+  generateNonce,
+  getDeviceLabel,
+  hasAccountKey,
+} from "@/core/deviceAuth";
+import { queryClient } from "@/core/queryClient";
+import { queryKeys } from "@/core/queryKeys";
+import { useAppStore } from "@/core/store";
+
+export function isPasskeySupported(): boolean {
+  if (typeof window === "undefined") return false;
+  return browserSupportsWebAuthn();
+}
+
+function isCancellationSignal(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const candidate = err as { name?: unknown; code?: unknown };
+  if (
+    candidate.name === "NotAllowedError" ||
+    candidate.name === "AbortError"
+  ) {
+    return true;
+  }
+  if (candidate.code === "ERROR_CEREMONY_ABORTED") {
+    return true;
+  }
+  return false;
+}
+
+export function isPasskeyCancelledError(err: unknown): boolean {
+  if (isCancellationSignal(err)) return true;
+  if (err instanceof WebAuthnError) {
+    if (err.code === "ERROR_CEREMONY_ABORTED") return true;
+    if (isCancellationSignal(err.cause)) return true;
+  }
+  if (err && typeof err === "object" && "cause" in err) {
+    return isCancellationSignal((err as { cause?: unknown }).cause);
+  }
+  return false;
+}
+
+export function isPasskeyAlreadyRegisteredError(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  if (err instanceof WebAuthnError) {
+    if (err.code === "ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED") return true;
+  }
+  const candidate = err as { name?: unknown; cause?: unknown };
+  if (candidate.name === "InvalidStateError") return true;
+  if (
+    candidate.cause &&
+    typeof candidate.cause === "object" &&
+    (candidate.cause as { name?: unknown }).name === "InvalidStateError"
+  ) {
+    return true;
+  }
+  return false;
+}
+
+export function formatRecoveryCodeInput(raw: string): string {
+  const cleaned = raw
+    .replace(/[^a-zA-Z0-9]/g, "")
+    .toUpperCase()
+    .slice(0, 12);
+  const parts: string[] = [];
+  for (let i = 0; i < cleaned.length; i += 4) {
+    parts.push(cleaned.slice(i, i + 4));
+  }
+  return parts.join("-");
+}
+
+/**
+ * Ensures `ACCOUNT_KEY_SLOT` is never promoted onto two different `Person` accounts
+ * when recovering or signing in via passkey or backup recovery code.
+ */
+async function ensureIsolatedAccountKeySlot(
+  targetEmail?: string,
+  rotatePendingSlot = false
+): Promise<void> {
+  const st = useAppStore.getState();
+  const normalizedTarget = targetEmail?.trim().toLowerCase();
+  const currentEmail = st.currentUser?.email?.trim().toLowerCase();
+
+  const hasAnyRegisteredTokens = Object.values(st.tokens).some(
+    (t) => !!t.keyRegistered
+  );
+  const hasCurrentUserTrustedTokens =
+    !!st.currentUser &&
+    (st.accountKeyTrusted ||
+      Object.values(st.tokens).some(
+        (t) => t.personId === st.currentUser?.id && !!t.keyRegistered
+      ));
+
+  const isDifferentIdentity =
+    !!st.currentUser &&
+    (!normalizedTarget || !currentEmail || normalizedTarget !== currentEmail);
+
+  const hasOrphanedKey = !st.currentUser && (await hasAccountKey());
+  const hasPendingApprovalKey =
+    rotatePendingSlot &&
+    (!!st.pendingApprovalRequest || (!!st.currentUser && !st.accountKeyTrusted));
+
+  if (
+    hasCurrentUserTrustedTokens ||
+    hasAnyRegisteredTokens ||
+    isDifferentIdentity ||
+    hasPendingApprovalKey
+  ) {
+    await st.switchAccountCleanly();
+  } else if (hasOrphanedKey) {
+    await clearAllDeviceKeys();
+  }
+}
+
+export async function registerDevicePasskey(personId: string, label?: string) {
+  const { challengeId, options } = await api.getPasskeyRegisterOptions(
+    personId,
+    generateNonce()
+  );
+  const response = await startRegistration({ optionsJSON: options });
+  const res = await api.verifyPasskeyRegistration(
+    {
+      challengeId,
+      response,
+      label: label?.trim() || getDeviceLabel(),
+    },
+    personId,
+    generateNonce()
+  );
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.accountPasskeys(personId),
+    exact: true,
+  });
+  return res;
+}
+
+export async function removeDevicePasskey(
+  personId: string,
+  credentialId: string
+) {
+  const res = await api.removePasskey(
+    credentialId,
+    personId,
+    generateNonce()
+  );
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.accountPasskeys(personId),
+    exact: true,
+  });
+  return res;
+}
+
+export async function loginWithPasskey(email?: string) {
+  const trimmedEmail = email?.trim() || undefined;
+  const { challengeId, options } = await api.getPasskeyLoginOptions(trimmedEmail);
+  const assertion = await startAuthentication({ optionsJSON: options });
+  await ensureIsolatedAccountKeySlot(trimmedEmail, true);
+  const publicKeyJwk = await exportAccountPublicKeyJwk();
+  const res = await api.verifyPasskeyLogin({
+    challengeId,
+    assertion,
+    publicKeyJwk,
+    deviceLabel: getDeviceLabel(),
+  });
+  await useAppStore.getState().hydrateRecoveredSession({
+    person: { _id: res.personId, name: res.name, email: res.email },
+    groups: res.groups,
+    toastMessage: `Signed in as ${res.name}`,
+  });
+  return res;
+}
+
+export async function generateBackupRecoveryCodes(personId: string) {
+  const res = await api.generateRecoveryCodes(personId, generateNonce());
+  await queryClient.invalidateQueries({
+    queryKey: queryKeys.accountRecoveryCodes(personId),
+    exact: true,
+  });
+  return res;
+}
+
+export async function recoverAccountWithBackupCode(
+  email: string,
+  code: string
+) {
+  const trimmedEmail = email.trim();
+  const normalizedCode = formatRecoveryCodeInput(code);
+  await ensureIsolatedAccountKeySlot(trimmedEmail, true);
+  const publicKeyJwk = await exportAccountPublicKeyJwk();
+  const res = await api.recoverWithRecoveryCode({
+    email: trimmedEmail,
+    code: normalizedCode,
+    publicKeyJwk,
+    deviceLabel: getDeviceLabel(),
+  });
+
+  const codeLabel = res.remainingRecoveryCodes === 1 ? "code" : "codes";
+  const toastMessage =
+    res.remainingRecoveryCodes <= 2
+      ? `Account unlocked — ${res.remainingRecoveryCodes} ${codeLabel} left. Regenerate codes or add a Passkey in Linked Devices.`
+      : `Account unlocked (${res.remainingRecoveryCodes} recovery codes left). Add a Passkey in Linked Devices for instant sign-in.`;
+
+  await useAppStore.getState().hydrateRecoveredSession({
+    person: { _id: res.personId, name: res.name, email: res.email },
+    groups: res.groups,
+    toastMessage,
+  });
+
+  return res;
+}
+
+export function downloadRecoveryCodesTxt(email: string, codes: string[]): void {
+  const generatedIso = new Date().toISOString();
+  const lines = [
+    "Splitr — One-Time Backup Recovery Codes",
+    "========================================",
+    `Account: ${email}`,
+    `Generated: ${generatedIso}`,
+    "",
+    "Each code can be used ONCE to recover your Splitr account on a new device.",
+    "Store these codes in a password manager or safe offline location.",
+    "Generating a new set invalidates any previous unused codes.",
+    "",
+    ...codes.map((c, idx) => `${String(idx + 1).padStart(2, " ")}. ${c}`),
+    "",
+  ];
+  const blob = new Blob([lines.join("\n")], {
+    type: "text/plain;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "splitr-recovery-codes.txt";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

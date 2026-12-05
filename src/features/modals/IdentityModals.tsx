@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useAppStore } from "@/core/store";
+import type { ExternalInvitePromptPayload } from "@/hooks/useSyncLifecycle";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 
@@ -155,7 +156,7 @@ export function JoinGroupModal({
   groupName,
   onClose,
 }: JoinGroupModalProps) {
-  const { currentUser, joinGroupViaInvite } = useAppStore();
+  const { currentUser, joinGroupViaInvite, switchAccountCleanly } = useAppStore();
   const [name, setName] = useState(currentUser?.name || "");
   const [email, setEmail] = useState(currentUser?.email || "");
   const [submitting, setSubmitting] = useState(false);
@@ -245,17 +246,47 @@ export function JoinGroupModal({
             type="email"
             required
             aria-required="true"
+            readOnly={!!currentUser}
+            aria-readonly={currentUser ? true : undefined}
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            onChange={(e) => {
+              if (!currentUser) setEmail(e.target.value);
+            }}
             placeholder="rahul@example.com"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className={`min-h-[48px] w-full px-3.5 rounded-lg border border-warm-stone text-[16px] md:text-body-md placeholder:text-light-on-surface-muted focus:outline-none ${
+              currentUser
+                ? "bg-light-surface-subtle text-light-on-surface-muted cursor-not-allowed"
+                : "bg-alabaster text-light-on-surface focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            }`}
           />
         </div>
 
-        <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
-          Already a member on a new device? Sign in with your email to approve,
-          or ask the group owner for a recovery link.
-        </p>
+        {currentUser ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
+            <span>
+              Signed in as{" "}
+              <strong className="font-semibold text-light-on-surface">
+                {currentUser.name}
+              </strong>
+              . Existing accounts keep their stored display name.
+            </span>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                void switchAccountCleanly().then(() => onClose());
+              }}
+              className="text-label-sm font-semibold text-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 cursor-pointer"
+            >
+              Switch account
+            </button>
+          </div>
+        ) : (
+          <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
+            Already a member on a new device? Sign in with your email to approve,
+            or ask the group owner for a recovery link.
+          </p>
+        )}
 
         {error && (
           <p
@@ -275,6 +306,112 @@ export function JoinGroupModal({
           </Button>
         </div>
         </form>
+      )}
+    </BottomSheet>
+  );
+}
+
+export interface ExternalInviteGuardModalProps {
+  pendingInvite: ExternalInvitePromptPayload | null;
+  onClose: () => void;
+}
+
+/**
+ * Prevents a signed-in user from silently claiming another user's one-time
+ * personal invite/recovery token or mixing device keys across accounts.
+ */
+export function ExternalInviteGuardModal({
+  pendingInvite,
+  onClose,
+}: ExternalInviteGuardModalProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const openInviteGroup = useAppStore((s) => s.openInviteGroup);
+  const completeAccountLink = useAppStore((s) => s.completeAccountLink);
+  const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
+  const [busyMode, setBusyMode] = useState<"switch" | "same" | null>(null);
+
+  useEffect(() => {
+    setBusyMode(null);
+  }, [pendingInvite]);
+
+  const linkKindLabel = pendingInvite?.accountLinkToken
+    ? "account-link URL"
+    : pendingInvite?.linkToken
+      ? "device recovery link"
+      : "personal member invite link";
+
+  const executeLink = async (mode: "switch" | "same") => {
+    if (!pendingInvite || busyMode) return;
+    setBusyMode(mode);
+    try {
+      if (mode === "switch") {
+        await switchAccountCleanly();
+      }
+      if (pendingInvite.accountLinkToken) {
+        await completeAccountLink(pendingInvite.accountLinkToken);
+      } else if (pendingInvite.groupId) {
+        await openInviteGroup(
+          pendingInvite.groupId,
+          pendingInvite.groupSecret,
+          pendingInvite.claimToken,
+          pendingInvite.linkToken
+        );
+      }
+      onClose();
+    } finally {
+      setBusyMode(null);
+    }
+  };
+
+  return (
+    <BottomSheet
+      isOpen={!!pendingInvite}
+      onClose={onClose}
+      title="Different account detected?"
+      maxWidthClass="md:max-w-[480px]"
+    >
+      {pendingInvite && (
+        <div className="p-4 sm:p-5 space-y-4">
+          <div className="rounded-xl bg-amber-tint/40 border border-amber/30 px-3.5 py-3 text-body-sm text-light-on-surface">
+            You are currently signed in as{" "}
+            <strong className="font-semibold">
+              {currentUser?.name || "another user"}
+            </strong>{" "}
+            {currentUser?.email ? `(${currentUser.email})` : ""}. Opening someone
+            else&apos;s one-time {linkKindLabel} while signed in would overwrite
+            this session or bind your current device key to their account.
+          </div>
+
+          <p className="text-body-sm text-light-on-surface-muted">
+            Choose whether to clear this browser session first so the link
+            receives an isolated device key, or continue only if this link
+            belongs to {currentUser?.name || "your account"}.
+          </p>
+
+          <div className="flex flex-col gap-2 pt-2 border-t border-warm-stone">
+            <Button
+              variant="primary"
+              disabled={!!busyMode}
+              onClick={() => void executeLink("switch")}
+            >
+              {busyMode === "switch"
+                ? "Switching account..."
+                : "Switch account & open link"}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={!!busyMode}
+              onClick={() => void executeLink("same")}
+            >
+              {busyMode === "same"
+                ? "Opening..."
+                : `This link is for ${currentUser?.name || "me"} — keep session`}
+            </Button>
+            <Button variant="ghost" disabled={!!busyMode} onClick={onClose}>
+              Cancel (don&apos;t use link)
+            </Button>
+          </div>
+        </div>
       )}
     </BottomSheet>
   );

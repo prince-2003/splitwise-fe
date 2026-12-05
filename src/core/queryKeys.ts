@@ -8,6 +8,9 @@ export const queryKeys = {
     ["group", groupId, "settlementsHistory"] as const,
   groupInvite: (groupId: string) => ["group", groupId, "invite"] as const,
   groupDevices: (groupId: string) => ["group", groupId, "devices"] as const,
-  accountDevices: () => ["account", "devices"] as const,
-  accountApprovals: () => ["account", "approvals"] as const,
+  accountDevices: (userId: string) => ["account", userId, "devices"] as const,
+  accountApprovals: (userId: string) => ["account", userId, "approvals"] as const,
+  accountPasskeys: (userId: string) => ["account", userId, "passkeys"] as const,
+  accountRecoveryCodes: (userId: string) =>
+    ["account", userId, "recoveryCodes"] as const,
 };

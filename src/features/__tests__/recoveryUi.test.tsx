@@ -1,0 +1,266 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "@/core/apiClient";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
+import { queryClient } from "@/core/queryClient";
+import { useAppStore } from "@/core/store";
+import type { Group } from "@/core/types";
+import { DashboardView } from "@/features/dashboard/DashboardView";
+import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
+import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
+import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import * as accountRecovery from "@/utils/accountRecovery";
+
+describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
+  beforeEach(async () => {
+    localStorage.clear();
+    queryClient.clear();
+    await clearAllDeviceKeys();
+    useAppStore.setState({
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      accountKeyTrusted: true,
+      tokens: {
+        g1: {
+          groupSecret: "sec-1",
+          keyRegistered: true,
+          trustedForAccount: true,
+          personId: "u1",
+        },
+      },
+      pendingQueue: [],
+      conflicts: [],
+      simplifyDebts: true,
+      activeNav: "dashboard",
+      activeGroupId: null,
+      isOnline: true,
+      toasts: [],
+      pendingApprovalRequest: null,
+      approvalStatus: null,
+    });
+    vi.restoreAllMocks();
+  });
+
+  it("hides Passkeys and Recovery Codes and makes zero API calls on untrusted devices", () => {
+    const listPasskeysSpy = vi.spyOn(api, "listPasskeys");
+    const statusSpy = vi.spyOn(api, "getRecoveryCodesStatus");
+
+    render(
+      <DevicesVaultView
+        hasTrustedAccountAccess={false}
+        devices={[]}
+        loading={false}
+      />
+    );
+
+    expect(
+      screen.getByText(/Device vault requires full account access/i)
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Passkeys/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Backup Recovery Codes/i)
+    ).not.toBeInTheDocument();
+    expect(listPasskeysSpy).not.toHaveBeenCalled();
+    expect(statusSpy).not.toHaveBeenCalled();
+  });
+
+  it("renders Passkeys (X/10), Backup Codes status, and one-time reveal BottomSheet on trusted devices", async () => {
+    await exportAccountPublicKeyJwk();
+
+    vi.spyOn(api, "listPasskeys").mockResolvedValue({
+      count: 2,
+      max: 10,
+      passkeys: [
+        {
+          credentialId: "pk_1",
+          label: "iPhone Face ID",
+          backedUp: true,
+          createdAt: "2026-12-01T10:00:00.000Z",
+          lastUsedAt: "2026-12-04T10:00:00.000Z",
+        },
+        {
+          credentialId: "pk_2",
+          label: "Work Laptop",
+          backedUp: false,
+          createdAt: "2026-12-02T10:00:00.000Z",
+          lastUsedAt: null,
+        },
+      ],
+    });
+    vi.spyOn(api, "getRecoveryCodesStatus").mockResolvedValue({
+      hasCodes: true,
+      remainingCount: 2,
+      totalCount: 8,
+      generatedAt: "2026-12-01T10:00:00.000Z",
+    });
+    const genCodes = [
+      "ABCD-1111-EFGH",
+      "IJKL-2222-MNOP",
+      "QRST-3333-UVWX",
+      "YZ12-4444-3456",
+      "7890-5555-ABCD",
+      "EFGH-6666-IJKL",
+      "MNOP-7777-QRST",
+      "UVWX-8888-YZ12",
+    ];
+    vi.spyOn(api, "generateRecoveryCodes").mockResolvedValue({
+      codes: genCodes,
+      totalCount: 8,
+      generatedAt: "2026-12-05T10:00:00.000Z",
+    });
+
+    render(
+      <DevicesVaultView
+        hasTrustedAccountAccess={true}
+        devices={[
+          { kid: "dev1", label: "Chrome · Windows", addedAt: "2026-12-01" },
+        ]}
+        loading={false}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("iPhone Face ID")).toBeInTheDocument();
+    });
+
+    expect(screen.getByText("2/10")).toBeInTheDocument();
+    expect(screen.getByText("Synced")).toBeInTheDocument();
+    expect(screen.getByText("Device-only")).toBeInTheDocument();
+    expect(screen.getByText("2 of 8 remaining")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Regenerating invalidates all previous unused codes/i)
+    ).toBeInTheDocument();
+
+    // 2-step ConfirmAction for regenerating codes opens the one-time reveal sheet
+    fireEvent.click(
+      screen.getByRole("button", { name: /Regenerate backup recovery codes/i })
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Save your recovery codes")
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByText("ABCD-1111-EFGH")).toBeInTheDocument();
+    expect(screen.getByText("UVWX-8888-YZ12")).toBeInTheDocument();
+
+    // Closing via "I've saved my codes" clears the reveal sheet
+    fireEvent.click(
+      screen.getByRole("button", { name: /I've saved my codes/i })
+    );
+    await waitFor(() => {
+      expect(
+        screen.queryByText("Save your recovery codes")
+      ).not.toBeInTheDocument();
+    });
+  });
+
+  it("shows deferred Dashboard protection nudge only when user has >=1 group, 0 passkeys, and 0 backup codes", async () => {
+    await exportAccountPublicKeyJwk();
+
+    const groups: Group[] = [
+      {
+        id: "g1",
+        name: "Goa Trip",
+        category: "trip",
+        memberIds: ["u1"],
+      },
+    ];
+
+    vi.spyOn(api, "listPasskeys").mockResolvedValue({
+      count: 0,
+      max: 10,
+      passkeys: [],
+    });
+    vi.spyOn(api, "getRecoveryCodesStatus").mockResolvedValue({
+      hasCodes: false,
+      remainingCount: 0,
+      totalCount: 8,
+      generatedAt: null,
+    });
+
+    render(
+      <DashboardView
+        groups={groups}
+        people={[{ id: "u1", name: "Alice", email: "alice@example.com" }]}
+        expenses={[]}
+        settlements={[]}
+        hasTrustedAccountAccess={true}
+        onNewGroup={() => {}}
+      />
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("Back up your account access")
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(
+      screen.queryByText("Back up your account access")
+    ).not.toBeInTheDocument();
+    expect(localStorage.getItem("splitr_recovery_nudge_dismissed_u1")).toBe(
+      "1"
+    );
+  });
+
+  it("supports Passkey & Backup Recovery Code self-service triggers on WelcomeEntryView and DeviceVerifyView", async () => {
+    vi.spyOn(accountRecovery, "isPasskeySupported").mockReturnValue(true);
+    const recoverSpy = vi
+      .spyOn(accountRecovery, "recoverAccountWithBackupCode")
+      .mockResolvedValue({
+        personId: "u1",
+        name: "Alice",
+        email: "alice@example.com",
+        remainingRecoveryCodes: 7,
+        groups: [],
+      });
+
+    const { unmount } = render(<WelcomeEntryView />);
+    expect(
+      screen.getByRole("button", { name: /Sign in with Passkey/i })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/Use a phone or tablet/i)
+    ).toBeInTheDocument();
+    unmount();
+
+    useAppStore.setState({
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      pendingApprovalRequest: { requestId: "req1", code: "123456" },
+      approvalStatus: "waiting",
+    });
+    const onUnlocked = vi.fn();
+
+    render(<DeviceVerifyView onUnlocked={onUnlocked} />);
+    fireEvent.click(
+      screen.getByRole("button", { name: /Use a Backup Recovery Code/i })
+    );
+
+    const emailInput = screen.getByLabelText(
+      /Email address/i
+    ) as HTMLInputElement;
+    expect(emailInput.value).toBe("alice@example.com");
+
+    const codeInput = screen.getByLabelText(
+      /One-time recovery code/i
+    ) as HTMLInputElement;
+    fireEvent.change(codeInput, { target: { value: "ab12cd34ef56" } });
+    expect(codeInput.value).toBe("AB12-CD34-EF56");
+
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole("button", { name: /Unlock Account/i })
+      );
+    });
+
+    expect(recoverSpy).toHaveBeenCalledWith(
+      "alice@example.com",
+      "AB12-CD34-EF56"
+    );
+    expect(onUnlocked).toHaveBeenCalledTimes(1);
+  });
+});

@@ -1,0 +1,503 @@
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { formatShortDate } from "@/core/ledger";
+import { useAppStore } from "@/core/store";
+import {
+  useAccountPasskeysQuery,
+  useAccountRecoveryCodesStatusQuery,
+} from "@/hooks/useAccountRecoveryQueries";
+import { Badge } from "@/ui/Badge";
+import { BottomSheet } from "@/ui/BottomSheet";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { ConfirmAction } from "@/ui/ConfirmAction";
+import { Icon } from "@/ui/Icon";
+import { LIST_SPRING, staggerDelay } from "@/ui/motion";
+import { LedgerSkeletonRows } from "@/ui/Skeleton";
+import {
+  downloadRecoveryCodesTxt,
+  generateBackupRecoveryCodes,
+  isPasskeyAlreadyRegisteredError,
+  isPasskeyCancelledError,
+  isPasskeySupported,
+  registerDevicePasskey,
+  removeDevicePasskey,
+} from "@/utils/accountRecovery";
+
+export interface SecurityRecoverySectionsProps {
+  hasTrustedAccountAccess: boolean;
+}
+
+export function SecurityRecoverySections({
+  hasTrustedAccountAccess,
+}: SecurityRecoverySectionsProps) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const pushToast = useAppStore((s) => s.pushToast);
+
+  const canManageRecovery = hasTrustedAccountAccess && !!currentUser?.id;
+
+  const passkeysQuery = useAccountPasskeysQuery(canManageRecovery);
+  const recoveryStatusQuery =
+    useAccountRecoveryCodesStatusQuery(canManageRecovery);
+
+  const [addingPasskey, setAddingPasskey] = useState(false);
+  const [removingCredentialId, setRemovingCredentialId] = useState<
+    string | null
+  >(null);
+  const [generatingCodes, setGeneratingCodes] = useState(false);
+  const [revealedCodes, setRevealedCodes] = useState<string[] | null>(null);
+  const [copiedCodes, setCopiedCodes] = useState(false);
+
+  if (!canManageRecovery || !currentUser) {
+    return null;
+  }
+
+  const passkeySupported = isPasskeySupported();
+  const passkeys = passkeysQuery.data?.passkeys ?? [];
+  const passkeyCount = passkeysQuery.data?.count ?? passkeys.length;
+  const passkeyMax = passkeysQuery.data?.max ?? 10;
+  const passkeyLimitReached = passkeyCount >= passkeyMax;
+
+  const recoveryStatus = recoveryStatusQuery.data;
+  const isLowRemainingCodes =
+    !!recoveryStatus?.hasCodes && recoveryStatus.remainingCount <= 2;
+
+  const handleAddPasskey = async () => {
+    if (addingPasskey || passkeyLimitReached) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      pushToast("You are offline — reconnect to add a passkey.", "error");
+      return;
+    }
+    setAddingPasskey(true);
+    try {
+      await registerDevicePasskey(currentUser.id);
+      pushToast("Passkey added to your account", "success");
+    } catch (err) {
+      if (isPasskeyCancelledError(err)) {
+        return;
+      }
+      if (isPasskeyAlreadyRegisteredError(err)) {
+        pushToast(
+          "This authenticator already has a passkey saved for your account.",
+          "info"
+        );
+        return;
+      }
+      pushToast(
+        err instanceof Error ? err.message : "Could not register passkey.",
+        "error"
+      );
+    } finally {
+      setAddingPasskey(false);
+    }
+  };
+
+  const handleRemovePasskey = async (credentialId: string) => {
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      pushToast("You are offline — reconnect to remove a passkey.", "error");
+      return;
+    }
+    setRemovingCredentialId(credentialId);
+    try {
+      await removeDevicePasskey(currentUser.id, credentialId);
+      pushToast("Passkey removed", "info");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not remove passkey.",
+        "error"
+      );
+    } finally {
+      setRemovingCredentialId(null);
+    }
+  };
+
+  const handleGenerateCodes = async () => {
+    if (generatingCodes) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      pushToast(
+        "You are offline — reconnect to generate recovery codes.",
+        "error"
+      );
+      return;
+    }
+    setGeneratingCodes(true);
+    try {
+      const res = await generateBackupRecoveryCodes(currentUser.id);
+      setCopiedCodes(false);
+      setRevealedCodes(res.codes);
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : "Could not generate recovery codes.",
+        "error"
+      );
+    } finally {
+      setGeneratingCodes(false);
+    }
+  };
+
+  const handleCopyAllCodes = async () => {
+    if (!revealedCodes || !navigator.clipboard) return;
+    await navigator.clipboard.writeText(revealedCodes.join("\n"));
+    setCopiedCodes(true);
+    pushToast("Recovery codes copied", "success");
+    window.setTimeout(() => setCopiedCodes(false), 2500);
+  };
+
+  const handleDownloadCodes = () => {
+    if (!revealedCodes) return;
+    downloadRecoveryCodesTxt(currentUser.email, revealedCodes);
+    pushToast("Downloaded splitr-recovery-codes.txt", "success");
+  };
+
+  const handleCloseRevealSheet = () => {
+    setRevealedCodes(null);
+    setCopiedCodes(false);
+  };
+
+  return (
+    <>
+      {/* Section A — Multi-Passkey Backup */}
+      <section aria-label="Passkeys" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-headline-md font-semibold text-light-on-surface">
+              Passkeys (
+              <span className="tabular-mono">
+                {passkeyCount}/{passkeyMax}
+              </span>
+              )
+            </h2>
+            <p className="text-body-sm text-light-on-surface-muted">
+              Back up access with Face ID, Touch ID, Windows Hello, or a nearby
+              phone
+            </p>
+          </div>
+
+          {passkeySupported && (
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => void handleAddPasskey()}
+              disabled={addingPasskey || passkeyLimitReached}
+              title={
+                passkeyLimitReached
+                  ? `Maximum of ${passkeyMax} passkeys reached`
+                  : undefined
+              }
+              className="shrink-0"
+            >
+              <Icon name="key" size={15} />
+              <span>
+                {addingPasskey
+                  ? "Adding..."
+                  : passkeyLimitReached
+                    ? `Limit (${passkeyMax}/${passkeyMax})`
+                    : "Add Passkey"}
+              </span>
+            </Button>
+          )}
+        </div>
+
+        {!passkeySupported && (
+          <Card variant="subtle" padding="sm" className="px-4 py-3">
+            <p className="text-body-sm text-light-on-surface-muted">
+              Passkeys are not supported in this browser. You can still use
+              backup recovery codes or a device pairing link.
+            </p>
+          </Card>
+        )}
+
+        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-light-surface-subtle border border-warm-stone">
+          <Icon
+            name="qr_code_2"
+            size={17}
+            className="text-light-on-surface-muted mt-0.5 shrink-0"
+          />
+          <p className="text-body-sm text-light-on-surface-muted">
+            Adding a passkey from another phone or OS? Choose{" "}
+            <span className="font-semibold text-light-on-surface">
+              &ldquo;Use a phone or tablet&rdquo;
+            </span>{" "}
+            when prompted to scan a Hybrid QR code.
+          </p>
+        </div>
+
+        {passkeysQuery.isLoading && passkeys.length === 0 ? (
+          <LedgerSkeletonRows count={2} />
+        ) : passkeys.length === 0 ? (
+          <Card variant="elevated" padding="lg" className="py-7 px-5 text-center space-y-2">
+            <p className="text-title-md font-semibold text-light-on-surface">
+              No passkeys added yet
+            </p>
+            <p className="text-body-sm text-light-on-surface-muted max-w-md mx-auto">
+              Add a passkey so you can instantly recover your account even if you
+              clear browser data or switch phones.
+            </p>
+          </Card>
+        ) : (
+          <Card
+            variant="elevated"
+            padding="none"
+            className="divide-y divide-warm-stone overflow-hidden"
+          >
+            <AnimatePresence initial={false}>
+              {passkeys.map((pk, idx) => {
+                const dateParts: string[] = [];
+                if (pk.createdAt) {
+                  dateParts.push(`Added ${formatShortDate(pk.createdAt)}`);
+                }
+                if (pk.lastUsedAt) {
+                  dateParts.push(`Last used ${formatShortDate(pk.lastUsedAt)}`);
+                }
+
+                return (
+                  <motion.div
+                    key={pk.credentialId}
+                    initial={idx < 6 ? { opacity: 0, y: 8 } : false}
+                    animate={{
+                      opacity: 1,
+                      y: 0,
+                      transition:
+                        idx < 6
+                          ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                          : { duration: 0 },
+                    }}
+                    exit={{
+                      opacity: 0,
+                      scale: 0.97,
+                      transition: { duration: 0.15 },
+                    }}
+                  >
+                    <div className="p-4 md:p-5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 flex-1 min-w-[170px]">
+                        <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                          <Icon
+                            name="key"
+                            size={19}
+                            className="text-light-on-surface"
+                          />
+                        </div>
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            <p className="text-title-md font-semibold text-light-on-surface truncate">
+                              {pk.label || "Passkey"}
+                            </p>
+                            <Badge
+                              variant={pk.backedUp ? "emerald" : "amber"}
+                              size="sm"
+                            >
+                              {pk.backedUp ? "Synced" : "Device-only"}
+                            </Badge>
+                          </div>
+                          <p className="text-body-sm text-light-on-surface-muted truncate">
+                            {dateParts.length > 0
+                              ? dateParts.join(" • ")
+                              : "Ready for sign-in"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <ConfirmAction
+                        idleLabel="Remove"
+                        confirmLabel="Confirm"
+                        cancelLabel="Cancel"
+                        variant="danger"
+                        busy={removingCredentialId === pk.credentialId}
+                        ariaLabel={`Remove ${pk.label || "passkey"}`}
+                        onConfirm={() => handleRemovePasskey(pk.credentialId)}
+                        className="ml-auto"
+                      />
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </AnimatePresence>
+          </Card>
+        )}
+      </section>
+
+      {/* Section B — One-Time Backup Recovery Codes */}
+      <section aria-label="Backup Recovery Codes" className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="text-headline-md font-semibold text-light-on-surface">
+              Backup Recovery Codes
+            </h2>
+            <p className="text-body-sm text-light-on-surface-muted">
+              8 single-use codes for offline failsafe account recovery
+            </p>
+          </div>
+
+          {recoveryStatus?.hasCodes ? (
+            <Badge
+              variant={isLowRemainingCodes ? "amber" : "emerald"}
+              size="sm"
+            >
+              <span className="tabular-mono">
+                {recoveryStatus.remainingCount} of {recoveryStatus.totalCount}{" "}
+                remaining
+              </span>
+            </Badge>
+          ) : (
+            <Badge variant="neutral" size="sm">
+              Not generated
+            </Badge>
+          )}
+        </div>
+
+        <Card
+          variant={isLowRemainingCodes ? "amber" : "elevated"}
+          padding="lg"
+          className="p-4 md:p-5 space-y-4"
+        >
+          {recoveryStatusQuery.isLoading && !recoveryStatus ? (
+            <LedgerSkeletonRows count={1} />
+          ) : recoveryStatus?.hasCodes ? (
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1 min-w-0 flex-1">
+                  <p
+                    className={`text-title-md font-semibold ${
+                      isLowRemainingCodes
+                        ? "text-on-amber-tint"
+                        : "text-light-on-surface"
+                    }`}
+                  >
+                    {isLowRemainingCodes
+                      ? `Low backup codes (${recoveryStatus.remainingCount} of ${recoveryStatus.totalCount} remaining)`
+                      : `${recoveryStatus.remainingCount} of ${recoveryStatus.totalCount} codes available`}
+                  </p>
+                  <p
+                    className={`text-body-sm ${
+                      isLowRemainingCodes
+                        ? "text-on-amber-tint/90"
+                        : "text-light-on-surface-muted"
+                    }`}
+                  >
+                    {isLowRemainingCodes
+                      ? "Regenerate a fresh set of 8 codes soon so you don't run out."
+                      : recoveryStatus.generatedAt
+                        ? `Generated ${formatShortDate(recoveryStatus.generatedAt)} • Each code works once.`
+                        : "Each code works once."}
+                  </p>
+                  <p
+                    className={`text-body-sm font-medium ${
+                      isLowRemainingCodes
+                        ? "text-on-amber-tint"
+                        : "text-light-on-surface-muted"
+                    }`}
+                  >
+                    Regenerating invalidates all previous unused codes.
+                  </p>
+                </div>
+
+                <ConfirmAction
+                  idleLabel="Regenerate codes"
+                  confirmLabel="Confirm"
+                  cancelLabel="Cancel"
+                  variant="danger"
+                  busy={generatingCodes}
+                  ariaLabel="Regenerate backup recovery codes"
+                  onConfirm={handleGenerateCodes}
+                  className="ml-auto"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1 min-w-0 flex-1">
+                <p className="text-title-md font-semibold text-light-on-surface">
+                  Keep 8 emergency codes in a safe place
+                </p>
+                <p className="text-body-sm text-light-on-surface-muted">
+                  Use a backup code to unlock your groups if you lose your phone
+                  or passkeys.
+                </p>
+              </div>
+
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => void handleGenerateCodes()}
+                disabled={generatingCodes}
+                className="shrink-0"
+              >
+                <Icon name="shield" size={15} />
+                <span>
+                  {generatingCodes ? "Generating..." : "Generate 8 codes"}
+                </span>
+              </Button>
+            </div>
+          )}
+        </Card>
+      </section>
+
+      {/* One-Time Reveal BottomSheet */}
+      <BottomSheet
+        isOpen={revealedCodes !== null}
+        onClose={handleCloseRevealSheet}
+        title="Save your recovery codes"
+        subtitle="Shown once — save these now"
+        maxWidthClass="md:max-w-[480px]"
+      >
+        <div className="p-4 sm:p-5 space-y-4">
+          <div
+            role="alert"
+            className="rounded-xl bg-amber-tint border border-amber p-3 flex items-start gap-2.5 text-on-amber-tint"
+          >
+            <Icon name="warning" size={18} className="shrink-0 mt-0.5" />
+            <p className="text-body-sm font-medium">
+              Shown once — save these now. Each code works only once, and you
+              cannot view them again after closing this sheet.
+            </p>
+          </div>
+
+          {revealedCodes && (
+            <div
+              aria-label="Backup recovery codes"
+              className="grid grid-cols-2 gap-2"
+            >
+              {revealedCodes.map((code, index) => (
+                <div
+                  key={`${index}-${code}`}
+                  className="px-2.5 py-2.5 rounded-lg bg-alabaster border border-warm-stone font-mono text-[clamp(0.7rem,0.62rem+0.35vw,0.875rem)] font-semibold text-light-on-surface tabular-mono text-center select-all"
+                >
+                  {code}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button
+              variant="secondary"
+              onClick={() => void handleCopyAllCodes()}
+              className="flex-1 min-h-[48px]"
+            >
+              <Icon name={copiedCodes ? "check" : "content_copy"} size={16} />
+              <span>{copiedCodes ? "Copied All" : "Copy All"}</span>
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={handleDownloadCodes}
+              className="flex-1 min-h-[48px]"
+            >
+              <Icon name="arrow_downward" size={16} />
+              <span>Download .txt</span>
+            </Button>
+          </div>
+
+          <Button
+            variant="primary"
+            onClick={handleCloseRevealSheet}
+            className="w-full min-h-[48px]"
+          >
+            I&apos;ve saved my codes
+          </Button>
+        </div>
+      </BottomSheet>
+    </>
+  );
+}

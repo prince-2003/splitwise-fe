@@ -20,7 +20,10 @@ import {
   useIncomingApprovalsQuery,
   useSplitrData,
 } from "@/hooks/useSplitrData";
-import { useSyncLifecycle } from "@/hooks/useSyncLifecycle";
+import {
+  useSyncLifecycle,
+  type ExternalInvitePromptPayload,
+} from "@/hooks/useSyncLifecycle";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
 import { ConflictBanner } from "@/features/banners/ConflictBanner";
@@ -33,7 +36,11 @@ import { ConflictDetailModal } from "@/features/modals/ConflictDetailModal";
 import { CreateGroupModal } from "@/features/modals/CreateGroupModal";
 import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
 import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
-import { IdentityModal, JoinGroupModal } from "@/features/modals/IdentityModals";
+import {
+  ExternalInviteGuardModal,
+  IdentityModal,
+  JoinGroupModal,
+} from "@/features/modals/IdentityModals";
 import { RecoverMemberModal } from "@/features/modals/RecoverMemberModal";
 import { SettleModal } from "@/features/modals/SettleModal";
 import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
@@ -133,6 +140,8 @@ export default function App() {
   const [verifyScreenMode, setVerifyScreenMode] = useState(false);
   const [verifyDismissed, setVerifyDismissed] = useState(false);
   const [welcomeRecoveryMode, setWelcomeRecoveryMode] = useState(false);
+  const [pendingExternalInvite, setPendingExternalInvite] =
+    useState<ExternalInvitePromptPayload | null>(null);
 
   const closeAllOverlays = useCallback(() => {
     setExpenseModalOpen(false);
@@ -146,6 +155,7 @@ export default function App() {
     setShareMembersState(null);
     setRecoverState(null);
     setInspectingConflict(null);
+    setPendingExternalInvite(null);
   }, []);
 
   const anyOverlayOpen =
@@ -157,7 +167,8 @@ export default function App() {
     !!settleTarget ||
     !!shareMembersState ||
     !!recoverState ||
-    !!inspectingConflict;
+    !!inspectingConflict ||
+    !!pendingExternalInvite;
 
   const handleOpenNewExpense = useCallback(() => {
     if (!canAddExpense) return;
@@ -186,6 +197,7 @@ export default function App() {
     refreshAll,
     canAddExpense,
     onOpenJoinModal: handleOpenJoinModal,
+    onConfirmExternalInvite: setPendingExternalInvite,
     onCloseAllOverlays: closeAllOverlays,
     onQuickAddExpense: handleOpenNewExpense,
   });
@@ -314,6 +326,11 @@ export default function App() {
         groupId={joinGroupId}
         groupName={joinGroupObj?.name}
         onClose={() => setJoinGroupId(null)}
+      />
+
+      <ExternalInviteGuardModal
+        pendingInvite={pendingExternalInvite}
+        onClose={() => setPendingExternalInvite(null)}
       />
 
       <CreateGroupModal
@@ -568,6 +585,7 @@ export default function App() {
             people={people}
             expenses={expenses}
             settlements={settlements}
+            hasTrustedAccountAccess={hasTrustedAccountAccess}
             isLoading={isLoading}
             onNewGroup={() => setGroupModalOpen(true)}
             onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}

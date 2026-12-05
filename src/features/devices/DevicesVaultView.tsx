@@ -6,8 +6,11 @@ import {
   getCurrentGroupKeyKid,
 } from "@/core/deviceAuth";
 import { formatShortDate } from "@/core/ledger";
+import { queryClient } from "@/core/queryClient";
+import { queryKeys } from "@/core/queryKeys";
 import { getActiveVerifiedToken, useAppStore } from "@/core/store";
 import type { Group, LinkedDevice } from "@/core/types";
+import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -298,7 +301,21 @@ export function DevicesVaultView({
     }
     setRefreshing(true);
     try {
-      await onRefreshDevices();
+      await Promise.all([
+        onRefreshDevices(),
+        currentUser?.id
+          ? queryClient.invalidateQueries({
+              queryKey: queryKeys.accountPasskeys(currentUser.id),
+              exact: true,
+            })
+          : Promise.resolve(),
+        currentUser?.id
+          ? queryClient.invalidateQueries({
+              queryKey: queryKeys.accountRecoveryCodes(currentUser.id),
+              exact: true,
+            })
+          : Promise.resolve(),
+      ]);
       pushToast("Linked devices refreshed", "info");
     } catch (err) {
       pushToast(
@@ -468,6 +485,10 @@ export function DevicesVaultView({
           </Card>
         )}
       </section>
+
+      <SecurityRecoverySections
+        hasTrustedAccountAccess={hasTrustedAccountAccess}
+      />
     </div>
   );
 }
