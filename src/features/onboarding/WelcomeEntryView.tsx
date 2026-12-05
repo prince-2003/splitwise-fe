@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { useAppStore } from "@/core/store";
 import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
 import { BrandLogo } from "@/ui/BrandLogo";
@@ -6,6 +7,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import { EASE_TACTILE } from "@/ui/motion";
 import {
   isPasskeyCancelledError,
   isPasskeySupported,
@@ -151,10 +153,15 @@ export function WelcomeEntryView({
           </div>
         </header>
 
-        {/* Main Content: Mobile Stacked / Desktop 12-Col Split */}
-        <main className="flex-1 min-h-0 flex flex-col justify-start pt-[clamp(0.75rem,3dvh,2.25rem)] pb-[clamp(0.5rem,1.5dvh,1.5rem)] md:pt-[clamp(1.5rem,7dvh,4.5rem)] md:grid md:grid-cols-12 md:items-start md:gap-8 lg:gap-12 md:overflow-y-auto no-scrollbar">
-          {/* Editorial Hero (Mobile top / Desktop Left 7 cols) */}
-          <div className="md:col-span-7 flex flex-col items-start gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0">
+        {/* Main Content: Centered on Mobile & Desktop; bottom-anchored recovery tray prevents vertical layout shifts */}
+        <main className="flex-1 min-h-0 flex flex-col justify-center pt-[clamp(0.5rem,1.5dvh,1.25rem)] pb-[clamp(2.75rem,6dvh,3.75rem)] md:grid md:grid-cols-12 md:items-center md:gap-8 lg:gap-12 md:py-4 md:overflow-y-auto no-scrollbar">
+          {/* Editorial Hero (Mobile top centered / Desktop Left 7 cols) */}
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, ease: EASE_TACTILE }}
+            className="md:col-span-7 flex flex-col items-center text-center md:items-start md:text-left gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0"
+          >
             <div
               role="status"
               className="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted md:order-1"
@@ -247,12 +254,15 @@ export function WelcomeEntryView({
                 </span>
               </div>
             </aside>
-          </div>
+          </motion.div>
 
-          {/* Entry Card (Mobile bottom-anchored / Desktop Right 5 cols) */}
-          <section
+          {/* Entry Card (Centered with relative bottom recovery tray so opening Recover never shifts page) */}
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.26, delay: 0.06, ease: EASE_TACTILE }}
             aria-label="Create your local device profile"
-            className="md:col-span-5"
+            className="md:col-span-5 relative"
           >
             <Card
               variant="elevated"
@@ -423,39 +433,48 @@ export function WelcomeEntryView({
                           size={16}
                         />
                       </button>
-
-                      {showRecoverOptions && (
-                        <div className="w-full flex flex-row items-center justify-center gap-2 sm:gap-3 flex-nowrap pt-0.5">
-                          <button
-                            type="button"
-                            disabled={submitting || passkeyLoading}
-                            onClick={() => setBackupCodeOpen(true)}
-                            className="inline-flex items-center justify-center min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                          >
-                            Use a backup code
-                          </button>
-
-                          <span
-                            aria-hidden="true"
-                            className="h-3.5 w-px bg-warm-stone shrink-0"
-                          />
-
-                          <button
-                            type="button"
-                            disabled={submitting || passkeyLoading}
-                            onClick={handlePairTrigger}
-                            className="inline-flex items-center justify-center min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                          >
-                            Sign in with a link
-                          </button>
-                        </div>
-                      )}
                     </div>
                   </div>
                 </>
               )}
             </Card>
-          </section>
+
+            <AnimatePresence>
+              {!recoveryMode && showRecoverOptions && (
+                <motion.div
+                  key="recover-tray"
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.16, ease: EASE_TACTILE }}
+                  className="absolute left-0 right-0 top-[calc(100%+8px)] z-10 rounded-xl bg-light-surface-card border border-warm-stone px-3 py-1 flex flex-row items-center justify-center gap-2 sm:gap-3 flex-nowrap"
+                >
+                  <button
+                    type="button"
+                    disabled={submitting || passkeyLoading}
+                    onClick={() => setBackupCodeOpen(true)}
+                    className="inline-flex items-center justify-center min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  >
+                    Use a backup code
+                  </button>
+
+                  <span
+                    aria-hidden="true"
+                    className="h-3.5 w-px bg-warm-stone shrink-0"
+                  />
+
+                  <button
+                    type="button"
+                    disabled={submitting || passkeyLoading}
+                    onClick={handlePairTrigger}
+                    className="inline-flex items-center justify-center min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  >
+                    Sign in with a link
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.section>
         </main>
 
         <RecoveryCodeModal

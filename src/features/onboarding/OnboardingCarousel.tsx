@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Card } from "@/ui/Card";
 import { CurrencyText } from "@/ui/CurrencyText";
@@ -138,7 +138,12 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
 function SlideObsidianSettlement() {
   return (
     <Card variant="obsidian" padding="none" className="w-full overflow-hidden">
-      <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] space-y-2 bg-obsidian">
+      <motion.div
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18, ease: EASE_TACTILE }}
+        className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] space-y-2 bg-obsidian"
+      >
         <div className="flex items-center justify-between text-body-sm text-on-obsidian/65">
           <span>Arjun → Meera</span>
           <CurrencyText
@@ -153,9 +158,14 @@ function SlideObsidianSettlement() {
             className="text-mono-sm text-on-obsidian/80"
           />
         </div>
-      </div>
+      </motion.div>
 
-      <div className="flex items-center px-4 py-1.5 bg-obsidian">
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: 0.2, delay: 0.08, ease: EASE_TACTILE }}
+        className="flex items-center px-4 py-1.5 bg-obsidian"
+      >
         <div className="flex-1 border-t border-white/12" aria-hidden="true" />
         <span className="mx-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-obsidian-inset border border-white/12 text-caption font-mono text-on-obsidian/75 shrink-0">
           <Icon
@@ -166,9 +176,14 @@ function SlideObsidianSettlement() {
           <span>3 group bills collapsed</span>
         </span>
         <div className="flex-1 border-t border-white/12" aria-hidden="true" />
-      </div>
+      </motion.div>
 
-      <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-t border-emerald/35 bg-emerald/15 flex items-center justify-between gap-3">
+      <motion.div
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2, delay: 0.14, ease: EASE_TACTILE }}
+        className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-t border-emerald/35 bg-emerald/15 flex items-center justify-between gap-3"
+      >
         <div className="flex items-center gap-2 min-w-0">
           <Icon
             name="swap_horiz"
@@ -182,7 +197,7 @@ function SlideObsidianSettlement() {
         <span className="tabular-mono text-mono-sm font-semibold text-emerald shrink-0">
           Arjun → You · ₹900
         </span>
-      </div>
+      </motion.div>
     </Card>
   );
 }
@@ -226,15 +241,32 @@ function SlideOfflineVault() {
           </div>
 
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-tint border border-amber/35 font-mono text-caption font-semibold text-on-amber-tint">
+            <motion.span
+              initial={{ opacity: 0.6 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.16, ease: EASE_TACTILE }}
+              className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-tint border border-amber/35 font-mono text-caption font-semibold text-on-amber-tint"
+            >
               Pending offline
-            </span>
-            <Icon
-              name="arrow_forward"
-              size={14}
-              className="text-light-on-surface-muted shrink-0"
-            />
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-tint border border-emerald/35 font-mono text-caption font-semibold text-on-emerald-tint">
+            </motion.span>
+            <motion.span
+              initial={{ opacity: 0, x: -4 }}
+              animate={{ opacity: 1, x: 0 }}
+              transition={{ duration: 0.18, delay: 0.08, ease: EASE_TACTILE }}
+              className="inline-flex items-center shrink-0"
+            >
+              <Icon
+                name="arrow_forward"
+                size={14}
+                className="text-light-on-surface-muted shrink-0"
+              />
+            </motion.span>
+            <motion.span
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.2, delay: 0.14, ease: EASE_TACTILE }}
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-tint border border-emerald/35 font-mono text-caption font-semibold text-on-emerald-tint"
+            >
               <Icon
                 name="check_circle"
                 size={12}
@@ -242,11 +274,16 @@ function SlideOfflineVault() {
                 className="text-emerald shrink-0"
               />
               <span>Auto-synced</span>
-            </span>
+            </motion.span>
           </div>
         </div>
 
-        <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] bg-light-surface-card flex flex-wrap items-center gap-1.5">
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2, delay: 0.18, ease: EASE_TACTILE }}
+          className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] bg-light-surface-card flex flex-wrap items-center gap-1.5"
+        >
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon name="key" size={12} className="text-obsidian shrink-0" />
             <span>Passkey</span>
@@ -263,7 +300,7 @@ function SlideOfflineVault() {
             />
             <span>5-min QR</span>
           </span>
-        </div>
+        </motion.div>
       </Card>
     </div>
   );
@@ -411,7 +448,7 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
         <main
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
-          className="flex-1 min-h-0 flex flex-col justify-start pt-[clamp(0.5rem,2.5dvh,2rem)] overflow-y-auto overflow-x-hidden no-scrollbar"
+          className="flex-1 min-h-0 flex flex-col justify-center overflow-y-auto overflow-x-hidden no-scrollbar py-[clamp(0.25rem,1dvh,0.75rem)]"
         >
           <AnimatePresence initial={false} mode="wait" custom={direction}>
             <motion.div
@@ -434,13 +471,13 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
                   if (!isFirst) goToSlide(activeIndex - 1);
                 }
               }}
-              className="flex flex-col gap-[clamp(0.75rem,2dvh,1.5rem)] touch-pan-y select-none cursor-grab active:cursor-grabbing will-change-transform"
+              className="flex flex-col items-center gap-[clamp(0.75rem,2dvh,1.5rem)] touch-pan-y select-none cursor-grab active:cursor-grabbing will-change-transform"
             >
-              <div className="min-h-[clamp(11rem,26dvh,13.5rem)] flex items-center w-full">
+              <div className="min-h-[clamp(11rem,26dvh,13.5rem)] flex items-center justify-center w-full">
                 {activeSlide.renderSpecimen(handleSpecimenInteract)}
               </div>
 
-              <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] text-left">
+              <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] text-center max-w-md mx-auto">
                 <h1 className="text-[clamp(1.375rem,3.5vw,2.25rem)] font-bold leading-[1.1] tracking-[-0.025em] text-obsidian text-balance">
                   {activeSlide.title}
                 </h1>
@@ -461,6 +498,12 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
           >
             {SLIDES.map((slide, idx) => {
               const active = idx === activeIndex;
+              const autoTicking =
+                active &&
+                !isLast &&
+                !isHovered &&
+                !isDragging &&
+                !isInteractionPaused;
               return (
                 <button
                   key={slide.id}
@@ -472,43 +515,79 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
                   className="py-1.5 px-1 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-full"
                 >
                   <span
-                    className={`block h-2 rounded-full transition-all duration-200 ${
+                    className={`relative overflow-hidden block h-2 rounded-full transition-all duration-200 ${
                       active
-                        ? "w-6 bg-obsidian"
+                        ? "w-8 bg-warm-stone"
                         : "w-2 bg-warm-stone hover:bg-light-outline-strong"
                     }`}
-                  />
+                  >
+                    {active && (
+                      <motion.span
+                        key={`${slide.id}-${autoTicking ? "tick" : "hold"}`}
+                        style={{ transformOrigin: "left" }}
+                        initial={{ scaleX: autoTicking ? 0 : 1 }}
+                        animate={{ scaleX: 1 }}
+                        transition={
+                          autoTicking
+                            ? {
+                                duration: AUTO_ADVANCE_MS / 1000,
+                                ease: "linear",
+                              }
+                            : { duration: 0.16, ease: EASE_TACTILE }
+                        }
+                        className="absolute inset-0 rounded-full bg-obsidian will-change-transform"
+                      />
+                    )}
+                  </span>
                 </button>
               );
             })}
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={isFirst}
-              tabIndex={isFirst ? -1 : 0}
-              aria-hidden={isFirst}
-              onClick={handlePrev}
-              aria-label="Previous"
-              className={`shrink-0 px-4 min-h-[44px]! ${
-                isFirst ? "opacity-0! pointer-events-none" : ""
-              }`.trim()}
-            >
-              <Icon name="arrow_back" size={18} />
-              <span className="hidden sm:inline">Previous</span>
-            </Button>
-            <Button
-              type="button"
-              variant="primary"
-              onClick={handleNext}
-              className="flex-1 w-full min-h-[44px]!"
-            >
-              <span>{isLast ? "Get started" : "Next"}</span>
-              {!isLast && <Icon name="arrow_forward" size={18} />}
-            </Button>
-          </div>
+          <LayoutGroup id="carousel-footer-nav">
+            <div className="flex items-center gap-2.5">
+              <AnimatePresence initial={false} mode="popLayout">
+                {!isFirst && (
+                  <motion.div
+                    key="carousel-prev"
+                    layout
+                    initial={{ opacity: 0, x: -12, scale: 0.96 }}
+                    animate={{ opacity: 1, x: 0, scale: 1 }}
+                    exit={{ opacity: 0, x: -12, scale: 0.96 }}
+                    transition={{ duration: 0.22, ease: EASE_TACTILE }}
+                    className="shrink-0"
+                  >
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={handlePrev}
+                      aria-label="Previous"
+                      className="px-4 min-h-[44px]!"
+                    >
+                      <Icon name="arrow_back" size={18} />
+                      <span className="hidden sm:inline">Previous</span>
+                    </Button>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+
+              <motion.div
+                layout
+                transition={{ duration: 0.24, ease: EASE_TACTILE }}
+                className="flex-1 min-w-0"
+              >
+                <Button
+                  type="button"
+                  variant="primary"
+                  onClick={handleNext}
+                  className="w-full min-h-[44px]!"
+                >
+                  <span>{isLast ? "Get started" : "Next"}</span>
+                  {!isLast && <Icon name="arrow_forward" size={18} />}
+                </Button>
+              </motion.div>
+            </div>
+          </LayoutGroup>
         </footer>
       </div>
     </div>
