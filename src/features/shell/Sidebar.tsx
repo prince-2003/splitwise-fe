@@ -203,19 +203,6 @@ export function Sidebar({
       data-collapsible={collapsed ? "icon" : "expanded"}
       className="relative hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-warm-stone bg-alabaster justify-between select-none"
     >
-      {/* shadcn-style SidebarRail right-edge toggle */}
-      {onToggleCollapse && (
-        <button
-          type="button"
-          onClick={onToggleCollapse}
-          aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
-          className="hidden md:flex absolute inset-y-0 -right-1.5 z-20 w-3 items-center justify-center group cursor-ew-resize focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-        >
-          <span className="h-full w-px bg-transparent group-hover:bg-obsidian/40 group-focus-visible:bg-obsidian/60 transition-colors" />
-        </button>
-      )}
-
       {/* Floating outside-sidebar expand trigger when collapsed */}
       {collapsed && onToggleCollapse && (
         <motion.button

@@ -125,10 +125,10 @@ export function WelcomeEntryView({
   };
 
   return (
-    <div className="min-h-screen bg-alabaster bg-ledger-paper text-light-on-surface">
-      <div className="min-h-screen w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-4 md:py-6 flex flex-col justify-between gap-5 md:gap-0">
+    <div className="min-h-[100dvh] md:h-[100dvh] md:overflow-hidden bg-alabaster bg-ledger-paper text-light-on-surface">
+      <div className="min-h-[100dvh] md:h-full w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-[clamp(0.75rem,2dvh,1.5rem)] flex flex-col justify-between gap-[clamp(0.5rem,1.2dvh,1rem)] md:gap-0">
         {/* Top Brand Header */}
-        <header className="flex items-center justify-between pt-2 md:pt-0">
+        <header className="flex items-center justify-between pt-0 shrink-0">
           <div className="flex items-center gap-2.5">
             <BrandLogo size={36} className="md:w-10 md:h-10" />
             <span className="text-title-md font-semibold text-light-on-surface tracking-tight">
@@ -152,12 +152,12 @@ export function WelcomeEntryView({
         </header>
 
         {/* Main Content: Mobile Stacked / Desktop 12-Col Split */}
-        <main className="flex-1 flex flex-col justify-center py-4 md:py-8 md:grid md:grid-cols-12 md:items-center md:gap-8 lg:gap-12">
+        <main className="flex-1 min-h-0 flex flex-col justify-center py-[clamp(0.5rem,1.5dvh,1.5rem)] md:grid md:grid-cols-12 md:items-center md:gap-8 lg:gap-12">
           {/* Editorial Hero (Mobile top / Desktop Left 7 cols) */}
-          <div className="md:col-span-7 flex flex-col items-start gap-4 md:gap-5 mb-4 md:mb-0">
+          <div className="md:col-span-7 flex flex-col items-start gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0">
             <div
               role="status"
-              className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted order-3 md:order-1"
+              className="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted md:order-1"
             >
               <Icon
                 name="verified_user"
@@ -170,11 +170,11 @@ export function WelcomeEntryView({
               </span>
             </div>
 
-            <h1 className="text-[clamp(2.25rem,4.2vw,3.25rem)] font-bold leading-[1.08] tracking-[-0.03em] text-light-on-surface text-balance max-w-xl order-1 md:order-2">
+            <h1 className="text-[clamp(1.625rem,3.4vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em] text-light-on-surface text-balance max-w-xl md:order-2">
               Split trips &amp; rent. Zero passwords.
             </h1>
 
-            <p className="text-body-md text-light-on-surface-muted text-pretty max-w-prose order-2 md:order-3">
+            <p className="text-[clamp(0.8125rem,1.5dvh,0.9375rem)] leading-[1.35] text-light-on-surface-muted text-pretty max-w-prose md:order-3">
               Track flatmate bills and group trips cleanly — works offline, zero
               passwords.
             </p>
@@ -254,9 +254,13 @@ export function WelcomeEntryView({
             aria-label="Create your local device profile"
             className="md:col-span-5"
           >
-            <Card variant="elevated" padding="lg" className="p-5 md:p-6 space-y-4 md:space-y-5">
+            <Card
+              variant="elevated"
+              padding="none"
+              className="p-[clamp(0.875rem,2.2dvh,1.5rem)] space-y-[clamp(0.625rem,1.6dvh,1rem)]"
+            >
               {recoveryMode ? (
-                <div className="space-y-4">
+                <div className="space-y-[clamp(0.625rem,1.6dvh,1rem)]">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="text-headline-md font-semibold text-light-on-surface">
@@ -269,7 +273,10 @@ export function WelcomeEntryView({
                     </div>
                   </div>
 
-                  <form onSubmit={handleUnlockSubmit} className="space-y-3">
+                  <form
+                    onSubmit={handleUnlockSubmit}
+                    className="flex flex-col gap-[clamp(0.5rem,1.3dvh,0.75rem)]"
+                  >
                     <div className="flex flex-col gap-1">
                       <label
                         htmlFor="welcome-recovery-link"
@@ -283,7 +290,7 @@ export function WelcomeEntryView({
                         value={recoveryLink}
                         onChange={(e) => setRecoveryLink(e.target.value)}
                         placeholder="Paste your Splitr link here"
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -299,18 +306,18 @@ export function WelcomeEntryView({
                       loading={unlocking}
                       loadingText="Signing in..."
                       disabled={unlocking || !recoveryLink.trim()}
-                      className="w-full"
+                      className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                     >
                       Continue
                     </Button>
                   </form>
 
-                  <div className="pt-3 border-t border-warm-stone text-center">
+                  <div className="pt-2.5 border-t border-warm-stone text-center">
                     <button
                       type="button"
                       disabled={unlocking}
                       onClick={() => setRecoveryMode(false)}
-                      className="inline-flex items-center justify-center min-h-[44px] px-2 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                      className="inline-flex items-center justify-center min-h-[40px] px-2 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                     >
                       Back to name &amp; email sign in
                     </button>
@@ -326,7 +333,7 @@ export function WelcomeEntryView({
 
                   <form
                     onSubmit={handleSubmit}
-                    className="flex flex-col gap-3"
+                    className="flex flex-col gap-[clamp(0.5rem,1.3dvh,0.75rem)]"
                   >
                     <div className="flex flex-col gap-1">
                       <label
@@ -344,7 +351,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setName(e.target.value)}
                         placeholder="e.g. Ananya Sharma"
                         required
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -364,7 +371,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="ananya@example.in"
                         required
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -380,13 +387,13 @@ export function WelcomeEntryView({
                       loading={submitting}
                       loadingText="Connecting..."
                       disabled={submitting || passkeyLoading}
-                      className="mt-1 w-full"
+                      className="mt-0.5 w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                     >
                       Continue
                     </Button>
                   </form>
 
-                  <div className="space-y-2.5 pt-2 border-t border-warm-stone">
+                  <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] pt-2 border-t border-warm-stone">
                     {passkeySupported && (
                       <Button
                         type="button"
@@ -395,20 +402,20 @@ export function WelcomeEntryView({
                         loadingText="Checking passkey..."
                         disabled={submitting || passkeyLoading}
                         onClick={() => void handlePasskeySignIn()}
-                        className="w-full min-h-[48px]"
+                        className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                       >
                         <Icon name="key" size={16} />
                         <span>Sign in with Passkey</span>
                       </Button>
                     )}
 
-                    <div className="flex flex-col items-center gap-1 text-center">
+                    <div className="flex flex-col items-center gap-0.5 text-center">
                       <button
                         type="button"
                         aria-expanded={showRecoverOptions}
                         disabled={submitting || passkeyLoading}
                         onClick={() => setShowRecoverOptions((prev) => !prev)}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                       >
                         <span>Recover account</span>
                         <Icon
@@ -418,21 +425,26 @@ export function WelcomeEntryView({
                       </button>
 
                       {showRecoverOptions && (
-                        <div className="w-full flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-4 pt-1">
+                        <div className="w-full flex flex-row items-center justify-center gap-2 sm:gap-3 flex-nowrap pt-0.5">
                           <button
                             type="button"
                             disabled={submitting || passkeyLoading}
                             onClick={() => setBackupCodeOpen(true)}
-                            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                            className="inline-flex items-center justify-center min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                           >
                             Use a backup code
                           </button>
+
+                          <span
+                            aria-hidden="true"
+                            className="h-3.5 w-px bg-warm-stone shrink-0"
+                          />
 
                           <button
                             type="button"
                             disabled={submitting || passkeyLoading}
                             onClick={handlePairTrigger}
-                            className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                            className="inline-flex items-center justify-center min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                           >
                             Sign in with a link
                           </button>

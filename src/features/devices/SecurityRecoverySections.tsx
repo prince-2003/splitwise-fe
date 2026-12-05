@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { formatShortDate } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
@@ -28,6 +28,56 @@ export interface SecurityRecoverySectionsProps {
   hasTrustedAccountAccess: boolean;
 }
 
+function InfoToggleButton({
+  open,
+  onToggle,
+  label,
+}: {
+  open: boolean;
+  onToggle: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label={label}
+      className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+        open
+          ? "bg-light-surface-subtle text-light-on-surface"
+          : "text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
+      }`}
+    >
+      <Icon name="info" size={16} />
+    </button>
+  );
+}
+
+function InfoDisclosure({
+  open,
+  children,
+}: {
+  open: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.15 }}
+          className="bg-light-surface-subtle border border-warm-stone rounded-lg px-3 py-2 text-body-sm text-light-on-surface-muted"
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function SecurityRecoverySections({
   hasTrustedAccountAccess,
 }: SecurityRecoverySectionsProps) {
@@ -47,6 +97,8 @@ export function SecurityRecoverySections({
   const [generatingCodes, setGeneratingCodes] = useState(false);
   const [revealedCodes, setRevealedCodes] = useState<string[] | null>(null);
   const [copiedCodes, setCopiedCodes] = useState(false);
+  const [passkeysInfoOpen, setPasskeysInfoOpen] = useState(false);
+  const [backupCodesInfoOpen, setBackupCodesInfoOpen] = useState(false);
 
   if (!canManageRecovery || !currentUser) {
     return null;
@@ -160,15 +212,22 @@ export function SecurityRecoverySections({
     <>
       {/* Section A — Multi-Passkey Backup */}
       <section aria-label="Passkeys" className="space-y-3">
-        <header className="space-y-1">
+        <header className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
-              Passkeys (
-              <span className="tabular-mono">
-                {passkeyCount}/{passkeyMax}
-              </span>
-              )
-            </h2>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
+                Passkeys (
+                <span className="tabular-mono">
+                  {passkeyCount}/{passkeyMax}
+                </span>
+                )
+              </h2>
+              <InfoToggleButton
+                open={passkeysInfoOpen}
+                onToggle={() => setPasskeysInfoOpen((prev) => !prev)}
+                label="About passkeys"
+              />
+            </div>
 
             {passkeySupported && (
               <Button
@@ -194,35 +253,38 @@ export function SecurityRecoverySections({
               </Button>
             )}
           </div>
-          <p className="text-body-sm text-light-on-surface-muted">
-            Sign in quickly with Face ID, Touch ID, Windows Hello, or a nearby
-            phone
-          </p>
+          <InfoDisclosure open={passkeysInfoOpen}>
+            <div className="space-y-2">
+              <p>
+                Sign in quickly with Face ID, Touch ID, Windows Hello, or a
+                nearby phone.
+              </p>
+              <div className="flex items-start gap-2 pt-1.5 border-t border-warm-stone/70">
+                <Icon
+                  name="qr_code_2"
+                  size={16}
+                  className="text-light-on-surface-muted mt-0.5 shrink-0"
+                />
+                <p>
+                  Using a passkey from another phone? Choose{" "}
+                  <span className="font-semibold text-light-on-surface">
+                    &ldquo;Use a phone or tablet&rdquo;
+                  </span>{" "}
+                  when prompted and scan the QR code.
+                </p>
+              </div>
+            </div>
+          </InfoDisclosure>
         </header>
 
         {!passkeySupported && (
-          <Card variant="subtle" padding="sm" className="px-4 py-3">
+          <Card variant="subtle" padding="sm" className="px-3.5 py-2.5">
             <p className="text-body-sm text-light-on-surface-muted">
               Passkeys are not supported in this browser. You can still use
               backup recovery codes or a device pairing link.
             </p>
           </Card>
         )}
-
-        <div className="flex items-start gap-2.5 px-3.5 py-2.5 rounded-xl bg-light-surface-subtle border border-warm-stone">
-          <Icon
-            name="qr_code_2"
-            size={17}
-            className="text-light-on-surface-muted mt-0.5 shrink-0"
-          />
-          <p className="text-body-sm text-light-on-surface-muted">
-            Using a passkey from another phone? Choose{" "}
-            <span className="font-semibold text-light-on-surface">
-              &ldquo;Use a phone or tablet&rdquo;
-            </span>{" "}
-            when prompted and scan the QR code.
-          </p>
-        </div>
 
         {passkeysQuery.isLoading && passkeys.length === 0 ? (
           <LedgerSkeletonRows count={2} />
@@ -324,11 +386,18 @@ export function SecurityRecoverySections({
 
       {/* Section B — One-Time Backup Codes */}
       <section aria-label="Backup Codes" className="space-y-3">
-        <header className="space-y-1">
+        <header className="space-y-2">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
-              Backup Codes
-            </h2>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
+                Backup Codes
+              </h2>
+              <InfoToggleButton
+                open={backupCodesInfoOpen}
+                onToggle={() => setBackupCodesInfoOpen((prev) => !prev)}
+                label="About backup codes"
+              />
+            </div>
 
             {recoveryStatus?.hasCodes ? (
               <Badge
@@ -347,74 +416,64 @@ export function SecurityRecoverySections({
               </Badge>
             )}
           </div>
-          <p className="text-body-sm text-light-on-surface-muted">
-            8 one-time codes to get back into your account anytime
-          </p>
+          <InfoDisclosure open={backupCodesInfoOpen}>
+            8 one-time codes to get back into your account anytime. Each code
+            works once.
+          </InfoDisclosure>
         </header>
 
         <Card
           variant={isLowRemainingCodes ? "amber" : "elevated"}
           padding="lg"
-          className="p-[clamp(0.875rem,3vw,1.25rem)] space-y-4"
+          className="p-[clamp(0.875rem,3vw,1.25rem)]"
         >
           {recoveryStatusQuery.isLoading && !recoveryStatus ? (
             <LedgerSkeletonRows count={1} />
           ) : recoveryStatus?.hasCodes ? (
-            <>
-              <div className="flex flex-col md:flex-row md:items-start justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-                <div className="space-y-1 min-w-0 flex-1">
-                  <p
-                    className={`text-title-md font-semibold ${
-                      isLowRemainingCodes
-                        ? "text-on-amber-tint"
-                        : "text-light-on-surface"
-                    }`}
-                  >
-                    {isLowRemainingCodes
-                      ? "Low backup codes — regenerate soon"
-                      : "Emergency backup codes ready"}
-                  </p>
-                  <p
-                    className={`text-body-sm ${
-                      isLowRemainingCodes
-                        ? "text-on-amber-tint/90"
-                        : "text-light-on-surface-muted"
-                    }`}
-                  >
-                    {isLowRemainingCodes
-                      ? "Regenerate a fresh set of 8 codes soon so you don't run out."
-                      : recoveryStatus.generatedAt
-                        ? `Generated ${formatShortDate(recoveryStatus.generatedAt)} • Each code works once.`
-                        : "Each code works once."}
-                  </p>
-                  <p
-                    className={`text-body-sm font-medium ${
-                      isLowRemainingCodes
-                        ? "text-on-amber-tint"
-                        : "text-light-on-surface-muted"
-                    }`}
-                  >
-                    Regenerating invalidates all previous unused codes.
-                  </p>
-                </div>
-
-                <div className="w-full md:w-auto flex justify-end pt-2 border-t border-warm-stone/60 md:pt-0 md:border-t-0 md:ml-auto shrink-0">
-                  <ConfirmAction
-                    idleLabel="Regenerate codes"
-                    confirmLabel="Confirm"
-                    cancelLabel="Cancel"
-                    busyLabel="Regenerating..."
-                    variant="danger"
-                    busy={generatingCodes}
-                    ariaLabel="Regenerate backup codes"
-                    onConfirm={handleGenerateCodes}
-                  />
-                </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="space-y-0.5 min-w-0 flex-1">
+                <p
+                  className={`text-title-md font-semibold ${
+                    isLowRemainingCodes
+                      ? "text-on-amber-tint"
+                      : "text-light-on-surface"
+                  }`}
+                >
+                  {isLowRemainingCodes
+                    ? "Low backup codes — regenerate soon"
+                    : "Emergency codes ready"}
+                </p>
+                <p
+                  className={`text-body-sm ${
+                    isLowRemainingCodes
+                      ? "text-on-amber-tint/90"
+                      : "text-light-on-surface-muted"
+                  }`}
+                >
+                  {recoveryStatus.generatedAt
+                    ? `Generated ${formatShortDate(recoveryStatus.generatedAt)} • `
+                    : ""}
+                  Regenerating invalidates all previous unused codes.
+                </p>
               </div>
-            </>
+
+              <div className="flex justify-end shrink-0">
+                <ConfirmAction
+                  compact
+                  idleLabel="Regenerate codes"
+                  confirmLabel="Confirm"
+                  cancelLabel="Cancel"
+                  busyLabel="Regenerating..."
+                  variant="danger"
+                  busy={generatingCodes}
+                  ariaLabel="Regenerate backup codes"
+                  onConfirm={handleGenerateCodes}
+                />
+              </div>
+            </div>
           ) : (
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-              <div className="space-y-1 min-w-0 flex-1">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="space-y-0.5 min-w-0 flex-1">
                 <p className="text-title-md font-semibold text-light-on-surface">
                   Save 8 emergency backup codes
                 </p>
@@ -424,18 +483,20 @@ export function SecurityRecoverySections({
                 </p>
               </div>
 
-              <Button
-                variant="primary"
-                size="sm"
-                loading={generatingCodes}
-                loadingText="Generating..."
-                onClick={() => void handleGenerateCodes()}
-                disabled={generatingCodes}
-                className="shrink-0"
-              >
-                <Icon name="shield" size={15} />
-                <span>Generate 8 codes</span>
-              </Button>
+              <div className="flex justify-end shrink-0">
+                <Button
+                  variant="primary"
+                  size="sm"
+                  loading={generatingCodes}
+                  loadingText="Generating..."
+                  onClick={() => void handleGenerateCodes()}
+                  disabled={generatingCodes}
+                  className="shrink-0 !min-h-[36px] !px-3"
+                >
+                  <Icon name="shield" size={15} />
+                  <span>Generate 8 codes</span>
+                </Button>
+              </div>
             </div>
           )}
         </Card>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import {
@@ -34,6 +34,72 @@ type ExtendedDevice = LinkedDevice & {
   groupCount?: number;
 };
 
+function InfoToggleButton({
+  open,
+  onToggle,
+  label,
+  tone = "light",
+}: {
+  open: boolean;
+  onToggle: () => void;
+  label: string;
+  tone?: "light" | "dark";
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={open}
+      aria-label={label}
+      className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ${
+        tone === "dark"
+          ? `focus-visible:outline-on-obsidian ${
+              open
+                ? "bg-light-secondary text-on-obsidian"
+                : "text-warm-stone hover:text-on-obsidian hover:bg-light-secondary/70"
+            }`
+          : `focus-visible:outline-obsidian ${
+              open
+                ? "bg-light-surface-subtle text-light-on-surface"
+                : "text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
+            }`
+      }`}
+    >
+      <Icon name="info" size={16} />
+    </button>
+  );
+}
+
+function InfoDisclosure({
+  open,
+  tone = "light",
+  children,
+}: {
+  open: boolean;
+  tone?: "light" | "dark";
+  children: ReactNode;
+}) {
+  return (
+    <AnimatePresence initial={false}>
+      {open && (
+        <motion.div
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -4 }}
+          transition={{ duration: 0.15 }}
+          className={`rounded-lg px-3 py-2 text-body-sm border ${
+            tone === "dark"
+              ? "bg-light-secondary/70 border-white/10 text-warm-stone"
+              : "bg-light-surface-subtle border-warm-stone text-light-on-surface-muted"
+          }`}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export interface AccountPairingCardProps {
   refreshTrigger?: number;
 }
@@ -53,6 +119,7 @@ export function AccountPairingCard({
   const [linkError, setLinkError] = useState("");
   const [copied, setCopied] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(300);
+  const [infoOpen, setInfoOpen] = useState(false);
 
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
@@ -167,45 +234,53 @@ export function AccountPairingCard({
       padding="lg"
       className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col gap-[clamp(0.75rem,2.5vw,1rem)]"
     >
-      <header className="flex flex-wrap items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-        <div className="min-w-0">
-          <h2 className="text-title-md font-semibold text-on-obsidian">
-            Sign in on another device
-          </h2>
-          <p className="text-body-sm text-warm-stone">
-            Scan this QR on your phone or tablet for instant sign-in — no
-            password needed.
-          </p>
-        </div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <motion.span
-            key={secondsLeft <= 10 ? secondsLeft : "steady"}
-            initial={
-              secondsLeft > 0 && secondsLeft <= 10
-                ? { scale: 1.06, opacity: 0.75 }
-                : false
-            }
-            animate={{ scale: 1, opacity: 1 }}
-            transition={SNAPPY_SPRING}
-            className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono"
-          >
-            {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
-          </motion.span>
-          <button
-            type="button"
-            onClick={() => void loadAccountLink(true)}
-            disabled={linkLoading}
-            aria-label="Regenerate pairing link"
-            title="Regenerate pairing link"
-            className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-          >
-            <Icon
-              name="refresh"
-              size={14}
-              className={linkLoading ? "animate-spin" : ""}
+      <header className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h2 className="text-title-md font-semibold text-on-obsidian">
+              Sign in on another device
+            </h2>
+            <InfoToggleButton
+              open={infoOpen}
+              onToggle={() => setInfoOpen((prev) => !prev)}
+              label="About device pairing"
+              tone="dark"
             />
-          </button>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <motion.span
+              key={secondsLeft <= 10 ? secondsLeft : "steady"}
+              initial={
+                secondsLeft > 0 && secondsLeft <= 10
+                  ? { scale: 1.06, opacity: 0.75 }
+                  : false
+              }
+              animate={{ scale: 1, opacity: 1 }}
+              transition={SNAPPY_SPRING}
+              className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono"
+            >
+              {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
+            </motion.span>
+            <button
+              type="button"
+              onClick={() => void loadAccountLink(true)}
+              disabled={linkLoading}
+              aria-label="Regenerate pairing link"
+              title="Regenerate pairing link"
+              className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+            >
+              <Icon
+                name="refresh"
+                size={14}
+                className={linkLoading ? "animate-spin" : ""}
+              />
+            </button>
+          </div>
         </div>
+        <InfoDisclosure open={infoOpen} tone="dark">
+          Scan this QR on your phone or tablet for instant sign-in — no
+          password needed.
+        </InfoDisclosure>
       </header>
 
       <div className="flex justify-center py-1">
@@ -295,6 +370,7 @@ export function DevicesVaultView({
   const [currentKid, setCurrentKid] = useState<string | null>(null);
   const [revokingKid, setRevokingKid] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [devicesInfoOpen, setDevicesInfoOpen] = useState(false);
 
   const isRefreshing = refreshing || fetching;
 
@@ -392,13 +468,20 @@ export function DevicesVaultView({
   };
 
   return (
-    <div className="space-y-6">
-      <header className="space-y-1">
+    <div className="space-y-4 sm:space-y-5">
+      <header className="space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <h1 className="text-headline-lg font-bold text-light-on-surface min-w-0 truncate">
-            Trusted Devices (
-            <span className="tabular-mono">{devices.length}/5</span>)
-          </h1>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <h1 className="text-headline-lg font-bold text-light-on-surface min-w-0 truncate">
+              Trusted Devices (
+              <span className="tabular-mono">{devices.length}/5</span>)
+            </h1>
+            <InfoToggleButton
+              open={devicesInfoOpen}
+              onToggle={() => setDevicesInfoOpen((prev) => !prev)}
+              label="About trusted devices"
+            />
+          </div>
 
           {onRefreshDevices && (
             <Button
@@ -419,9 +502,9 @@ export function DevicesVaultView({
             </Button>
           )}
         </div>
-        <p className="text-body-sm text-light-on-surface-muted">
+        <InfoDisclosure open={devicesInfoOpen}>
           Account protected • Browsers and phones signed in to your Splitr
-        </p>
+        </InfoDisclosure>
       </header>
 
       {/* Mobile-only Obsidian "Link Another Device" Card (< 768px); desktop lives in RightInspector */}
@@ -460,7 +543,7 @@ export function DevicesVaultView({
                   );
                 }
                 if (d.addedAt) {
-                  subtitleParts.push(`Added ${formatShortDate(d.addedAt)}`);
+                  subtitleParts.push(formatShortDate(d.addedAt));
                 }
 
                 return (
