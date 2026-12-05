@@ -300,7 +300,7 @@ export function DashboardView({
       {showRecoveryNudge && (
         <section
           aria-label="Account backup reminder"
-          className="order-4 md:order-2"
+          className="order-4"
         >
           <Card
             variant="elevated"

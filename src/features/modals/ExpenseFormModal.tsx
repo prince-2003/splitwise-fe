@@ -392,38 +392,48 @@ export function ExpenseFormModal({
         </div>
 
         {/* Live Share & Impact Bar */}
-        {form.amountNum > 0 && form.splitPreview.isValid && currentUserId && (
-          <div
-            className={`px-3 sm:px-4 py-3 rounded-xl border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-colors duration-150 ${
-              form.splitPreview.remainingOk
+        <div
+          className={`min-h-[46px] px-3 sm:px-4 py-3 rounded-xl border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-[color,background-color,border-color,opacity] duration-150 ${
+            form.amountNum > 0 && form.splitPreview.isValid && currentUserId
+              ? form.splitPreview.remainingOk
                 ? "bg-alabaster border-warm-stone opacity-100"
                 : "bg-coral-tint/40 border-coral/25 opacity-95"
-            }`}
-          >
-            <span className="text-light-on-surface-muted">
-              Your share:{" "}
-              <CurrencyText
-                amount={form.myShare}
-                className="font-semibold text-light-on-surface"
-              />
-            </span>
-            <span
-              className={`tabular-mono font-semibold ${
-                form.myNetImpact > 0.01
-                  ? "text-light-success"
+              : "bg-alabaster border-warm-stone opacity-85"
+          }`}
+        >
+          {form.amountNum > 0 && form.splitPreview.isValid && currentUserId ? (
+            <>
+              <span className="text-light-on-surface-muted">
+                Your share:{" "}
+                <CurrencyText
+                  amount={form.myShare}
+                  className="font-semibold text-light-on-surface"
+                />
+              </span>
+              <span
+                className={`tabular-mono font-semibold ${
+                  form.myNetImpact > 0.01
+                    ? "text-light-success"
+                    : form.myNetImpact < -0.01
+                      ? "text-light-error"
+                      : "text-light-on-surface-muted"
+                }`}
+              >
+                {form.myNetImpact > 0.01
+                  ? `You get back ${formatINR(form.myNetImpact)}`
                   : form.myNetImpact < -0.01
-                    ? "text-light-error"
-                    : "text-light-on-surface-muted"
-              }`}
-            >
-              {form.myNetImpact > 0.01
-                ? `You get back ${formatINR(form.myNetImpact)}`
-                : form.myNetImpact < -0.01
-                  ? `You owe ${formatINR(Math.abs(form.myNetImpact))}`
-                  : "Settled"}
+                    ? `You owe ${formatINR(Math.abs(form.myNetImpact))}`
+                    : "Settled"}
+              </span>
+            </>
+          ) : (
+            <span className="text-light-on-surface-muted">
+              {form.amountNum <= 0
+                ? "Enter an amount above to preview your share"
+                : "Complete the split above to preview your share"}
             </span>
-          </div>
-        )}
+          )}
+        </div>
 
         {form.error && (
           <p

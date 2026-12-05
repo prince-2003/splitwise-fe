@@ -152,7 +152,7 @@ export function WelcomeEntryView({
         </header>
 
         {/* Main Content: Mobile Stacked / Desktop 12-Col Split */}
-        <main className="flex-1 min-h-0 flex flex-col justify-center py-[clamp(0.5rem,1.5dvh,1.5rem)] md:grid md:grid-cols-12 md:items-center md:gap-8 lg:gap-12">
+        <main className="flex-1 min-h-0 flex flex-col justify-start pt-[clamp(0.75rem,3dvh,2.25rem)] pb-[clamp(0.5rem,1.5dvh,1.5rem)] md:pt-[clamp(1.5rem,7dvh,4.5rem)] md:grid md:grid-cols-12 md:items-start md:gap-8 lg:gap-12 md:overflow-y-auto no-scrollbar">
           {/* Editorial Hero (Mobile top / Desktop Left 7 cols) */}
           <div className="md:col-span-7 flex flex-col items-start gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0">
             <div
@@ -466,7 +466,7 @@ export function WelcomeEntryView({
         />
 
         {/* Desktop Footer */}
-        <footer className="hidden md:flex items-center justify-between text-light-on-surface-muted border-t border-warm-stone pt-4">
+        <footer className="hidden md:flex items-center justify-between text-light-on-surface-muted border-t border-warm-stone pt-4 mt-auto shrink-0">
           <span className="text-body-sm">
             Works offline • Syncs securely across your devices
           </span>

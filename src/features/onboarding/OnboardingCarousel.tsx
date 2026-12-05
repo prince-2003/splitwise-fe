@@ -1,4 +1,4 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Card } from "@/ui/Card";
@@ -33,13 +33,17 @@ const SPLIT_ROWS: Record<SplitMode, SplitReceiptRow[]> = {
   ],
 };
 
-function SlideSplitReceipt() {
+interface SlideSplitReceiptProps {
+  onInteract?: () => void;
+}
+
+function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
   const [splitMode, setSplitMode] = useState<SplitMode>("equal");
   const rows = SPLIT_ROWS[splitMode];
 
   return (
     <Card variant="elevated" padding="none" className="w-full overflow-hidden">
-      <div className="px-4 py-[clamp(0.625rem,1.5dvh,0.875rem)] border-b border-warm-stone bg-alabaster/80 flex items-center justify-between gap-3">
+      <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-b border-warm-stone bg-alabaster/80 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <span className="text-caption font-semibold uppercase tracking-wider text-light-on-surface-muted block">
             Ledger Receipt
@@ -59,7 +63,10 @@ function SlideSplitReceipt() {
           <button
             type="button"
             aria-pressed={splitMode === "equal"}
-            onClick={() => setSplitMode("equal")}
+            onClick={() => {
+              setSplitMode("equal");
+              onInteract?.();
+            }}
             className={`min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
               splitMode === "equal"
                 ? "bg-obsidian text-on-obsidian"
@@ -71,7 +78,10 @@ function SlideSplitReceipt() {
           <button
             type="button"
             aria-pressed={splitMode === "shares"}
-            onClick={() => setSplitMode("shares")}
+            onClick={() => {
+              setSplitMode("shares");
+              onInteract?.();
+            }}
             className={`min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
               splitMode === "shares"
                 ? "bg-obsidian text-on-obsidian"
@@ -83,11 +93,11 @@ function SlideSplitReceipt() {
         </div>
       </div>
 
-      <div className="px-4 py-[clamp(0.5rem,1.2dvh,0.75rem)] divide-y divide-warm-stone bg-light-surface-card">
+      <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] divide-y divide-warm-stone bg-light-surface-card">
         {rows.map((row) => (
           <div
             key={row.name}
-            className="py-[clamp(0.45rem,1dvh,0.625rem)] first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-body-sm"
+            className="py-[clamp(0.45rem,1.1dvh,0.75rem)] first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-body-sm"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span
@@ -128,7 +138,7 @@ function SlideSplitReceipt() {
 function SlideObsidianSettlement() {
   return (
     <Card variant="obsidian" padding="none" className="w-full overflow-hidden">
-      <div className="px-4 py-[clamp(0.625rem,1.5dvh,0.875rem)] space-y-2 bg-obsidian">
+      <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] space-y-2 bg-obsidian">
         <div className="flex items-center justify-between text-body-sm text-on-obsidian/65">
           <span>Arjun → Meera</span>
           <CurrencyText
@@ -158,7 +168,7 @@ function SlideObsidianSettlement() {
         <div className="flex-1 border-t border-white/12" aria-hidden="true" />
       </div>
 
-      <div className="px-4 py-[clamp(0.75rem,1.7dvh,1rem)] border-t border-emerald/35 bg-emerald/15 flex items-center justify-between gap-3">
+      <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-t border-emerald/35 bg-emerald/15 flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <Icon
             name="swap_horiz"
@@ -189,7 +199,7 @@ function SlideOfflineVault() {
         padding="none"
         className="relative w-full overflow-hidden"
       >
-        <div className="px-4 py-[clamp(0.5rem,1.2dvh,0.75rem)] border-b border-warm-stone bg-alabaster/80 flex items-center justify-between gap-2">
+        <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-b border-warm-stone bg-alabaster/80 flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 text-label-sm font-semibold text-obsidian">
             <Icon
               name="verified_user"
@@ -204,7 +214,7 @@ function SlideOfflineVault() {
           </span>
         </div>
 
-        <div className="px-4 py-[clamp(0.625rem,1.4dvh,0.875rem)] border-b border-warm-stone bg-light-surface-card space-y-2">
+        <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-b border-warm-stone bg-light-surface-card space-y-2">
           <div className="flex items-center justify-between gap-3 text-body-sm">
             <span className="font-medium text-obsidian truncate">
               Cab to Station
@@ -236,16 +246,16 @@ function SlideOfflineVault() {
           </div>
         </div>
 
-        <div className="px-4 py-[clamp(0.5rem,1.2dvh,0.75rem)] bg-light-surface-card flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
+        <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] bg-light-surface-card flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon name="key" size={12} className="text-obsidian shrink-0" />
             <span>Passkey</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon name="shield" size={12} className="text-obsidian shrink-0" />
             <span>8 Backup Codes</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon
               name="qr_code_2"
               size={12}
@@ -263,7 +273,7 @@ interface SlideSpec {
   id: string;
   title: string;
   description: string;
-  renderSpecimen: () => ReactNode;
+  renderSpecimen: (onInteract?: () => void) => ReactNode;
 }
 
 const SLIDES: SlideSpec[] = [
@@ -272,7 +282,9 @@ const SLIDES: SlideSpec[] = [
     title: "Every shared bill, crystal clear",
     description:
       "Log rent, dinners, or trips once — everyone's share updates instantly.",
-    renderSpecimen: () => <SlideSplitReceipt />,
+    renderSpecimen: (onInteract) => (
+      <SlideSplitReceipt onInteract={onInteract} />
+    ),
   },
   {
     id: "simplify",
@@ -305,9 +317,14 @@ const slideVariants = {
   }),
 };
 
+const AUTO_ADVANCE_MS = 4200;
+
 export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isInteractionPaused, setIsInteractionPaused] = useState(false);
 
   const isFirst = activeIndex === 0;
   const isLast = activeIndex === SLIDES.length - 1;
@@ -322,11 +339,28 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
       ) {
         return;
       }
+      setIsInteractionPaused(false);
+      setIsDragging(false);
       setDirection(nextIndex > activeIndex ? 1 : -1);
       setActiveIndex(nextIndex);
     },
     [activeIndex]
   );
+
+  useEffect(() => {
+    if (isLast || isHovered || isDragging || isInteractionPaused) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDirection(1);
+      setActiveIndex((prev) => (prev < SLIDES.length - 1 ? prev + 1 : prev));
+    }, AUTO_ADVANCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, isLast, isHovered, isDragging, isInteractionPaused]);
+
+  const handleSpecimenInteract = useCallback(() => {
+    setIsInteractionPaused(true);
+  }, []);
 
   const handleNext = useCallback(() => {
     if (isLast) {
@@ -343,16 +377,18 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
 
   return (
     <div
-      className="h-[100dvh] overflow-hidden bg-alabaster text-obsidian flex flex-col px-4 sm:px-6 pt-[max(clamp(0.625rem,2dvh,1.25rem),env(safe-area-inset-top))] pb-[max(clamp(0.75rem,2.4dvh,1.5rem),env(safe-area-inset-bottom))]"
+      className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-alabaster text-obsidian flex flex-col px-4 sm:px-6 pt-[max(clamp(0.5rem,1.6dvh,1.25rem),env(safe-area-inset-top))] pb-[max(clamp(0.625rem,2dvh,1.5rem),env(safe-area-inset-bottom))]"
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") {
+          e.preventDefault();
           handleNext();
         } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
           handlePrev();
         }
       }}
     >
-      <div className="w-full max-w-[460px] md:max-w-[520px] mx-auto flex-1 min-h-0 flex flex-col justify-between gap-[clamp(0.5rem,1.6dvh,1.25rem)]">
+      <div className="w-full max-w-[460px] md:max-w-[520px] mx-auto flex-1 min-h-0 flex flex-col justify-between gap-[clamp(0.5rem,1.4dvh,1.25rem)]">
         {/* Top Header */}
         <header className="flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2.5">
@@ -372,7 +408,11 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
         </header>
 
         {/* Swipeable Center Stage */}
-        <main className="flex-1 min-h-0 flex flex-col justify-center overflow-hidden py-[clamp(0.25rem,0.8dvh,0.75rem)]">
+        <main
+          onMouseEnter={() => setIsHovered(true)}
+          onMouseLeave={() => setIsHovered(false)}
+          className="flex-1 min-h-0 flex flex-col justify-start pt-[clamp(0.5rem,2.5dvh,2rem)] overflow-y-auto overflow-x-hidden no-scrollbar"
+        >
           <AnimatePresence initial={false} mode="wait" custom={direction}>
             <motion.div
               key={activeSlide.id}
@@ -385,19 +425,23 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
               drag="x"
               dragConstraints={{ left: 0, right: 0 }}
               dragElastic={0.16}
+              onDragStart={() => setIsDragging(true)}
               onDragEnd={(_, info) => {
+                setIsDragging(false);
                 if (info.offset.x < -45 || info.velocity.x < -300) {
                   if (!isLast) goToSlide(activeIndex + 1);
                 } else if (info.offset.x > 45 || info.velocity.x > 300) {
                   if (!isFirst) goToSlide(activeIndex - 1);
                 }
               }}
-              className="flex flex-col gap-[clamp(0.875rem,2.2dvh,1.5rem)] touch-pan-y select-none cursor-grab active:cursor-grabbing will-change-transform"
+              className="flex flex-col gap-[clamp(0.75rem,2dvh,1.5rem)] touch-pan-y select-none cursor-grab active:cursor-grabbing will-change-transform"
             >
-              {activeSlide.renderSpecimen()}
+              <div className="min-h-[clamp(11rem,26dvh,13.5rem)] flex items-center w-full">
+                {activeSlide.renderSpecimen(handleSpecimenInteract)}
+              </div>
 
               <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] text-left">
-                <h1 className="text-[clamp(1.5rem,3.8vw,2.375rem)] font-bold leading-[1.1] tracking-[-0.025em] text-obsidian text-balance">
+                <h1 className="text-[clamp(1.375rem,3.5vw,2.25rem)] font-bold leading-[1.1] tracking-[-0.025em] text-obsidian text-balance">
                   {activeSlide.title}
                 </h1>
                 <p className="text-[clamp(0.875rem,1.8dvh,0.9375rem)] leading-[1.4] text-light-on-surface-muted text-pretty">
@@ -409,7 +453,7 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
         </main>
 
         {/* Bottom Progress & Navigation Footer */}
-        <footer className="flex flex-col gap-[clamp(0.5rem,1.4dvh,1rem)] pt-1 shrink-0">
+        <footer className="flex flex-col gap-[clamp(0.375rem,1.2dvh,1rem)] pt-1 shrink-0">
           <div
             role="tablist"
             aria-label="Onboarding slides"
@@ -440,23 +484,26 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {!isFirst && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handlePrev}
-                aria-label="Previous"
-                className="shrink-0 px-4"
-              >
-                <Icon name="arrow_back" size={18} />
-                <span className="hidden sm:inline">Previous</span>
-              </Button>
-            )}
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={isFirst}
+              tabIndex={isFirst ? -1 : 0}
+              aria-hidden={isFirst}
+              onClick={handlePrev}
+              aria-label="Previous"
+              className={`shrink-0 px-4 min-h-[44px]! ${
+                isFirst ? "opacity-0! pointer-events-none" : ""
+              }`.trim()}
+            >
+              <Icon name="arrow_back" size={18} />
+              <span className="hidden sm:inline">Previous</span>
+            </Button>
             <Button
               type="button"
               variant="primary"
               onClick={handleNext}
-              className="flex-1 w-full"
+              className="flex-1 w-full min-h-[44px]!"
             >
               <span>{isLast ? "Get started" : "Next"}</span>
               {!isLast && <Icon name="arrow_forward" size={18} />}

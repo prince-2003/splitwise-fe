@@ -252,8 +252,8 @@ export function DeviceVerifyView({
           </Badge>
         </header>
 
-        {/* Centered Security Verification Column */}
-        <main className="flex-1 flex flex-col items-center justify-center py-4 md:py-6">
+        {/* Top-Anchored Security Verification Column */}
+        <main className="flex-1 flex flex-col items-center justify-start pt-[clamp(1rem,4dvh,3rem)] pb-6">
           <div className="w-full max-w-[480px] flex flex-col gap-5">
             <div className="flex flex-col gap-1 md:text-center">
               <h1 className="text-headline-lg font-bold text-light-on-surface">
@@ -330,7 +330,9 @@ export function DeviceVerifyView({
                 )}
               </div>
 
-              {renderApprovalStatus()}
+              <div className="min-h-[40px] flex flex-col justify-center">
+                {renderApprovalStatus()}
+              </div>
 
               <footer className="flex items-center justify-between pt-3 border-t border-light-secondary">
                 <button

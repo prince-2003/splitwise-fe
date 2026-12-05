@@ -17,7 +17,7 @@ import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
+import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 
 export interface DevicesVaultViewProps {
   hasTrustedAccountAccess: boolean;
@@ -248,19 +248,9 @@ export function AccountPairingCard({
             />
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
-            <motion.span
-              key={secondsLeft <= 10 ? secondsLeft : "steady"}
-              initial={
-                secondsLeft > 0 && secondsLeft <= 10
-                  ? { scale: 1.06, opacity: 0.75 }
-                  : false
-              }
-              animate={{ scale: 1, opacity: 1 }}
-              transition={SNAPPY_SPRING}
-              className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono"
-            >
+            <span className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono">
               {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
-            </motion.span>
+            </span>
             <button
               type="button"
               onClick={() => void loadAccountLink(true)}
@@ -329,26 +319,32 @@ export function AccountPairingCard({
         )}
       </div>
 
-      {url && secondsLeft > 0 && (
-        <div className="flex items-center gap-2 bg-light-secondary rounded-full py-1 pl-3.5 pr-1">
-          <input
-            type="text"
-            readOnly
-            value={url}
-            aria-label="Account pairing link"
-            onClick={(e) => e.currentTarget.select()}
-            className="flex-1 min-w-0 bg-transparent rounded-full px-1.5 font-mono text-mono-sm text-on-obsidian focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian truncate"
-          />
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-          >
-            <Icon name={copied ? "check" : "content_copy"} size={14} />
-            <span>{copied ? "Copied" : "Copy"}</span>
-          </button>
-        </div>
-      )}
+      <div className="min-h-[52px]">
+        {linkLoading ? (
+          <div className="min-h-[52px] rounded-full bg-light-secondary/60 flex items-center px-4 text-body-sm text-warm-stone/70">
+            Preparing pairing link...
+          </div>
+        ) : url && secondsLeft > 0 ? (
+          <div className="min-h-[52px] flex items-center gap-2 bg-light-secondary rounded-full py-1 pl-3.5 pr-1">
+            <input
+              type="text"
+              readOnly
+              value={url}
+              aria-label="Account pairing link"
+              onClick={(e) => e.currentTarget.select()}
+              className="flex-1 min-w-0 bg-transparent rounded-full px-1.5 font-mono text-mono-sm text-on-obsidian focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian truncate"
+            />
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+            >
+              <Icon name={copied ? "check" : "content_copy"} size={14} />
+              <span>{copied ? "Copied" : "Copy"}</span>
+            </button>
+          </div>
+        ) : null}
+      </div>
     </Card>
   );
 }
