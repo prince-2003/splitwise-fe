@@ -82,7 +82,7 @@ export function IdentityModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Prince"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -104,7 +104,7 @@ export function IdentityModal({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="prince@example.com"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -139,7 +139,7 @@ export function IdentityModal({
                 onClose();
                 onUseRecoveryLink();
               }}
-              className="inline-flex items-center justify-center min-h-[48px] md:min-h-[40px] px-3 text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer transition-colors"
+              className="inline-flex items-center justify-center min-h-[48px] md:min-h-[40px] px-3 rounded-md text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Sign in with a link from another device
             </button>
@@ -232,7 +232,7 @@ export function JoinGroupModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Rahul Sharma"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -258,10 +258,10 @@ export function JoinGroupModal({
               if (!currentUser) setEmail(e.target.value);
             }}
             placeholder="rahul@example.com"
-            className={`min-h-[48px] w-full px-3.5 rounded-lg border border-warm-stone text-[16px] md:text-body-md placeholder:text-light-on-surface-muted focus:outline-none ${
+            className={`min-h-[48px] w-full px-3.5 rounded-lg border border-warm-stone text-base md:text-body-md placeholder:text-light-on-surface-muted focus:outline-none ${
               currentUser
-                ? "bg-light-surface-subtle text-light-on-surface-muted cursor-not-allowed"
-                : "bg-alabaster text-light-on-surface focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                ? "bg-light-surface-subtle text-light-on-surface-muted cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                : "bg-alabaster text-light-on-surface focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
             }`}
           />
         </div>
@@ -281,7 +281,7 @@ export function JoinGroupModal({
               onClick={() => {
                 void switchAccountCleanly().then(() => onClose());
               }}
-              className="text-label-sm font-semibold text-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 cursor-pointer"
+              className="rounded-md text-label-sm font-semibold text-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Switch account
             </button>

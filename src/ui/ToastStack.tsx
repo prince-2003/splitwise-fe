@@ -39,14 +39,14 @@ export function ToastStack() {
               }}
               role="status"
               aria-live="polite"
-              className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2.5 border border-light-secondary shadow-[0_8px_20px_rgba(18,19,22,0.18)] will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
+              className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2.5 border border-obsidian-inset shadow-(--shadow-overlay) will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <span
                   className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`}
                   aria-hidden="true"
                 />
-                <span className="text-[12px] font-semibold leading-snug text-on-obsidian">
+                <span className="text-label-sm font-semibold leading-snug text-on-obsidian">
                   {t.message}
                 </span>
               </span>
@@ -54,7 +54,7 @@ export function ToastStack() {
                 type="button"
                 onClick={() => dismissToast(t.id)}
                 aria-label="Dismiss notification"
-                className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian -mr-1 shrink-0 cursor-pointer transition-colors"
+                className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian focus-visible:outline-on-obsidian -mr-1 shrink-0 cursor-pointer transition-colors"
               >
                 <Icon name="close" size={14} />
               </button>

@@ -97,7 +97,7 @@ export function ExpenseRow({
         type="button"
         aria-expanded={isExpanded}
         onClick={onToggle}
-        className="w-full text-left p-3 sm:p-4 flex items-center justify-between gap-2 sm:gap-3 cursor-pointer"
+        className="w-full text-left p-3 sm:p-4 rounded-xl flex items-center justify-between gap-2 sm:gap-3 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
@@ -131,10 +131,10 @@ export function ExpenseRow({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           <div className="text-right">
             {isSettled ? (
-              <span className="text-mono-md font-semibold text-light-success block">
+              <span className="text-label-sm font-semibold text-light-success block">
                 Settled
               </span>
             ) : (
@@ -165,7 +165,7 @@ export function ExpenseRow({
         aria-hidden={!isExpanded}
       >
         <div className="min-h-0 overflow-hidden" inert={!isExpanded}>
-          <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-3 border-t border-warm-stone flex flex-col gap-3">
+          <div className="px-3 sm:px-4 py-3 sm:py-4 border-t border-warm-stone flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
                 {expense.splits.map((s) => {

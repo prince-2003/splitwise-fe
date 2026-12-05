@@ -91,7 +91,7 @@ export function InviteLandingView({
   }
 
   return (
-    <div className="min-h-screen bg-alabaster text-light-on-surface">
+    <div className="min-h-screen bg-alabaster bg-ledger-paper text-light-on-surface">
       <div className="min-h-screen w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-6 flex flex-col justify-between gap-5">
         {/* Top Brand Header */}
         <header className="flex items-center justify-between pt-2 md:pt-0">
@@ -110,98 +110,108 @@ export function InviteLandingView({
 
         {/* Centered Invitation Hero + Join Card */}
         <main className="flex-1 flex flex-col items-center justify-center py-6">
-          <div className="w-full max-w-[460px] flex flex-col gap-6">
-            <div className="flex flex-col items-center text-center gap-3">
-              <div className="w-16 h-16 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-center">
-                <Icon
-                  name={getInviteCategoryIcon(groupCategory)}
-                  size={30}
-                  className="text-light-on-surface"
-                />
-              </div>
-              <div className="flex flex-col items-center gap-1">
-                <h1 className="text-headline-lg font-bold text-light-on-surface text-balance">
-                  {groupName}
-                </h1>
-                {subtitleParts.length > 0 && (
-                  <p className="text-body-md text-light-on-surface-muted">
-                    {subtitleParts.join(" • ")}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <Card variant="elevated" padding="lg" className="p-4 sm:p-5 md:p-6 flex flex-col gap-4">
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="invite-name"
-                    className="text-label-sm font-semibold text-light-on-surface"
-                  >
-                    Your name
-                  </label>
-                  <input
-                    id="invite-name"
-                    name="name"
-                    type="text"
-                    autoComplete="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Kabir Mehta"
-                    required
-                    className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+          <div className="w-full max-w-[460px] flex flex-col gap-5">
+            {/* Ledger Invitation Pass Card */}
+            <Card variant="elevated" padding="none" className="overflow-hidden">
+              <div className="px-5 py-4 border-b border-warm-stone bg-alabaster/70 flex items-center gap-3.5">
+                <div className="w-12 h-12 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-center shrink-0">
+                  <Icon
+                    name={getInviteCategoryIcon(groupCategory)}
+                    size={24}
+                    className="text-light-on-surface"
                   />
                 </div>
-
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="invite-email"
-                    className="text-label-sm font-semibold text-light-on-surface"
-                  >
-                    Email address
-                  </label>
-                  <input
-                    id="invite-email"
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="kabir@example.in"
-                    required
-                    className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
-                  />
+                <div className="min-w-0 flex-1">
+                  <span className="text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
+                    Ledger Invitation Pass
+                  </span>
+                  <h1 className="text-headline-md font-bold text-light-on-surface text-balance truncate">
+                    {groupName}
+                  </h1>
+                  {subtitleParts.length > 0 && (
+                    <p className="text-body-sm text-light-on-surface-muted truncate">
+                      {subtitleParts.join(" • ")}
+                    </p>
+                  )}
                 </div>
+              </div>
 
-                {error && (
-                  <p role="alert" className="text-body-sm text-light-error">
-                    {error}
-                  </p>
-                )}
+              <div className="p-4 sm:p-5 md:p-6 flex flex-col gap-4">
+                <p className="text-body-sm text-light-on-surface-muted">
+                  Enter your name and email to join this shared ledger and start splitting expenses.
+                </p>
 
-                <div className="flex flex-col gap-2 pt-1">
-                  <Button
-                    type="submit"
-                    variant="primary"
-                    loading={submitting}
-                    loadingText="Joining..."
-                    disabled={submitting}
-                    className="w-full"
-                  >
-                    Join Group
-                  </Button>
+                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="invite-name"
+                      className="text-label-sm font-semibold text-light-on-surface"
+                    >
+                      Your name
+                    </label>
+                    <input
+                      id="invite-name"
+                      name="name"
+                      type="text"
+                      autoComplete="name"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Kabir Mehta"
+                      required
+                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                    />
+                  </div>
 
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={submitting}
-                    onClick={handlePreview}
-                    className="w-full"
-                  >
-                    Preview View-Only
-                  </Button>
-                </div>
-              </form>
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="invite-email"
+                      className="text-label-sm font-semibold text-light-on-surface"
+                    >
+                      Email address
+                    </label>
+                    <input
+                      id="invite-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="kabir@example.in"
+                      required
+                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                    />
+                  </div>
+
+                  {error && (
+                    <p role="alert" className="text-body-sm text-light-error">
+                      {error}
+                    </p>
+                  )}
+
+                  <div className="flex flex-col gap-2 pt-1">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={submitting}
+                      loadingText="Joining..."
+                      disabled={submitting}
+                      className="w-full"
+                    >
+                      Join Group
+                    </Button>
+
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={submitting}
+                      onClick={handlePreview}
+                      className="w-full"
+                    >
+                      Preview View-Only
+                    </Button>
+                  </div>
+                </form>
+              </div>
             </Card>
 
             <div className="text-center">
@@ -210,7 +220,7 @@ export function InviteLandingView({
                   type="button"
                   disabled={submitting}
                   onClick={onUseRecoveryLink}
-                  className="inline-flex items-center justify-center min-h-[48px] px-3 text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="inline-flex items-center justify-center min-h-[48px] px-3 rounded-md text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   Already have Splitr on another device? Sign in or paste your
                   link

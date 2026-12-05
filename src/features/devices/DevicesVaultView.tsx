@@ -157,7 +157,7 @@ export function AccountPairingCard({
             disabled={linkLoading}
             aria-label="Regenerate pairing link"
             title="Regenerate pairing link"
-            className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0"
+            className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
           >
             <Icon
               name="refresh"
@@ -182,7 +182,7 @@ export function AccountPairingCard({
               type="button"
               disabled={linkLoading}
               onClick={() => void loadAccountLink()}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
@@ -195,7 +195,7 @@ export function AccountPairingCard({
               type="button"
               disabled={linkLoading}
               onClick={() => void loadAccountLink()}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
@@ -222,12 +222,12 @@ export function AccountPairingCard({
             value={url}
             aria-label="Account pairing link"
             onClick={(e) => e.currentTarget.select()}
-            className="flex-1 min-w-0 bg-transparent font-mono text-mono-sm text-on-obsidian focus:outline-none truncate"
+            className="flex-1 min-w-0 bg-transparent rounded-full px-1.5 font-mono text-mono-sm text-on-obsidian focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian truncate"
           />
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+            className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
           >
             <Icon name={copied ? "check" : "content_copy"} size={14} />
             <span>{copied ? "Copied" : "Copy"}</span>
@@ -390,7 +390,7 @@ export function DevicesVaultView({
       </div>
 
       {/* Linked Devices List */}
-      <section aria-label="Linked Devices List" className="space-y-2.5">
+      <section aria-label="Linked Devices List" className="space-y-3">
 
         {loading && devices.length === 0 ? (
           <LedgerSkeletonRows count={2} />

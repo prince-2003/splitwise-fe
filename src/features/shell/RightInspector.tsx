@@ -112,17 +112,17 @@ export function NetPositionAndSettlementsPanel({
     <div>
       {isGuestGroupView ? (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
-          <h2 className="text-[12px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
+          <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
             Your Balance
           </h2>
-          <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
+          <p className="text-body-sm text-light-on-surface-muted">
             Join this group to see your personal balance and settle up.
           </p>
           {activeGroupId && tokens[activeGroupId]?.groupSecret && onJoinGroup && (
             <button
               type="button"
               onClick={() => onJoinGroup(activeGroupId)}
-              className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Join Group
             </button>
@@ -131,7 +131,7 @@ export function NetPositionAndSettlementsPanel({
       ) : (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
           <div className="min-w-0">
-            <h2 className="text-[12px] font-semibold text-light-on-surface-muted">
+            <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
               {activeNav === "group" ? "Group Balance" : "Net Balance"}
             </h2>
             <CurrencyText
@@ -141,20 +141,20 @@ export function NetPositionAndSettlementsPanel({
               className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1"
             />
             {netTotal > 0.01 ? (
-              <p className="text-[12px] font-semibold text-light-success mt-1">
+              <p className="text-label-sm font-semibold text-light-success mt-1">
                 In your favour
               </p>
             ) : netTotal < -0.01 ? (
-              <p className="text-[12px] font-semibold text-light-error mt-1">
+              <p className="text-label-sm font-semibold text-light-error mt-1">
                 You owe overall
               </p>
             ) : sumVolume < 0.01 ? (
-              <p className="inline-flex items-center gap-1 text-[12px] font-medium text-light-on-surface-muted mt-1">
+              <p className="inline-flex items-center gap-1 text-label-sm font-medium text-light-on-surface-muted mt-1">
                 <Icon name="check_circle" size={14} className="text-emerald" />
                 <span>All settled</span>
               </p>
             ) : (
-              <p className="text-[12px] font-medium text-light-on-surface-muted mt-1">
+              <p className="text-label-sm font-medium text-light-on-surface-muted mt-1">
                 Balanced net (transfers pending)
               </p>
             )}
@@ -189,8 +189,8 @@ export function NetPositionAndSettlementsPanel({
 
           {/* Owed / Owe Tiles */}
           <div className="grid grid-cols-2 gap-2">
-            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-2.5 sm:p-3">
-              <span className="text-[12px] text-light-on-surface-muted block">
+            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-3">
+              <span className="text-label-sm text-light-on-surface-muted block">
                 Owed to you
               </span>
               <CurrencyText
@@ -198,8 +198,8 @@ export function NetPositionAndSettlementsPanel({
                 className="text-[clamp(0.8125rem,0.72rem+0.45vw,0.9375rem)] font-semibold text-light-success mt-0.5 block"
               />
             </div>
-            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-2.5 sm:p-3">
-              <span className="text-[12px] text-light-on-surface-muted block">
+            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-3">
+              <span className="text-label-sm text-light-on-surface-muted block">
                 You owe
               </span>
               <CurrencyText
@@ -214,12 +214,12 @@ export function NetPositionAndSettlementsPanel({
               type="button"
               aria-expanded={transfersExpanded}
               onClick={() => setTransfersExpanded((prev) => !prev)}
-              className="w-full min-h-[44px] pt-2.5 border-t border-warm-stone flex items-center justify-between gap-2 text-left cursor-pointer"
+              className="w-full min-h-[44px] pt-3 border-t border-warm-stone flex items-center justify-between gap-2 text-left rounded-lg cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
-              <span className="text-[12px] font-semibold text-light-on-surface">
+              <span className="text-label-sm font-semibold text-light-on-surface">
                 {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
               </span>
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-mono tabular-mono text-light-on-surface-muted">
+              <span className="inline-flex items-center gap-1.5 text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
                 <span>
                   {actionableDebts.length}{" "}
                   {actionableDebts.length === 1 ? "transfer" : "transfers"}
@@ -248,7 +248,7 @@ export function NetPositionAndSettlementsPanel({
             className="space-y-3"
           >
             {compactTransfersToggle ? (
-              <p className="text-[12px] text-light-on-surface-muted px-0.5">
+              <p className="text-label-sm text-light-on-surface-muted px-0.5">
                 {simplifyDebts
                   ? "Fewest payments to settle everyone up"
                   : "Individual balances from each expense"}
@@ -256,16 +256,16 @@ export function NetPositionAndSettlementsPanel({
             ) : (
               <div className="flex items-start justify-between gap-2 px-0.5">
                 <div>
-                  <h2 className="text-[14px] font-semibold text-light-on-surface">
+                  <h2 className="text-label-lg font-semibold text-light-on-surface">
                     {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
                   </h2>
-                  <p className="text-[11px] text-light-on-surface-muted mt-0.5">
+                  <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted mt-0.5">
                     {simplifyDebts
                       ? "Fewest payments to settle everyone up"
                       : "Individual balances from each expense"}
                   </p>
                 </div>
-                <span className="text-[12px] font-mono tabular-mono text-light-on-surface-muted shrink-0">
+                <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted shrink-0">
                   {actionableDebts.length}{" "}
                   {actionableDebts.length === 1 ? "transfer" : "transfers"}
                 </span>
@@ -273,17 +273,17 @@ export function NetPositionAndSettlementsPanel({
             )}
 
             {actionableDebts.length === 0 ? (
-              <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-1.5">
+              <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-2">
                 <Icon name="check_circle" size={22} className="mx-auto text-emerald" />
-                <p className="text-[14px] font-semibold text-light-on-surface">
+                <p className="text-label-lg font-semibold text-light-on-surface">
                   All settled up
                 </p>
-                <p className="text-[12px] text-light-on-surface-muted">
+                <p className="text-label-sm text-light-on-surface-muted">
                   No pending balances to clear.
                 </p>
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2">
                 <AnimatePresence initial={false}>
                   {actionableDebts.map(({ edge, groupId, groupName }) => {
                     const fromPerson = personById(edge.from);
@@ -319,11 +319,11 @@ export function NetPositionAndSettlementsPanel({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         transition={FADE_TRANSITION}
-                        className="bg-light-surface-card border border-warm-stone rounded-xl p-3.5 space-y-2.5"
+                        className="bg-light-surface-card border border-warm-stone rounded-xl p-4 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-[14px] font-semibold text-light-on-surface flex items-center gap-1.5 flex-wrap">
+                            <p className="text-label-lg font-semibold text-light-on-surface flex items-center gap-1.5 flex-wrap">
                               <span>{fromLabel}</span>
                               <span aria-hidden="true" className="text-light-on-surface-muted">
                                 →
@@ -331,14 +331,14 @@ export function NetPositionAndSettlementsPanel({
                               <span>{toLabel}</span>
                             </p>
                             {activeNav !== "group" && (
-                              <p className="text-[12px] text-light-on-surface-muted mt-0.5 truncate">
+                              <p className="text-label-sm text-light-on-surface-muted mt-0.5 truncate">
                                 {groupName}
                               </p>
                             )}
                           </div>
                           <CurrencyText
                             amount={edge.amount}
-                            className={`text-[14px] font-semibold shrink-0 ${
+                            className={`text-mono-md font-semibold shrink-0 ${
                               toYou
                                 ? "text-light-success"
                                 : fromYou
@@ -359,7 +359,7 @@ export function NetPositionAndSettlementsPanel({
                                 groupId
                               )
                             }
-                            className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-[12px] font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer"
+                            className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                           >
                             {maxNetSettle < edge.amount
                               ? `Settle Up (${formatINR(maxNetSettle)})`
@@ -368,7 +368,7 @@ export function NetPositionAndSettlementsPanel({
                         )}
 
                         {hasAccess && !canSettle && (
-                          <p className="text-[11px] leading-[16px] text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-1.5">
+                          <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-2">
                             Covered by group net balance — enable Simplified Debts to
                             settle net totals.
                           </p>
@@ -437,11 +437,11 @@ export function RightInspector({
                   className="w-2 h-2 rounded-full bg-amber shrink-0"
                   aria-hidden="true"
                 />
-                <h2 className="text-[15px] font-semibold text-light-on-surface">
+                <h2 className="text-title-md font-semibold text-light-on-surface">
                   Saved Offline
                 </h2>
               </div>
-              <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
+              <p className="text-body-sm text-light-on-surface-muted">
                 {pendingQueue.length > 0
                   ? `${pendingQueue.length} local ${
                       pendingQueue.length === 1 ? "change is" : "changes are"
@@ -480,10 +480,10 @@ export function RightInspector({
       if (!selectedFriend) {
         return (
           <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-2">
-            <h2 className="text-[16px] font-semibold text-light-on-surface">
+            <h2 className="text-title-md font-semibold text-light-on-surface">
               1-on-1 Balances
             </h2>
-            <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
+            <p className="text-body-sm text-light-on-surface-muted">
               Select any friend to inspect shared group balances.
             </p>
           </article>
@@ -521,25 +521,25 @@ export function RightInspector({
         <div className="space-y-4">
           <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center text-[13px] font-semibold text-light-on-surface shrink-0">
+              <div className="w-10 h-10 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center text-body-sm font-semibold text-light-on-surface shrink-0">
                 {getInitials(selectedFriend.name)}
               </div>
               <div className="min-w-0">
-                <h2 className="text-[15px] font-semibold text-light-on-surface truncate">
+                <h2 className="text-title-md font-semibold text-light-on-surface truncate">
                   {selectedFriend.name}
                 </h2>
-                <p className="text-[12px] text-light-on-surface-muted truncate">
+                <p className="text-label-sm text-light-on-surface-muted truncate">
                   {selectedFriend.email}
                 </p>
               </div>
             </div>
 
             <div className="bg-alabaster border border-warm-stone rounded-lg p-3 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-light-on-surface-muted">
+              <span className="text-label-sm text-light-on-surface-muted">
                 1-on-1 Net
               </span>
               {Math.abs(totalFriendNet) < 0.01 ? (
-                <span className="text-[12px] font-semibold text-light-success">
+                <span className="text-label-sm font-semibold text-light-success">
                   Settled up
                 </span>
               ) : (
@@ -547,7 +547,7 @@ export function RightInspector({
                   amount={totalFriendNet}
                   showSign
                   semantic
-                  className="text-[15px] font-semibold"
+                  className="text-mono-md font-semibold"
                 />
               )}
             </div>
@@ -567,11 +567,11 @@ export function RightInspector({
           </article>
 
           <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
-            <h3 className="text-[13px] font-semibold text-light-on-surface">
+            <h3 className="text-body-sm font-semibold text-light-on-surface">
               Balances by group
             </h3>
             {groupRows.length === 0 ? (
-              <p className="text-[12px] text-light-on-surface-muted">
+              <p className="text-label-sm text-light-on-surface-muted">
                 No shared groups yet.
               </p>
             ) : (
@@ -579,13 +579,13 @@ export function RightInspector({
                 {groupRows.map(({ group, net }) => (
                   <div
                     key={group.id}
-                    className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
+                    className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
                   >
-                    <span className="text-[13px] font-medium text-light-on-surface truncate">
+                    <span className="text-body-sm font-medium text-light-on-surface truncate">
                       {group.name}
                     </span>
                     {Math.abs(net) < 0.01 ? (
-                      <span className="text-[12px] font-semibold text-light-on-surface-muted shrink-0">
+                      <span className="text-label-sm font-semibold text-light-on-surface-muted shrink-0">
                         Settled
                       </span>
                     ) : (
@@ -593,7 +593,7 @@ export function RightInspector({
                         amount={net}
                         showSign
                         semantic
-                        className="text-[13px] font-semibold shrink-0"
+                        className="text-mono-sm font-semibold shrink-0"
                       />
                     )}
                   </div>
@@ -609,11 +609,11 @@ export function RightInspector({
       return hasTrustedAccountAccess ? (
         <AccountPairingCard refreshTrigger={pairingRefreshKey} />
       ) : (
-        <article className="bg-obsidian text-on-obsidian rounded-xl p-5 space-y-2">
-          <h2 className="text-[16px] font-semibold text-on-obsidian">
+        <article className="bg-obsidian text-on-obsidian border border-white/12 rounded-xl p-5 space-y-2">
+          <h2 className="text-title-md font-semibold text-on-obsidian">
             Link Another Device
           </h2>
-          <p className="text-[13px] leading-[18px] text-warm-stone">
+          <p className="text-body-sm text-warm-stone">
             Verify this device first before linking additional browsers.
           </p>
         </article>
@@ -636,7 +636,7 @@ export function RightInspector({
   return (
     <aside
       aria-label="Context Inspector"
-      className="hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:overflow-y-auto border-l border-warm-stone bg-alabaster/60 p-4 lg:p-5"
+      className="hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:overflow-y-auto border-l border-warm-stone bg-alabaster p-4 lg:p-5"
     >
       {renderContent()}
     </aside>

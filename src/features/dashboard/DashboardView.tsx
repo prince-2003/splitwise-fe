@@ -35,6 +35,8 @@ export interface DashboardViewProps {
   settlements: Settlement[];
   hasTrustedAccountAccess?: boolean;
   isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onNewGroup: () => void;
   onSettleEdge?: (edge: DebtEdge, groupId: string) => void;
   onJoinGroup?: (groupId: string) => void;
@@ -60,6 +62,8 @@ export function DashboardView({
   settlements,
   hasTrustedAccountAccess,
   isLoading = false,
+  error = null,
+  onRetry,
   onNewGroup,
   onSettleEdge,
   onJoinGroup,
@@ -241,7 +245,7 @@ export function DashboardView({
             role="switch"
             aria-checked={simplifyDebts}
             onClick={toggleSimplifyDebts}
-            className="min-h-[48px] md:min-h-[40px] px-2.5 sm:px-3 md:px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 md:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer"
+            className="min-h-[48px] md:min-h-[40px] px-2.5 sm:px-3 md:px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 md:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <Icon
               name="tune"
@@ -351,7 +355,26 @@ export function DashboardView({
           </h2>
         </div>
 
-        {isLoading && groups.length === 0 ? (
+        {error && groups.length === 0 ? (
+          <Card variant="coral" padding="lg" role="alert" className="py-8 px-5 text-center space-y-3">
+            <Icon name="warning" size={22} className="mx-auto text-on-coral-tint" />
+            <div className="space-y-1">
+              <p className="text-title-md font-semibold">
+                Could not load your groups
+              </p>
+              <p className="text-body-sm opacity-90 max-w-md mx-auto">
+                {error}
+              </p>
+            </div>
+            {onRetry && (
+              <div>
+                <Button variant="secondary" size="sm" onClick={onRetry}>
+                  Try again
+                </Button>
+              </div>
+            )}
+          </Card>
+        ) : isLoading && groups.length === 0 ? (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
             <SkeletonCard />
             <SkeletonCard />
@@ -387,7 +410,7 @@ export function DashboardView({
                 value={pastedLink}
                 onChange={(e) => setPastedLink(e.target.value)}
                 placeholder="Paste your Splitr invite or device link"
-                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-warm-stone bg-alabaster font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian"
+                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-warm-stone bg-alabaster font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
               />
               <Button
                 type="submit"
@@ -458,7 +481,7 @@ export function DashboardView({
                       : undefined
                   }
                   onClick={() => setActiveNav("group", g.id)}
-                  className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer"
+                  className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
@@ -514,7 +537,7 @@ export function DashboardView({
                           >
                             <CurrencyText amount={net} showSign />
                           </Badge>
-                          <span className="hidden md:block text-[11px] text-light-on-surface-muted mt-1">
+                          <span className="hidden md:block text-label-sm text-light-on-surface-muted mt-1">
                             {net > 0 ? "Owed to you" : "You owe"}
                           </span>
                         </div>
@@ -543,7 +566,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => setActiveNav("activity", null)}
-              className="min-h-[48px] md:min-h-[36px] inline-flex items-center gap-1 text-label-lg font-semibold text-light-on-surface hover:opacity-80 cursor-pointer"
+              className="min-h-[48px] md:min-h-[36px] px-2 rounded-md inline-flex items-center gap-1 text-label-lg font-semibold text-light-on-surface hover:opacity-80 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <span>View all</span>
               <Icon name="arrow_forward" size={17} />
@@ -581,7 +604,7 @@ export function DashboardView({
                       ? onInspectExpense(e)
                       : setActiveNav("group", e.groupId)
                   }
-                  className="w-full text-left px-3.5 py-3 sm:p-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                  className="w-full text-left px-3.5 py-3 sm:p-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     <div

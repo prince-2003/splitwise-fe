@@ -17,6 +17,8 @@ export interface FriendsViewProps {
   selectedFriend?: Person | null;
   splittingFriendId?: string | null;
   isLoading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   onAddFriend: () => void;
   onSplitWithFriend: (friend: Person) => void;
   onSelectFriend?: (friend: Person) => void;
@@ -38,6 +40,8 @@ export function FriendsView({
   selectedFriend = null,
   splittingFriendId = null,
   isLoading = false,
+  error = null,
+  onRetry,
   onAddFriend,
   onSplitWithFriend,
   onSelectFriend,
@@ -121,7 +125,26 @@ export function FriendsView({
       </header>
 
       {/* Friends List: 1-col mobile/tablet / 2-col desktop */}
-      {isLoading && friends.length === 0 ? (
+      {error && friends.length === 0 ? (
+        <Card variant="coral" padding="lg" role="alert" className="py-8 px-5 text-center space-y-3">
+          <Icon name="warning" size={22} className="mx-auto text-on-coral-tint" />
+          <div className="space-y-1">
+            <p className="text-title-md font-semibold">
+              Could not load your friends
+            </p>
+            <p className="text-body-sm opacity-90 max-w-md mx-auto">
+              {error}
+            </p>
+          </div>
+          {onRetry && (
+            <div>
+              <Button variant="secondary" size="sm" onClick={onRetry}>
+                Try again
+              </Button>
+            </div>
+          )}
+        </Card>
+      ) : isLoading && friends.length === 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
           <SkeletonCard />
           <SkeletonCard />
@@ -181,7 +204,7 @@ export function FriendsView({
                     type="button"
                     onClick={() => onSelectFriend?.(friend)}
                     aria-pressed={isSelected}
-                    className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer"
+                    className="flex items-center gap-3 min-w-0 flex-1 rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
                     <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
                       <span className="text-label-lg font-semibold text-light-on-surface">

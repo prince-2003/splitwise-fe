@@ -124,7 +124,7 @@ export function WelcomeEntryView({
   };
 
   return (
-    <div className="min-h-screen bg-alabaster text-light-on-surface">
+    <div className="min-h-screen bg-alabaster bg-ledger-paper text-light-on-surface">
       <div className="min-h-screen w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-4 md:py-6 flex flex-col justify-between gap-5 md:gap-0">
         {/* Top Brand Header */}
         <header className="flex items-center justify-between pt-2 md:pt-0">
@@ -143,7 +143,7 @@ export function WelcomeEntryView({
               type="button"
               onClick={handlePairTrigger}
               disabled={submitting || passkeyLoading}
-              className="hidden md:inline-flex min-h-[48px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold items-center hover:bg-light-surface-subtle transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+              className="hidden md:inline-flex min-h-[48px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold items-center hover:bg-light-surface-subtle transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Already have an account?
             </button>
@@ -151,7 +151,7 @@ export function WelcomeEntryView({
         </header>
 
         {/* Main Content: Mobile Stacked / Desktop 12-Col Split */}
-        <main className="flex-1 flex flex-col justify-center py-4 md:py-8 md:grid md:grid-cols-12 md:items-center md:gap-8">
+        <main className="flex-1 flex flex-col justify-center py-4 md:py-8 md:grid md:grid-cols-12 md:items-center md:gap-8 lg:gap-12">
           {/* Editorial Hero (Mobile top / Desktop Left 7 cols) */}
           <div className="md:col-span-7 flex flex-col items-start gap-4 md:gap-5 mb-4 md:mb-0">
             <div
@@ -169,7 +169,7 @@ export function WelcomeEntryView({
               </span>
             </div>
 
-            <h1 className="text-display-lg-mobile md:text-display-lg font-bold text-light-on-surface text-balance max-w-xl order-1 md:order-2">
+            <h1 className="text-[clamp(2.25rem,4.2vw,3.25rem)] font-bold leading-[1.08] tracking-[-0.03em] text-light-on-surface text-balance max-w-xl order-1 md:order-2">
               Split trips &amp; rent. Zero passwords.
             </h1>
 
@@ -179,30 +179,74 @@ export function WelcomeEntryView({
               syncs the moment you&apos;re back online.
             </p>
 
-            {/* Tactile Ledger Preview Strip (Desktop) */}
-            <div className="hidden md:flex md:order-4 bg-light-surface-card border border-warm-stone rounded-xl p-4 items-center gap-6">
-              <div>
-                <span className="text-label-sm font-semibold text-light-on-surface-muted block">
-                  Pune Flatmates
-                </span>
-                <CurrencyText
-                  amount={4120}
-                  showSign
-                  className="text-mono-lg font-semibold text-light-success block mt-0.5"
-                />
+            {/* Itemized Ledger Specimen Card (Desktop) */}
+            <aside
+              aria-label="Example Splitr bill breakdown"
+              className="hidden md:block md:order-4 w-full max-w-md bg-light-surface-card border border-warm-stone rounded-xl overflow-hidden"
+            >
+              <div className="px-4 py-3 border-b border-warm-stone bg-alabaster/70 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
+                    Ledger Specimen
+                  </span>
+                  <p className="text-title-md font-semibold text-light-on-surface truncate">
+                    Sunday House Dinner
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <CurrencyText
+                    amount={1800}
+                    className="text-mono-lg font-semibold text-light-on-surface block"
+                  />
+                  <span className="text-label-sm text-light-on-surface-muted block">
+                    Paid once · Split 3 ways
+                  </span>
+                </div>
               </div>
-              <div className="w-px h-10 bg-warm-stone" aria-hidden="true" />
-              <div>
-                <span className="text-label-sm font-semibold text-light-on-surface-muted block">
-                  Goa Long Weekend
-                </span>
-                <CurrencyText
-                  amount={-1680}
-                  showSign
-                  className="text-mono-lg font-semibold text-light-error block mt-0.5"
-                />
+
+              <div className="px-4 py-3 divide-y divide-warm-stone">
+                <div className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-body-sm">
+                  <span className="text-light-on-surface">
+                    <strong className="font-semibold">You</strong>{" "}
+                    <span className="text-light-on-surface-muted">get back</span>
+                  </span>
+                  <CurrencyText
+                    amount={1200}
+                    showSign
+                    className="text-mono-md font-semibold text-light-success"
+                  />
+                </div>
+                <div className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-body-sm">
+                  <span className="text-light-on-surface">
+                    <strong className="font-semibold">Meera</strong>{" "}
+                    <span className="text-light-on-surface-muted">owes</span>
+                  </span>
+                  <CurrencyText
+                    amount={-600}
+                    showSign
+                    className="text-mono-md font-semibold text-light-error"
+                  />
+                </div>
+                <div className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-3 text-body-sm">
+                  <span className="text-light-on-surface">
+                    <strong className="font-semibold">Arjun</strong>{" "}
+                    <span className="text-light-on-surface-muted">owes</span>
+                  </span>
+                  <CurrencyText
+                    amount={-600}
+                    showSign
+                    className="text-mono-md font-semibold text-light-error"
+                  />
+                </div>
               </div>
-            </div>
+
+              <div className="px-4 py-2.5 border-t border-warm-stone bg-light-surface-subtle/60 flex items-center justify-between gap-2 text-label-sm">
+                <span className="text-light-on-surface-muted">Simplified net</span>
+                <span className="font-mono text-mono-sm font-semibold text-light-on-surface tabular-mono">
+                  1 transfer settles all
+                </span>
+              </div>
+            </aside>
           </div>
 
           {/* Entry Card (Mobile bottom-anchored / Desktop Right 5 cols) */}
@@ -239,7 +283,7 @@ export function WelcomeEntryView({
                         value={recoveryLink}
                         onChange={(e) => setRecoveryLink(e.target.value)}
                         placeholder="Paste your Splitr link here"
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -266,7 +310,7 @@ export function WelcomeEntryView({
                       type="button"
                       disabled={unlocking}
                       onClick={() => setRecoveryMode(false)}
-                      className="inline-flex items-center justify-center min-h-[44px] px-2 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                      className="inline-flex items-center justify-center min-h-[44px] px-2 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                     >
                       Back to name &amp; email sign in
                     </button>
@@ -274,7 +318,7 @@ export function WelcomeEntryView({
                 </div>
               ) : (
                 <>
-                  <div className="hidden md:block">
+                  <div>
                     <h2 className="text-headline-md font-semibold text-light-on-surface">
                       Get started
                     </h2>
@@ -303,7 +347,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setName(e.target.value)}
                         placeholder="e.g. Ananya Sharma"
                         required
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -323,7 +367,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="ananya@example.in"
                         required
-                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                        className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -360,7 +404,7 @@ export function WelcomeEntryView({
                           <Icon name="key" size={16} />
                           <span>Sign in with Passkey</span>
                         </Button>
-                        <p className="text-[12px] leading-[16px] text-light-on-surface-muted text-center">
+                        <p className="text-label-sm text-light-on-surface-muted text-center">
                           Passkey on your phone? Tap &lsquo;Use a phone or
                           tablet&rsquo; to scan a quick QR code.
                         </p>
@@ -372,22 +416,18 @@ export function WelcomeEntryView({
                         type="button"
                         disabled={submitting || passkeyLoading}
                         onClick={() => setBackupCodeOpen(true)}
-                        className="inline-flex items-center justify-center min-h-[44px] px-3 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                        className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                       >
                         Use a backup code
                       </button>
 
-                      <p className="md:hidden text-body-sm text-light-on-surface-muted">
-                        No OTP or passwords. Protected automatically on this
-                        device.
-                      </p>
                       <p className="text-body-sm text-light-on-surface-muted">
                         Already using Splitr on another device?{" "}
                         <button
                           type="button"
                           disabled={submitting || passkeyLoading}
                           onClick={handlePairTrigger}
-                          className="inline-flex items-center min-h-[44px] text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                          className="inline-flex items-center min-h-[44px] px-1 rounded-md text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           Sign in with a link
                         </button>

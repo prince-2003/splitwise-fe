@@ -221,7 +221,7 @@ export function ActivityView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(opt.id)}
-                className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+                className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   active
                     ? "bg-obsidian text-on-obsidian border border-transparent"
                     : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
@@ -241,7 +241,7 @@ export function ActivityView({
         <Card
           variant="elevated"
           padding="lg"
-          className="py-12 px-5 text-center space-y-2.5"
+          className="py-12 px-5 text-center space-y-3"
         >
           <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
             <Icon name="receipt_long" size={20} />
@@ -308,7 +308,7 @@ export function ActivityView({
                         <button
                           type="button"
                           onClick={() => setActiveNav("group", s.groupId)}
-                          className="flex items-start md:items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)] text-left cursor-pointer"
+                          className="flex items-start md:items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)] rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
                             <Icon
@@ -342,7 +342,7 @@ export function ActivityView({
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                        <div className="flex items-center gap-2 shrink-0 ml-auto">
                           <CurrencyText
                             amount={s.amount}
                             className="text-mono-md font-semibold text-light-success shrink-0"
@@ -401,7 +401,7 @@ export function ActivityView({
                           ? onInspectExpense(e)
                           : setActiveNav("group", e.groupId)
                       }
-                      className="w-full text-left p-3 sm:p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                      className="w-full text-left p-3 sm:p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-obsidian"
                     >
                       <div className="flex items-start md:items-center gap-3 min-w-0">
                         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">

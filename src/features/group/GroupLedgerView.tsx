@@ -19,7 +19,7 @@ import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon, type IconName } from "@/ui/Icon";
-import { LedgerSkeletonRows } from "@/ui/Skeleton";
+import { LedgerSkeletonRows, SkeletonLine } from "@/ui/Skeleton";
 import { SelectDropdown } from "@/ui/SelectDropdown";
 import { SNAPPY_SPRING } from "@/ui/motion";
 
@@ -334,7 +334,7 @@ export function GroupLedgerView({
     if (isLoading) {
       return (
         <div className="space-y-4">
-          <div className="h-12 w-56 rounded-xl bg-warm-stone/60 animate-pulse" />
+          <SkeletonLine className="h-12 w-56 rounded-xl" />
           <LedgerSkeletonRows count={4} />
         </div>
       );
@@ -389,7 +389,7 @@ export function GroupLedgerView({
             <button
               type="button"
               onClick={() => setActiveNav("dashboard", null)}
-              className="inline-flex items-center gap-1.5 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer min-h-[36px]"
+              className="inline-flex items-center gap-1.5 rounded-md px-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer min-h-[36px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="arrow_back" size={16} />
               <span>All Groups</span>
@@ -440,7 +440,7 @@ export function GroupLedgerView({
             role="switch"
             aria-checked={simplifyDebts}
             onClick={toggleSimplifyDebts}
-            className="min-h-[48px] md:min-h-[40px] px-3 sm:px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 sm:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer active:scale-[0.98]"
+            className="min-h-[48px] md:min-h-[40px] px-3 sm:px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 sm:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer active:scale-[0.98] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <Icon
               name="tune"
@@ -537,7 +537,7 @@ export function GroupLedgerView({
               role="tab"
               aria-selected={active}
               onClick={() => setMobileTab(tab.id)}
-              className={`min-h-[48px] rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer ${
+              className={`min-h-[48px] rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 active
                   ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -571,7 +571,7 @@ export function GroupLedgerView({
         }
       >
         {/* Search + Category Pills + Payer Filter */}
-        <div className="space-y-2.5">
+        <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <div className="relative flex-1 min-w-0">
               <Icon
@@ -585,7 +585,7 @@ export function GroupLedgerView({
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label={`Search expenses in ${activeGroup.name}`}
                 placeholder={`Search expenses in ${activeGroup.name}...`}
-                className="min-h-[48px] md:min-h-[40px] w-full rounded-full bg-light-surface-card border border-warm-stone pl-10 pr-4 text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian"
+                className="min-h-[48px] md:min-h-[40px] w-full rounded-full bg-light-surface-card border border-warm-stone pl-10 pr-4 text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
               />
             </div>
 
@@ -616,7 +616,7 @@ export function GroupLedgerView({
               type="button"
               onClick={() => setCategoryFilter("all")}
               aria-pressed={categoryFilter === "all"}
-              className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
+              className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 categoryFilter === "all"
                   ? "bg-obsidian text-on-obsidian border border-transparent"
                   : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
@@ -638,7 +638,7 @@ export function GroupLedgerView({
                   type="button"
                   onClick={() => setCategoryFilter(key)}
                   aria-pressed={active}
-                  className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer ${
+                  className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
                       ? "bg-obsidian text-on-obsidian border border-transparent"
                       : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
@@ -736,7 +736,7 @@ export function GroupLedgerView({
 
         {/* Recorded Settlements Section */}
         {groupSettlements.length > 0 && (
-          <section aria-label="Recorded Settlements" className="space-y-2.5">
+          <section aria-label="Recorded Settlements" className="space-y-3">
             <div className="flex items-center justify-between px-0.5">
               <h2 className="text-title-md font-semibold text-light-on-surface">
                 Recorded Settlements
@@ -790,7 +790,7 @@ export function GroupLedgerView({
                             </Badge>
                           )}
                         </div>
-                        <p className="text-[12px] text-light-on-surface-muted truncate mt-0.5">
+                        <p className="text-label-sm text-light-on-surface-muted truncate mt-0.5">
                           <span className="tabular-mono">
                             {formatShortDate(s.date)}
                           </span>
@@ -799,7 +799,7 @@ export function GroupLedgerView({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2.5 shrink-0 ml-auto">
+                    <div className="flex items-center gap-2 shrink-0 ml-auto">
                       <CurrencyText
                         amount={s.amount}
                         className="text-mono-md font-semibold text-light-success"

@@ -136,7 +136,7 @@ export function AppShell({
     if (!isOnline) {
       return (
         <span className="min-h-[48px] min-w-0 inline-flex items-center">
-          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
             <span className="truncate">
               Offline{pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}
@@ -149,7 +149,7 @@ export function AppShell({
     if (isSyncingQueue) {
       return (
         <span className="min-h-[48px] min-w-0 inline-flex items-center">
-          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span
               className="w-2 h-2 rounded-full bg-amber animate-pulse shrink-0"
               aria-hidden="true"
@@ -165,9 +165,9 @@ export function AppShell({
         <button
           type="button"
           onClick={() => void flushQueue()}
-          className="min-h-[48px] min-w-0 inline-flex items-center cursor-pointer"
+          className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
-          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[12px] font-semibold">
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
             <span className="truncate">{pendingQueue.length} pending</span>
           </span>
@@ -179,9 +179,9 @@ export function AppShell({
       <button
         type="button"
         onClick={() => (onRefresh ? void onRefresh() : undefined)}
-        className="min-h-[48px] min-w-0 inline-flex items-center cursor-pointer"
+        className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
-        <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted text-[12px] font-semibold">
+        <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted text-label-sm font-semibold">
           <span className="w-2 h-2 rounded-full bg-emerald shrink-0" aria-hidden="true" />
           <span className="truncate">Synced</span>
         </span>
@@ -198,15 +198,15 @@ export function AppShell({
       }`}
     >
       {/* Mobile Sticky Top Header (< 768px) */}
-      <header className="md:hidden sticky top-0 z-30 h-14 bg-alabaster border-b border-warm-stone px-[clamp(0.75rem,3.5vw,1rem)] flex items-center justify-between gap-1.5 sm:gap-2">
-        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
+      <header className="md:hidden sticky top-0 z-30 h-14 bg-alabaster border-b border-warm-stone px-[clamp(0.75rem,3.5vw,1rem)] flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
           <BrandLogo size={28} />
-          <span className="font-semibold text-[16px] tracking-tight text-light-on-surface truncate">
+          <span className="font-semibold text-title-md tracking-tight text-light-on-surface truncate">
             Splitr
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+        <div className="flex items-center gap-2 min-w-0 shrink-0">
           {renderMobileStatusPill()}
 
           <button
@@ -219,7 +219,7 @@ export function AppShell({
               }
             }}
             aria-label={currentUser ? `${currentUser.name} account menu` : "Sign in"}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[12px] font-semibold shrink-0 cursor-pointer transition-transform duration-100 active:scale-95"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-label-sm font-semibold shrink-0 cursor-pointer transition-transform duration-100 active:scale-95 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             {currentUser ? getInitials(currentUser.name) : "?"}
           </button>
@@ -281,9 +281,7 @@ export function AppShell({
             className="absolute inset-x-0 top-0 bottom-0 flex flex-col pointer-events-none"
           >
             <div className="flex items-stretch h-[56px]">
-              <div className="relative flex-1 bg-light-surface-card border-t border-warm-stone">
-                <span className="pointer-events-none absolute inset-x-0 -top-2.5 h-2.5 bg-gradient-to-t from-obsidian/[0.04] to-transparent" />
-              </div>
+              <div className="flex-1 bg-light-surface-card border-t border-warm-stone" />
               <svg
                 width="116"
                 height="56"
@@ -301,9 +299,7 @@ export function AppShell({
                   strokeWidth="1"
                 />
               </svg>
-              <div className="relative flex-1 bg-light-surface-card border-t border-warm-stone">
-                <span className="pointer-events-none absolute inset-x-0 -top-2.5 h-2.5 bg-gradient-to-t from-obsidian/[0.04] to-transparent" />
-              </div>
+              <div className="flex-1 bg-light-surface-card border-t border-warm-stone" />
             </div>
             <div className="flex-1 bg-light-surface-card" />
           </div>
@@ -316,7 +312,7 @@ export function AppShell({
             aria-label="New Expense"
             whileTap={canCreateExpense ? { scale: 0.92 } : undefined}
             transition={SNAPPY_SPRING}
-            className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-[0_6px_18px_rgba(18,19,22,0.22)] disabled:bg-light-outline-strong disabled:text-light-on-surface-muted disabled:shadow-none disabled:cursor-not-allowed cursor-pointer"
+            className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-md ring-1 ring-obsidian/10 disabled:bg-light-outline-strong disabled:text-light-on-surface-muted disabled:shadow-none disabled:ring-0 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <Icon name="add" size={24} />
           </motion.button>
@@ -331,7 +327,7 @@ export function AppShell({
                   : undefined
               }
               onClick={() => setActiveNav("dashboard", null)}
-              className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "dashboard" || activeNav === "group"
                   ? "text-light-on-surface"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -356,7 +352,7 @@ export function AppShell({
               type="button"
               aria-current={activeNav === "activity" ? "page" : undefined}
               onClick={() => setActiveNav("activity", null)}
-              className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "activity"
                   ? "text-light-on-surface"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -384,7 +380,7 @@ export function AppShell({
               type="button"
               aria-current={activeNav === "friends" ? "page" : undefined}
               onClick={() => setActiveNav("friends", null)}
-              className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "friends"
                   ? "text-light-on-surface"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -410,7 +406,7 @@ export function AppShell({
                 type="button"
                 aria-current={activeNav === "devices" ? "page" : undefined}
                 onClick={() => setActiveNav("devices", null)}
-                className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
                     ? "text-light-on-surface"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -436,7 +432,7 @@ export function AppShell({
                 onClick={() =>
                   onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
                 }
-                className={`relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
                     ? "text-light-on-surface"
                     : "text-on-amber-tint hover:text-light-on-surface"

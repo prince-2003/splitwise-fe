@@ -9,6 +9,9 @@ export type CategoryIconName =
   | "movie"
   | "receipt_long";
 
+const LEDGER_CATEGORY_TINT =
+  "bg-light-surface-subtle text-light-on-surface border border-warm-stone";
+
 export const CATEGORY_META: Record<
   ExpenseCategory,
   { label: string; iconName: CategoryIconName; tintClass: string }
@@ -16,37 +19,37 @@ export const CATEGORY_META: Record<
   groceries: {
     label: "Groceries",
     iconName: "shopping_cart",
-    tintClass: "bg-emerald-tint text-on-emerald-tint",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
   utilities: {
     label: "Utilities",
     iconName: "bolt",
-    tintClass: "bg-coral-tint text-on-coral-tint",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
   food: {
     label: "Food & Dining",
     iconName: "restaurant",
-    tintClass: "bg-amber-tint text-on-amber-tint",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
   transport: {
     label: "Transport",
     iconName: "directions_car",
-    tintClass: "bg-obsidian/10 text-light-on-surface",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
   stay: {
     label: "Stay & Rent",
     iconName: "bed",
-    tintClass: "bg-light-surface-subtle text-light-on-surface",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
   entertainment: {
     label: "Entertainment",
     iconName: "movie",
-    tintClass: "bg-amber-tint text-on-amber-tint",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
   other: {
     label: "Other",
     iconName: "receipt_long",
-    tintClass: "bg-light-surface-subtle text-light-on-surface",
+    tintClass: LEDGER_CATEGORY_TINT,
   },
 };
 

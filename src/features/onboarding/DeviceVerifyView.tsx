@@ -135,10 +135,6 @@ export function DeviceVerifyView({
   const cleanedCode =
     pendingApprovalRequest?.code?.replace(/\s+/g, "").toUpperCase() ?? "";
   const hasSixDigitCode = cleanedCode.length === 6;
-  const isWaitingForApproval =
-    Boolean(pendingApprovalRequest) &&
-    (!approvalStatus || approvalStatus === "waiting") &&
-    isOnline;
   const deviceLabel = getDeviceLabel();
 
   const renderApprovalStatus = () => {
@@ -211,22 +207,22 @@ export function DeviceVerifyView({
         role="status"
         aria-live="polite"
       >
-        <div className="flex items-center gap-2.5 min-w-0">
-          <span className="relative flex w-2 h-2 shrink-0" aria-hidden="true">
-            <span className="animate-ping absolute inline-flex w-2 h-2 rounded-full opacity-75 bg-amber" />
-            <span className="relative inline-flex rounded-full w-2 h-2 bg-amber" />
-          </span>
+        <div className="flex items-center gap-2 min-w-0">
+          <span
+            className="w-2 h-2 rounded-full bg-amber shrink-0"
+            aria-hidden="true"
+          />
           <div className="min-w-0">
             <span className="text-body-sm text-warm-stone block truncate">
               Waiting for approval from your other device…
             </span>
-            <span className="text-[11px] text-warm-stone/75 block truncate">
+            <span className="text-[0.6875rem] leading-4 text-warm-stone/75 block truncate">
               Requesting from {deviceLabel}
             </span>
           </div>
         </div>
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono tabular-mono shrink-0 ${
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.6875rem] leading-4 font-mono tabular-mono shrink-0 ${
             wsConnected
               ? "bg-amber-tint text-on-amber-tint"
               : "bg-light-secondary text-warm-stone"
@@ -239,7 +235,7 @@ export function DeviceVerifyView({
   };
 
   return (
-    <div className="min-h-screen bg-alabaster text-light-on-surface">
+    <div className="min-h-screen bg-alabaster bg-ledger-paper text-light-on-surface">
       <div className="min-h-screen w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-6 flex flex-col justify-between gap-5">
         {/* Top Brand Header */}
         <header className="flex items-center justify-between pt-2 md:pt-0">
@@ -278,17 +274,11 @@ export function DeviceVerifyView({
             <Card variant="obsidian" padding="lg" className="p-4 sm:p-6 flex flex-col gap-5">
               <header className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <span className="relative inline-flex items-center justify-center w-6 h-6 shrink-0">
-                    {isWaitingForApproval && (
-                      <span
-                        aria-hidden="true"
-                        className="absolute inset-0 rounded-full border border-emerald/60 animate-pulse pointer-events-none"
-                      />
-                    )}
+                  <span className="inline-flex items-center justify-center w-6 h-6 shrink-0">
                     <Icon
                       name="verified_user"
                       size={20}
-                      className="relative text-on-obsidian"
+                      className="text-on-obsidian"
                     />
                   </span>
                   <span className="text-label-sm font-semibold text-warm-stone">
@@ -347,7 +337,7 @@ export function DeviceVerifyView({
                   type="button"
                   onClick={() => void handleResend()}
                   disabled={!isOnline || resending}
-                  className="min-h-[48px] px-2 text-label-lg font-semibold text-on-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  className="min-h-[48px] px-2 rounded-md text-label-lg font-semibold text-on-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
                 >
                   {resending ? "Sending..." : "Resend"}
                 </button>
@@ -355,17 +345,20 @@ export function DeviceVerifyView({
                   type="button"
                   disabled={passkeyLoading || unlocking}
                   onClick={handleSwitchAccount}
-                  className="min-h-[48px] px-2 inline-flex items-center text-label-lg font-semibold text-warm-stone hover:text-on-obsidian cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="min-h-[48px] px-2 rounded-md inline-flex items-center text-label-lg font-semibold text-warm-stone hover:text-on-obsidian cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
                 >
                   Switch account
                 </button>
               </footer>
             </Card>
 
-            {/* Self-service Passkey & Backup Recovery Code */}
-            <section aria-label="Self-service account recovery">
-              <Card variant="elevated" padding="lg" className="flex flex-col gap-3">
-                <h2 className="text-title-md font-semibold text-light-on-surface">
+            {/* Quiet Consolidated Alternative Recovery Section */}
+            <section
+              aria-label="Alternative sign-in and recovery"
+              className="rounded-xl border border-warm-stone bg-light-surface-card/80 p-4 sm:p-5 space-y-4"
+            >
+              <div className="space-y-3">
+                <h2 className="text-label-lg font-semibold text-light-on-surface">
                   Don&apos;t have your other device handy?
                 </h2>
 
@@ -383,7 +376,7 @@ export function DeviceVerifyView({
                       <Icon name="key" size={16} />
                       <span>Sign in with Passkey</span>
                     </Button>
-                    <p className="text-[12px] leading-[16px] text-light-on-surface-muted text-center">
+                    <p className="text-label-sm text-light-on-surface-muted text-center">
                       Passkey on your phone? Tap &lsquo;Use a phone or
                       tablet&rsquo; to scan a quick QR code.
                     </p>
@@ -400,18 +393,15 @@ export function DeviceVerifyView({
                   type="button"
                   disabled={passkeyLoading || unlocking}
                   onClick={() => setBackupCodeOpen(true)}
-                  className="min-h-[44px] w-full rounded-full border border-warm-stone bg-alabaster px-4 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
+                  className="min-h-[44px] w-full rounded-full border border-warm-stone bg-alabaster px-4 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="shield" size={15} />
                   <span>Use a backup code</span>
                 </button>
-              </Card>
-            </section>
+              </div>
 
-            {/* Secondary Recovery Link Card */}
-            <section aria-label="Unlock with invite or sign-in link">
-              <Card variant="elevated" padding="lg" className="flex flex-col gap-3">
-                <h2 className="text-title-md font-semibold text-light-on-surface">
+              <div className="pt-4 border-t border-warm-stone space-y-2.5">
+                <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
                   Have an invite or sign-in link?
                 </h2>
                 <form
@@ -428,7 +418,7 @@ export function DeviceVerifyView({
                     value={linkInput}
                     onChange={(e) => setLinkInput(e.target.value)}
                     placeholder="Paste invite or sign-in link"
-                    className="min-h-[48px] flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+                    className="min-h-[48px] flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                   />
                   <Button
                     type="submit"
@@ -446,7 +436,7 @@ export function DeviceVerifyView({
                     {linkError}
                   </p>
                 )}
-              </Card>
+              </div>
             </section>
 
             {/* Quiet Fallback */}
@@ -455,7 +445,7 @@ export function DeviceVerifyView({
                 type="button"
                 disabled={passkeyLoading || unlocking}
                 onClick={handleCreateGroup}
-                className="inline-flex items-center justify-center min-h-[48px] px-4 text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-md text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 Create New Group
               </button>
@@ -464,7 +454,7 @@ export function DeviceVerifyView({
                   type="button"
                   disabled={passkeyLoading || unlocking}
                   onClick={onDismiss}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-md text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="arrow_back" size={16} />
                   <span>{currentUser ? "Browse read-only" : "Back"}</span>

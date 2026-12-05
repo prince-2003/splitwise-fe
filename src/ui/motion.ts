@@ -5,10 +5,8 @@ import type { Transition } from "motion/react";
  * Every transition is tuned to be fast, weighted, and immediately interruptible.
  */
 export const SNAPPY_SPRING: Transition = {
-  type: "spring",
-  stiffness: 520,
-  damping: 36,
-  mass: 0.8,
+  duration: 0.16,
+  ease: [0.25, 1, 0.5, 1],
 };
 
 export const SHEET_SPRING: Transition = {
@@ -19,10 +17,8 @@ export const SHEET_SPRING: Transition = {
 };
 
 export const LIST_SPRING: Transition = {
-  type: "spring",
-  stiffness: 420,
-  damping: 34,
-  mass: 0.85,
+  duration: 0.2,
+  ease: [0.25, 1, 0.5, 1],
 };
 
 export const EASE_TACTILE: [number, number, number, number] = [0.2, 0, 0, 1];

@@ -84,7 +84,7 @@ export function ConfirmAction({
         transition={{ duration: 0.12, ease: EASE_TACTILE }}
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
-        className={`inline-flex items-center gap-1.5 shrink-0 ${className}`}
+        className={`inline-flex items-center gap-2 shrink-0 ${className}`}
       >
         <motion.button
           type="button"
@@ -93,7 +93,7 @@ export function ConfirmAction({
           onClick={() => void handleConfirm()}
           disabled={isBusy}
           aria-busy={isBusy ? true : undefined}
-          className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150 disabled:opacity-50 cursor-pointer ${confirmClasses}`}
+          className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold inline-flex items-center justify-center gap-2 touch-manipulation transition-colors duration-150 disabled:opacity-50 cursor-pointer ${confirmClasses}`}
         >
           {isBusy ? (
             <motion.span
@@ -101,7 +101,7 @@ export function ConfirmAction({
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.12, ease: EASE_TACTILE }}
-              className="inline-flex items-center gap-1.5"
+              className="inline-flex items-center gap-2"
             >
               <LoadingDots size="xs" />
               <span>{busyLabel ?? confirmLabel}</span>
@@ -116,7 +116,7 @@ export function ConfirmAction({
           transition={{ duration: 0.12, ease: EASE_TACTILE }}
           onClick={() => setConfirming(false)}
           disabled={isBusy}
-          className="min-h-[48px] md:min-h-[36px] px-3 rounded-full bg-alabaster border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle touch-manipulation transition-colors disabled:opacity-50 cursor-pointer"
+          className="min-h-[48px] md:min-h-[36px] px-3 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle touch-manipulation transition-colors disabled:opacity-50 cursor-pointer"
         >
           {cancelLabel}
         </motion.button>
@@ -135,7 +135,7 @@ export function ConfirmAction({
       aria-disabled={useAriaDisabled ? true : undefined}
       aria-label={ariaLabel}
       title={disabled ? disabledTitle : undefined}
-      className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 shrink-0 touch-manipulation ${idleVariantClasses} ${
+      className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold inline-flex items-center justify-center gap-2 shrink-0 touch-manipulation ${idleVariantClasses} ${
         disabled ? "opacity-45 cursor-not-allowed" : "cursor-pointer"
       } ${className}`}
     >

@@ -80,7 +80,7 @@ export function SelectDropdown({
         onClick={() => {
           if (!disabled) setOpen((prev) => !prev);
         }}
-        className={`${triggerClass} flex items-center justify-between gap-2 transition-colors focus:outline-none focus:border-obsidian disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer`}
+        className={`${triggerClass} inline-flex items-center justify-between whitespace-nowrap gap-2 transition-colors focus-visible:border-obsidian disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer`}
       >
         <span className="truncate">{selected?.label ?? ""}</span>
         <Icon
@@ -97,7 +97,7 @@ export function SelectDropdown({
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
-          className="absolute left-0 right-0 md:right-auto md:min-w-[210px] mt-1.5 z-50 bg-light-surface-card border border-warm-stone rounded-xl shadow-[0_12px_32px_rgba(18,19,22,0.12)] py-1.5 max-h-60 overflow-y-auto"
+          className="absolute left-0 right-0 md:right-auto md:min-w-[210px] mt-1.5 z-50 bg-light-surface-card border border-warm-stone rounded-xl shadow-(--shadow-overlay) py-1.5 max-h-60 overflow-y-auto"
         >
           {options.map((opt) => {
             const isSelected = opt.value === value;

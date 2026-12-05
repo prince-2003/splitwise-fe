@@ -1,4 +1,3 @@
-import { motion } from "motion/react";
 import { formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, SplitMethod } from "@/core/types";
@@ -9,7 +8,6 @@ import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
-import { SNAPPY_SPRING } from "@/ui/motion";
 import { SelectDropdown } from "@/ui/SelectDropdown";
 
 export interface ExpenseFormModalProps {
@@ -93,7 +91,7 @@ export function ExpenseFormModal({
               *
             </span>
           </label>
-          <div className="bg-alabaster border border-warm-stone rounded-xl px-4 py-3 flex items-center gap-2 focus-within:border-obsidian focus-within:ring-1 focus-within:ring-obsidian">
+          <div className="bg-alabaster border border-warm-stone rounded-xl px-4 py-3 flex items-center gap-2 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
             <span
               aria-hidden="true"
               className="tabular-mono text-mono-xl text-light-on-surface-muted select-none"
@@ -137,7 +135,7 @@ export function ExpenseFormModal({
             value={form.title}
             onChange={(e) => form.setTitle(e.target.value)}
             placeholder="e.g. Groceries, Electricity bill, Cab fare"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -201,7 +199,7 @@ export function ExpenseFormModal({
                 <button
                   type="button"
                   onClick={form.handleAutoFillEvenly}
-                  className="min-h-[48px] md:min-h-[40px] px-3 py-1 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm text-light-on-surface hover:bg-warm-stone/50 transition-colors cursor-pointer"
+                  className="min-h-[48px] md:min-h-[40px] px-3 py-1 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm text-light-on-surface hover:bg-warm-stone/50 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   Split evenly
                 </button>
@@ -229,7 +227,7 @@ export function ExpenseFormModal({
                   role="tab"
                   aria-selected={active}
                   onClick={() => form.handleTabChange(tab.id)}
-                  className={`min-h-[48px] md:min-h-[40px] px-1 sm:px-2 whitespace-nowrap rounded-full text-[clamp(0.6875rem,0.625rem+0.3vw,0.75rem)] leading-4 tracking-[0.3px] transition-colors duration-150 cursor-pointer ${
+                  className={`min-h-[48px] md:min-h-[40px] px-1 sm:px-2 whitespace-nowrap rounded-full text-[clamp(0.6875rem,0.625rem+0.3vw,0.75rem)] leading-4 tracking-[0.3px] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
                       ? "bg-obsidian text-on-obsidian"
                       : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -260,10 +258,10 @@ export function ExpenseFormModal({
                     type="button"
                     onClick={() => form.handleToggleMember(m.id)}
                     aria-pressed={isInc}
-                    className="flex items-center gap-2.5 min-w-0 min-h-[48px] md:min-h-[40px] cursor-pointer text-left"
+                    className="flex items-center gap-2 min-w-0 min-h-[48px] md:min-h-[40px] rounded-md cursor-pointer text-left focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
                     <span
-                      className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 transition-colors ${
+                      className={`w-5 h-5 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${
                         isInc
                           ? "bg-obsidian border-obsidian text-on-obsidian"
                           : "bg-light-surface-card border-warm-stone"
@@ -286,7 +284,7 @@ export function ExpenseFormModal({
                       )}
 
                       {form.splitMethod === "exact" && (
-                        <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian">
+                        <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
                           <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
                             ₹
                           </span>
@@ -313,7 +311,7 @@ export function ExpenseFormModal({
                             amount={computed ? computed.share : 0}
                             className="text-mono-sm text-light-on-surface-muted"
                           />
-                          <div className="flex items-center gap-0.5 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian">
+                          <div className="flex items-center gap-0.5 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
                             <input
                               type="number"
                               step="0.1"
@@ -342,7 +340,7 @@ export function ExpenseFormModal({
                             amount={computed ? computed.share : 0}
                             className="text-mono-sm text-light-on-surface-muted"
                           />
-                          <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian">
+                          <div className="flex items-center gap-1 bg-alabaster border border-warm-stone rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
                             <input
                               type="number"
                               step="0.5"
@@ -372,12 +370,12 @@ export function ExpenseFormModal({
 
         {/* Live Share & Impact Bar */}
         {form.amountNum > 0 && form.splitPreview.isValid && currentUserId && (
-          <motion.div
-            key={form.splitPreview.remainingOk ? "valid" : "pending"}
-            initial={{ opacity: 0.72, scale: 0.988 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={SNAPPY_SPRING}
-            className="px-3 sm:px-4 py-3 rounded-xl bg-alabaster border border-warm-stone flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm"
+          <div
+            className={`px-3 sm:px-4 py-3 rounded-xl border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-colors duration-150 ${
+              form.splitPreview.remainingOk
+                ? "bg-alabaster border-warm-stone opacity-100"
+                : "bg-coral-tint/40 border-coral/25 opacity-95"
+            }`}
           >
             <span className="text-light-on-surface-muted">
               Your share:{" "}
@@ -401,7 +399,7 @@ export function ExpenseFormModal({
                   ? `You owe ${formatINR(Math.abs(form.myNetImpact))}`
                   : "Settled"}
             </span>
-          </motion.div>
+          </div>
         )}
 
         {form.error && (

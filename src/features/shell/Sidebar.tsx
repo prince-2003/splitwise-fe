@@ -121,7 +121,7 @@ export function Sidebar({
   const renderSyncPill = () => {
     if (!isOnline) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap">
           <span
             className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
             aria-hidden="true"
@@ -133,7 +133,7 @@ export function Sidebar({
 
     if (isSyncingQueue) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap">
           <span
             className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse shrink-0"
             aria-hidden="true"
@@ -150,7 +150,7 @@ export function Sidebar({
           onClick={() => void flushQueue()}
           aria-label="Sync pending changes"
           title="Sync pending changes"
-          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[11px] font-semibold shrink-0 whitespace-nowrap cursor-pointer hover:opacity-90 transition-opacity"
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <span
             className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
@@ -172,7 +172,7 @@ export function Sidebar({
         disabled={!currentUser || !onRefresh || isFetching}
         aria-label="Sync from server"
         title="Sync from server"
-        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle text-[11px] font-semibold shrink-0 whitespace-nowrap disabled:opacity-60 cursor-pointer transition-colors"
+        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap disabled:opacity-60 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
         <span
           className={`w-1.5 h-1.5 rounded-full bg-emerald shrink-0 ${
@@ -210,9 +210,9 @@ export function Sidebar({
           onClick={onToggleCollapse}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           title={collapsed ? "Expand sidebar (Ctrl+B)" : "Collapse sidebar (Ctrl+B)"}
-          className="hidden md:flex absolute inset-y-0 -right-1.5 z-20 w-3 items-center justify-center group cursor-ew-resize focus:outline-none"
+          className="hidden md:flex absolute inset-y-0 -right-1.5 z-20 w-3 items-center justify-center group cursor-ew-resize focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
-          <span className="h-full w-px bg-transparent group-hover:bg-obsidian/40 transition-colors" />
+          <span className="h-full w-px bg-transparent group-hover:bg-obsidian/40 group-focus-visible:bg-obsidian/60 transition-colors" />
         </button>
       )}
 
@@ -225,7 +225,7 @@ export function Sidebar({
           title="Expand sidebar (Ctrl+B)"
           whileTap={{ scale: 0.96 }}
           transition={SNAPPY_SPRING}
-          className="hidden md:flex absolute top-3.5 left-[calc(100%+8px)] z-30 w-8 h-8 rounded-lg bg-light-surface-card border border-warm-stone shadow-sm items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+          className="hidden md:flex absolute top-3.5 left-[calc(100%+8px)] z-30 w-8 h-8 rounded-lg bg-light-surface-card border border-warm-stone shadow-sm items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <Icon name="panel_left" size={16} />
         </motion.button>
@@ -233,7 +233,7 @@ export function Sidebar({
 
       <div
         className={`space-y-4 overflow-y-auto flex-1 min-h-0 ${
-          collapsed ? "px-2.5 py-3" : "p-3 lg:p-4"
+          collapsed ? "px-2 py-3" : "p-3 lg:p-4"
         }`}
       >
         {/* Brand Header + Collapse Trigger */}
@@ -250,7 +250,7 @@ export function Sidebar({
                 onClick={onToggleCollapse}
                 title="Expand sidebar (Ctrl+B)"
                 aria-label="Expand sidebar"
-                className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                className="w-10 h-10 rounded-xl flex items-center justify-center hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 <BrandLogo size={24} />
               </button>
@@ -259,10 +259,10 @@ export function Sidebar({
             <div className="flex items-center justify-between gap-2 px-0.5">
               <div className="flex items-center gap-2 min-w-0">
                 <BrandLogo size={24} />
-                <span className="font-semibold text-[16px] tracking-tight text-light-on-surface whitespace-nowrap">
+                <span className="font-semibold text-title-md tracking-tight text-light-on-surface whitespace-nowrap">
                   Splitr
                 </span>
-                <span className="hidden xl:inline-flex text-[10px] font-mono font-medium px-1.5 py-0.5 rounded bg-light-surface-card border border-warm-stone text-light-on-surface-muted shrink-0">
+                <span className="hidden xl:inline-flex text-[0.6875rem] leading-4 font-mono font-medium px-1.5 py-0.5 rounded bg-light-surface-card border border-warm-stone text-light-on-surface-muted shrink-0">
                   INR
                 </span>
               </div>
@@ -275,7 +275,7 @@ export function Sidebar({
                   title="Collapse sidebar (Ctrl+B)"
                   whileTap={{ scale: 0.96 }}
                   transition={SNAPPY_SPRING}
-                  className="w-7 h-7 rounded-lg flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer shrink-0"
+                  className="w-7 h-7 rounded-lg flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="panel_left" size={16} />
                 </motion.button>
@@ -295,7 +295,7 @@ export function Sidebar({
               title="New Expense (N)"
               whileTap={canCreateExpense ? { scale: 0.96 } : undefined}
               transition={SNAPPY_SPRING}
-              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="add" size={18} />
             </motion.button>
@@ -307,13 +307,13 @@ export function Sidebar({
             disabled={!canCreateExpense}
             whileTap={canCreateExpense ? { scale: 0.96 } : undefined}
             transition={SNAPPY_SPRING}
-            className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold flex items-center justify-between hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold flex items-center justify-between hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <span className="inline-flex items-center gap-2">
               <Icon name="add" size={16} />
               <span>New Expense</span>
             </span>
-            <kbd className="px-2 py-0.5 rounded-sm bg-light-secondary text-on-obsidian font-mono text-[11px] font-medium">
+            <kbd className="px-2 py-0.5 rounded-sm bg-light-secondary text-on-obsidian font-mono text-[0.6875rem] leading-4 font-medium">
               N
             </kbd>
           </motion.button>
@@ -327,7 +327,7 @@ export function Sidebar({
               animate={{ opacity: 1 }}
               transition={FADE_TRANSITION}
             >
-              <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
+              <p className="px-2.5 pb-1 text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
                 Workspace
               </p>
             </motion.div>
@@ -344,12 +344,12 @@ export function Sidebar({
                 onClick={() => setActiveNav(item.id, null)}
                 className={
                   collapsed
-                    ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                    ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                         active
                           ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                           : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                       }`
-                    : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                    : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                         active
                           ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                           : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -381,12 +381,12 @@ export function Sidebar({
               }
               className={
                 collapsed
-                  ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                  ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                       activeNav === "devices"
                         ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                         : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                     }`
-                  : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2.5 text-[13px] font-semibold transition-colors cursor-pointer ${
+                  : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                       activeNav === "devices"
                         ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                         : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -427,14 +427,14 @@ export function Sidebar({
                   onClick={onNewGroup}
                   aria-label="New Group"
                   title="New Group"
-                  className="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                  className="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="add" size={16} />
                 </button>
               </div>
             ) : (
               <div className="flex items-center justify-between px-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
+                <p className="text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
                   Groups
                 </p>
                 <button
@@ -442,7 +442,7 @@ export function Sidebar({
                   onClick={onNewGroup}
                   aria-label="New Group"
                   title="New Group"
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                  className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="add" size={14} />
                 </button>
@@ -457,7 +457,7 @@ export function Sidebar({
                 animate={{ opacity: 1 }}
                 transition={FADE_TRANSITION}
               >
-                <p className="px-2.5 py-2 text-[12px] text-light-on-surface-muted">
+                <p className="px-2.5 py-2 text-label-sm text-light-on-surface-muted">
                   {groups.length > 0
                     ? "Verify device to unlock groups"
                     : "No groups yet"}
@@ -493,7 +493,7 @@ export function Sidebar({
                       aria-label={`${group.name} (${netText})`}
                       title={`${group.name} · ${netText}`}
                       onClick={() => setActiveNav("group", group.id)}
-                      className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer ${
+                      className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                         isSelected
                           ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                           : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -518,7 +518,7 @@ export function Sidebar({
                     type="button"
                     aria-current={isSelected ? "page" : undefined}
                     onClick={() => setActiveNav("group", group.id)}
-                    className={`w-full min-h-[40px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-[13px] transition-colors cursor-pointer ${
+                    className={`w-full min-h-[40px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                       isSelected
                         ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
                         : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -534,7 +534,7 @@ export function Sidebar({
                     </span>
 
                     <span
-                      className={`text-[11px] font-mono tabular-mono font-medium shrink-0 ${
+                      className={`text-[0.6875rem] leading-4 font-mono tabular-mono font-medium shrink-0 ${
                         net > 0.01
                           ? "text-light-success"
                           : net < -0.01
@@ -555,7 +555,7 @@ export function Sidebar({
       {/* Footer: Sync Status + Profile Card */}
       <div
         className={`border-t border-warm-stone shrink-0 ${
-          collapsed ? "p-2.5" : "p-3 lg:p-3.5"
+          collapsed ? "p-2" : "p-3"
         }`}
       >
         <motion.div
@@ -563,7 +563,7 @@ export function Sidebar({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={FADE_TRANSITION}
-          className={collapsed ? "flex flex-col items-center gap-2" : "space-y-2.5"}
+          className={collapsed ? "flex flex-col items-center gap-2" : "space-y-2"}
         >
           {collapsed ? (
             <span
@@ -589,14 +589,14 @@ export function Sidebar({
                 onClick={onToggleCollapse}
                 title={`${currentUser.name} · Expand sidebar`}
                 aria-label={`${currentUser.name} — Expand sidebar`}
-                className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[12px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 {getInitials(currentUser.name)}
               </button>
             ) : (
-              <div className="bg-light-surface-card border border-warm-stone rounded-xl p-3 space-y-2.5">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[11px] font-semibold shrink-0">
+              <div className="bg-light-surface-card border border-warm-stone rounded-xl p-3 space-y-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[0.6875rem] leading-4 font-semibold shrink-0">
                     {getInitials(currentUser.name)}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -617,14 +617,14 @@ export function Sidebar({
                             }
                           }}
                           aria-label="Display name"
-                          className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-warm-stone text-[12px] text-light-on-surface focus:outline-none focus:border-obsidian disabled:opacity-50"
+                          className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-warm-stone text-label-sm text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
                         />
                         <button
                           type="submit"
                           disabled={savingName}
                           aria-label="Save display name"
                           title={savingName ? "Saving..." : "Save"}
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-light-success hover:bg-emerald-tint shrink-0 cursor-pointer disabled:opacity-50"
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-light-success hover:bg-emerald-tint shrink-0 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           <Icon
                             name="check"
@@ -635,7 +635,7 @@ export function Sidebar({
                       </form>
                     ) : (
                       <div className="flex items-center justify-between gap-1">
-                        <p className="text-[13px] font-semibold text-light-on-surface truncate">
+                        <p className="text-body-sm font-semibold text-light-on-surface truncate">
                           {currentUser.name}
                         </p>
                         <button
@@ -646,13 +646,13 @@ export function Sidebar({
                           }}
                           aria-label="Edit your display name"
                           title="Edit your display name"
-                          className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle shrink-0 cursor-pointer"
+                          className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle shrink-0 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           <Icon name="edit" size={12} />
                         </button>
                       </div>
                     )}
-                    <p className="text-[11px] text-light-on-surface-muted truncate">
+                    <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted truncate">
                       {hasTrustedAccountAccess
                         ? "Trusted device"
                         : "Limited access"}
@@ -664,7 +664,7 @@ export function Sidebar({
                   <button
                     type="button"
                     onClick={logoutUser}
-                    className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md text-[12px] font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                    className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
                     <Icon name="swap_horiz" size={14} />
                     <span>Switch account</span>
@@ -678,7 +678,7 @@ export function Sidebar({
               onClick={onOpenIdentity}
               title="Sign in"
               aria-label="Sign in"
-              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer"
+              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="key" size={16} />
             </button>
@@ -686,7 +686,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={onOpenIdentity}
-              className="w-full min-h-[42px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              className="w-full min-h-[42px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Sign in
             </button>
@@ -765,8 +765,8 @@ export function MobileAccountSheet({
     >
       <div className="p-5 space-y-4">
         {/* Sync bar */}
-        <div className="bg-alabaster border border-warm-stone rounded-xl p-3.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="bg-alabaster border border-warm-stone rounded-xl p-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
             <span
               className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                 isSyncingQueue
@@ -779,7 +779,7 @@ export function MobileAccountSheet({
               }`}
               aria-hidden="true"
             />
-            <span className="text-[13px] font-semibold text-light-on-surface">
+            <span className="text-body-sm font-semibold text-light-on-surface">
               {!isOnline
                 ? `Offline${pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}`
                 : isSyncingQueue
@@ -795,7 +795,7 @@ export function MobileAccountSheet({
               <button
                 type="button"
                 onClick={() => void flushQueue()}
-                className="min-h-[36px] px-3 rounded-full bg-obsidian text-on-obsidian text-[12px] font-semibold cursor-pointer"
+                className="min-h-[36px] px-3 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 Sync now
               </button>
@@ -805,7 +805,7 @@ export function MobileAccountSheet({
                 type="button"
                 onClick={() => void onRefresh()}
                 disabled={isFetching}
-                className="min-h-[36px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer"
+                className="min-h-[36px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 {isFetching ? "Refreshing..." : "Refresh"}
               </button>
@@ -832,7 +832,7 @@ export function MobileAccountSheet({
                     }
                   }}
                   aria-label="Edit display name"
-                  className="min-h-[44px] flex-1 min-w-0 px-4 rounded-full bg-alabaster border border-warm-stone text-[14px] text-light-on-surface focus:outline-none focus:border-obsidian disabled:opacity-50"
+                  className="min-h-[44px] flex-1 min-w-0 px-4 rounded-full bg-alabaster border border-warm-stone text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
                 />
                 <Button
                   type="submit"
@@ -848,7 +848,7 @@ export function MobileAccountSheet({
                   type="button"
                   disabled={savingName}
                   onClick={() => setEditingName(false)}
-                  className="min-h-[44px] px-3 rounded-full bg-alabaster border border-warm-stone text-[13px] font-semibold text-light-on-surface cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] px-3 rounded-full bg-alabaster border border-warm-stone text-body-sm font-semibold text-light-on-surface cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   Cancel
                 </button>
@@ -860,10 +860,10 @@ export function MobileAccountSheet({
                   setNameInput(currentUser.name);
                   setEditingName(true);
                 }}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between text-[14px] font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 <span>Edit display name</span>
-                <span className="text-[12px] text-light-on-surface-muted font-normal truncate max-w-[160px]">
+                <span className="text-label-sm text-light-on-surface-muted font-normal truncate max-w-[160px]">
                   {currentUser.name}
                 </span>
               </button>
@@ -878,7 +878,7 @@ export function MobileAccountSheet({
                     onClose();
                     onOpenAccountLink();
                   }}
-                  className="w-full min-h-[48px] px-4 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center gap-2 text-[14px] font-semibold cursor-pointer"
+                  className="w-full min-h-[48px] px-4 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center gap-2 text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <span>Link Another Device</span>
                 </button>
@@ -890,7 +890,7 @@ export function MobileAccountSheet({
                 logoutUser();
                 onClose();
               }}
-              className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center text-[14px] font-semibold cursor-pointer"
+              className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Switch account
             </button>
@@ -902,7 +902,7 @@ export function MobileAccountSheet({
               onClose();
               onOpenIdentity();
             }}
-            className="w-full min-h-[48px] px-4 rounded-full bg-obsidian text-on-obsidian text-[14px] font-semibold cursor-pointer"
+            className="w-full min-h-[48px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             Sign in
           </button>

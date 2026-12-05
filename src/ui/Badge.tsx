@@ -60,9 +60,7 @@ export function Badge({
     >
       {dot && (
         <span
-          className={`w-2 h-2 rounded-full shrink-0 ${DOT_CLASSES[variant]} ${
-            variant === "amber" ? "animate-pulse" : ""
-          }`.trim()}
+          className={`w-2 h-2 rounded-full shrink-0 ${DOT_CLASSES[variant]}`.trim()}
           aria-hidden="true"
         />
       )}

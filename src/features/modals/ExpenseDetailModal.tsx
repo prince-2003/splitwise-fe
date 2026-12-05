@@ -133,7 +133,7 @@ export function ExpenseDetailModal({
           </div>
 
           {/* Net Impact & Payer */}
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-2 gap-2">
             <div className="bg-alabaster border border-warm-stone rounded-xl px-3.5 py-3">
               <span className="block text-label-sm text-light-on-surface-muted">
                 Your net impact
@@ -178,7 +178,7 @@ export function ExpenseDetailModal({
                 return (
                   <span
                     key={s.personId}
-                    className="inline-flex items-center gap-1.5 bg-alabaster border border-warm-stone rounded-full px-3 py-1 text-[12px] text-light-on-surface tabular-mono max-w-full"
+                    className="inline-flex items-center gap-1.5 bg-alabaster border border-warm-stone rounded-full px-3 py-1 text-mono-sm text-light-on-surface tabular-mono max-w-full"
                   >
                     <span className="font-sans font-medium truncate max-w-[140px]">
                       {displayName}
@@ -198,7 +198,7 @@ export function ExpenseDetailModal({
           </div>
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-warm-stone">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-warm-stone">
             {canMutate ? (
               <div className="flex items-center gap-2">
                 <Button
