@@ -25,7 +25,6 @@ import {
 } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import {
-  getActiveVerifiedToken,
   hasTrustedAccountToken,
   inferCategory,
   isTokenForUser,
@@ -348,7 +347,8 @@ export function useSplitrData() {
   useGroupBalancesQuery(activeDetailGroupId);
   useGroupSettlementsQuery(activeDetailGroupId);
 
-  // Auto-unlock newly invited groups when this device already has a trusted account key
+  // Auto-unlock newly invited/created groups whenever this device holds a trusted account key
+  // (works even when starting from 0 prior groups where `tokens` is empty).
   const attemptedUnlockKeyRef = useRef<string>("");
   useEffect(() => {
     if (!userId || !isOnline || !isTrustedAccount || userGroupsQuery.status !== "success") return;
@@ -360,22 +360,12 @@ export function useSplitrData() {
       return;
     }
 
-    const activeGroups: Group[] = rawUserGroups.map((g) => ({
-      id: g._id,
-      name: g.name,
-      category: g.category || "trip",
-      memberIds: g.members.map((m) => m._id),
-      owner: g.owner || g.members[0]?._id,
-      createdAt: g.createdAt,
-    }));
-    const proofEntry = getActiveVerifiedToken(activeGroups, tokens, userId);
-    if (!proofEntry) return;
-
     const unlockAttemptKey = `${userId}:${lockedIds.sort().join(",")}`;
     if (attemptedUnlockKeyRef.current === unlockAttemptKey) return;
     attemptedUnlockKeyRef.current = unlockAttemptKey;
 
     let cancelled = false;
+    let settled = false;
     (async () => {
       try {
         const pubJwk = await exportAccountPublicKeyJwk();
@@ -385,6 +375,7 @@ export function useSplitrData() {
           userId,
           generateNonce()
         );
+        settled = true;
         if (cancelled) return;
         for (const g of unlocked.groups) {
           const existingTok = useAppStore.getState().tokens[g.groupId];
@@ -400,15 +391,22 @@ export function useSplitrData() {
           }
         }
       } catch (err) {
+        settled = true;
         if (err instanceof ApiError && err.status === 403) {
-          const [proofGroupId] = proofEntry;
-          setGroupTokens(proofGroupId, { keyRegistered: false });
+          void useAppStore.getState().handleDeviceRevoked(undefined, true);
+          return;
+        }
+        if (attemptedUnlockKeyRef.current === unlockAttemptKey) {
+          attemptedUnlockKeyRef.current = "";
         }
       }
     })();
 
     return () => {
       cancelled = true;
+      if (!settled && attemptedUnlockKeyRef.current === unlockAttemptKey) {
+        attemptedUnlockKeyRef.current = "";
+      }
     };
   }, [userId, isOnline, isTrustedAccount, userGroupsQuery.status, rawUserGroups, tokens, setGroupTokens]);
 

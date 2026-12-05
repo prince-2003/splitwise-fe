@@ -464,9 +464,10 @@ export default function App() {
   const needsVerificationScreen =
     !!currentUser &&
     (verifyScreenMode ||
-      (!verifiedGroupId &&
+      (!hasTrustedAccountAccess &&
+        !verifiedGroupId &&
         !verifyDismissed &&
-        ((activeNav === "devices" && !hasTrustedAccountAccess) ||
+        (activeNav === "devices" ||
           (!!pendingApprovalRequest && activeNav !== "group") ||
           approvalStatus === "expired" ||
           approvalStatus === "denied")));

@@ -150,7 +150,10 @@ export function DashboardView({
   );
 
   const hasUnverifiedDevice =
-    !!currentUser && groups.length > 0 && accessibleGroups.length === 0;
+    !!currentUser &&
+    !isTrustedAccount &&
+    groups.length > 0 &&
+    accessibleGroups.length === 0;
 
   const hasApprovalBanner = Boolean(pendingApprovalRequest || approvalStatus);
 
@@ -160,9 +163,9 @@ export function DashboardView({
   );
 
   const displayGroups = useMemo(() => {
-    if (verifiedGroupId) return groups;
+    if (verifiedGroupId || isTrustedAccount) return groups;
     return accessibleGroups;
-  }, [verifiedGroupId, groups, accessibleGroups]);
+  }, [verifiedGroupId, isTrustedAccount, groups, accessibleGroups]);
 
   const pendingExpenseIds = useMemo(() => {
     const ids = new Set<string>();
@@ -474,6 +477,10 @@ export function DashboardView({
                             • {gExp.length}{" "}
                             {gExp.length === 1 ? "expense" : "expenses"}
                           </>
+                        ) : isTrustedAccount ? (
+                          `${g.memberIds.length} ${
+                            g.memberIds.length === 1 ? "member" : "members"
+                          } • Syncing group key...`
                         ) : (
                           `${g.memberIds.length} ${
                             g.memberIds.length === 1 ? "member" : "members"
@@ -486,7 +493,7 @@ export function DashboardView({
                   <div className="text-right shrink-0">
                     {!hasAccess ? (
                       <Badge variant="neutral" size="sm">
-                        Locked
+                        {isTrustedAccount ? "Syncing" : "Locked"}
                       </Badge>
                     ) : Math.abs(net) < 0.01 ? (
                       <Badge variant="emerald" size="sm">

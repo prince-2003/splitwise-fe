@@ -116,8 +116,6 @@ function isNetworkError(err: unknown): boolean {
   return err instanceof TypeError;
 }
 
-let lastLoggedOutEmail: string | null = null;
-
 function getCachedUserGroups(userId: string): RawUserGroup[] {
   return (
     queryClient.getQueryData<RawUserGroup[]>(queryKeys.userGroups(userId)) ?? []
@@ -127,6 +125,7 @@ function getCachedUserGroups(userId: string): RawUserGroup[] {
 export interface AppStore {
   currentUser: Person | null;
   accountKeyTrusted: boolean;
+  accountKeyOwnerEmail: string | null;
   tokens: Record<string, GroupTokens>;
   pendingQueue: QueuedMutation[];
   conflicts: SyncConflict[];
@@ -263,6 +262,7 @@ export const useAppStore = create<AppStore>()(
     (set, get) => ({
       currentUser: null,
       accountKeyTrusted: false,
+      accountKeyOwnerEmail: null,
       tokens: {},
       pendingQueue: [],
       conflicts: [],
@@ -361,18 +361,21 @@ export const useAppStore = create<AppStore>()(
         const prevUser = get().currentUser;
         const prevUserId = prevUser?.id;
         const normalizedEmail = email.trim().toLowerCase();
-        const isSwitchingFromActive =
-          !!prevUser && prevUser.email.trim().toLowerCase() !== normalizedEmail;
-        const isSwitchingAfterLogout =
+        const ownerEmail =
+          prevUser?.email?.trim().toLowerCase() ??
+          get().accountKeyOwnerEmail?.trim().toLowerCase() ??
+          null;
+        const isSwitchingDifferentAccount =
+          !!ownerEmail && ownerEmail !== normalizedEmail;
+        const isOrphanedUnknownKey =
+          !ownerEmail &&
           !prevUser &&
-          ((lastLoggedOutEmail !== null &&
-            lastLoggedOutEmail !== normalizedEmail) ||
-            (Object.keys(get().tokens).length === 0 && (await hasAccountKey())));
+          Object.keys(get().tokens).length === 0 &&
+          (await hasAccountKey());
 
-        if (isSwitchingFromActive || isSwitchingAfterLogout) {
+        if (isSwitchingDifferentAccount || isOrphanedUnknownKey) {
           await get().switchAccountCleanly();
         }
-        lastLoggedOutEmail = null;
 
         const pubJwk = await exportAccountPublicKeyJwk();
         const label = getDeviceLabel();
@@ -396,6 +399,7 @@ export const useAppStore = create<AppStore>()(
         set({
           currentUser: { id: u._id, name: u.name, email: u.email },
           accountKeyTrusted: !!u.keyRegistered || hasExistingTrustedToken,
+          accountKeyOwnerEmail: u.email.trim().toLowerCase(),
           tokens: scopedTokens,
           ...(switchedAccount
             ? {
@@ -439,7 +443,10 @@ export const useAppStore = create<AppStore>()(
               approvalStatus: "waiting",
             });
           } else if (res.alreadyRegistered) {
-            set({ accountKeyTrusted: true });
+            set({
+            accountKeyTrusted: true,
+            accountKeyOwnerEmail: get().currentUser?.email?.trim().toLowerCase() ?? null,
+          });
             await queryClient.fetchQuery({
               queryKey: queryKeys.userGroups(u._id),
               queryFn: () => api.getUserGroups(u._id, generateNonce()),
@@ -499,20 +506,21 @@ export const useAppStore = create<AppStore>()(
       },
 
       logoutUser: () => {
-        lastLoggedOutEmail =
-          get().currentUser?.email?.trim().toLowerCase() ?? null;
-        let retainedCount = 0;
         set((s) => {
           const retainedTokens: Record<string, GroupTokens> = {};
           for (const [gid, tok] of Object.entries(s.tokens)) {
             if (tok && tok.keyRegistered && tok.personId) {
               retainedTokens[gid] = tok;
-              retainedCount += 1;
             }
           }
+          const preservedOwnerEmail =
+            s.currentUser?.email?.trim().toLowerCase() ??
+            s.accountKeyOwnerEmail ??
+            null;
           return {
             currentUser: null,
             accountKeyTrusted: false,
+            accountKeyOwnerEmail: preservedOwnerEmail,
             tokens: retainedTokens,
             pendingQueue: [],
             conflicts: [],
@@ -522,18 +530,15 @@ export const useAppStore = create<AppStore>()(
             activeGroupId: null,
           };
         });
-        if (retainedCount === 0) {
-          void clearAllDeviceKeys();
-        }
         clearPersistedQueryCache();
         get().pushToast("Signed out", "info");
       },
 
       switchAccountCleanly: async () => {
-        lastLoggedOutEmail = null;
         set({
           currentUser: null,
           accountKeyTrusted: false,
+          accountKeyOwnerEmail: null,
           tokens: {},
           pendingQueue: [],
           conflicts: [],
@@ -814,6 +819,7 @@ export const useAppStore = create<AppStore>()(
                   email: linked.person.email,
                 },
                 accountKeyTrusted: linked.trustedForAccount ?? false,
+                accountKeyOwnerEmail: linked.person.email.trim().toLowerCase(),
                 ...(switchedAccount
                   ? {
                       tokens: purgeForeignSessionTokens(s.tokens, linked.person._id),
@@ -869,6 +875,7 @@ export const useAppStore = create<AppStore>()(
                     email: claimedPerson.email,
                   },
                   accountKeyTrusted: claimed.trustedForAccount ?? true,
+                  accountKeyOwnerEmail: claimedPerson.email.trim().toLowerCase(),
                   ...(switchedAccount
                     ? {
                         tokens: purgeForeignSessionTokens(s.tokens, claimedPerson._id),
@@ -1012,6 +1019,7 @@ export const useAppStore = create<AppStore>()(
         set((s) => ({
           currentUser: userObj,
           accountKeyTrusted: joined.trustedForAccount ?? true,
+          accountKeyOwnerEmail: userObj.email.trim().toLowerCase(),
           ...(switchedAccount
             ? {
                 tokens: purgeForeignSessionTokens(s.tokens, personId),
@@ -1357,7 +1365,10 @@ export const useAppStore = create<AppStore>()(
             trustedForAccount: true,
             personId: claimed.personId,
           });
-          set({ accountKeyTrusted: true });
+          set({
+            accountKeyTrusted: true,
+            accountKeyOwnerEmail: get().currentUser?.email?.trim().toLowerCase() ?? null,
+          });
         }
 
         await Promise.all([
@@ -1863,10 +1874,14 @@ export const useAppStore = create<AppStore>()(
 
         if (accountLink || (groupId && (claim || link))) {
           const st = get();
-          if (st.currentUser && !st.accountKeyTrusted) {
-            // Avoid reusing a pending approval device key if this link belongs to a different account
+          if (st.currentUser && st.accountKeyTrusted) {
             await st.switchAccountCleanly();
-          } else if (!st.currentUser && Object.keys(st.tokens).length === 0 && (await hasAccountKey())) {
+          } else if (
+            !st.currentUser &&
+            !st.accountKeyOwnerEmail &&
+            Object.keys(st.tokens).length === 0 &&
+            (await hasAccountKey())
+          ) {
             await clearAllDeviceKeys();
           }
         }
@@ -1887,6 +1902,7 @@ export const useAppStore = create<AppStore>()(
         if (!user || !get().pendingApprovalRequest) return;
         set({
           accountKeyTrusted: true,
+          accountKeyOwnerEmail: user.email.trim().toLowerCase(),
           pendingApprovalRequest: null,
           approvalStatus: null,
         });
@@ -2022,6 +2038,7 @@ export const useAppStore = create<AppStore>()(
           return {
             currentUser: null,
             accountKeyTrusted: false,
+            accountKeyOwnerEmail: null,
             tokens: nextTokens,
             pendingQueue: [],
             conflicts: [],
@@ -2141,6 +2158,7 @@ export const useAppStore = create<AppStore>()(
             email: person.email,
           },
           accountKeyTrusted: true,
+          accountKeyOwnerEmail: person.email.trim().toLowerCase(),
           pendingApprovalRequest: null,
           approvalStatus: null,
           tokens: purgeForeignSessionTokens(s.tokens, person._id),
@@ -2188,6 +2206,7 @@ export const useAppStore = create<AppStore>()(
       partialize: (state) => ({
         currentUser: state.currentUser,
         accountKeyTrusted: state.accountKeyTrusted,
+        accountKeyOwnerEmail: state.accountKeyOwnerEmail,
         tokens: state.tokens,
         pendingQueue: state.pendingQueue,
         conflicts: state.conflicts,

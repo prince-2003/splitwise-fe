@@ -36,6 +36,7 @@ describe("accountRecovery utilities & cross-user isolation", () => {
     useAppStore.setState({
       currentUser: null,
       accountKeyTrusted: false,
+      accountKeyOwnerEmail: null,
       tokens: {},
       pendingQueue: [],
       conflicts: [],
@@ -298,5 +299,51 @@ describe("accountRecovery utilities & cross-user isolation", () => {
     const freshKid = await getAccountKeyKid();
     expect(freshKid).not.toBeNull();
     expect(freshKid).not.toBe(orphanedKid);
+  });
+
+  it("keeps the same ACCOUNT_KEY_SLOT kid when a pending user authenticates with their own passkey (prevents 3rd ghost device)", async () => {
+    await exportAccountPublicKeyJwk();
+    const sameDeviceKid = await getAccountKeyKid();
+
+    useAppStore.setState({
+      currentUser: { id: "u_alice", name: "Alice", email: "alice@example.com" },
+      accountKeyTrusted: false,
+      accountKeyOwnerEmail: "alice@example.com",
+      tokens: {},
+      pendingApprovalRequest: { requestId: "req_1", code: "123456" },
+      approvalStatus: "waiting",
+    });
+
+    vi.spyOn(api, "getPasskeyLoginOptions").mockResolvedValueOnce({
+      challengeId: "chg_same",
+      options: { challenge: "abc" },
+    });
+    vi.mocked(simpleWebAuthn.startAuthentication).mockResolvedValueOnce({
+      id: "cred_alice",
+      rawId: "cred_alice",
+      response: {
+        clientDataJSON: "cd",
+        authenticatorData: "ad",
+        signature: "sig",
+      },
+      clientExtensionResults: {},
+      type: "public-key",
+    });
+    vi.spyOn(api, "verifyPasskeyLogin").mockResolvedValueOnce({
+      personId: "u_alice",
+      name: "Alice",
+      email: "alice@example.com",
+      passkeyBackedUp: true,
+      groups: [],
+    });
+
+    await loginWithPasskey("alice@example.com");
+
+    const kidAfterPasskey = await getAccountKeyKid();
+    expect(kidAfterPasskey).toBe(sameDeviceKid);
+    const st = useAppStore.getState();
+    expect(st.accountKeyTrusted).toBe(true);
+    expect(st.pendingApprovalRequest).toBeNull();
+    expect(st.accountKeyOwnerEmail).toBe("alice@example.com");
   });
 });

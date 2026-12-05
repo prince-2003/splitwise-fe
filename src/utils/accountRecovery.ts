@@ -6,7 +6,6 @@ import {
 } from "@simplewebauthn/browser";
 import { api } from "@/core/apiClient";
 import {
-  clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
   generateNonce,
   getDeviceLabel,
@@ -78,45 +77,35 @@ export function formatRecoveryCodeInput(raw: string): string {
 }
 
 /**
- * Ensures `ACCOUNT_KEY_SLOT` is never promoted onto two different `Person` accounts
- * when recovering or signing in via passkey or backup recovery code.
+ * Keeps `ACCOUNT_KEY_SLOT` stable per browser & same user across all 3 auth doors
+ * (OTP approval, Passkey, and Backup Recovery Code) so the device count stays accurate,
+ * while rotating keys whenever switching to a different account or clearing an unowned key.
  */
-async function ensureIsolatedAccountKeySlot(
-  targetEmail?: string,
-  rotatePendingSlot = false
-): Promise<void> {
+async function ensureIsolatedAccountKeySlot(targetEmail?: string): Promise<void> {
   const st = useAppStore.getState();
   const normalizedTarget = targetEmail?.trim().toLowerCase();
-  const currentEmail = st.currentUser?.email?.trim().toLowerCase();
+  const ownerEmail =
+    st.currentUser?.email?.trim().toLowerCase() ??
+    st.accountKeyOwnerEmail?.trim().toLowerCase() ??
+    null;
 
-  const hasAnyRegisteredTokens = Object.values(st.tokens).some(
+  // Same user re-authenticating on this browser (e.g., OTP -> Passkey/Backup Code or post-logout):
+  // Keep existing ACCOUNT_KEY_SLOT so the server updates the same kid instead of creating a 3rd device.
+  if (normalizedTarget && ownerEmail && normalizedTarget === ownerEmail) {
+    return;
+  }
+
+  const hasRegisteredTokens = Object.values(st.tokens).some(
     (t) => !!t.keyRegistered
   );
-  const hasCurrentUserTrustedTokens =
-    !!st.currentUser &&
-    (st.accountKeyTrusted ||
-      Object.values(st.tokens).some(
-        (t) => t.personId === st.currentUser?.id && !!t.keyRegistered
-      ));
-
   const isDifferentIdentity =
-    !!st.currentUser &&
-    (!normalizedTarget || !currentEmail || normalizedTarget !== currentEmail);
+    !!ownerEmail && !!normalizedTarget && normalizedTarget !== ownerEmail;
+  const isActiveTrustedSwitch = !!st.currentUser && st.accountKeyTrusted;
+  const isOrphanedUnownedKey =
+    !st.currentUser && !ownerEmail && !hasRegisteredTokens && (await hasAccountKey());
 
-  const hasOrphanedKey = !st.currentUser && (await hasAccountKey());
-  const hasPendingApprovalKey =
-    rotatePendingSlot &&
-    (!!st.pendingApprovalRequest || (!!st.currentUser && !st.accountKeyTrusted));
-
-  if (
-    hasCurrentUserTrustedTokens ||
-    hasAnyRegisteredTokens ||
-    isDifferentIdentity ||
-    hasPendingApprovalKey
-  ) {
+  if (isDifferentIdentity || isActiveTrustedSwitch || isOrphanedUnownedKey) {
     await st.switchAccountCleanly();
-  } else if (hasOrphanedKey) {
-    await clearAllDeviceKeys();
   }
 }
 
@@ -162,7 +151,7 @@ export async function loginWithPasskey(email?: string) {
   const trimmedEmail = email?.trim() || undefined;
   const { challengeId, options } = await api.getPasskeyLoginOptions(trimmedEmail);
   const assertion = await startAuthentication({ optionsJSON: options });
-  await ensureIsolatedAccountKeySlot(trimmedEmail, true);
+  await ensureIsolatedAccountKeySlot(trimmedEmail);
   const publicKeyJwk = await exportAccountPublicKeyJwk();
   const res = await api.verifyPasskeyLogin({
     challengeId,
@@ -193,7 +182,7 @@ export async function recoverAccountWithBackupCode(
 ) {
   const trimmedEmail = email.trim();
   const normalizedCode = formatRecoveryCodeInput(code);
-  await ensureIsolatedAccountKeySlot(trimmedEmail, true);
+  await ensureIsolatedAccountKeySlot(trimmedEmail);
   const publicKeyJwk = await exportAccountPublicKeyJwk();
   const res = await api.recoverWithRecoveryCode({
     email: trimmedEmail,
