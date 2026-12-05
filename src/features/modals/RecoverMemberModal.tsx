@@ -36,7 +36,7 @@ export function RecoverMemberModal({
     if (!url) return;
     await navigator.clipboard.writeText(url);
     setCopied(true);
-    pushToast("Recovery link copied", "success");
+    pushToast("Access link copied", "success");
     window.setTimeout(() => setCopied(false), 2000);
   };
 
@@ -44,11 +44,11 @@ export function RecoverMemberModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Recover member access"
+      title={memberName ? `Restore access for ${memberName}` : "Restore member access"}
       subtitle={
         memberName
-          ? `One-time recovery link for ${memberName}`
-          : "One-time device recovery link"
+          ? `One-time sign-in link for ${memberName}`
+          : "One-time sign-in link"
       }
       maxWidthClass="md:max-w-[460px]"
     >
@@ -92,9 +92,9 @@ export function RecoverMemberModal({
             <input
               type="text"
               readOnly
-              value={loading ? "Generating recovery link..." : url}
+              value={loading ? "Generating sign-in link..." : url}
               onClick={(e) => e.currentTarget.select()}
-              aria-label="Recovery link URL"
+              aria-label="Sign-in link URL"
               className="flex-1 min-w-0 bg-transparent border-0 p-0 tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
             />
             <Button

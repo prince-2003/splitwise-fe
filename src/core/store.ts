@@ -257,6 +257,8 @@ export interface AppStore {
 const uid = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
+const directGroupInFlight = new Map<string, Promise<string>>();
+
 export const useAppStore = create<AppStore>()(
   persist(
     (set, get) => ({
@@ -1380,67 +1382,126 @@ export const useAppStore = create<AppStore>()(
         return groupId;
       },
 
-      ensureDirectGroup: async (friendId, friendHint) => {
+      ensureDirectGroup: async (friendId) => {
         const me = get().currentUser;
         if (!me) throw new Error("Please sign in first.");
-        if (friendId === me.id)
+        if (!friendId) throw new Error("Friend not found.");
+        if (friendId === me.id) {
           throw new Error("You cannot split with yourself.");
-
-        const rawGroups = getCachedUserGroups(me.id);
-        let friend: Person | undefined = friendHint;
-        if (!friend) {
-          for (const g of rawGroups) {
-            const m = g.members.find((x) => x._id === friendId);
-            if (m) {
-              friend = { id: m._id, name: m.name, email: m.email || "" };
-              break;
-            }
-          }
         }
-        if (!friend) throw new Error("Friend not found.");
 
-        const existing = rawGroups.find(
-          (g) =>
-            g.members.length === 2 &&
-            g.members.some((m) => m._id === me.id) &&
-            g.members.some((m) => m._id === friendId) &&
-            isTokenForUser(get().tokens[g._id], me.id, true)
-        );
+        const flightKey = `${me.id}:${friendId}`;
+        const existingFlight = directGroupInFlight.get(flightKey);
+        if (existingFlight) {
+          return existingFlight;
+        }
+
+        const tokens = get().tokens;
+        const candidateMap = new Map<string, RawUserGroup | RawGroupDetail>();
+        for (const g of getCachedUserGroups(me.id)) {
+          if (g?._id) candidateMap.set(g._id, g);
+        }
+        for (const [gid, tok] of Object.entries(tokens)) {
+          if (!isTokenForUser(tok, me.id, true) || candidateMap.has(gid)) {
+            continue;
+          }
+          const detail = queryClient.getQueryData<RawGroupDetail>(
+            queryKeys.groupDetail(gid)
+          );
+          if (detail?._id) candidateMap.set(detail._id, detail);
+        }
+
+        const isTwoMemberDirectMatch = (
+          g: RawUserGroup | RawGroupDetail
+        ): boolean => {
+          if (!Array.isArray(g.members) || g.members.length !== 2) return false;
+          if (!isTokenForUser(get().tokens[g._id], me.id, true)) return false;
+          const ids = new Set(g.members.map((m) => m._id));
+          return ids.has(me.id) && ids.has(friendId);
+        };
+
+        const candidates = Array.from(candidateMap.values());
+        const existing =
+          candidates.find(
+            (g) => isTwoMemberDirectMatch(g) && g.category === "default"
+          ) ?? candidates.find((g) => isTwoMemberDirectMatch(g));
+
         if (existing) {
           set({ activeNav: "group", activeGroupId: existing._id });
           return existing._id;
         }
 
-        const groupId = await get().createGroup({
-          name: `${me.name} & ${friend.name}`,
-          category: "default",
-          members: [{ name: me.name, email: me.email }],
-        });
-        const tok = get().tokens[groupId];
-        const personId = tok?.personId || me.id;
-        if (tok?.keyRegistered && friend.email) {
-          const res = await api.addMemberToGroup(
-            groupId,
-            { name: friend.name, email: friend.email },
-            personId,
+        if (!navigator.onLine) {
+          throw new Error(
+            "You are offline — reconnect to open this 1-on-1 ledger."
+          );
+        }
+
+        const task = (async () => {
+          const res = await api.ensureDirectGroup(
+            friendId,
+            me.id,
             generateNonce()
           );
-          await invalidateGroupQueries(groupId);
-          await invalidateUserGroups(me.id);
-          const secret =
-            tok.groupSecret ||
-            (await api.getInviteSecret(groupId, personId, generateNonce()))
-              .groupSecret;
-          if (res.claimToken && secret && navigator.clipboard) {
-            const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${secret}&claim=${res.claimToken}`;
-            await navigator.clipboard.writeText(personalUrl).catch(() => {});
+          const groupId = res.group._id;
+          await bindAccountKeyToGroup(groupId);
+          get().setGroupTokens(groupId, {
+            groupSecret: res.groupSecret,
+            keyRegistered: true,
+            trustedForAccount: true,
+            personId: me.id,
+          });
+
+          queryClient.setQueryData<RawUserGroup[]>(
+            queryKeys.userGroups(me.id),
+            (prev) => {
+              const list = Array.isArray(prev) ? prev : [];
+              const hasGroup = list.some((g) => g._id === groupId);
+              return hasGroup
+                ? list.map((g) => (g._id === groupId ? res.group : g))
+                : [res.group, ...list];
+            }
+          );
+          queryClient.setQueryData<RawGroupDetail>(
+            queryKeys.groupDetail(groupId),
+            res.group
+          );
+
+          set({ activeNav: "group", activeGroupId: groupId });
+
+          if (res.created && res.claimToken && res.groupSecret) {
+            const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}&claim=${res.claimToken}`;
+            let copied = false;
+            if (
+              typeof navigator !== "undefined" &&
+              navigator.clipboard?.writeText
+            ) {
+              try {
+                await navigator.clipboard.writeText(personalUrl);
+                copied = true;
+              } catch {
+                copied = false;
+              }
+            }
             get().pushToast(
-              `1-on-1 ledger created & personal link copied for ${friend.name}`,
-              "success"
+              copied ? "Personal invite link copied" : `Opened ${res.group.name}`,
+              copied ? "success" : "info"
             );
+          } else {
+            get().pushToast(`Opened ${res.group.name}`, "info");
+          }
+
+          return groupId;
+        })();
+
+        directGroupInFlight.set(flightKey, task);
+        try {
+          return await task;
+        } finally {
+          if (directGroupInFlight.get(flightKey) === task) {
+            directGroupInFlight.delete(flightKey);
           }
         }
-        return groupId;
       },
 
       addFriend: async (name, email) => {

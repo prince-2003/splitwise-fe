@@ -47,9 +47,15 @@ export function Badge({
   children,
   ...rest
 }: BadgeProps) {
+  const isTextChild =
+    typeof children === "string" ||
+    typeof children === "number" ||
+    (Array.isArray(children) &&
+      children.every((c) => typeof c === "string" || typeof c === "number"));
+
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap shrink-0 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap max-w-full min-w-0 overflow-hidden shrink-0 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
       {...rest}
     >
       {dot && (
@@ -60,7 +66,11 @@ export function Badge({
           aria-hidden="true"
         />
       )}
-      {children}
+      {isTextChild ? (
+        <span className="min-w-0 truncate">{children}</span>
+      ) : (
+        children
+      )}
     </span>
   );
 }

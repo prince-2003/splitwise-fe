@@ -138,11 +138,16 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
         )}
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" disabled={submitting} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "Creating..." : "Create Group"}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={submitting}
+            loadingText="Creating..."
+          >
+            Create Group
           </Button>
         </div>
       </form>

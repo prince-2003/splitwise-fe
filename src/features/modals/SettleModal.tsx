@@ -241,7 +241,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
         <Button
           type="submit"
           variant={settledSuccess ? "emerald" : "primary"}
-          disabled={submitting}
+          loading={submitting && !settledSuccess}
+          loadingText="Recording..."
           aria-disabled={settledSuccess || undefined}
           className={`w-full ${settledSuccess ? "pointer-events-none" : ""}`.trim()}
         >
@@ -270,7 +271,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           ) : (
             <>
               <Icon name="check_circle" size={20} filled className="text-emerald" />
-              <span>{submitting ? "Recording..." : "Mark as Settled"}</span>
+              <span>Mark as Settled</span>
             </>
           )}
         </Button>

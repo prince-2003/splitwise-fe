@@ -174,21 +174,23 @@ export function ConflictDetailModal({
         <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-warm-stone">
           <Button
             variant="secondary"
+            loading={resolvingAction === "discard"}
+            loadingText="Discarding..."
             disabled={busy}
             onClick={() => void handleResolve("discard")}
           >
-            {resolvingAction === "discard" ? "Discarding..." : "Discard"}
+            Discard
           </Button>
           <Button
             variant={
               conflict.mutationType === "DELETE_EXPENSE" ? "danger" : "primary"
             }
+            loading={resolvingAction === primaryAction.action}
+            loadingText="Applying..."
             disabled={busy}
             onClick={() => void handleResolve(primaryAction.action)}
           >
-            {resolvingAction === primaryAction.action
-              ? "Applying..."
-              : primaryAction.label}
+            {primaryAction.label}
           </Button>
         </div>
         </div>

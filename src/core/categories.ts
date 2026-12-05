@@ -11,15 +11,43 @@ export type CategoryIconName =
 
 export const CATEGORY_META: Record<
   ExpenseCategory,
-  { label: string; iconName: CategoryIconName }
+  { label: string; iconName: CategoryIconName; tintClass: string }
 > = {
-  groceries: { label: "Groceries", iconName: "shopping_cart" },
-  utilities: { label: "Utilities", iconName: "bolt" },
-  food: { label: "Food & Dining", iconName: "restaurant" },
-  transport: { label: "Transport", iconName: "directions_car" },
-  stay: { label: "Stay & Rent", iconName: "bed" },
-  entertainment: { label: "Entertainment", iconName: "movie" },
-  other: { label: "Other", iconName: "receipt_long" },
+  groceries: {
+    label: "Groceries",
+    iconName: "shopping_cart",
+    tintClass: "bg-emerald-tint text-on-emerald-tint",
+  },
+  utilities: {
+    label: "Utilities",
+    iconName: "bolt",
+    tintClass: "bg-coral-tint text-on-coral-tint",
+  },
+  food: {
+    label: "Food & Dining",
+    iconName: "restaurant",
+    tintClass: "bg-amber-tint text-on-amber-tint",
+  },
+  transport: {
+    label: "Transport",
+    iconName: "directions_car",
+    tintClass: "bg-obsidian/10 text-light-on-surface",
+  },
+  stay: {
+    label: "Stay & Rent",
+    iconName: "bed",
+    tintClass: "bg-light-surface-subtle text-light-on-surface",
+  },
+  entertainment: {
+    label: "Entertainment",
+    iconName: "movie",
+    tintClass: "bg-amber-tint text-on-amber-tint",
+  },
+  other: {
+    label: "Other",
+    iconName: "receipt_long",
+    tintClass: "bg-light-surface-subtle text-light-on-surface",
+  },
 };
 
 export function inferCategory(description: string): ExpenseCategory {

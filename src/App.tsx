@@ -34,6 +34,7 @@ import { GroupLedgerView } from "@/features/group/GroupLedgerView";
 import { AddFriendModal } from "@/features/modals/AddFriendModal";
 import { ConflictDetailModal } from "@/features/modals/ConflictDetailModal";
 import { CreateGroupModal } from "@/features/modals/CreateGroupModal";
+import { ExpenseDetailModal } from "@/features/modals/ExpenseDetailModal";
 import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
 import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
 import {
@@ -109,6 +110,9 @@ export default function App() {
   // Modal & sheet state
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [inspectingExpense, setInspectingExpense] = useState<Expense | null>(null);
+  const [focusedExpenseId, setFocusedExpenseId] = useState<string | null>(null);
+  const [splittingFriendId, setSplittingFriendId] = useState<string | null>(null);
   const [identityModalOpen, setIdentityModalOpen] = useState(false);
   const [groupModalOpen, setGroupModalOpen] = useState(false);
   const [friendModalOpen, setFriendModalOpen] = useState(false);
@@ -146,6 +150,7 @@ export default function App() {
   const closeAllOverlays = useCallback(() => {
     setExpenseModalOpen(false);
     setEditingExpense(null);
+    setInspectingExpense(null);
     setIdentityModalOpen(false);
     setGroupModalOpen(false);
     setFriendModalOpen(false);
@@ -160,6 +165,7 @@ export default function App() {
 
   const anyOverlayOpen =
     expenseModalOpen ||
+    !!inspectingExpense ||
     identityModalOpen ||
     groupModalOpen ||
     friendModalOpen ||
@@ -248,6 +254,8 @@ export default function App() {
   }, [people, selectedFriend]);
 
   const handleSplitWithFriend = async (friend: Person) => {
+    if (splittingFriendId) return;
+    setSplittingFriendId(friend.id);
     try {
       const groupId = await ensureDirectGroup(friend.id);
       if (groupId) {
@@ -260,6 +268,8 @@ export default function App() {
         err instanceof Error ? err.message : "Could not open friend group.",
         "error"
       );
+    } finally {
+      setSplittingFriendId(null);
     }
   };
 
@@ -275,11 +285,11 @@ export default function App() {
       try {
         await navigator.clipboard.writeText(url);
         pushToast(
-          `Recovery link for ${memberName} copied (expires in 5m).`,
+          `Sign-in link for ${memberName} copied (expires in 5m).`,
           "success"
         );
       } catch {
-        pushToast("Recovery link generated (expires in 5m).", "info");
+        pushToast("Sign-in link generated (expires in 5m).", "info");
       }
     } catch (err) {
       setRecoverState({
@@ -289,7 +299,7 @@ export default function App() {
         error:
           err instanceof Error
             ? err.message
-            : "Could not generate recovery link.",
+            : "Could not generate sign-in link.",
       });
     }
   };
@@ -303,6 +313,21 @@ export default function App() {
 
   const modals = (
     <>
+      <ExpenseDetailModal
+        expense={inspectingExpense}
+        onClose={() => setInspectingExpense(null)}
+        onEdit={(exp) => {
+          setInspectingExpense(null);
+          setEditingExpense(exp);
+          setExpenseModalOpen(true);
+        }}
+        onOpenInGroup={(exp) => {
+          setInspectingExpense(null);
+          setFocusedExpenseId(exp.id);
+          setActiveNav("group", exp.groupId);
+        }}
+      />
+
       <ExpenseFormModal
         isOpen={expenseModalOpen}
         onClose={() => {
@@ -505,6 +530,7 @@ export default function App() {
             expenses={expenses}
             settlements={settlements}
             isLoading={isLoading}
+            onInspectExpense={(exp) => setInspectingExpense(exp)}
           />
         );
       case "friends":
@@ -515,6 +541,7 @@ export default function App() {
             expenses={expenses}
             settlements={settlements}
             selectedFriend={selectedFriend}
+            splittingFriendId={splittingFriendId}
             isLoading={isLoading}
             onAddFriend={() => {
               setFriendTargetGroupId(null);
@@ -557,6 +584,8 @@ export default function App() {
             hasMoreExpensesByGroup={hasMoreExpensesByGroup}
             loadingOlderGroupId={loadingOlderGroupId}
             isLoading={isLoading}
+            focusedExpenseId={focusedExpenseId}
+            onClearFocusedExpense={() => setFocusedExpenseId(null)}
             onLoadOlderExpenses={loadOlderExpenses}
             onNewExpense={handleOpenNewExpense}
             onEditExpense={(exp) => {
@@ -591,6 +620,7 @@ export default function App() {
             onNewGroup={() => setGroupModalOpen(true)}
             onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
             onJoinGroup={(gid) => setJoinGroupId(gid)}
+            onInspectExpense={(exp) => setInspectingExpense(exp)}
           />
         );
     }
@@ -608,6 +638,7 @@ export default function App() {
         pairingRefreshKey={pairingRefreshKey}
         isFetching={isFetching}
         selectedFriend={selectedFriend}
+        splittingFriendId={splittingFriendId}
         onRefresh={refreshAll}
         onNewExpense={handleOpenNewExpense}
         onNewGroup={() => setGroupModalOpen(true)}

@@ -142,9 +142,10 @@ export function WelcomeEntryView({
             <button
               type="button"
               onClick={handlePairTrigger}
-              className="hidden md:inline-flex min-h-[48px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold items-center hover:bg-light-surface-subtle transition-colors cursor-pointer"
+              disabled={submitting || passkeyLoading}
+              className="hidden md:inline-flex min-h-[48px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold items-center hover:bg-light-surface-subtle transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
             >
-              Link existing device
+              Already have an account?
             </button>
           </div>
         </header>
@@ -164,7 +165,7 @@ export function WelcomeEntryView({
                 className="text-light-success"
               />
               <span className="text-label-sm font-semibold">
-                Secured automatically by this device
+                Automatic protection • No passwords needed
               </span>
             </div>
 
@@ -173,9 +174,9 @@ export function WelcomeEntryView({
             </h1>
 
             <p className="text-body-md text-light-on-surface-muted text-pretty max-w-prose order-2 md:order-3">
-              Track flatmate bills, Goa weekends, and UPI settlements
-              offline-first. Your cryptographic identity stays in your browser
-              vault and syncs automatically when you’re back online.
+              Track flatmate bills, Goa weekends, and UPI settlements — even
+              without signal. Everything saves privately on your device and
+              syncs the moment you&apos;re back online.
             </p>
 
             {/* Tactile Ledger Preview Strip (Desktop) */}
@@ -215,11 +216,11 @@ export function WelcomeEntryView({
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <h2 className="text-headline-md font-semibold text-light-on-surface">
-                        Pair this browser
+                        Sign in on this browser
                       </h2>
                       <p className="text-body-sm text-light-on-surface-muted mt-1">
-                        Paste a Splitr account link, device recovery link, or
-                        group invite URL.
+                        Paste a sign-in link from your other device, or a group
+                        invite link.
                       </p>
                     </div>
                   </div>
@@ -230,14 +231,14 @@ export function WelcomeEntryView({
                         htmlFor="welcome-recovery-link"
                         className="text-label-sm font-semibold text-light-on-surface"
                       >
-                        Invite or recovery link
+                        Sign-in or invite link
                       </label>
                       <input
                         id="welcome-recovery-link"
                         type="text"
                         value={recoveryLink}
                         onChange={(e) => setRecoveryLink(e.target.value)}
-                        placeholder="Paste https://…?accountLink=… or group link"
+                        placeholder="Paste your Splitr link here"
                         className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
                       />
                     </div>
@@ -251,18 +252,21 @@ export function WelcomeEntryView({
                     <Button
                       type="submit"
                       variant="primary"
+                      loading={unlocking}
+                      loadingText="Signing in..."
                       disabled={unlocking || !recoveryLink.trim()}
                       className="w-full"
                     >
-                      {unlocking ? "Unlocking..." : "Unlock"}
+                      Continue
                     </Button>
                   </form>
 
                   <div className="pt-3 border-t border-warm-stone text-center">
                     <button
                       type="button"
+                      disabled={unlocking}
                       onClick={() => setRecoveryMode(false)}
-                      className="inline-flex items-center justify-center min-h-[44px] px-2 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer"
+                      className="inline-flex items-center justify-center min-h-[44px] px-2 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                     >
                       Back to name &amp; email sign in
                     </button>
@@ -272,10 +276,10 @@ export function WelcomeEntryView({
                 <>
                   <div className="hidden md:block">
                     <h2 className="text-headline-md font-semibold text-light-on-surface">
-                      Create local profile
+                      Get started
                     </h2>
                     <p className="text-body-sm text-light-on-surface-muted mt-1">
-                      No OTP spam or passwords required.
+                      Just your name and email — no OTPs or passwords.
                     </p>
                   </div>
 
@@ -332,10 +336,12 @@ export function WelcomeEntryView({
                     <Button
                       type="submit"
                       variant="primary"
+                      loading={submitting}
+                      loadingText="Connecting..."
                       disabled={submitting || passkeyLoading}
                       className="mt-1 w-full"
                     >
-                      {submitting ? "Connecting..." : "Continue"}
+                      Continue
                     </Button>
                   </form>
 
@@ -345,20 +351,18 @@ export function WelcomeEntryView({
                         <Button
                           type="button"
                           variant="secondary"
+                          loading={passkeyLoading}
+                          loadingText="Checking passkey..."
                           disabled={submitting || passkeyLoading}
                           onClick={() => void handlePasskeySignIn()}
                           className="w-full min-h-[48px]"
                         >
                           <Icon name="key" size={16} />
-                          <span>
-                            {passkeyLoading
-                              ? "Checking passkey..."
-                              : "Sign in with Passkey"}
-                          </span>
+                          <span>Sign in with Passkey</span>
                         </Button>
                         <p className="text-[12px] leading-[16px] text-light-on-surface-muted text-center">
-                          Passkey on another phone? Choose &lsquo;Use a phone or
-                          tablet&rsquo; (QR) to sign in nearby.
+                          Passkey on your phone? Tap &lsquo;Use a phone or
+                          tablet&rsquo; to scan a quick QR code.
                         </p>
                       </div>
                     )}
@@ -366,24 +370,26 @@ export function WelcomeEntryView({
                     <div className="flex flex-col items-center gap-1 text-center">
                       <button
                         type="button"
+                        disabled={submitting || passkeyLoading}
                         onClick={() => setBackupCodeOpen(true)}
-                        className="inline-flex items-center justify-center min-h-[44px] px-3 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer"
+                        className="inline-flex items-center justify-center min-h-[44px] px-3 text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                       >
-                        Use a Backup Recovery Code
+                        Use a backup code
                       </button>
 
                       <p className="md:hidden text-body-sm text-light-on-surface-muted">
-                        No OTP spam or passwords. Your key stays in this
-                        browser&rsquo;s vault.
+                        No OTP or passwords. Protected automatically on this
+                        device.
                       </p>
                       <p className="text-body-sm text-light-on-surface-muted">
-                        Already using Splitr on your phone?{" "}
+                        Already using Splitr on another device?{" "}
                         <button
                           type="button"
+                          disabled={submitting || passkeyLoading}
                           onClick={handlePairTrigger}
-                          className="inline-flex items-center min-h-[44px] text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer"
+                          className="inline-flex items-center min-h-[44px] text-light-on-surface font-semibold underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                         >
-                          Pair this browser
+                          Sign in with a link
                         </button>
                       </p>
                     </div>
@@ -404,7 +410,7 @@ export function WelcomeEntryView({
         {/* Desktop Footer */}
         <footer className="hidden md:flex items-center justify-between text-light-on-surface-muted border-t border-warm-stone pt-4">
           <span className="text-body-sm">
-            Offline-first local vault • End-to-end device pairing
+            Works offline • Syncs securely across your devices
           </span>
           <span className="font-mono text-mono-sm tabular-mono">v2.4 PWA</span>
         </footer>

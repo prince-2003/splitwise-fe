@@ -252,7 +252,7 @@ export function DeviceVerifyView({
 
           <Badge variant="amber" size="md">
             <Icon name="lock" size={14} />
-            <span>New browser</span>
+            <span>New device</span>
           </Badge>
         </header>
 
@@ -261,11 +261,11 @@ export function DeviceVerifyView({
           <div className="w-full max-w-[480px] flex flex-col gap-5">
             <div className="flex flex-col gap-1 md:text-center">
               <h1 className="text-headline-lg font-bold text-light-on-surface">
-                Approve this device
+                Confirm it&apos;s you
               </h1>
               <p className="text-body-md text-light-on-surface-muted text-pretty">
-                Match this 6-digit code on your signed-in phone or laptop to
-                unlock your encrypted ledger.
+                Match this 6-digit code on your other signed-in device to load
+                your groups and balances.
               </p>
               {currentUser?.email && (
                 <p className="text-body-sm text-light-on-surface-muted font-mono tabular-mono mt-0.5">
@@ -292,7 +292,7 @@ export function DeviceVerifyView({
                     />
                   </span>
                   <span className="text-label-sm font-semibold text-warm-stone">
-                    Device verification code
+                    6-digit confirmation code
                   </span>
                 </div>
                 {approvalStatus && approvalStatus !== "waiting" && (
@@ -353,8 +353,9 @@ export function DeviceVerifyView({
                 </button>
                 <button
                   type="button"
+                  disabled={passkeyLoading || unlocking}
                   onClick={handleSwitchAccount}
-                  className="min-h-[48px] px-2 inline-flex items-center text-label-lg font-semibold text-warm-stone hover:text-on-obsidian cursor-pointer"
+                  className="min-h-[48px] px-2 inline-flex items-center text-label-lg font-semibold text-warm-stone hover:text-on-obsidian cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   Switch account
                 </button>
@@ -365,7 +366,7 @@ export function DeviceVerifyView({
             <section aria-label="Self-service account recovery">
               <Card variant="elevated" padding="lg" className="flex flex-col gap-3">
                 <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Lost access to your old device?
+                  Don&apos;t have your other device handy?
                 </h2>
 
                 {passkeySupported && (
@@ -373,20 +374,18 @@ export function DeviceVerifyView({
                     <Button
                       type="button"
                       variant="secondary"
-                      disabled={!isOnline || passkeyLoading}
+                      loading={passkeyLoading}
+                      loadingText="Checking passkey..."
+                      disabled={!isOnline || passkeyLoading || unlocking}
                       onClick={() => void handlePasskeySignIn()}
                       className="w-full min-h-[48px]"
                     >
                       <Icon name="key" size={16} />
-                      <span>
-                        {passkeyLoading
-                          ? "Checking passkey..."
-                          : "Sign in with Passkey"}
-                      </span>
+                      <span>Sign in with Passkey</span>
                     </Button>
                     <p className="text-[12px] leading-[16px] text-light-on-surface-muted text-center">
-                      Passkey on another phone? Choose &lsquo;Use a phone or
-                      tablet&rsquo; (QR) to sign in nearby.
+                      Passkey on your phone? Tap &lsquo;Use a phone or
+                      tablet&rsquo; to scan a quick QR code.
                     </p>
                   </div>
                 )}
@@ -399,27 +398,28 @@ export function DeviceVerifyView({
 
                 <button
                   type="button"
+                  disabled={passkeyLoading || unlocking}
                   onClick={() => setBackupCodeOpen(true)}
-                  className="min-h-[44px] w-full rounded-full border border-warm-stone bg-alabaster px-4 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer inline-flex items-center justify-center gap-2"
+                  className="min-h-[44px] w-full rounded-full border border-warm-stone bg-alabaster px-4 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <Icon name="shield" size={15} />
-                  <span>Use a Backup Recovery Code</span>
+                  <span>Use a backup code</span>
                 </button>
               </Card>
             </section>
 
             {/* Secondary Recovery Link Card */}
-            <section aria-label="Unlock with invite or recovery link">
+            <section aria-label="Unlock with invite or sign-in link">
               <Card variant="elevated" padding="lg" className="flex flex-col gap-3">
                 <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Have an invite or recovery link?
+                  Have an invite or sign-in link?
                 </h2>
                 <form
                   onSubmit={handleUnlockSubmit}
                   className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
                 >
                   <label htmlFor="recovery-link" className="sr-only">
-                    Paste invite or recovery link
+                    Paste invite or sign-in link
                   </label>
                   <input
                     id="recovery-link"
@@ -427,16 +427,18 @@ export function DeviceVerifyView({
                     type="text"
                     value={linkInput}
                     onChange={(e) => setLinkInput(e.target.value)}
-                    placeholder="Paste invite or recovery link"
+                    placeholder="Paste invite or sign-in link"
                     className="min-h-[48px] flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
                   />
                   <Button
                     type="submit"
                     variant="primary"
-                    disabled={unlocking || !linkInput.trim()}
+                    loading={unlocking}
+                    loadingText="Opening..."
+                    disabled={unlocking || passkeyLoading || !linkInput.trim()}
                     className="shrink-0"
                   >
-                    {unlocking ? "Unlocking..." : "Unlock"}
+                    Continue
                   </Button>
                 </form>
                 {linkError && (
@@ -451,16 +453,18 @@ export function DeviceVerifyView({
             <div className="flex flex-wrap items-center justify-center gap-2 text-center">
               <button
                 type="button"
+                disabled={passkeyLoading || unlocking}
                 onClick={handleCreateGroup}
-                className="inline-flex items-center justify-center min-h-[48px] px-4 text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer"
+                className="inline-flex items-center justify-center min-h-[48px] px-4 text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
               >
                 Create New Group
               </button>
               {onDismiss && (
                 <button
                   type="button"
+                  disabled={passkeyLoading || unlocking}
                   onClick={onDismiss}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
                   <Icon name="arrow_back" size={16} />
                   <span>{currentUser ? "Browse read-only" : "Back"}</span>
@@ -472,7 +476,7 @@ export function DeviceVerifyView({
 
         <footer className="hidden md:block text-center text-light-on-surface-muted">
           <span className="text-body-sm">
-            End-to-end encrypted device pairing
+            Private, password-free device sign-in
           </span>
         </footer>
       </div>

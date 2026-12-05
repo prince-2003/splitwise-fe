@@ -72,7 +72,7 @@ export function RecoveryCodeModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title="Use a Backup Recovery Code"
+      title="Sign in with a backup code"
       subtitle="Enter your email and one of your 8 single-use codes."
       maxWidthClass="md:max-w-[440px]"
     >
@@ -102,7 +102,7 @@ export function RecoveryCodeModal({
             htmlFor="recovery-code-input"
             className="text-label-sm font-semibold text-light-on-surface"
           >
-            One-time recovery code
+            Backup code
           </label>
           <input
             id="recovery-code-input"
@@ -132,11 +132,13 @@ export function RecoveryCodeModal({
         <Button
           type="submit"
           variant="primary"
+          loading={submitting}
+          loadingText="Signing in..."
           disabled={!canSubmit}
           className="w-full min-h-[48px]"
         >
           <Icon name="lock_open" size={16} />
-          <span>{submitting ? "Unlocking..." : "Unlock Account"}</span>
+          <span>Sign in</span>
         </Button>
       </form>
     </BottomSheet>

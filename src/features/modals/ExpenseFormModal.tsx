@@ -415,15 +415,20 @@ export function ExpenseFormModal({
 
         {/* Actions */}
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" onClick={onClose}>
+          <Button
+            variant="secondary"
+            disabled={form.submitting}
+            onClick={onClose}
+          >
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={form.submitting}>
-            {form.submitting
-              ? "Saving..."
-              : editingExpense
-                ? "Save Changes"
-                : "Add Expense"}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={form.submitting}
+            loadingText="Saving..."
+          >
+            {editingExpense ? "Save Changes" : "Add Expense"}
           </Button>
         </div>
       </form>

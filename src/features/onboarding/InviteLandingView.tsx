@@ -183,15 +183,18 @@ export function InviteLandingView({
                   <Button
                     type="submit"
                     variant="primary"
+                    loading={submitting}
+                    loadingText="Joining..."
                     disabled={submitting}
                     className="w-full"
                   >
-                    {submitting ? "Joining..." : "Join Group"}
+                    Join Group
                   </Button>
 
                   <Button
                     type="button"
                     variant="secondary"
+                    disabled={submitting}
                     onClick={handlePreview}
                     className="w-full"
                   >
@@ -205,15 +208,17 @@ export function InviteLandingView({
               {onUseRecoveryLink ? (
                 <button
                   type="button"
+                  disabled={submitting}
                   onClick={onUseRecoveryLink}
-                  className="inline-flex items-center justify-center min-h-[48px] px-3 text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer"
+                  className="inline-flex items-center justify-center min-h-[48px] px-3 text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
                 >
-                  Already on another device? Sign in or use recovery link
+                  Already have Splitr on another device? Sign in or paste your
+                  link
                 </button>
               ) : (
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Already on another device? Sign in or paste your recovery link
-                  from Welcome.
+                  Already have Splitr on another device? Sign in or paste your
+                  link
                 </p>
               )}
             </div>
@@ -221,7 +226,9 @@ export function InviteLandingView({
         </main>
 
         <footer className="hidden md:block text-center text-light-on-surface-muted">
-          <span className="text-body-sm">Zero-password local key vault</span>
+          <span className="text-body-sm">
+            Private &amp; password-free • Ready in seconds
+          </span>
         </footer>
       </div>
     </div>

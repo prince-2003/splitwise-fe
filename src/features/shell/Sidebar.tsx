@@ -12,6 +12,7 @@ import type {
 } from "@/core/types";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { BrandLogo } from "@/ui/BrandLogo";
+import { Button } from "@/ui/Button";
 import { Icon, type IconName } from "@/ui/Icon";
 import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
 
@@ -96,7 +97,7 @@ export function Sidebar({
     { id: "activity", label: "Activity", icon: "receipt_long" },
     { id: "friends", label: "Friends", icon: "group" },
     ...(hasTrustedAccountAccess
-      ? [{ id: "devices" as const, label: "Devices Vault", icon: "devices" as const }]
+      ? [{ id: "devices" as const, label: "Trusted Devices", icon: "devices" as const }]
       : []),
   ];
 
@@ -607,24 +608,29 @@ export function Sidebar({
                         <input
                           type="text"
                           autoFocus
+                          disabled={savingName}
                           value={nameInput}
                           onChange={(e) => setNameInput(e.target.value)}
                           onKeyDown={(e) => {
-                            if (e.key === "Escape") {
+                            if (e.key === "Escape" && !savingName) {
                               setEditingName(false);
                             }
                           }}
                           aria-label="Display name"
-                          className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-warm-stone text-[12px] text-light-on-surface focus:outline-none focus:border-obsidian"
+                          className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-warm-stone text-[12px] text-light-on-surface focus:outline-none focus:border-obsidian disabled:opacity-50"
                         />
                         <button
                           type="submit"
                           disabled={savingName}
                           aria-label="Save display name"
-                          title="Save"
-                          className="w-7 h-7 rounded-full flex items-center justify-center text-light-success hover:bg-emerald-tint shrink-0 cursor-pointer disabled:opacity-40"
+                          title={savingName ? "Saving..." : "Save"}
+                          className="w-7 h-7 rounded-full flex items-center justify-center text-light-success hover:bg-emerald-tint shrink-0 cursor-pointer disabled:opacity-50"
                         >
-                          <Icon name="check" size={13} />
+                          <Icon
+                            name="check"
+                            size={13}
+                            className={savingName ? "animate-pulse" : undefined}
+                          />
                         </button>
                       </form>
                     ) : (
@@ -648,8 +654,8 @@ export function Sidebar({
                     )}
                     <p className="text-[11px] text-light-on-surface-muted truncate">
                       {hasTrustedAccountAccess
-                        ? "Vault active"
-                        : "Group-only access"}
+                        ? "Trusted device"
+                        : "Limited access"}
                     </p>
                   </div>
                 </div>
@@ -670,8 +676,8 @@ export function Sidebar({
             <button
               type="button"
               onClick={onOpenIdentity}
-              title="Identify yourself"
-              aria-label="Identify yourself"
+              title="Sign in"
+              aria-label="Sign in"
               className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 transition-opacity cursor-pointer"
             >
               <Icon name="key" size={16} />
@@ -682,7 +688,7 @@ export function Sidebar({
               onClick={onOpenIdentity}
               className="w-full min-h-[42px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
             >
-              Identify yourself
+              Sign in
             </button>
           )}
         </motion.div>
@@ -817,27 +823,32 @@ export function MobileAccountSheet({
                 <input
                   type="text"
                   autoFocus
+                  disabled={savingName}
                   value={nameInput}
                   onChange={(e) => setNameInput(e.target.value)}
                   onKeyDown={(e) => {
-                    if (e.key === "Escape") {
+                    if (e.key === "Escape" && !savingName) {
                       setEditingName(false);
                     }
                   }}
                   aria-label="Edit display name"
-                  className="min-h-[44px] flex-1 px-4 rounded-full bg-alabaster border border-warm-stone text-[14px] text-light-on-surface focus:outline-none focus:border-obsidian"
+                  className="min-h-[44px] flex-1 min-w-0 px-4 rounded-full bg-alabaster border border-warm-stone text-[14px] text-light-on-surface focus:outline-none focus:border-obsidian disabled:opacity-50"
                 />
-                <button
+                <Button
                   type="submit"
-                  disabled={savingName}
-                  className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
+                  variant="primary"
+                  size="sm"
+                  loading={savingName}
+                  loadingText="Saving..."
+                  className="min-h-[44px] px-4 shrink-0"
                 >
                   Save
-                </button>
+                </Button>
                 <button
                   type="button"
+                  disabled={savingName}
                   onClick={() => setEditingName(false)}
-                  className="min-h-[44px] px-3 rounded-full bg-alabaster border border-warm-stone text-[13px] font-semibold text-light-on-surface cursor-pointer"
+                  className="min-h-[44px] px-3 rounded-full bg-alabaster border border-warm-stone text-[13px] font-semibold text-light-on-surface cursor-pointer disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -893,7 +904,7 @@ export function MobileAccountSheet({
             }}
             className="w-full min-h-[48px] px-4 rounded-full bg-obsidian text-on-obsidian text-[14px] font-semibold cursor-pointer"
           >
-            Identify yourself
+            Sign in
           </button>
         )}
       </div>

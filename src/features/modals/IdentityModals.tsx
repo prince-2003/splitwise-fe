@@ -118,11 +118,16 @@ export function IdentityModal({
         )}
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" disabled={submitting} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "Loading..." : "Continue"}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={submitting}
+            loadingText="Loading..."
+          >
+            Continue
           </Button>
         </div>
 
@@ -136,7 +141,7 @@ export function IdentityModal({
               }}
               className="inline-flex items-center justify-center min-h-[48px] md:min-h-[40px] px-3 text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer transition-colors"
             >
-              Pair this browser with a recovery link
+              Sign in with a link from another device
             </button>
           </div>
         )}
@@ -283,8 +288,8 @@ export function JoinGroupModal({
           </div>
         ) : (
           <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
-            Already a member on a new device? Sign in with your email to approve,
-            or ask the group owner for a recovery link.
+            Already in this group on another phone? Sign in with your email to
+            confirm, or ask the group owner for a personal link.
           </p>
         )}
 
@@ -298,11 +303,16 @@ export function JoinGroupModal({
         )}
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" disabled={submitting} onClick={onClose}>
             View Only
           </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "Joining..." : "Join Group"}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={submitting}
+            loadingText="Joining..."
+          >
+            Join Group
           </Button>
         </div>
         </form>
@@ -335,10 +345,10 @@ export function ExternalInviteGuardModal({
   }, [pendingInvite]);
 
   const linkKindLabel = pendingInvite?.accountLinkToken
-    ? "account-link URL"
+    ? "device sign-in link"
     : pendingInvite?.linkToken
-      ? "device recovery link"
-      : "personal member invite link";
+      ? "personal access link"
+      : "personal invite link";
 
   const executeLink = async (mode: "switch" | "same") => {
     if (!pendingInvite || busyMode) return;
@@ -367,45 +377,44 @@ export function ExternalInviteGuardModal({
     <BottomSheet
       isOpen={!!pendingInvite}
       onClose={onClose}
-      title="Different account detected?"
+      title="Switch to another account?"
       maxWidthClass="md:max-w-[480px]"
     >
       {pendingInvite && (
         <div className="p-4 sm:p-5 space-y-4">
           <div className="rounded-xl bg-amber-tint/40 border border-amber/30 px-3.5 py-3 text-body-sm text-light-on-surface">
-            You are currently signed in as{" "}
+            You&apos;re signed in as{" "}
             <strong className="font-semibold">
               {currentUser?.name || "another user"}
             </strong>{" "}
-            {currentUser?.email ? `(${currentUser.email})` : ""}. Opening someone
-            else&apos;s one-time {linkKindLabel} while signed in would overwrite
-            this session or bind your current device key to their account.
+            {currentUser?.email ? `(${currentUser.email})` : ""}. This one-time{" "}
+            {linkKindLabel} may belong to someone else — opening it while signed
+            in could mix up your accounts on this browser.
           </div>
 
           <p className="text-body-sm text-light-on-surface-muted">
-            Choose whether to clear this browser session first so the link
-            receives an isolated device key, or continue only if this link
-            belongs to {currentUser?.name || "your account"}.
+            Switch accounts first if this link is for someone else, or keep your
+            current session if it&apos;s for {currentUser?.name || "you"}.
           </p>
 
           <div className="flex flex-col gap-2 pt-2 border-t border-warm-stone">
             <Button
               variant="primary"
+              loading={busyMode === "switch"}
+              loadingText="Switching account..."
               disabled={!!busyMode}
               onClick={() => void executeLink("switch")}
             >
-              {busyMode === "switch"
-                ? "Switching account..."
-                : "Switch account & open link"}
+              Switch account &amp; open link
             </Button>
             <Button
               variant="secondary"
+              loading={busyMode === "same"}
+              loadingText="Opening..."
               disabled={!!busyMode}
               onClick={() => void executeLink("same")}
             >
-              {busyMode === "same"
-                ? "Opening..."
-                : `This link is for ${currentUser?.name || "me"} — keep session`}
+              {`This link is for ${currentUser?.name || "me"} — keep session`}
             </Button>
             <Button variant="ghost" disabled={!!busyMode} onClick={onClose}>
               Cancel (don&apos;t use link)

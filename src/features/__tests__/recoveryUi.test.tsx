@@ -53,12 +53,12 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     );
 
     expect(
-      screen.getByText(/Device vault requires full account access/i)
+      screen.getByText(
+        /Confirm this device from one of your other signed-in devices/i
+      )
     ).toBeInTheDocument();
     expect(screen.queryByText(/Passkeys/i)).not.toBeInTheDocument();
-    expect(
-      screen.queryByText(/Backup Recovery Codes/i)
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText(/Backup Codes/i)).not.toBeInTheDocument();
     expect(listPasskeysSpy).not.toHaveBeenCalled();
     expect(statusSpy).not.toHaveBeenCalled();
   });
@@ -127,12 +127,15 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(screen.getByText("Device-only")).toBeInTheDocument();
     expect(screen.getByText("2 of 8 remaining")).toBeInTheDocument();
     expect(
+      screen.getByText(/Low backup codes — regenerate soon/i)
+    ).toBeInTheDocument();
+    expect(
       screen.getByText(/Regenerating invalidates all previous unused codes/i)
     ).toBeInTheDocument();
 
     // 2-step ConfirmAction for regenerating codes opens the one-time reveal sheet
     fireEvent.click(
-      screen.getByRole("button", { name: /Regenerate backup recovery codes/i })
+      screen.getByRole("button", { name: /Regenerate backup codes/i })
     );
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -140,7 +143,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Save your recovery codes")
+        screen.getByText("Save your backup codes")
       ).toBeInTheDocument();
     });
     expect(screen.getByText("ABCD-1111-EFGH")).toBeInTheDocument();
@@ -152,7 +155,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     );
     await waitFor(() => {
       expect(
-        screen.queryByText("Save your recovery codes")
+        screen.queryByText("Save your backup codes")
       ).not.toBeInTheDocument();
     });
   });
@@ -194,13 +197,13 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Back up your account access")
+        screen.getByText("Protect your account")
       ).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     expect(
-      screen.queryByText("Back up your account access")
+      screen.queryByText("Protect your account")
     ).not.toBeInTheDocument();
     expect(localStorage.getItem("splitr_recovery_nudge_dismissed_u1")).toBe(
       "1"
@@ -237,7 +240,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
 
     render(<DeviceVerifyView onUnlocked={onUnlocked} />);
     fireEvent.click(
-      screen.getByRole("button", { name: /Use a Backup Recovery Code/i })
+      screen.getByRole("button", { name: /Use a backup code/i })
     );
 
     const emailInput = screen.getByLabelText(
@@ -246,14 +249,14 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(emailInput.value).toBe("alice@example.com");
 
     const codeInput = screen.getByLabelText(
-      /One-time recovery code/i
+      /^Backup code$/i
     ) as HTMLInputElement;
     fireEvent.change(codeInput, { target: { value: "ab12cd34ef56" } });
     expect(codeInput.value).toBe("AB12-CD34-EF56");
 
     await act(async () => {
       fireEvent.click(
-        screen.getByRole("button", { name: /Unlock Account/i })
+        screen.getByRole("button", { name: /^Sign in$/i })
       );
     });
 

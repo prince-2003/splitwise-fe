@@ -1,11 +1,13 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
+import { LoadingDots } from "@/ui/Button";
 import { EASE_TACTILE, MICRO_PRESS } from "@/ui/motion";
 
 export interface ConfirmActionProps {
   idleLabel: ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
+  busyLabel?: string;
   disabled?: boolean;
   disabledTitle?: string;
   onDisabledClick?: () => void;
@@ -23,6 +25,7 @@ export function ConfirmAction({
   idleLabel,
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
+  busyLabel,
   disabled = false,
   disabledTitle,
   onDisabledClick,
@@ -78,27 +81,45 @@ export function ConfirmAction({
     return (
       <motion.div
         key="confirming"
-        transition={{ duration: 0.1, ease: EASE_TACTILE }}
+        transition={{ duration: 0.12, ease: EASE_TACTILE }}
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         className={`inline-flex items-center gap-1.5 shrink-0 ${className}`}
       >
-        <button
+        <motion.button
           type="button"
+          whileTap={isBusy ? undefined : MICRO_PRESS}
+          transition={{ duration: 0.12, ease: EASE_TACTILE }}
           onClick={() => void handleConfirm()}
           disabled={isBusy}
-          className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-[12px] font-semibold touch-manipulation transition-transform duration-100 active:scale-[0.975] disabled:opacity-50 cursor-pointer ${confirmClasses}`}
+          aria-busy={isBusy ? true : undefined}
+          className={`min-h-[48px] md:min-h-[36px] px-3 rounded-full text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 touch-manipulation transition-colors duration-150 disabled:opacity-50 cursor-pointer ${confirmClasses}`}
         >
-          {isBusy ? "..." : confirmLabel}
-        </button>
-        <button
+          {isBusy ? (
+            <motion.span
+              key="busy"
+              initial={{ opacity: 0, scale: 0.94 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.12, ease: EASE_TACTILE }}
+              className="inline-flex items-center gap-1.5"
+            >
+              <LoadingDots size="xs" />
+              <span>{busyLabel ?? confirmLabel}</span>
+            </motion.span>
+          ) : (
+            confirmLabel
+          )}
+        </motion.button>
+        <motion.button
           type="button"
+          whileTap={isBusy ? undefined : MICRO_PRESS}
+          transition={{ duration: 0.12, ease: EASE_TACTILE }}
           onClick={() => setConfirming(false)}
           disabled={isBusy}
           className="min-h-[48px] md:min-h-[36px] px-3 rounded-full bg-alabaster border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle touch-manipulation transition-colors disabled:opacity-50 cursor-pointer"
         >
           {cancelLabel}
-        </button>
+        </motion.button>
       </motion.div>
     );
   }
@@ -108,6 +129,7 @@ export function ConfirmAction({
       key="idle"
       type="button"
       whileTap={disabled ? undefined : MICRO_PRESS}
+      transition={{ duration: 0.12, ease: EASE_TACTILE }}
       onClick={handleIdleClick}
       disabled={disabled && !useAriaDisabled}
       aria-disabled={useAriaDisabled ? true : undefined}

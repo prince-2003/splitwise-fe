@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
+import { CATEGORY_META } from "@/core/categories";
 import {
   computeGroupBalances,
   formatINR,
+  formatShortDate,
   getUserImpactOnExpense,
 } from "@/core/ledger";
 import {
@@ -36,6 +38,7 @@ export interface DashboardViewProps {
   onNewGroup: () => void;
   onSettleEdge?: (edge: DebtEdge, groupId: string) => void;
   onJoinGroup?: (groupId: string) => void;
+  onInspectExpense?: (expense: Expense) => void;
 }
 
 function getGroupIconName(category: string): IconName {
@@ -60,6 +63,7 @@ export function DashboardView({
   onNewGroup,
   onSettleEdge,
   onJoinGroup,
+  onInspectExpense,
 }: DashboardViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
@@ -305,11 +309,11 @@ export function DashboardView({
               </div>
               <div className="min-w-0 space-y-0.5">
                 <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Back up your account access
+                  Protect your account
                 </h2>
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Add a Passkey or save 8 backup codes so you never lose your
-                  groups if you clear browser data.
+                  Add Face ID / Touch ID (passkey) or save 8 backup codes so you
+                  never lose access if you switch phones or clear browser data.
                 </p>
               </div>
             </div>
@@ -360,8 +364,8 @@ export function DashboardView({
             <div className="space-y-1">
               <h3 className="text-title-md font-semibold text-light-on-surface">
                 {hasApprovalBanner
-                  ? "Have an invite or recovery link?"
-                  : "Device verification required"}
+                  ? "Have an invite or sign-in link?"
+                  : "Confirm this device to view your groups"}
               </h3>
               <p className="text-body-sm text-light-on-surface-muted max-w-md mx-auto">
                 {hasApprovalBanner
@@ -388,10 +392,12 @@ export function DashboardView({
               <Button
                 type="submit"
                 variant="primary"
-                disabled={unlockingLink || !pastedLink.trim()}
+                disabled={!pastedLink.trim()}
+                loading={unlockingLink}
+                loadingText="Unlocking..."
                 className="shrink-0"
               >
-                {unlockingLink ? "Unlocking..." : "Unlock"}
+                Unlock
               </Button>
             </form>
 
@@ -455,11 +461,11 @@ export function DashboardView({
                   className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
                       <Icon
                         name={getGroupIconName(g.category)}
-                        size={21}
-                        className="text-light-on-surface"
+                        size={20}
+                        className="text-on-obsidian"
                       />
                     </div>
                     <div className="min-w-0">
@@ -480,38 +486,45 @@ export function DashboardView({
                         ) : isTrustedAccount ? (
                           `${g.memberIds.length} ${
                             g.memberIds.length === 1 ? "member" : "members"
-                          } • Syncing group key...`
+                          } • Loading group access...`
                         ) : (
                           `${g.memberIds.length} ${
                             g.memberIds.length === 1 ? "member" : "members"
-                          } • Invite link needed to view`
+                          } • Needs invite link to open`
                         )}
                       </p>
                     </div>
                   </div>
 
-                  <div className="text-right shrink-0">
-                    {!hasAccess ? (
-                      <Badge variant="neutral" size="sm">
-                        {isTrustedAccount ? "Syncing" : "Locked"}
-                      </Badge>
-                    ) : Math.abs(net) < 0.01 ? (
-                      <Badge variant="emerald" size="sm">
-                        Settled
-                      </Badge>
-                    ) : (
-                      <div>
-                        <Badge
-                          variant={net > 0 ? "emerald" : "coral"}
-                          size="sm"
-                        >
-                          <CurrencyText amount={net} showSign />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <div className="text-right">
+                      {!hasAccess ? (
+                        <Badge variant="neutral" size="sm">
+                          {isTrustedAccount ? "Loading" : "Locked"}
                         </Badge>
-                        <span className="hidden md:block text-[11px] text-light-on-surface-muted mt-1">
-                          {net > 0 ? "Owed to you" : "You owe"}
-                        </span>
-                      </div>
-                    )}
+                      ) : Math.abs(net) < 0.01 ? (
+                        <Badge variant="emerald" size="sm">
+                          Settled
+                        </Badge>
+                      ) : (
+                        <div>
+                          <Badge
+                            variant={net > 0 ? "emerald" : "coral"}
+                            size="sm"
+                          >
+                            <CurrencyText amount={net} showSign />
+                          </Badge>
+                          <span className="hidden md:block text-[11px] text-light-on-surface-muted mt-1">
+                            {net > 0 ? "Owed to you" : "You owe"}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                    <Icon
+                      name="chevron_right"
+                      size={18}
+                      className="text-light-on-surface-muted"
+                    />
                   </div>
                 </motion.button>
               );
@@ -537,7 +550,7 @@ export function DashboardView({
             </button>
           </div>
 
-          <Card variant="elevated" padding="none" className="divide-y divide-warm-stone">
+          <Card variant="elevated" padding="none" className="divide-y divide-warm-stone overflow-hidden">
             {recentExpenses.map((e, idx) => {
               const impact = currentUserId
                 ? getUserImpactOnExpense(e, currentUserId)
@@ -550,6 +563,7 @@ export function DashboardView({
               const grp = groupById(e.groupId);
               const isPendingSync =
                 e.id.startsWith("offline_") || pendingExpenseIds.has(e.id);
+              const catMeta = CATEGORY_META[e.category] ?? CATEGORY_META.other;
 
               return (
                 <motion.button
@@ -562,15 +576,20 @@ export function DashboardView({
                       ? { ...LIST_SPRING, delay: staggerDelay(idx) }
                       : undefined
                   }
-                  onClick={() => setActiveNav("group", e.groupId)}
-                  className="w-full text-left p-3.5 sm:p-4 md:p-5 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
+                  onClick={() =>
+                    onInspectExpense
+                      ? onInspectExpense(e)
+                      : setActiveNav("group", e.groupId)
+                  }
+                  className="w-full text-left px-3.5 py-3 sm:p-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div
+                      className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${catMeta.tintClass}`}
+                    >
                       <CategoryGlyph
                         category={e.category}
-                        size={19}
-                        className="text-light-on-surface"
+                        size={18}
                       />
                     </div>
                     <div className="min-w-0">
@@ -585,6 +604,7 @@ export function DashboardView({
                         )}
                       </div>
                       <p className="text-body-sm text-light-on-surface-muted truncate">
+                        {formatShortDate(e.date)} •{" "}
                         {grp?.name ? `${grp.name} • ` : ""}Paid by {payerLabel}
                       </p>
                     </div>

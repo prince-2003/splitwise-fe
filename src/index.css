@@ -160,6 +160,14 @@
   font-feature-settings: "tnum" 1, "zero" 1;
 }
 
+@utility no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @keyframes sheetSlideUp {
   from {
     transform: translateY(24px);
@@ -171,8 +179,58 @@
   }
 }
 
+@keyframes splitr-dot-wave {
+  0%,
+  76%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0.4;
+  }
+  36% {
+    transform: translate3d(0, -3px, 0) scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes splitr-shimmer {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
 .animate-sheet-enter {
   animation: sheetSlideUp 260ms var(--ease-sheet-enter) both;
+}
+
+.splitr-dot-wave {
+  animation: splitr-dot-wave 920ms var(--ease-sheet-enter) infinite;
+  will-change: transform, opacity;
+}
+
+.splitr-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.splitr-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.45) 45%,
+    rgba(255, 255, 255, 0.72) 50%,
+    rgba(255, 255, 255, 0.45) 55%,
+    transparent 100%
+  );
+  animation: splitr-shimmer 1.45s var(--ease-sheet-enter) infinite;
+  pointer-events: none;
+  will-change: transform;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -181,5 +239,14 @@
   .transition-all {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .splitr-dot-wave {
+    animation: none !important;
+    opacity: 0.78;
+    transform: none !important;
+  }
+  .splitr-shimmer::after {
+    animation: none !important;
+    opacity: 0 !important;
   }
 }

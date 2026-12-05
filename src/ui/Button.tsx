@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { motion, type HTMLMotionProps } from "motion/react";
+import { MICRO_PRESS, STATUS_SWAP_TRANSITION } from "@/ui/motion";
 
 export type ButtonVariant =
   | "primary"
@@ -9,9 +11,61 @@ export type ButtonVariant =
 
 export type ButtonSize = "md" | "sm" | "icon";
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface KineticDotsProps {
+  className?: string;
+  dotClassName?: string;
+  size?: "xs" | "sm" | "md";
+}
+
+const DOT_SIZE_CLASSES: Record<NonNullable<KineticDotsProps["size"]>, string> = {
+  xs: "w-1 h-1",
+  sm: "w-1.5 h-1.5",
+  md: "w-2 h-2",
+};
+
+const DOT_DELAYS_MS = [0, 120, 240] as const;
+
+/**
+ * Tactile 3-dot kinetic wave indicator driven by GPU-only transform + opacity keyframes.
+ * Inherits currentColor so it pairs cleanly with any button, badge, or inspector surface.
+ */
+export function KineticDots({
+  className = "",
+  dotClassName = "",
+  size = "sm",
+}: KineticDotsProps) {
+  return (
+    <motion.span
+      aria-hidden="true"
+      initial={{ opacity: 0, scale: 0.85 }}
+      animate={{ opacity: 1, scale: 1 }}
+      transition={STATUS_SWAP_TRANSITION}
+      className={`inline-flex items-center gap-[3px] shrink-0 ${className}`.trim()}
+    >
+      {DOT_DELAYS_MS.map((delayMs) => (
+        <span
+          key={delayMs}
+          style={{ animationDelay: `${delayMs}ms` }}
+          className={`rounded-full bg-current splitr-dot-wave ${DOT_SIZE_CLASSES[size]} ${dotClassName}`.trim()}
+        />
+      ))}
+    </motion.span>
+  );
+}
+
+export const LoadingDots = KineticDots;
+
+export interface ButtonProps
+  extends Omit<
+    ButtonHTMLAttributes<HTMLButtonElement>,
+    "onAnimationStart" | "onDrag" | "onDragEnd" | "onDragStart"
+  > {
   variant?: ButtonVariant;
   size?: ButtonSize;
+  loading?: boolean;
+  loadingText?: string;
+  whileTap?: HTMLMotionProps<"button">["whileTap"];
+  children?: ReactNode;
 }
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
@@ -34,16 +88,41 @@ export function Button({
   size = "md",
   type = "button",
   className = "",
+  disabled = false,
+  loading = false,
+  loadingText,
+  whileTap = MICRO_PRESS,
   children,
   ...rest
 }: ButtonProps) {
+  const isDisabled = Boolean(disabled || loading);
+  const ariaBusy = loading ? true : rest["aria-busy"];
+
   return (
-    <button
+    <motion.button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-full font-semibold cursor-pointer select-none touch-manipulation active:scale-[0.975] transition-transform duration-100 disabled:opacity-50 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
+      disabled={isDisabled}
+      aria-busy={ariaBusy}
+      whileTap={isDisabled ? undefined : whileTap}
+      className={`inline-flex items-center justify-center gap-2 rounded-full font-semibold cursor-pointer select-none touch-manipulation transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
       {...rest}
     >
-      {children}
-    </button>
+      {loading ? (
+        <motion.span
+          key="loading"
+          initial={{ opacity: 0, y: 1 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={STATUS_SWAP_TRANSITION}
+          className="inline-flex items-center justify-center gap-2"
+        >
+          <KineticDots size={size === "sm" ? "xs" : "sm"} />
+          {size === "icon" && !loadingText ? null : (
+            <span>{loadingText ?? children}</span>
+          )}
+        </motion.span>
+      ) : (
+        children
+      )}
+    </motion.button>
   );
 }

@@ -17,6 +17,7 @@ export interface ActivityViewProps {
   expenses: Expense[];
   settlements: Settlement[];
   isLoading?: boolean;
+  onInspectExpense?: (expense: Expense) => void;
 }
 
 type ActivityFilter = "all" | "expenses" | "settlements";
@@ -57,6 +58,7 @@ export function ActivityView({
   expenses,
   settlements,
   isLoading = false,
+  onInspectExpense,
 }: ActivityViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
@@ -208,7 +210,7 @@ export function ActivityView({
         <div
           role="tablist"
           aria-label="Filter activity"
-          className="flex items-center gap-1.5"
+          className="min-w-0 max-w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar"
         >
           {filterOptions.map((opt) => {
             const active = filter === opt.id;
@@ -219,7 +221,7 @@ export function ActivityView({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setFilter(opt.id)}
-                className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer ${
+                className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                   active
                     ? "bg-obsidian text-on-obsidian border border-transparent"
                     : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
@@ -273,7 +275,7 @@ export function ActivityView({
               <Card
                 variant="elevated"
                 padding="none"
-                className="divide-y divide-warm-stone"
+                className="divide-y divide-warm-stone overflow-hidden"
               >
                 {group.items.map((item) => {
                   const idx = rowIndex++;
@@ -306,7 +308,7 @@ export function ActivityView({
                         <button
                           type="button"
                           onClick={() => setActiveNav("group", s.groupId)}
-                          className="flex items-start md:items-center gap-3 flex-1 min-w-[180px] text-left cursor-pointer"
+                          className="flex items-start md:items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)] text-left cursor-pointer"
                         >
                           <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
                             <Icon
@@ -358,6 +360,7 @@ export function ActivityView({
                               cancelLabel="Cancel"
                               variant="danger"
                               busy={voidingId === s.id}
+                              busyLabel="Voiding..."
                               ariaLabel={`Void settlement from ${fromName} to ${toName}`}
                               onConfirm={() =>
                                 handleVoidSettlement(s.groupId, s.id)
@@ -393,7 +396,11 @@ export function ActivityView({
                           ? { ...LIST_SPRING, delay: staggerDelay(idx) }
                           : { duration: 0 }
                       }
-                      onClick={() => setActiveNav("group", e.groupId)}
+                      onClick={() =>
+                        onInspectExpense
+                          ? onInspectExpense(e)
+                          : setActiveNav("group", e.groupId)
+                      }
                       className="w-full text-left p-3 sm:p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer"
                     >
                       <div className="flex items-start md:items-center gap-3 min-w-0">

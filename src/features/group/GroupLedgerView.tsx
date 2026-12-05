@@ -54,6 +54,8 @@ export interface GroupLedgerViewProps {
   onViewMembers: (groupId: string) => void;
   onJoinGroup: (groupId: string) => void;
   onSettleEdge: (edge: DebtEdge, groupId: string) => void;
+  focusedExpenseId?: string | null;
+  onClearFocusedExpense?: () => void;
 }
 
 /**
@@ -76,6 +78,8 @@ export function GroupLedgerView({
   onShareGroup,
   onJoinGroup,
   onSettleEdge,
+  focusedExpenseId = null,
+  onClearFocusedExpense,
 }: GroupLedgerViewProps) {
   const {
     currentUser,
@@ -176,6 +180,25 @@ export function GroupLedgerView({
     if (!activeGroup) return [];
     return expenses.filter((e) => e.groupId === activeGroup.id);
   }, [expenses, activeGroup]);
+
+  useEffect(() => {
+    if (!focusedExpenseId || !activeGroup) return;
+    if (!groupExpenses.some((e) => e.id === focusedExpenseId)) return;
+
+    setMobileTab("expenses");
+    setExpandedId(focusedExpenseId);
+
+    const raf = window.requestAnimationFrame(() => {
+      const escapedId = focusedExpenseId.replace(/"/g, '\\"');
+      const el = document.querySelector(`[data-expense-id="${escapedId}"]`);
+      if (el && typeof el.scrollIntoView === "function") {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+      onClearFocusedExpense?.();
+    });
+
+    return () => window.cancelAnimationFrame(raf);
+  }, [focusedExpenseId, activeGroup, groupExpenses, onClearFocusedExpense]);
 
   useEffect(() => {
     if (!activeGroup) return;
@@ -587,7 +610,7 @@ export function GroupLedgerView({
           <div
             role="group"
             aria-label="Filter by category"
-            className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1"
+            className="min-w-0 w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar overscroll-x-contain py-0.5"
           >
             <button
               type="button"
@@ -701,12 +724,11 @@ export function GroupLedgerView({
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={loadingOlderGroupId === activeGroup.id}
+                loading={loadingOlderGroupId === activeGroup.id}
+                loadingText="Loading older expenses..."
                 onClick={() => void onLoadOlderExpenses(activeGroup.id)}
               >
-                {loadingOlderGroupId === activeGroup.id
-                  ? "Loading older expenses..."
-                  : "Load older expenses"}
+                Load older expenses
               </Button>
             </div>
           )}
@@ -746,7 +768,7 @@ export function GroupLedgerView({
                     key={s.id}
                     className="p-4 flex flex-wrap items-center justify-between gap-3"
                   >
-                    <div className="flex items-center gap-3 flex-1 min-w-[180px]">
+                    <div className="flex items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)]">
                       <div className="w-9 h-9 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
                         <Icon
                           name="check_circle"
@@ -795,6 +817,7 @@ export function GroupLedgerView({
                           cancelLabel="Cancel"
                           variant="danger"
                           busy={voidingId === s.id}
+                          busyLabel="Voiding..."
                           ariaLabel={`Void settlement from ${fromName} to ${toName}`}
                           onConfirm={() =>
                             handleVoidSettlement(activeGroup.id, s.id)

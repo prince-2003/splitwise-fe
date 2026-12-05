@@ -285,6 +285,7 @@ export function GroupShareMembersModal({
                   cancelLabel="Cancel"
                   variant="danger"
                   busy={rotating}
+                  busyLabel="Resetting..."
                   onConfirm={handleRotate}
                 />
                 <p className="text-body-sm text-light-on-surface-muted">
@@ -390,10 +391,12 @@ export function GroupShareMembersModal({
                         {onRecoverMember && (
                           <button
                             type="button"
+                            disabled={kickingId === m.id || transferringId === m.id}
+                            aria-label={`Send access link for ${m.name}`}
                             onClick={() => onRecoverMember(m.id, m.name)}
-                            className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                            className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                           >
-                            Recover
+                            Send link
                           </button>
                         )}
 
@@ -402,7 +405,9 @@ export function GroupShareMembersModal({
                           confirmLabel="Confirm Owner"
                           cancelLabel="Cancel"
                           variant="neutral"
+                          disabled={kickingId === m.id}
                           busy={transferringId === m.id}
+                          busyLabel="Transferring..."
                           onConfirm={() => handleTransferOwnership(m.id)}
                         />
 
@@ -410,13 +415,13 @@ export function GroupShareMembersModal({
                           idleLabel={
                             <>
                               {!settled && <Icon name="lock" size={13} />}
-                              <span>Kick</span>
+                              <span>Remove</span>
                             </>
                           }
                           confirmLabel="Confirm"
                           cancelLabel="Cancel"
                           variant="danger"
-                          disabled={!settled}
+                          disabled={!settled || transferringId === m.id}
                           disabledTitle="Cannot remove member with unsettled balance"
                           onDisabledClick={() =>
                             pushToast(
@@ -425,6 +430,7 @@ export function GroupShareMembersModal({
                             )
                           }
                           busy={kickingId === m.id}
+                          busyLabel="Removing..."
                           onConfirm={() => handleKick(m.id)}
                         />
                       </div>

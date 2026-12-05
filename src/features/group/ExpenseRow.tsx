@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "motion/react";
 import {
   formatINR,
@@ -45,6 +46,8 @@ export function ExpenseRow({
   onEdit,
   onDelete,
 }: ExpenseRowProps) {
+  const [deleting, setDeleting] = useState(false);
+
   const payer = people.find((p) => p.id === expense.paidBy);
   const payerLabel =
     expense.paidBy === currentUserId
@@ -62,8 +65,19 @@ export function ExpenseRow({
 
   const memberCount = expense.splits.length;
 
+  const handleDelete = async () => {
+    if (deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(expense.groupId, expense.id);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   return (
     <motion.article
+      data-expense-id={expense.id}
       initial={index < 6 ? { opacity: 0, y: 8 } : false}
       animate={{ opacity: 1, y: 0 }}
       transition={
@@ -94,8 +108,8 @@ export function ExpenseRow({
             />
           </div>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
+          <div className="min-w-0 max-w-full">
+            <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
               <h3 className="text-title-md font-semibold text-light-on-surface truncate min-w-0 max-w-full">
                 {expense.title}
               </h3>
@@ -153,7 +167,7 @@ export function ExpenseRow({
         <div className="min-h-0 overflow-hidden" inert={!isExpanded}>
           <div className="px-3 sm:px-4 pb-3 sm:pb-4 pt-3 border-t border-warm-stone flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
                 {expense.splits.map((s) => {
                   const member = people.find((p) => p.id === s.personId);
                   const displayName =
@@ -165,9 +179,9 @@ export function ExpenseRow({
                   return (
                     <span
                       key={s.personId}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-alabaster border border-warm-stone text-mono-sm text-light-on-surface tabular-mono"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-alabaster border border-warm-stone text-mono-sm text-light-on-surface tabular-mono shrink-0 max-w-full"
                     >
-                      <span className="font-sans font-medium">
+                      <span className="font-sans font-medium truncate max-w-[120px] sm:max-w-[160px]">
                         {displayName}
                         {isPayer && (
                           <span className="ml-1 text-light-on-surface-muted font-normal">
@@ -175,7 +189,7 @@ export function ExpenseRow({
                           </span>
                         )}
                       </span>
-                      <span className="font-semibold">{formatINR(s.share)}</span>
+                      <span className="font-semibold shrink-0">{formatINR(s.share)}</span>
                     </span>
                   );
                 })}
@@ -186,6 +200,7 @@ export function ExpenseRow({
                   <Button
                     variant="secondary"
                     size="sm"
+                    disabled={deleting}
                     onClick={() => onEdit(expense)}
                   >
                     <Icon name="edit" size={15} />
@@ -202,8 +217,10 @@ export function ExpenseRow({
                     confirmLabel="Confirm Delete"
                     cancelLabel="Cancel"
                     variant="danger"
+                    busy={deleting}
+                    busyLabel="Deleting..."
                     ariaLabel={`Delete ${expense.title}`}
-                    onConfirm={() => onDelete(expense.groupId, expense.id)}
+                    onConfirm={handleDelete}
                   />
                 </div>
               )}

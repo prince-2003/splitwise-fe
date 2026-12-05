@@ -15,6 +15,7 @@ export interface FriendsViewProps {
   expenses: Expense[];
   settlements: Settlement[];
   selectedFriend?: Person | null;
+  splittingFriendId?: string | null;
   isLoading?: boolean;
   onAddFriend: () => void;
   onSplitWithFriend: (friend: Person) => void;
@@ -35,6 +36,7 @@ export function FriendsView({
   expenses,
   settlements,
   selectedFriend = null,
+  splittingFriendId = null,
   isLoading = false,
   onAddFriend,
   onSplitWithFriend,
@@ -98,7 +100,7 @@ export function FriendsView({
     <div className="space-y-5">
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <h1 className="text-headline-lg font-bold text-light-on-surface">
             Friends
           </h1>
@@ -111,7 +113,7 @@ export function FriendsView({
           variant="primary"
           size="md"
           onClick={onAddFriend}
-          className="md:min-h-[42px] px-3.5 sm:px-5"
+          className="md:min-h-[42px] px-3.5 sm:px-5 shrink-0"
         >
           <Icon name="add" size={18} />
           <span>Add Friend</span>
@@ -169,7 +171,7 @@ export function FriendsView({
                 }
               >
                 <article
-                  className={`h-full bg-light-surface-card rounded-xl p-3.5 sm:p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
+                  className={`h-full overflow-hidden bg-light-surface-card rounded-xl p-3.5 sm:p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
                     isSelected
                       ? "border border-obsidian ring-1 ring-obsidian/15"
                       : "border border-warm-stone hover:border-light-outline-strong"
@@ -222,6 +224,9 @@ export function FriendsView({
                   <Button
                     variant="secondary"
                     size="sm"
+                    disabled={!!splittingFriendId}
+                    loading={splittingFriendId === friend.id}
+                    loadingText="Opening..."
                     onClick={() => onSplitWithFriend(friend)}
                     className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster shrink-0"
                   >

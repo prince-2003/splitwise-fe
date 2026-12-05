@@ -321,6 +321,29 @@ export const api = {
     }>(res);
   },
 
+  async ensureDirectGroup(friendId: string, personId: string, nonce: string) {
+    const apiPath = "/groups/direct";
+    const bodyString = JSON.stringify({ friendId });
+    const headers = await buildSignedAccountHeaders(
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{
+      group: RawUserGroup;
+      groupSecret: string;
+      claimToken?: string | null;
+      created: boolean;
+    }>(res);
+  },
+
   async joinGroup(
     groupId: string,
     payload: {

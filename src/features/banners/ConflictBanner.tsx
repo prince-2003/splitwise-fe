@@ -21,14 +21,17 @@ export function ConflictBanner({
   onInspectConflict,
 }: ConflictBannerProps) {
   const { conflicts, resolveConflict, pushToast } = useAppStore();
-  const [resolvingId, setResolvingId] = useState<string | null>(null);
+  const [resolvingState, setResolvingState] = useState<{
+    id: string;
+    action: "recreate" | "overwrite" | "discard";
+  } | null>(null);
 
   const handleResolve = async (
     conflictId: string,
     action: "recreate" | "overwrite" | "discard"
   ) => {
-    if (resolvingId) return;
-    setResolvingId(conflictId);
+    if (resolvingState) return;
+    setResolvingState({ id: conflictId, action });
     try {
       await resolveConflict(conflictId, action);
     } catch (err) {
@@ -37,7 +40,7 @@ export function ConflictBanner({
         "error"
       );
     } finally {
-      setResolvingId((cur) => (cur === conflictId ? null : cur));
+      setResolvingState((cur) => (cur?.id === conflictId ? null : cur));
     }
   };
 
@@ -64,7 +67,13 @@ export function ConflictBanner({
               <AnimatePresence initial={false}>
                 {conflicts.map((c) => {
                   const grp = groups.find((g) => g.id === c.groupId);
-                  const isBusy = resolvingId === c.id;
+                  const isBusy = resolvingState?.id === c.id;
+                  const isApplying =
+                    isBusy &&
+                    (resolvingState?.action === "overwrite" ||
+                      resolvingState?.action === "recreate");
+                  const isDiscarding =
+                    isBusy && resolvingState?.action === "discard";
 
                   return (
                     <motion.div
@@ -109,6 +118,8 @@ export function ConflictBanner({
                           <Button
                             variant="primary"
                             size="sm"
+                            loading={isApplying}
+                            loadingText="Applying..."
                             disabled={isBusy}
                             onClick={() => void handleResolve(c.id, "overwrite")}
                           >
@@ -120,6 +131,8 @@ export function ConflictBanner({
                           <Button
                             variant="primary"
                             size="sm"
+                            loading={isApplying}
+                            loadingText="Applying..."
                             disabled={isBusy}
                             onClick={() => void handleResolve(c.id, "overwrite")}
                           >
@@ -129,6 +142,8 @@ export function ConflictBanner({
                           <Button
                             variant="primary"
                             size="sm"
+                            loading={isApplying}
+                            loadingText="Applying..."
                             disabled={isBusy}
                             onClick={() => void handleResolve(c.id, "recreate")}
                           >
@@ -139,6 +154,8 @@ export function ConflictBanner({
                         <Button
                           variant="secondary"
                           size="sm"
+                          loading={isDiscarding}
+                          loadingText="Discarding..."
                           disabled={isBusy}
                           onClick={() => void handleResolve(c.id, "discard")}
                           className="bg-coral-tint text-on-coral-tint border-transparent hover:bg-coral/15"

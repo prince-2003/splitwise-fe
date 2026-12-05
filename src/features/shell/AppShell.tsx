@@ -35,6 +35,7 @@ export interface AppShellProps {
   pairingRefreshKey?: number;
   isFetching?: boolean;
   selectedFriend?: Person | null;
+  splittingFriendId?: string | null;
   banners?: ReactNode;
   children: ReactNode;
   onRefresh?: () => void | Promise<void>;
@@ -62,6 +63,7 @@ export function AppShell({
   pairingRefreshKey = 0,
   isFetching = false,
   selectedFriend = null,
+  splittingFriendId = null,
   banners,
   children,
   onRefresh,
@@ -189,7 +191,7 @@ export function AppShell({
 
   return (
     <div
-      className={`min-h-screen bg-alabaster text-light-on-surface md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out ${
+      className={`min-h-screen w-full overflow-x-clip bg-alabaster text-light-on-surface md:grid md:transition-[grid-template-columns] md:duration-200 md:ease-out ${
         sidebarCollapsed
           ? "md:grid-cols-[68px_minmax(0,1fr)_248px] lg:grid-cols-[68px_minmax(0,1fr)_300px] xl:grid-cols-[68px_minmax(0,1fr)_320px]"
           : "md:grid-cols-[200px_minmax(0,1fr)_248px] lg:grid-cols-[232px_minmax(0,1fr)_300px] xl:grid-cols-[240px_minmax(0,1fr)_320px]"
@@ -248,7 +250,7 @@ export function AppShell({
             : "md:px-4 lg:px-6"
         }`}
       >
-        {banners && <div className="mb-5 space-y-3">{banners}</div>}
+        {banners && <div className="mb-5 space-y-3 min-w-0">{banners}</div>}
         {children}
       </main>
 
@@ -261,6 +263,7 @@ export function AppShell({
         hasTrustedAccountAccess={trustedAccess}
         pairingRefreshKey={pairingRefreshKey}
         selectedFriend={selectedFriend}
+        splittingFriendId={splittingFriendId}
         onSettleEdge={onSettleEdge}
         onJoinGroup={onJoinGroup}
         onSplitWithFriend={onSplitWithFriend}

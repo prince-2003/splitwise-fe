@@ -11,6 +11,7 @@ import { queryKeys } from "@/core/queryKeys";
 import { getActiveVerifiedToken, useAppStore } from "@/core/store";
 import type { Group, LinkedDevice } from "@/core/types";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
+import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -113,7 +114,7 @@ export function AccountPairingCard({
     if (!url || !navigator.clipboard) return;
     await navigator.clipboard.writeText(url);
     setCopied(true);
-    pushToast("Device link copied", "success");
+    pushToast("Sign-in link copied", "success");
     window.setTimeout(() => setCopied(false), 2500);
   };
 
@@ -121,17 +122,22 @@ export function AccountPairingCard({
   const secs = String(secondsLeft % 60).padStart(2, "0");
 
   return (
-    <Card variant="obsidian" padding="lg" className="p-4 lg:p-5 flex flex-col gap-4">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+    <Card
+      variant="obsidian"
+      padding="lg"
+      className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col gap-[clamp(0.75rem,2.5vw,1rem)]"
+    >
+      <header className="flex flex-wrap items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
+        <div className="min-w-0">
           <h2 className="text-title-md font-semibold text-on-obsidian">
-            Link Another Device
+            Sign in on another device
           </h2>
           <p className="text-body-sm text-warm-stone">
-            Scan on your phone or tablet to authorize without passwords
+            Scan this QR on your phone or tablet for instant sign-in — no
+            password needed.
           </p>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5 shrink-0">
           <motion.span
             key={secondsLeft <= 10 ? secondsLeft : "steady"}
             initial={
@@ -151,7 +157,7 @@ export function AccountPairingCard({
             disabled={linkLoading}
             aria-label="Regenerate pairing link"
             title="Regenerate pairing link"
-            className="w-11 h-11 md:w-8 md:h-8 rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity"
+            className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0"
           >
             <Icon
               name="refresh"
@@ -164,7 +170,7 @@ export function AccountPairingCard({
 
       <div className="flex justify-center py-1">
         {linkLoading ? (
-          <div className="w-[176px] h-[176px] rounded-lg bg-light-secondary flex items-center justify-center text-body-sm text-warm-stone">
+          <div className="w-[clamp(132px,42vw,152px)] aspect-square rounded-lg bg-light-secondary flex items-center justify-center text-body-sm text-warm-stone">
             Generating QR...
           </div>
         ) : linkError || !url ? (
@@ -174,8 +180,9 @@ export function AccountPairingCard({
             </span>
             <button
               type="button"
+              disabled={linkLoading}
               onClick={() => void loadAccountLink()}
-              className="min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
@@ -186,18 +193,20 @@ export function AccountPairingCard({
             <span className="text-body-sm text-warm-stone">Link expired</span>
             <button
               type="button"
+              disabled={linkLoading}
               onClick={() => void loadAccountLink()}
-              className="min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
             </button>
           </div>
         ) : (
-          <div className="bg-on-obsidian rounded-lg p-3 w-fit">
+          <div className="bg-on-obsidian rounded-lg p-3 w-[clamp(132px,42vw,152px)]">
             <QRCodeSVG
               value={url}
               size={152}
+              className="w-full h-auto block"
               fgColor="#121316"
               bgColor="#FFFFFF"
             />
@@ -206,7 +215,7 @@ export function AccountPairingCard({
       </div>
 
       {url && secondsLeft > 0 && (
-        <div className="flex items-center gap-2 bg-light-secondary rounded-full pl-3.5 pr-1.5 py-1.5">
+        <div className="flex items-center gap-2 bg-light-secondary rounded-full py-1 pl-3.5 pr-1">
           <input
             type="text"
             readOnly
@@ -218,7 +227,7 @@ export function AccountPairingCard({
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
+            className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity"
           >
             <Icon name={copied ? "check" : "content_copy"} size={14} />
             <span>{copied ? "Copied" : "Copy"}</span>
@@ -277,7 +286,7 @@ export function DevicesVaultView({
       <div className="space-y-4">
         <header>
           <h1 className="text-headline-lg font-bold text-light-on-surface">
-            Linked Devices
+            Trusted Devices
           </h1>
         </header>
         <Card variant="elevated" padding="lg" className="py-10 px-5 text-center space-y-3">
@@ -285,8 +294,8 @@ export function DevicesVaultView({
             <Icon name="lock" size={20} />
           </div>
           <p className="text-title-md font-semibold text-light-on-surface max-w-md mx-auto">
-            Device vault requires full account access. Approve this browser from
-            a linked device to manage devices.
+            Confirm this device from one of your other signed-in devices to
+            manage your trusted devices and security.
           </p>
         </Card>
       </div>
@@ -347,10 +356,11 @@ export function DevicesVaultView({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-headline-lg font-bold text-light-on-surface">
-            Linked Devices (<span className="tabular-mono">{devices.length}/5</span>)
+            Trusted Devices (
+            <span className="tabular-mono">{devices.length}/5</span>)
           </h1>
           <p className="text-body-sm text-light-on-surface-muted">
-            Vault active • Manage trusted browsers for your account
+            Account protected • Browsers and phones signed in to your Splitr
           </p>
         </div>
 
@@ -358,6 +368,8 @@ export function DevicesVaultView({
           <Button
             variant="secondary"
             size="sm"
+            loading={isRefreshing}
+            loadingText="Refreshing..."
             onClick={() => void handleRefresh()}
             disabled={isRefreshing}
             className="shrink-0"
@@ -367,7 +379,7 @@ export function DevicesVaultView({
               size={15}
               className={isRefreshing ? "animate-spin" : ""}
             />
-            <span>{isRefreshing ? "Refreshing..." : "Refresh"}</span>
+            <span>Refresh</span>
           </Button>
         )}
       </header>
@@ -429,24 +441,30 @@ export function DevicesVaultView({
                       transition: { duration: 0.15 },
                     }}
                   >
-                    <div className="p-4 md:p-5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 flex-1 min-w-[170px]">
-                        <div className="w-10 h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col md:flex-row md:items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
+                      <div className="flex items-center gap-[clamp(0.5rem,2.2vw,0.875rem)] flex-1 min-w-0">
+                        <div className="w-[clamp(2.25rem,8vw,2.5rem)] h-[clamp(2.25rem,8vw,2.5rem)] rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
                           <Icon
                             name="devices"
                             size={20}
                             className="text-light-on-surface"
                           />
                         </div>
-                        <div className="min-w-0">
-                          <p className="text-title-md font-semibold text-light-on-surface truncate">
-                            {d.label}
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <p className="text-title-md font-semibold text-light-on-surface min-w-0 flex-1 truncate">
+                              {d.label}
+                            </p>
                             {isCurrent && (
-                              <span className="ml-1.5 text-label-sm font-semibold text-light-success">
-                                (This device)
-                              </span>
+                              <Badge
+                                variant="emerald"
+                                size="sm"
+                                className="shrink-0"
+                              >
+                                This device
+                              </Badge>
                             )}
-                          </p>
+                          </div>
                           <p
                             className={`text-body-sm truncate ${
                               isCurrent
@@ -460,22 +478,24 @@ export function DevicesVaultView({
                                 : "Active now"
                               : subtitleParts.length > 0
                                 ? subtitleParts.join(" • ")
-                                : "Authorized browser"}
+                                : "Signed-in browser"}
                           </p>
                         </div>
                       </div>
 
                       {!isCurrent && (
-                        <ConfirmAction
-                          idleLabel="Revoke"
-                          confirmLabel="Confirm"
-                          cancelLabel="Cancel"
-                          variant="danger"
-                          busy={revokingKid === d.kid}
-                          ariaLabel={`Revoke ${d.label}`}
-                          onConfirm={() => handleRevoke(d.kid)}
-                          className="ml-auto"
-                        />
+                        <div className="w-full md:w-auto flex justify-end pt-2 border-t border-warm-stone/60 md:pt-0 md:border-t-0 md:ml-auto shrink-0">
+                          <ConfirmAction
+                            idleLabel="Remove"
+                            confirmLabel="Confirm"
+                            cancelLabel="Cancel"
+                            busyLabel="Removing..."
+                            variant="danger"
+                            busy={revokingKid === d.kid}
+                            ariaLabel={`Remove ${d.label}`}
+                            onConfirm={() => handleRevoke(d.kid)}
+                          />
+                        </div>
                       )}
                     </div>
                   </motion.div>

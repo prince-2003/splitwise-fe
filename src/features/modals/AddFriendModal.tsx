@@ -124,11 +124,16 @@ export function AddFriendModal({
         )}
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" disabled={submitting} onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "Adding..." : targetGroupId ? "Add Member" : "Add Friend"}
+          <Button
+            type="submit"
+            variant="primary"
+            loading={submitting}
+            loadingText="Adding..."
+          >
+            {targetGroupId ? "Add Member" : "Add Friend"}
           </Button>
         </div>
       </form>

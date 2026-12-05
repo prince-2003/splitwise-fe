@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/core/store";
 import type { Expense, Group, Person } from "@/core/types";
 import { DashboardView } from "@/features/dashboard/DashboardView";
-import { RightInspector } from "@/features/shell/RightInspector";
+import { ActivityView } from "@/features/activity/ActivityView";
+import { FriendsView } from "@/features/friends/FriendsView";
+import { GroupLedgerView } from "@/features/group/GroupLedgerView";
+import {
+  NetPositionAndSettlementsPanel,
+  RightInspector,
+} from "@/features/shell/RightInspector";
 import { Sidebar } from "@/features/shell/Sidebar";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -217,5 +223,212 @@ describe("UI safety invariants", () => {
 
     expect(screen.getByText("Splitr")).toBeInTheDocument();
     expect(screen.getAllByText("Synced").length).toBeGreaterThan(0);
+  });
+
+  it("renders consumer balance headings, directional caption, and single heading in compact mobile drawer", async () => {
+    const people: Person[] = [
+      { id: "u1", name: "Alice", email: "alice@example.com" },
+      { id: "u2", name: "Bob", email: "bob@example.com" },
+    ];
+    const groups: Group[] = [
+      { id: "g1", name: "Goa Trip", category: "trip", memberIds: ["u1", "u2"] },
+    ];
+    const expenses: Expense[] = [
+      {
+        id: "e1",
+        groupId: "g1",
+        title: "Cab",
+        amount: 400,
+        paidBy: "u1",
+        date: "2026-01-02",
+        category: "transport",
+        splitMethod: "equal",
+        splits: [
+          { personId: "u1", share: 200 },
+          { personId: "u2", share: 200 },
+        ],
+        createdAt: "2026-01-02T00:00:00Z",
+      },
+    ];
+
+    render(
+      <NetPositionAndSettlementsPanel
+        groups={groups}
+        people={people}
+        expenses={expenses}
+        settlements={[]}
+        onSettleEdge={() => {}}
+        showSettlementsList={false}
+        compactTransfersToggle
+      />
+    );
+
+    expect(screen.getByText("Net Balance")).toBeInTheDocument();
+    expect(screen.getByText("Owed to you")).toBeInTheDocument();
+    expect(screen.getByText("In your favour")).toBeInTheDocument();
+    expect(screen.queryByText("Net Owed")).not.toBeInTheDocument();
+
+    // Only one "Simplified Settlements" heading/toggle label (no duplicate h2 inside drawer)
+    expect(screen.getAllByText("Simplified Settlements")).toHaveLength(1);
+    expect(screen.getAllByText("1 transfer")).toHaveLength(1);
+
+    const toggleBtn = screen.getByRole("button", {
+      name: /Simplified Settlements/i,
+    });
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
+
+    await act(async () => {
+      fireEvent.click(toggleBtn);
+    });
+
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+    expect(
+      screen.getByText("Fewest payments to settle everyone up")
+    ).toBeInTheDocument();
+  });
+
+  it("invokes onInspectExpense when clicking expenses in DashboardView and ActivityView", () => {
+    const people: Person[] = [
+      { id: "u1", name: "Alice", email: "alice@example.com" },
+      { id: "u2", name: "Bob", email: "bob@example.com" },
+    ];
+    const groups: Group[] = [
+      { id: "g1", name: "Goa Trip", category: "trip", memberIds: ["u1", "u2"] },
+    ];
+    const expense: Expense = {
+      id: "e1",
+      groupId: "g1",
+      title: "Beach Dinner",
+      amount: 600,
+      paidBy: "u1",
+      date: "2026-05-12",
+      category: "food",
+      splitMethod: "equal",
+      splits: [
+        { personId: "u1", share: 300 },
+        { personId: "u2", share: 300 },
+      ],
+      createdAt: "2026-05-12T10:00:00Z",
+    };
+
+    const onInspectDashboard = vi.fn();
+    const onInspectActivity = vi.fn();
+
+    render(
+      <>
+        <DashboardView
+          groups={groups}
+          people={people}
+          expenses={[expense]}
+          settlements={[]}
+          onNewGroup={() => {}}
+          onInspectExpense={onInspectDashboard}
+        />
+        <ActivityView
+          groups={groups}
+          people={people}
+          expenses={[expense]}
+          settlements={[]}
+          onInspectExpense={onInspectActivity}
+        />
+      </>
+    );
+
+    const buttons = screen.getAllByRole("button", { name: /Beach Dinner/i });
+    fireEvent.click(buttons[0]);
+    fireEvent.click(buttons[1]);
+
+    expect(onInspectDashboard).toHaveBeenCalledWith(expense);
+    expect(onInspectActivity).toHaveBeenCalledWith(expense);
+  });
+
+  it("shows Opening wait state and disables Split buttons in FriendsView when splittingFriendId is set", () => {
+    const people: Person[] = [
+      { id: "u1", name: "Alice", email: "alice@example.com" },
+      { id: "u2", name: "Bob", email: "bob@example.com" },
+      { id: "u3", name: "Charlie", email: "charlie@example.com" },
+    ];
+
+    render(
+      <FriendsView
+        groups={[]}
+        people={people}
+        expenses={[]}
+        settlements={[]}
+        splittingFriendId="u2"
+        onAddFriend={() => {}}
+        onSplitWithFriend={() => {}}
+      />
+    );
+
+    const openingBtn = screen.getByRole("button", { name: /Opening\.\.\./i });
+    const splitBtn = screen.getByRole("button", { name: "Split" });
+    expect(openingBtn).toBeDisabled();
+    expect(splitBtn).toBeDisabled();
+  });
+
+  it("auto-expands focusedExpenseId in GroupLedgerView and clears focus", async () => {
+    useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
+
+    const people: Person[] = [
+      { id: "u1", name: "Alice", email: "alice@example.com" },
+      { id: "u2", name: "Bob", email: "bob@example.com" },
+    ];
+    const groups: Group[] = [
+      { id: "g1", name: "Goa Trip", category: "trip", memberIds: ["u1", "u2"] },
+    ];
+    const expenses: Expense[] = [
+      {
+        id: "e1",
+        groupId: "g1",
+        title: "Ferry Tickets",
+        amount: 500,
+        paidBy: "u1",
+        date: "2026-05-12",
+        category: "transport",
+        splitMethod: "equal",
+        splits: [
+          { personId: "u1", share: 250 },
+          { personId: "u2", share: 250 },
+        ],
+        createdAt: "2026-05-12T10:00:00Z",
+      },
+    ];
+
+    const onClearFocusedExpense = vi.fn();
+
+    render(
+      <GroupLedgerView
+        groups={groups}
+        people={people}
+        expenses={expenses}
+        settlements={[]}
+        groupErrors={{}}
+        hasMoreExpensesByGroup={{}}
+        loadingOlderGroupId={null}
+        isLoading={false}
+        focusedExpenseId="e1"
+        onClearFocusedExpense={onClearFocusedExpense}
+        onLoadOlderExpenses={async () => {}}
+        onNewExpense={() => {}}
+        onEditExpense={() => {}}
+        onNewGroup={() => {}}
+        onAddMemberToGroup={() => {}}
+        onShareGroup={() => {}}
+        onViewMembers={() => {}}
+        onJoinGroup={() => {}}
+        onSettleEdge={() => {}}
+      />
+    );
+
+    const row = document.querySelector('[data-expense-id="e1"]');
+    expect(row).not.toBeNull();
+    const toggleBtn = row?.querySelector("button[aria-expanded]");
+    expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(onClearFocusedExpense).toHaveBeenCalledTimes(1);
   });
 });

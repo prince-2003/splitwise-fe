@@ -14,7 +14,7 @@ import type {
   Person,
   Settlement,
 } from "@/core/types";
-import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
@@ -113,7 +113,7 @@ export function NetPositionAndSettlementsPanel({
       {isGuestGroupView ? (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
           <h2 className="text-[12px] font-semibold uppercase tracking-wider text-light-on-surface-muted">
-            Your Group Position
+            Your Balance
           </h2>
           <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
             Join this group to see your personal balance and settle up.
@@ -130,33 +130,34 @@ export function NetPositionAndSettlementsPanel({
         </article>
       ) : (
         <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
-          <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <h2 className="text-[12px] font-semibold text-light-on-surface-muted">
-                {activeNav === "group"
-                  ? "Group Net Position"
-                  : "Overall Net Position"}
-              </h2>
-              <CurrencyText
-                amount={Math.abs(netTotal) < 0.01 ? 0 : netTotal}
-                showSign={Math.abs(netTotal) >= 0.01}
-                semantic={Math.abs(netTotal) >= 0.01}
-                className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1"
-              />
-            </div>
-
-            <Badge
-              variant={
-                netTotal < -0.01 ? "coral" : "emerald"
-              }
-              className="shrink-0"
-            >
-              {netTotal > 0.01
-                ? "Net Owed"
-                : netTotal < -0.01
-                ? "Net Owes"
-                : "Settled"}
-            </Badge>
+          <div className="min-w-0">
+            <h2 className="text-[12px] font-semibold text-light-on-surface-muted">
+              {activeNav === "group" ? "Group Balance" : "Net Balance"}
+            </h2>
+            <CurrencyText
+              amount={Math.abs(netTotal) < 0.01 ? 0 : netTotal}
+              showSign={Math.abs(netTotal) >= 0.01}
+              semantic={Math.abs(netTotal) >= 0.01}
+              className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1"
+            />
+            {netTotal > 0.01 ? (
+              <p className="text-[12px] font-semibold text-light-success mt-1">
+                In your favour
+              </p>
+            ) : netTotal < -0.01 ? (
+              <p className="text-[12px] font-semibold text-light-error mt-1">
+                You owe overall
+              </p>
+            ) : sumVolume < 0.01 ? (
+              <p className="inline-flex items-center gap-1 text-[12px] font-medium text-light-on-surface-muted mt-1">
+                <Icon name="check_circle" size={14} className="text-emerald" />
+                <span>All settled</span>
+              </p>
+            ) : (
+              <p className="text-[12px] font-medium text-light-on-surface-muted mt-1">
+                Balanced net (transfers pending)
+              </p>
+            )}
           </div>
 
           {/* Segmented Emerald / Coral Bar */}
@@ -190,7 +191,7 @@ export function NetPositionAndSettlementsPanel({
           <div className="grid grid-cols-2 gap-2">
             <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-2.5 sm:p-3">
               <span className="text-[12px] text-light-on-surface-muted block">
-                You are owed
+                Owed to you
               </span>
               <CurrencyText
                 amount={totalOwedToYou}
@@ -240,28 +241,36 @@ export function NetPositionAndSettlementsPanel({
             : "grid-rows-[0fr] opacity-0 pointer-events-none"
         } transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)]`}
       >
-        <div className="min-h-0 overflow-hidden">
+        <div className="min-h-0 overflow-hidden" inert={!showList}>
           <section
             aria-label="Actionable Transfers"
             aria-hidden={!showList}
             className="space-y-3"
           >
-            <div className="flex items-start justify-between gap-2 px-0.5">
-              <div>
-                <h2 className="text-[14px] font-semibold text-light-on-surface">
-                  {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
-                </h2>
-                <p className="text-[11px] text-light-on-surface-muted mt-0.5">
-                  {simplifyDebts
-                    ? "Minimized net transfers across members"
-                    : "Pairwise debts from individual expenses"}
-                </p>
+            {compactTransfersToggle ? (
+              <p className="text-[12px] text-light-on-surface-muted px-0.5">
+                {simplifyDebts
+                  ? "Fewest payments to settle everyone up"
+                  : "Individual balances from each expense"}
+              </p>
+            ) : (
+              <div className="flex items-start justify-between gap-2 px-0.5">
+                <div>
+                  <h2 className="text-[14px] font-semibold text-light-on-surface">
+                    {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
+                  </h2>
+                  <p className="text-[11px] text-light-on-surface-muted mt-0.5">
+                    {simplifyDebts
+                      ? "Fewest payments to settle everyone up"
+                      : "Individual balances from each expense"}
+                  </p>
+                </div>
+                <span className="text-[12px] font-mono tabular-mono text-light-on-surface-muted shrink-0">
+                  {actionableDebts.length}{" "}
+                  {actionableDebts.length === 1 ? "transfer" : "transfers"}
+                </span>
               </div>
-              <span className="text-[12px] font-mono tabular-mono text-light-on-surface-muted shrink-0">
-                {actionableDebts.length}{" "}
-                {actionableDebts.length === 1 ? "transfer" : "transfers"}
-              </span>
-            </div>
+            )}
 
             {actionableDebts.length === 0 ? (
               <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-1.5">
@@ -385,6 +394,7 @@ export interface RightInspectorProps {
   hasTrustedAccountAccess: boolean;
   pairingRefreshKey?: number;
   selectedFriend?: Person | null;
+  splittingFriendId?: string | null;
   onSettleEdge: (edge: DebtEdge, groupId: string) => void;
   onJoinGroup?: (groupId: string) => void;
   onSplitWithFriend?: (friend: Person) => void;
@@ -399,6 +409,7 @@ export function RightInspector({
   hasTrustedAccountAccess,
   pairingRefreshKey = 0,
   selectedFriend = null,
+  splittingFriendId = null,
   onSettleEdge,
   onJoinGroup,
   onSplitWithFriend,
@@ -427,25 +438,27 @@ export function RightInspector({
                   aria-hidden="true"
                 />
                 <h2 className="text-[15px] font-semibold text-light-on-surface">
-                  Offline Sync Queue
+                  Saved Offline
                 </h2>
               </div>
               <p className="text-[13px] leading-[18px] text-light-on-surface-muted">
                 {pendingQueue.length > 0
                   ? `${pendingQueue.length} local ${
                       pendingQueue.length === 1 ? "change is" : "changes are"
-                    } stored safely in your browser vault and will sync automatically when reconnected.`
-                  : "You are currently offline. New changes will queue safely and sync when reconnected."}
+                    } saved on this device and will sync automatically once you're back online.`
+                  : "You're offline right now. Any changes you make will be saved on this device and sync automatically once you're back online."}
               </p>
               {pendingQueue.length > 0 && (
-                <button
-                  type="button"
+                <Button
+                  variant="primary"
                   onClick={() => void flushQueue()}
-                  disabled={!isOnline || isSyncingQueue}
-                  className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  disabled={!isOnline}
+                  loading={isSyncingQueue}
+                  loadingText="Syncing..."
+                  className="w-full min-h-[44px]"
                 >
-                  {isSyncingQueue ? "Syncing..." : "Retry Sync Now"}
-                </button>
+                  Sync Now
+                </Button>
               )}
             </article>
           )}
@@ -540,13 +553,16 @@ export function RightInspector({
             </div>
 
             {onSplitWithFriend && (
-              <button
-                type="button"
+              <Button
+                variant="primary"
                 onClick={() => onSplitWithFriend(selectedFriend)}
-                className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                disabled={!!splittingFriendId}
+                loading={splittingFriendId === selectedFriend.id}
+                loadingText="Opening..."
+                className="w-full min-h-[44px]"
               >
                 Split Expense
-              </button>
+              </Button>
             )}
           </article>
 

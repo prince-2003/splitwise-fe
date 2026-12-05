@@ -32,8 +32,29 @@ export const FADE_TRANSITION: Transition = {
   ease: EASE_TACTILE,
 };
 
+export const STATUS_SWAP_TRANSITION: Transition = {
+  duration: 0.14,
+  ease: EASE_TACTILE,
+};
+
+export const SECTION_REVEAL_TRANSITION: Transition = {
+  duration: 0.22,
+  ease: EASE_TACTILE,
+};
+
+export const KINETIC_DOT_TRANSITION: Transition = {
+  duration: 0.92,
+  repeat: Infinity,
+  ease: EASE_TACTILE,
+};
+
 export const MICRO_PRESS = {
   scale: 0.975,
+  transition: { duration: 0.1, ease: EASE_TACTILE },
+} as const;
+
+export const CARD_TAP_SCALE = {
+  scale: 0.985,
   transition: { duration: 0.1, ease: EASE_TACTILE },
 } as const;
 

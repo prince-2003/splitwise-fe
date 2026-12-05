@@ -51,7 +51,10 @@ export function ApprovalBanners({
   } = useAppStore();
 
   const [resending, setResending] = useState(false);
-  const [respondingId, setRespondingId] = useState<string | null>(null);
+  const [respondingAction, setRespondingAction] = useState<{
+    id: string;
+    action: "approve" | "deny";
+  } | null>(null);
 
   const approvalsQuery = useIncomingApprovalsQuery(
     hasTrustedAccountAccess && incomingApprovalsProp === undefined
@@ -94,8 +97,8 @@ export function ApprovalBanners({
     requestId: string,
     action: "approve" | "deny"
   ) => {
-    if (respondingId) return;
-    setRespondingId(requestId);
+    if (respondingAction) return;
+    setRespondingAction({ id: requestId, action });
     try {
       await respondIncomingApproval(requestId, action);
     } catch (err) {
@@ -106,7 +109,7 @@ export function ApprovalBanners({
         "error"
       );
     } finally {
-      setRespondingId((cur) => (cur === requestId ? null : cur));
+      setRespondingAction((cur) => (cur?.id === requestId ? null : cur));
     }
   };
 
@@ -139,12 +142,14 @@ export function ApprovalBanners({
                 <p className="text-body-sm text-light-on-surface">
                   {!isOnline ? (
                     <span className="font-medium text-on-amber-tint">
-                      You are offline — approval sync paused. Reconnect to finish
-                      linking this device.
+                      You&apos;re offline — reconnect to finish confirming this
+                      device.
                     </span>
                   ) : pendingApprovalRequest ? (
                     <>
-                      <span>Approve this device on your other device · Code: </span>
+                      <span>
+                        Confirm this device on your phone or laptop · Code:{" "}
+                      </span>
                       <span className="tabular-mono font-semibold tracking-wider text-obsidian">
                         {formatCode(pendingApprovalRequest.code)}
                       </span>
@@ -159,17 +164,18 @@ export function ApprovalBanners({
                     </span>
                   ) : approvalStatus === "denied" ? (
                     <span className="font-medium text-light-error">
-                      Sign-in request was denied. You can resend or log out.
+                      Confirmation was declined on your other device. Try again
+                      or switch accounts.
                     </span>
                   ) : approvalStatus === "no_device" ? (
                     <span>
-                      First-time setup: open or paste your group invite link to
-                      unlock your groups.
+                      Open or paste your group invite link to join and view your
+                      groups.
                     </span>
                   ) : (
                     <span>
-                      Approval needed on your other device to add or edit expenses
-                      here.
+                      Confirm this device on your other phone or laptop before
+                      adding or editing expenses.
                     </span>
                   )}
                 </p>
@@ -181,15 +187,22 @@ export function ApprovalBanners({
                 <Button
                   variant="primary"
                   size="sm"
+                  loading={resending}
+                  loadingText="Sending..."
                   disabled={!isOnline || resending}
                   onClick={() => void handleResend()}
                 >
-                  {resending ? "Sending..." : "Resend"}
+                  Resend
                 </Button>
               )}
 
-              <Button variant="secondary" size="sm" onClick={logoutUser}>
-                Log out
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={resending}
+                onClick={logoutUser}
+              >
+                Switch account
               </Button>
 
               {pendingApprovalRequest && (
@@ -210,7 +223,9 @@ export function ApprovalBanners({
 
       {showIncomingBanners &&
         incomingApprovals.map((req) => {
-          const isBusy = respondingId === req._id;
+          const isBusy = respondingAction?.id === req._id;
+          const isDenying = isBusy && respondingAction?.action === "deny";
+          const isApproving = isBusy && respondingAction?.action === "approve";
           return (
             <motion.div
               key={req._id}
@@ -235,9 +250,9 @@ export function ApprovalBanners({
                   </div>
                   <div className="min-w-0">
                     <p className="text-body-sm text-on-obsidian">
-                      Approve sign-in from{" "}
-                      <strong className="font-semibold">{req.deviceLabel}</strong>
-                      ?
+                      Let{" "}
+                      <strong className="font-semibold">{req.deviceLabel}</strong>{" "}
+                      sign in to your Splitr?
                     </p>
                     <p className="text-body-sm text-warm-stone mt-0.5">
                       Code:{" "}
@@ -252,6 +267,8 @@ export function ApprovalBanners({
                   <Button
                     variant="ghost"
                     size="sm"
+                    loading={isDenying}
+                    loadingText="Denying..."
                     disabled={isBusy}
                     onClick={() => void handleRespond(req._id, "deny")}
                     className="bg-light-secondary text-on-obsidian hover:bg-light-secondary/80"
@@ -262,11 +279,13 @@ export function ApprovalBanners({
                   <Button
                     variant="emerald"
                     size="sm"
+                    loading={isApproving}
+                    loadingText="Approving..."
                     disabled={isBusy}
                     onClick={() => void handleRespond(req._id, "approve")}
                   >
                     <Icon name="check" size={15} />
-                    <span>{isBusy ? "..." : "Approve"}</span>
+                    <span>Approve</span>
                   </Button>
                 </div>
               </Card>

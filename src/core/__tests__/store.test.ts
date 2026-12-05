@@ -250,4 +250,42 @@ describe("useAppStore critical contracts", () => {
     expect(afterSwitch.conflicts).toEqual([]);
     expect(await hasAccountKey()).toBe(false);
   });
+
+  it("deduplicates concurrent ensureDirectGroup calls with single-flight lock", async () => {
+    const ensureSpy = vi
+      .spyOn(api, "ensureDirectGroup")
+      .mockResolvedValueOnce({
+        group: {
+          _id: "g_direct_1",
+          name: "Ananya & Rohan",
+          category: "default",
+          owner: "u1",
+          members: [
+            { _id: "u1", name: "Ananya" },
+            { _id: "u2", name: "Rohan" },
+          ],
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+        groupSecret: "sec-direct",
+        claimToken: "claim-rohan",
+        created: true,
+      });
+
+    const [id1, id2] = await Promise.all([
+      useAppStore.getState().ensureDirectGroup("u2"),
+      useAppStore.getState().ensureDirectGroup("u2"),
+    ]);
+
+    expect(id1).toBe("g_direct_1");
+    expect(id2).toBe("g_direct_1");
+    expect(ensureSpy).toHaveBeenCalledTimes(1);
+    const st = useAppStore.getState();
+    expect(st.activeNav).toBe("group");
+    expect(st.activeGroupId).toBe("g_direct_1");
+    expect(st.tokens.g_direct_1).toMatchObject({
+      groupSecret: "sec-direct",
+      keyRegistered: true,
+      personId: "u1",
+    });
+  });
 });
