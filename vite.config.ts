@@ -10,7 +10,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      registerType: "autoUpdate",
+      registerType: "prompt",
       includeAssets: ["splitr.svg", "pwa-192x192.png", "pwa-512x512.png"],
       manifest: {
         name: "Splitr — Expense Ledger",
@@ -44,7 +44,6 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallback: "/index.html",
-        skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         // Never intercept API calls in the Service Worker; Zustand handles offline queue + ECDSA signing

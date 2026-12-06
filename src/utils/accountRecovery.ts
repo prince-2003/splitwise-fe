@@ -98,13 +98,19 @@ async function ensureIsolatedAccountKeySlot(targetEmail?: string): Promise<void>
   const hasRegisteredTokens = Object.values(st.tokens).some(
     (t) => !!t.keyRegistered
   );
+  const isDiscoverableWithPriorOwner = !normalizedTarget && !!ownerEmail;
   const isDifferentIdentity =
     !!ownerEmail && !!normalizedTarget && normalizedTarget !== ownerEmail;
   const isActiveTrustedSwitch = !!st.currentUser && st.accountKeyTrusted;
   const isOrphanedUnownedKey =
     !st.currentUser && !ownerEmail && !hasRegisteredTokens && (await hasAccountKey());
 
-  if (isDifferentIdentity || isActiveTrustedSwitch || isOrphanedUnownedKey) {
+  if (
+    isDiscoverableWithPriorOwner ||
+    isDifferentIdentity ||
+    isActiveTrustedSwitch ||
+    isOrphanedUnownedKey
+  ) {
     await st.switchAccountCleanly();
   }
 }

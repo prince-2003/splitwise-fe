@@ -1,4 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import {
+  applyPendingSwUpdate,
+  dismissPendingSwUpdate,
+  hasPendingSwUpdate,
+  SW_UPDATE_EVENT,
+} from "@/core/swUpdate";
 import { MotionConfig } from "motion/react";
 import {
   getActiveVerifiedToken,
@@ -154,6 +160,19 @@ export default function App() {
   });
   const [pendingExternalInvite, setPendingExternalInvite] =
     useState<ExternalInvitePromptPayload | null>(null);
+  const [swUpdateReady, setSwUpdateReady] = useState<boolean>(() =>
+    hasPendingSwUpdate()
+  );
+
+  useEffect(() => {
+    const onSwUpdate = () => {
+      setSwUpdateReady(true);
+    };
+    window.addEventListener(SW_UPDATE_EVENT, onSwUpdate);
+    return () => {
+      window.removeEventListener(SW_UPDATE_EVENT, onSwUpdate);
+    };
+  }, []);
 
   const handleCompleteOnboarding = useCallback(() => {
     try {
@@ -425,6 +444,43 @@ export default function App() {
     </>
   );
 
+  const swUpdateBanner = swUpdateReady ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="fixed bottom-24 left-4 right-4 md:bottom-6 md:left-6 md:right-auto z-[55] pointer-events-none flex justify-center md:justify-start"
+    >
+      <div className="pointer-events-auto inline-flex items-center gap-3 bg-obsidian text-on-obsidian border border-obsidian-inset rounded-full px-4 py-2 shadow-(--shadow-overlay) max-w-full">
+        <span
+          className="w-2 h-2 rounded-full bg-emerald shrink-0"
+          aria-hidden="true"
+        />
+        <span className="text-label-sm font-semibold whitespace-nowrap">
+          New version ready
+        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => void applyPendingSwUpdate()}
+            className="min-h-[32px] px-3 rounded-full bg-alabaster text-obsidian text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+          >
+            Reload
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              dismissPendingSwUpdate();
+              setSwUpdateReady(false);
+            }}
+            className="min-h-[32px] px-2.5 rounded-full text-warm-stone hover:text-on-obsidian text-label-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+          >
+            Dismiss
+          </button>
+        </div>
+      </div>
+    </div>
+  ) : null;
+
   // 1. Standalone Guest Group Invite Landing (when opening ?group=...&secret=... unauthenticated)
   if (
     !currentUser &&
@@ -458,6 +514,7 @@ export default function App() {
           onJoined={() => setActiveNav("group", activeGroupId)}
         />
         {modals}
+        {swUpdateBanner}
         <ToastStack />
       </>
     );
@@ -476,6 +533,7 @@ export default function App() {
             onDismiss={() => setVerifyScreenMode(false)}
           />
           {modals}
+          {swUpdateBanner}
           <ToastStack />
         </>
       );
@@ -485,6 +543,7 @@ export default function App() {
         <>
           <OnboardingCarousel onComplete={handleCompleteOnboarding} />
           {modals}
+          {swUpdateBanner}
           <ToastStack />
         </>
       );
@@ -506,6 +565,7 @@ export default function App() {
           }}
         />
         {modals}
+        {swUpdateBanner}
         <ToastStack />
       </>
     );
@@ -540,6 +600,7 @@ export default function App() {
           }}
         />
         {modals}
+        {swUpdateBanner}
         <ToastStack />
       </>
     );
@@ -694,6 +755,7 @@ export default function App() {
         {renderMainContent()}
       </AppShell>
       {modals}
+      {swUpdateBanner}
     </>
     </MotionConfig>
   );

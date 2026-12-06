@@ -90,6 +90,146 @@ describe("useAppStore critical contracts", () => {
     expect(useAppStore.getState().isSyncingQueue).toBe(false);
   });
 
+  it("rewrites persisted pendingQueue expenseId after ADD_EXPENSE succeeds when follow-up UPDATE_EXPENSE fails with network error", async () => {
+    const addSpy = vi
+      .spyOn(api, "addExpense")
+      .mockResolvedValueOnce({ _id: "srv_exp_202" });
+    const updateSpy = vi
+      .spyOn(api, "updateExpense")
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({});
+
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q_add",
+          nonce: "n_add",
+          type: "ADD_EXPENSE",
+          tempId: "offline_exp_202",
+          groupId: "g1",
+          payload: {
+            description: "Train Tickets",
+            amount: 1200,
+            paid_by: "u1",
+            split_details: [{ id: "u1", share: 1200 }],
+          },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "q_upd",
+          nonce: "n_upd",
+          type: "UPDATE_EXPENSE",
+          groupId: "g1",
+          expenseId: "offline_exp_202",
+          payload: {
+            description: "Train Tickets (AC)",
+            amount: 1450,
+            paid_by: "u1",
+            split_details: [{ id: "u1", share: 1450 }],
+          },
+          createdAt: "2026-01-01T00:01:00.000Z",
+        },
+      ],
+    });
+
+    // First flush: ADD_EXPENSE succeeds, UPDATE_EXPENSE hits transient network error
+    await useAppStore.getState().flushQueue();
+
+    expect(addSpy).toHaveBeenCalledTimes(1);
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    const midState = useAppStore.getState();
+    expect(midState.conflicts).toHaveLength(0);
+    expect(midState.pendingQueue).toHaveLength(1);
+    expect(midState.pendingQueue[0]).toMatchObject({
+      id: "q_upd",
+      type: "UPDATE_EXPENSE",
+      expenseId: "srv_exp_202",
+    });
+
+    // Second flush: UPDATE_EXPENSE runs directly against server ID with zero conflicts
+    await useAppStore.getState().flushQueue();
+
+    expect(updateSpy).toHaveBeenNthCalledWith(
+      2,
+      "g1",
+      "srv_exp_202",
+      expect.objectContaining({
+        description: "Train Tickets (AC)",
+        amount: 1450,
+      }),
+      "u1",
+      "n_upd"
+    );
+    expect(useAppStore.getState().pendingQueue).toHaveLength(0);
+    expect(useAppStore.getState().conflicts).toHaveLength(0);
+  });
+
+  it("moves unverified queued mutations to conflicts[] instead of silently dropping them", async () => {
+    useAppStore.setState({
+      tokens: {
+        g1: {
+          groupSecret: "sec-1",
+          keyRegistered: false,
+          personId: "u1",
+        },
+      },
+      pendingQueue: [
+        {
+          id: "q_unverified",
+          nonce: "n_unverified",
+          type: "ADD_EXPENSE",
+          tempId: "offline_exp_unverified",
+          groupId: "g1",
+          payload: {
+            description: "Coffee",
+            amount: 180,
+            paid_by: "u1",
+            split_details: [{ id: "u1", share: 180 }],
+          },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    await useAppStore.getState().flushQueue();
+
+    const st = useAppStore.getState();
+    expect(st.pendingQueue).toHaveLength(0);
+    expect(st.conflicts).toHaveLength(1);
+    expect(st.conflicts[0]).toMatchObject({
+      mutationType: "ADD_EXPENSE",
+      groupId: "g1",
+      reason: "validation_rejected",
+      message: "Device permission could not be verified before syncing this change.",
+      localPayload: {
+        description: "Coffee",
+        amount: 180,
+        paid_by: "u1",
+      },
+    });
+    expect(
+      st.toasts.some((t) =>
+        t.message.includes("Device permission could not be verified")
+      )
+    ).toBe(true);
+  });
+
+  it("rethrows errors from completeAccountLink after surfacing toast", async () => {
+    await exportAccountPublicKeyJwk();
+    vi.spyOn(api, "completeAccountLink").mockRejectedValueOnce(
+      new ApiError(400, "Account link expired")
+    );
+
+    await expect(
+      useAppStore.getState().completeAccountLink("expired_tok")
+    ).rejects.toThrow("Account link expired");
+    expect(
+      useAppStore
+        .getState()
+        .toasts.some((t) => t.message === "Account link expired")
+    ).toBe(true);
+  });
+
   it("routes 409 version_mismatch errors into conflicts[] without dropping data", async () => {
     vi.spyOn(api, "updateExpense").mockRejectedValueOnce(
       new ApiError(409, "Version conflict", {
@@ -238,7 +378,7 @@ describe("useAppStore critical contracts", () => {
         g_guest: { groupSecret: "sec-guest", keyRegistered: false },
       },
     });
-    useAppStore.getState().logoutUser();
+    await useAppStore.getState().logoutUser();
     expect(useAppStore.getState().tokens).toEqual({
       g1: { groupSecret: "sec-1", keyRegistered: true, personId: "u1" },
     });
@@ -326,7 +466,7 @@ describe("useAppStore critical contracts", () => {
     expect(rotated.url).toContain("accountLink=tok_3");
 
     // Cleared on logoutUser
-    useAppStore.getState().logoutUser();
+    await useAppStore.getState().logoutUser();
     expect(useAppStore.getState().accountPairingCache).toBeNull();
   });
 });

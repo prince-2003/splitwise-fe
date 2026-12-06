@@ -200,7 +200,7 @@ export function ApprovalBanners({
                 variant="secondary"
                 size="sm"
                 disabled={resending}
-                onClick={logoutUser}
+                onClick={() => void logoutUser()}
               >
                 Switch account
               </Button>

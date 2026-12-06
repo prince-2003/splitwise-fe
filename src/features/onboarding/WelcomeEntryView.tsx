@@ -155,12 +155,12 @@ export function WelcomeEntryView({
 
         {/* Main Content: Centered on Mobile & Desktop; bottom-anchored recovery tray prevents vertical layout shifts */}
         <main className="flex-1 min-h-0 flex flex-col justify-center pt-[clamp(0.5rem,1.5dvh,1.25rem)] pb-[clamp(2.75rem,6dvh,3.75rem)] md:grid md:grid-cols-12 md:items-center md:gap-8 lg:gap-12 md:py-4 md:overflow-y-auto no-scrollbar">
-          {/* Editorial Hero (Mobile top centered / Desktop Left 7 cols) */}
+          {/* Editorial Hero (Mobile top / Desktop Left 7 cols) */}
           <motion.div
             initial={{ opacity: 0, y: 10 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.24, ease: EASE_TACTILE }}
-            className="md:col-span-7 flex flex-col items-center text-center md:items-start md:text-left gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0"
+            className="md:col-span-7 flex flex-col items-start text-left gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0"
           >
             <div
               role="status"

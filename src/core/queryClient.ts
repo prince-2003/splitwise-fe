@@ -100,6 +100,21 @@ export const queryClient = new QueryClient({
   },
 });
 
+function isSensitiveQueryKey(queryKey: readonly unknown[]): boolean {
+  if (queryKey[0] === "group" && queryKey[2] === "invite") {
+    return true;
+  }
+  if (
+    queryKey[0] === "account" &&
+    (queryKey[2] === "devices" ||
+      queryKey[2] === "passkeys" ||
+      queryKey[2] === "recoveryCodes")
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function hydratePersistedQueryCache(): Promise<void> {
   if (typeof window === "undefined") return;
   try {
@@ -121,6 +136,7 @@ export async function hydratePersistedQueryCache(): Promise<void> {
       ) {
         continue;
       }
+      if (isSensitiveQueryKey(entry.queryKey)) continue;
       if (now - entry.dataUpdatedAt > STORAGE_KEYS.RQ_MAX_CACHE_AGE_MS) continue;
       // Never overwrite fresher live data already fetched during boot
       if (queryClient.getQueryData(entry.queryKey) !== undefined) continue;
@@ -146,7 +162,11 @@ function schedulePersist(): void {
       const queries = queryClient.getQueryCache().getAll();
       const entries: PersistedEntry[] = [];
       for (const q of queries) {
-        if (q.state.status === "success" && q.state.data !== undefined) {
+        if (
+          q.state.status === "success" &&
+          q.state.data !== undefined &&
+          !isSensitiveQueryKey(q.queryKey)
+        ) {
           entries.push({
             queryKey: q.queryKey,
             data: q.state.data,
@@ -169,7 +189,8 @@ queryClient.getQueryCache().subscribe(() => {
   schedulePersist();
 });
 
-export function clearPersistedQueryCache(): void {
+export async function clearPersistedQueryCache(): Promise<void> {
+  queryClient.clear();
   if (typeof window !== "undefined") {
     if (persistTimer !== null) {
       window.clearTimeout(persistTimer);
@@ -180,9 +201,8 @@ export function clearPersistedQueryCache(): void {
     } catch {
       // Ignore
     }
-    void idbClearSnapshot();
+    await idbClearSnapshot();
   }
-  queryClient.clear();
 }
 
 export async function invalidateUserGroups(userId?: string | null): Promise<void> {

@@ -339,9 +339,11 @@ export function ExternalInviteGuardModal({
   const completeAccountLink = useAppStore((s) => s.completeAccountLink);
   const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
   const [busyMode, setBusyMode] = useState<"switch" | "same" | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     setBusyMode(null);
+    setError("");
   }, [pendingInvite]);
 
   const linkKindLabel = pendingInvite?.accountLinkToken
@@ -353,6 +355,7 @@ export function ExternalInviteGuardModal({
   const executeLink = async (mode: "switch" | "same") => {
     if (!pendingInvite || busyMode) return;
     setBusyMode(mode);
+    setError("");
     try {
       if (mode === "switch") {
         await switchAccountCleanly();
@@ -360,14 +363,22 @@ export function ExternalInviteGuardModal({
       if (pendingInvite.accountLinkToken) {
         await completeAccountLink(pendingInvite.accountLinkToken);
       } else if (pendingInvite.groupId) {
-        await openInviteGroup(
+        const ok = await openInviteGroup(
           pendingInvite.groupId,
           pendingInvite.groupSecret,
           pendingInvite.claimToken,
           pendingInvite.linkToken
         );
+        if (!ok) {
+          setError("This link is expired or invalid.");
+          return;
+        }
       }
       onClose();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Account link expired or invalid"
+      );
     } finally {
       setBusyMode(null);
     }
@@ -396,6 +407,15 @@ export function ExternalInviteGuardModal({
             Switch accounts first if this link is for someone else, or keep your
             current session if it&apos;s for {currentUser?.name || "you"}.
           </p>
+
+          {error && (
+            <p
+              role="alert"
+              className="text-body-sm text-on-coral-tint bg-coral-tint border border-coral/25 px-3.5 py-2.5 rounded-xl"
+            >
+              {error}
+            </p>
+          )}
 
           <div className="flex flex-col gap-2 pt-2 border-t border-warm-stone">
             <Button

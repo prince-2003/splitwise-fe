@@ -1,0 +1,120 @@
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { Button } from "@/ui/Button";
+import { Card } from "@/ui/Card";
+import { Icon } from "@/ui/Icon";
+
+export interface ErrorBoundaryProps {
+  children: ReactNode;
+}
+
+interface ErrorBoundaryState {
+  hasError: boolean;
+  error: Error | null;
+  componentStack: string | null;
+  showDetails: boolean;
+}
+
+/**
+ * Root React ErrorBoundary styled in the Ledger design system so unexpected
+ * runtime exceptions never render a blank white screen.
+ */
+export class ErrorBoundary extends Component<
+  ErrorBoundaryProps,
+  ErrorBoundaryState
+> {
+  state: ErrorBoundaryState = {
+    hasError: false,
+    error: null,
+    componentStack: null,
+    showDetails: false,
+  };
+
+  static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
+    return {
+      hasError: true,
+      error,
+    };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo): void {
+    this.setState({
+      error,
+      componentStack: info.componentStack ?? null,
+    });
+  }
+
+  private handleReload = () => {
+    window.location.reload();
+  };
+
+  render(): ReactNode {
+    if (!this.state.hasError) {
+      return this.props.children;
+    }
+
+    const { error, componentStack, showDetails } = this.state;
+    const diagnosticText = [
+      error ? `${error.name}: ${error.message}` : "Unknown error",
+      error?.stack,
+      componentStack ? `Component stack:${componentStack}` : null,
+    ]
+      .filter(Boolean)
+      .join("\n\n");
+
+    return (
+      <div className="min-h-screen w-full bg-alabaster text-light-on-surface flex items-center justify-center p-4">
+        <Card
+          variant="elevated"
+          padding="lg"
+          role="alert"
+          className="w-full max-w-md space-y-4"
+        >
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-coral-tint border border-coral/25 flex items-center justify-center shrink-0">
+              <Icon name="error" size={20} className="text-on-coral-tint" />
+            </div>
+            <div className="min-w-0 space-y-1">
+              <h1 className="text-title-lg font-bold text-light-on-surface">
+                Something went wrong
+              </h1>
+              <p className="text-body-sm text-light-on-surface-muted">
+                Splitr ran into an unexpected error. Your offline ledger and
+                saved entries remain intact.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <Button variant="primary" onClick={this.handleReload}>
+              <Icon name="refresh" size={16} />
+              <span>Reload app</span>
+            </Button>
+
+            <button
+              type="button"
+              onClick={() =>
+                this.setState((prev) => ({ showDetails: !prev.showDetails }))
+              }
+              aria-expanded={showDetails}
+              className="min-h-[44px] px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            >
+              <span>
+                {showDetails ? "Hide diagnostic details" : "Diagnostic details"}
+              </span>
+              <Icon
+                name={showDetails ? "expand_less" : "expand_more"}
+                size={16}
+              />
+            </button>
+          </div>
+
+          {showDetails && (
+            <pre className="p-3 rounded-lg bg-alabaster border border-warm-stone text-xs font-mono text-light-on-surface-muted overflow-auto max-h-48 whitespace-pre-wrap break-words">
+              {diagnosticText}
+            </pre>
+          )}
+        </Card>
+      </div>
+    );
+  }
+}

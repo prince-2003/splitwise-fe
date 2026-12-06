@@ -12,6 +12,14 @@ import {
 import type { Group } from "@/core/types";
 import { useAccountKeyReady } from "@/hooks/useSplitrData";
 
+const REVOCATION_AUTH_ERROR_CODES = new Set([
+  "device_revoked",
+  "key_not_registered",
+  "unknown_key",
+  "unauthorized",
+  "account_mismatch",
+]);
+
 export interface ExternalInvitePromptPayload {
   groupId?: string;
   groupSecret?: string;
@@ -83,11 +91,8 @@ export function useSyncLifecycle({
     const inviteLink = params.get("link") || undefined;
     const accountLinkToken = params.get("accountLink") || undefined;
 
-    if (
-      st.currentUser &&
-      (accountLinkToken || (inviteGroupId && (inviteClaim || inviteLink))) &&
-      onConfirmExternalInviteRef.current
-    ) {
+    // Unconditionally scrub sensitive link secrets from URL history regardless of outcome
+    if (accountLinkToken || inviteSecret || inviteClaim || inviteLink) {
       params.delete("accountLink");
       params.delete("secret");
       params.delete("claim");
@@ -98,6 +103,13 @@ export function useSyncLifecycle({
         "",
         `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
       );
+    }
+
+    if (
+      st.currentUser &&
+      (accountLinkToken || (inviteGroupId && (inviteClaim || inviteLink))) &&
+      onConfirmExternalInviteRef.current
+    ) {
       onConfirmExternalInviteRef.current({
         groupId: inviteGroupId || undefined,
         groupSecret: inviteSecret,
@@ -106,32 +118,14 @@ export function useSyncLifecycle({
         accountLinkToken,
       });
     } else if (accountLinkToken) {
-      params.delete("accountLink");
-      const cleanQuery = params.toString();
-      window.history.replaceState(
-        {},
-        "",
-        `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
-      );
-      void st.completeAccountLink(accountLinkToken);
+      void st.completeAccountLink(accountLinkToken).catch(() => {});
     } else if (inviteGroupId) {
       void st
         .openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink)
-        .then((ok) => {
+        .then(() => {
           const t = useAppStore.getState().tokens[inviteGroupId];
           if (!inviteClaim && !inviteLink && t?.groupSecret && !t?.keyRegistered) {
             onOpenJoinModalRef.current(inviteGroupId);
-          }
-          if (ok && (inviteSecret || inviteClaim || inviteLink)) {
-            params.delete("secret");
-            params.delete("claim");
-            params.delete("link");
-            const cleanQuery = params.toString();
-            window.history.replaceState(
-              {},
-              "",
-              `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
-            );
           }
         });
     } else if (st.currentUser && navigator.onLine && st.pendingQueue.length > 0) {
@@ -306,11 +300,7 @@ export function useSyncLifecycle({
         handleGroupKicked(groupId);
       },
       onAuthError: (_message, code) => {
-        if (
-          code === "poll_token_invalid" ||
-          code === "timestamp_expired" ||
-          code === "nonce_reused"
-        ) {
+        if (!code || !REVOCATION_AUTH_ERROR_CODES.has(code)) {
           return;
         }
         if (hasTrustedAccountAccess) {

@@ -346,4 +346,67 @@ describe("accountRecovery utilities & cross-user isolation", () => {
     expect(st.pendingApprovalRequest).toBeNull();
     expect(st.accountKeyOwnerEmail).toBe("alice@example.com");
   });
+
+  it("rotates ACCOUNT_KEY_SLOT to a brand-new ECDSA P-256 kid on discoverable loginWithPasskey(undefined) when prior accountKeyOwnerEmail is set", async () => {
+    await exportAccountPublicKeyJwk();
+    const aliceKid = await getAccountKeyKid();
+
+    // Simulate Alice having signed out via logoutUser() (retained key + accountKeyOwnerEmail)
+    useAppStore.setState({
+      currentUser: null,
+      accountKeyTrusted: false,
+      accountKeyOwnerEmail: "alice@example.com",
+      tokens: {
+        g_alice: {
+          groupSecret: "sec-alice",
+          keyRegistered: true,
+          trustedForAccount: true,
+          personId: "u_alice",
+        },
+      },
+    });
+
+    vi.spyOn(api, "getPasskeyLoginOptions").mockResolvedValueOnce({
+      challengeId: "chg_discoverable",
+      options: { challenge: "abc" },
+    });
+    vi.mocked(simpleWebAuthn.startAuthentication).mockResolvedValueOnce({
+      id: "cred_bob",
+      rawId: "cred_bob",
+      response: {
+        clientDataJSON: "cd",
+        authenticatorData: "ad",
+        signature: "sig",
+      },
+      clientExtensionResults: {},
+      type: "public-key",
+    });
+    const verifySpy = vi
+      .spyOn(api, "verifyPasskeyLogin")
+      .mockResolvedValueOnce({
+        personId: "u_bob",
+        name: "Bob",
+        email: "bob@example.com",
+        passkeyBackedUp: true,
+        groups: [{ groupId: "g_bob", groupSecret: "sec-bob" }],
+      });
+
+    await loginWithPasskey(undefined);
+
+    const bobKid = await getAccountKeyKid();
+    expect(aliceKid).toBeTruthy();
+    expect(bobKid).toBeTruthy();
+    expect(bobKid).not.toBe(aliceKid);
+    expect(verifySpy).toHaveBeenCalledTimes(1);
+
+    const st = useAppStore.getState();
+    expect(st.currentUser?.id).toBe("u_bob");
+    expect(st.accountKeyOwnerEmail).toBe("bob@example.com");
+    expect(st.tokens.g_alice).toBeUndefined();
+    expect(st.tokens.g_bob).toMatchObject({
+      groupSecret: "sec-bob",
+      keyRegistered: true,
+      personId: "u_bob",
+    });
+  });
 });

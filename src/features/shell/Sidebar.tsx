@@ -69,6 +69,7 @@ export function Sidebar({
     currentUser,
     tokens,
     pendingQueue,
+    conflicts,
     activeNav,
     activeGroupId,
     isSyncingQueue,
@@ -83,6 +84,8 @@ export function Sidebar({
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
+  const unsyncedCount = pendingQueue.length + conflicts.length;
 
   const currentUserId = currentUser?.id ?? "";
   const visibleGroups = groups.filter((g) =>
@@ -648,14 +651,52 @@ export function Sidebar({
                 </div>
 
                 <div className="pt-2 border-t border-warm-stone">
-                  <button
-                    type="button"
-                    onClick={logoutUser}
-                    className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                  >
-                    <Icon name="swap_horiz" size={14} />
-                    <span>Switch account</span>
-                  </button>
+                  {confirmingSwitch && unsyncedCount > 0 ? (
+                    <div className="space-y-2">
+                      <p
+                        role="alert"
+                        className="text-label-sm text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-2 leading-snug"
+                      >
+                        {unsyncedCount} unsynced{" "}
+                        {unsyncedCount === 1 ? "item" : "items"} will be
+                        discarded. Switch anyway?
+                      </p>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setConfirmingSwitch(false);
+                            void logoutUser();
+                          }}
+                          className="flex-1 min-h-[34px] px-2.5 rounded-full bg-coral text-on-obsidian text-label-sm font-semibold hover:bg-light-error transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                        >
+                          Switch anyway
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmingSwitch(false)}
+                          className="min-h-[34px] px-2.5 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (unsyncedCount > 0) {
+                          setConfirmingSwitch(true);
+                          return;
+                        }
+                        void logoutUser();
+                      }}
+                      className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                    >
+                      <Icon name="swap_horiz" size={14} />
+                      <span>Switch account</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )
@@ -711,6 +752,7 @@ export function MobileAccountSheet({
     isOnline,
     isSyncingQueue,
     pendingQueue,
+    conflicts,
     pendingApprovalRequest,
     approvalStatus,
     flushQueue,
@@ -722,6 +764,8 @@ export function MobileAccountSheet({
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
+  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
+  const unsyncedCount = pendingQueue.length + conflicts.length;
 
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -745,6 +789,7 @@ export function MobileAccountSheet({
       isOpen={isOpen}
       onClose={() => {
         setEditingName(false);
+        setConfirmingSwitch(false);
         onClose();
       }}
       title={currentUser ? currentUser.name : "Account"}
@@ -871,16 +916,53 @@ export function MobileAccountSheet({
                 </button>
               )}
 
-            <button
-              type="button"
-              onClick={() => {
-                logoutUser();
-                onClose();
-              }}
-              className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-            >
-              Switch account
-            </button>
+            {confirmingSwitch && unsyncedCount > 0 ? (
+              <div className="rounded-xl bg-amber-tint border border-amber/30 p-3.5 space-y-3">
+                <p
+                  role="alert"
+                  className="text-body-sm font-medium text-on-amber-tint"
+                >
+                  {unsyncedCount} unsynced{" "}
+                  {unsyncedCount === 1 ? "item" : "items"} will be discarded.
+                  Switch anyway?
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmingSwitch(false);
+                      void logoutUser();
+                      onClose();
+                    }}
+                    className="flex-1 min-h-[44px] px-4 rounded-full bg-coral text-on-obsidian text-label-sm font-semibold hover:bg-light-error transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  >
+                    Switch anyway
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingSwitch(false)}
+                    className="min-h-[44px] px-4 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (unsyncedCount > 0) {
+                    setConfirmingSwitch(true);
+                    return;
+                  }
+                  void logoutUser();
+                  onClose();
+                }}
+                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              >
+                Switch account
+              </button>
+            )}
           </div>
         ) : (
           <button
