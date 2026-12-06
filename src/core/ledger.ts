@@ -39,7 +39,11 @@ export function formatINR(amount: number, showSign = false): string {
 }
 
 export function formatShortDate(dateStr: string): string {
-  const d = new Date(dateStr + (dateStr.includes("T") ? "" : "T00:00:00"));
+  const isoDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(dateStr);
+  const midnightUtc = /^\d{4}-\d{2}-\d{2}T00:00:00(?:\.000)?Z$/i.test(dateStr);
+  const normalized =
+    isoDateOnly || midnightUtc ? `${dateStr.slice(0, 10)}T12:00:00` : dateStr;
+  const d = new Date(normalized);
   return d.toLocaleDateString("en-IN", {
     day: "2-digit",
     month: "short",
@@ -400,8 +404,17 @@ export function isRecurringTemplateDue(
   template: Pick<RecurringTemplate, "paused" | "nextDueDate">,
   now: Date = new Date()
 ): boolean {
-  if (template.paused) return false;
-  const due = new Date(template.nextDueDate);
+  if (template.paused || !template.nextDueDate) return false;
+  const raw = String(template.nextDueDate).trim();
+  const ymdMatch = /^(\d{4}-\d{2}-\d{2})/.exec(raw);
+  if (ymdMatch) {
+    const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(now.getDate()).padStart(2, "0")}`;
+    return ymdMatch[1] <= todayYmd;
+  }
+  const due = new Date(raw);
   if (Number.isNaN(due.getTime())) return false;
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);

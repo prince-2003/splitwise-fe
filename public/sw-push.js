@@ -21,7 +21,9 @@ self.addEventListener("push", (event) => {
       ? rawBody
       : "You have a new payment reminder on Splitr.";
   const targetUrl =
-    typeof payload.url === "string" && payload.url.startsWith("/")
+    typeof payload.url === "string" &&
+    payload.url.startsWith("/") &&
+    !payload.url.startsWith("//")
       ? payload.url
       : "/";
   const groupId =
@@ -52,7 +54,11 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const rawUrl = event.notification?.data?.url;
   const targetUrl =
-    typeof rawUrl === "string" && rawUrl.startsWith("/") ? rawUrl : "/";
+    typeof rawUrl === "string" &&
+    rawUrl.startsWith("/") &&
+    !rawUrl.startsWith("//")
+      ? rawUrl
+      : "/";
 
   event.waitUntil(
     self.clients

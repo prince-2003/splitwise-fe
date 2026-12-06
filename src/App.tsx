@@ -638,10 +638,14 @@ export default function App() {
     ? groups.find((g) => g.id === joinGroupId)
     : undefined;
 
+  const liveInspectingExpense = inspectingExpense
+    ? expenses.find((e) => e.id === inspectingExpense.id) ?? inspectingExpense
+    : null;
+
   const modals = (
     <Suspense fallback={null}>
       <ExpenseDetailModal
-        expense={inspectingExpense}
+        expense={liveInspectingExpense}
         onClose={() => setInspectingExpense(null)}
         onEdit={(exp) => {
           setInspectingExpense(null);

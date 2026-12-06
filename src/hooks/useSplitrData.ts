@@ -1010,5 +1010,37 @@ export function useSplitrData() {
     refreshAll,
   ]);
 
+  // Hydrate currentUser.upiId from authenticated group member records across devices
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    const sources = [
+      ...(userGroupsQuery.data ?? []),
+      ...(activeDetailQuery.data ? [activeDetailQuery.data] : []),
+    ];
+    for (const grp of sources) {
+      const meMember = grp.members.find((m) => m._id === currentUser.id);
+      if (meMember && meMember.upiId !== undefined) {
+        if ((currentUser.upiId ?? null) !== (meMember.upiId ?? null)) {
+          useAppStore.setState((s) =>
+            s.currentUser && s.currentUser.id === currentUser.id
+              ? {
+                  currentUser: {
+                    ...s.currentUser,
+                    upiId: meMember.upiId ?? null,
+                  },
+                }
+              : {}
+          );
+        }
+        break;
+      }
+    }
+  }, [
+    currentUser?.id,
+    currentUser?.upiId,
+    userGroupsQuery.data,
+    activeDetailQuery.data,
+  ]);
+
   return derived;
 }

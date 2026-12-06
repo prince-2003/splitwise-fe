@@ -222,7 +222,7 @@ function buildSyncConflictFromMutation(
       ...(item.payload.expenseDate
         ? { expenseDate: item.payload.expenseDate }
         : {}),
-      ...(item.payload.notes ? { notes: item.payload.notes } : {}),
+      ...(item.payload.notes !== undefined ? { notes: item.payload.notes } : {}),
       ...(item.payload.kind ? { kind: item.payload.kind } : {}),
       ...(item.payload.source ? { source: item.payload.source } : {}),
       split_details: item.payload.split_details,
@@ -1932,7 +1932,7 @@ export const useAppStore = create<AppStore>()(
             ...(conflict.localPayload.expenseDate
               ? { expenseDate: conflict.localPayload.expenseDate }
               : {}),
-            ...(conflict.localPayload.notes
+            ...(conflict.localPayload.notes !== undefined
               ? { notes: conflict.localPayload.notes }
               : {}),
             ...(conflict.localPayload.kind
@@ -1952,7 +1952,11 @@ export const useAppStore = create<AppStore>()(
         if (action === "overwrite") {
           const t = get().tokens[conflict.groupId];
           const personId = t?.personId || get().currentUser?.id;
-          if (!t?.keyRegistered || !personId) return;
+          if (!t?.keyRegistered || !personId) {
+            throw new Error(
+              "Group device key is not verified yet. Re-open the invite link before retrying."
+            );
+          }
           const nonce = generateNonce();
           if (
             conflict.mutationType === "RECORD_SETTLEMENT" &&

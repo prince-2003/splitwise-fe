@@ -602,6 +602,8 @@ export function useExpenseForm({
     category,
     expenseDate,
     notes,
+    kind,
+    source,
     splitMethod,
     included,
     exactValues,

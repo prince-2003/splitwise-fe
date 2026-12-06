@@ -277,7 +277,28 @@ export function DevicesVaultView({
     }
     setPushBusy(true);
     try {
-      const reg = await navigator.serviceWorker.ready;
+      if (typeof navigator.serviceWorker.getRegistration === "function") {
+        const activeReg = await navigator.serviceWorker.getRegistration();
+        if (!activeReg) {
+          throw new Error(
+            "Service worker is not ready yet. Reload or install the app to enable push reminders."
+          );
+        }
+      }
+      const reg = await Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise<never>((_, reject) =>
+          window.setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "Push service worker timed out. Please reload and try again."
+                )
+              ),
+            6000
+          )
+        ),
+      ]);
       const existingSub = await reg.pushManager.getSubscription();
       if (pushSubscribed || existingSub) {
         if (existingSub) {
@@ -440,16 +461,23 @@ export function DevicesVaultView({
                   variant="secondary"
                   size="sm"
                   disabled={savingUpi}
-                  onClick={() => {
-                    setUpiInput("");
-                    void updateMyUpiId(null).catch((err) => {
-                      pushToast(
+                  onClick={async () => {
+                    if (savingUpi) return;
+                    setUpiError("");
+                    setSavingUpi(true);
+                    try {
+                      await updateMyUpiId(null);
+                      setUpiInput("");
+                    } catch (err) {
+                      const msg =
                         err instanceof Error
                           ? err.message
-                          : "Could not remove UPI ID",
-                        "error"
-                      );
-                    });
+                          : "Could not remove UPI ID";
+                      setUpiError(msg);
+                      pushToast(msg, "error");
+                    } finally {
+                      setSavingUpi(false);
+                    }
                   }}
                   className="min-h-[44px] sm:min-h-[40px]"
                 >

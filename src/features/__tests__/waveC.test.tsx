@@ -482,6 +482,35 @@ describe("Wave C deliverables", () => {
     expect(csv.startsWith("\uFEFF")).toBe(true);
     expect(csv).toContain("Beach Shack");
     expect(csv).toContain("Settlement payment");
+
+    // Stored CSV formula injection neutralization
+    const injectedCsv = buildGroupCsvContent({
+      group: archivedGroup,
+      people: [alice, bob],
+      expenses: [
+        {
+          id: "e-inj",
+          groupId: "g1",
+          title: "=HYPERLINK(\"https://evil.example\",\"Click\")",
+          amount: 100,
+          paidBy: "u1",
+          date: "2026-11-12",
+          category: "food",
+          splitMethod: "equal",
+          splits: [
+            { personId: "u1", share: 50 },
+            { personId: "u2", share: 50 },
+          ],
+          notes: "+cmd|' /C calc'!A0",
+          createdAt: "2026-11-12T10:00:00Z",
+        },
+      ],
+      settlements: [{ id: "s-inj", groupId: "g1", from: "u2", to: "u1", amount: 50, note: "@SUM(1+1)", date: "2026-11-12", settledAt: "2026-11-12T11:00:00Z" }],
+      currentUserId: "u1",
+    });
+    expect(injectedCsv).toContain("'=HYPERLINK");
+    expect(injectedCsv).toContain("'+cmd|");
+    expect(injectedCsv).toContain("'@SUM(1+1)");
   });
 
   it("supports FriendDetailModal on mobile and Settle/Open parity in RightInspector", () => {

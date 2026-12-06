@@ -9,10 +9,16 @@ import type { Expense, Group, Person, Settlement } from "@/core/types";
 
 function escapeCsvCell(value: string | number | undefined | null): string {
   const str = value === undefined || value === null ? "" : String(value);
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
+  // Prefix formula-leading cells (spreadsheet CSV injection defense)
+  const neutralized =
+    typeof value !== "number" &&
+    (/^[\t\r ]*[=+\-@]/.test(str) || /^[\t\r]/.test(str))
+      ? `'${str}`
+      : str;
+  if (/[",\n\r]/.test(neutralized)) {
+    return `"${neutralized.replace(/"/g, '""')}"`;
   }
-  return str;
+  return neutralized;
 }
 
 function slugifyGroupName(name: string): string {
