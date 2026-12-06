@@ -90,7 +90,7 @@ export const queryClient = new QueryClient({
       networkMode: "online",
       retry: (failureCount, error) => {
         if (error instanceof ApiError) {
-          if ([400, 401, 403, 404, 409].includes(error.status)) {
+          if ([400, 401, 403, 404, 409, 429].includes(error.status)) {
             return false;
           }
         }
@@ -233,6 +233,10 @@ export async function invalidateGroupQueries(groupId: string): Promise<void> {
     }),
     queryClient.invalidateQueries({
       queryKey: queryKeys.groupSettlementsHistory(groupId),
+      exact: true,
+    }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.groupTemplates(groupId),
       exact: true,
     }),
   ]);

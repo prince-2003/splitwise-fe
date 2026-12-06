@@ -43,6 +43,7 @@ export interface SidebarProps {
   hasTrustedAccountAccess: boolean;
   isFetching?: boolean;
   collapsed?: boolean;
+  unreadNudgesCount?: number;
   onToggleCollapse?: () => void;
   onRefresh?: () => void | Promise<void>;
   onNewExpense: () => void;
@@ -58,6 +59,7 @@ export function Sidebar({
   hasTrustedAccountAccess,
   isFetching = false,
   collapsed = false,
+  unreadNudgesCount = 0,
   onToggleCollapse,
   onRefresh,
   onNewExpense,
@@ -85,15 +87,20 @@ export function Sidebar({
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [confirmingSwitch, setConfirmingSwitch] = useState(false);
+  const [archivedOpen, setArchivedOpen] = useState(false);
   const unsyncedCount = pendingQueue.length + conflicts.length;
 
   const currentUserId = currentUser?.id ?? "";
   const visibleGroups = groups.filter((g) =>
     isTokenForUser(tokens[g.id], currentUserId)
   );
+  const activeVisibleGroups = visibleGroups.filter((g) => !g.archivedAt);
+  const archivedVisibleGroups = visibleGroups.filter((g) => !!g.archivedAt);
   const canCreateExpense =
     !!currentUser &&
-    visibleGroups.some((g) => isTokenForUser(tokens[g.id], currentUserId, true));
+    activeVisibleGroups.some((g) =>
+      isTokenForUser(tokens[g.id], currentUserId, true)
+    );
 
   const navItems: { id: NavSection; label: string; icon: IconName }[] = [
     { id: "dashboard", label: "Dashboard", icon: "grid_view" },
@@ -324,17 +331,23 @@ export function Sidebar({
           )}
           {navItems.map((item) => {
             const active = activeNav === item.id;
+            const showUnreadDot =
+              item.id === "activity" && unreadNudgesCount > 0;
             return (
               <button
                 key={item.id}
                 type="button"
                 aria-current={active ? "page" : undefined}
-                aria-label={item.label}
+                aria-label={
+                  showUnreadDot
+                    ? `${item.label} (${unreadNudgesCount} unread)`
+                    : item.label
+                }
                 title={collapsed ? item.label : undefined}
                 onClick={() => setActiveNav(item.id, null)}
                 className={
                   collapsed
-                    ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                    ? `relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                         active
                           ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                           : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -347,6 +360,12 @@ export function Sidebar({
                 }
               >
                 <Icon name={item.icon} size={18} />
+                {collapsed && showUnreadDot && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-coral"
+                  />
+                )}
                 {!collapsed && (
                   <motion.span
                     initial={{ opacity: 0 }}
@@ -356,6 +375,12 @@ export function Sidebar({
                   >
                     {item.label}
                   </motion.span>
+                )}
+                {!collapsed && showUnreadDot && (
+                  <span
+                    aria-hidden="true"
+                    className="ml-auto w-2 h-2 rounded-full bg-coral shrink-0"
+                  />
                 )}
               </button>
             );
@@ -456,7 +481,7 @@ export function Sidebar({
             )
           ) : (
             <div className="space-y-1">
-              {visibleGroups.map((group) => {
+              {activeVisibleGroups.map((group) => {
                 const gExpenses = expenses.filter((e) => e.groupId === group.id);
                 const gSettlements = settlements.filter(
                   (s) => s.groupId === group.id
@@ -537,6 +562,61 @@ export function Sidebar({
                   </button>
                 );
               })}
+
+              {archivedVisibleGroups.length > 0 && !collapsed && (
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    aria-expanded={archivedOpen}
+                    onClick={() => setArchivedOpen((prev) => !prev)}
+                    className="w-full min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                  >
+                    <span>Archived ({archivedVisibleGroups.length})</span>
+                    <Icon
+                      name={archivedOpen ? "expand_less" : "expand_more"}
+                      size={14}
+                    />
+                  </button>
+
+                  {archivedOpen && (
+                    <div className="mt-1 space-y-1">
+                      {archivedVisibleGroups.map((group) => {
+                        const isSelected =
+                          activeNav === "group" && activeGroupId === group.id;
+                        const mappedCategory = mapGroupCategory(group.category);
+                        const iconName = CATEGORY_META[mappedCategory].iconName;
+                        return (
+                          <button
+                            key={group.id}
+                            type="button"
+                            aria-current={isSelected ? "page" : undefined}
+                            onClick={() => setActiveNav("group", group.id)}
+                            className={`w-full min-h-[38px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer opacity-80 hover:opacity-100 ${
+                              isSelected
+                                ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
+                                : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
+                            }`}
+                          >
+                            <span className="flex items-center gap-2 min-w-0">
+                              <Icon
+                                name={iconName}
+                                size={14}
+                                className="text-light-on-surface-muted shrink-0"
+                              />
+                              <span className="truncate">{group.name}</span>
+                            </span>
+                            <Icon
+                              name="archive"
+                              size={12}
+                              className="text-light-on-surface-muted shrink-0"
+                            />
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           )}
         </div>

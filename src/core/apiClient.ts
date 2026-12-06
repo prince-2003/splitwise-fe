@@ -5,7 +5,19 @@ import type {
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
 import { signAccountRequest, signDeviceRequest } from "@/core/deviceAuth";
-import type { PasskeyMetadata, RecoveryCodesStatus } from "@/core/types";
+import type {
+  DeleteAccountResponse,
+  ExpenseCategory,
+  ExpenseKind,
+  ExpenseSource,
+  ExportDataResponse,
+  PasskeyMetadata,
+  PushSubscriptionPayload,
+  RecoveryCodesStatus,
+  SplitMethod,
+  TemplateCadence,
+  VapidKeyResponse,
+} from "@/core/types";
 
 const BASE = (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
 
@@ -145,6 +157,7 @@ export interface RawMember {
   _id: string;
   name: string;
   email?: string;
+  upiId?: string | null;
 }
 
 export interface RawUserGroup {
@@ -154,6 +167,10 @@ export interface RawUserGroup {
   owner?: string;
   members: RawMember[];
   createdAt?: string;
+  archivedAt?: string | null;
+  isDirect?: boolean;
+  kittyEnabled?: boolean;
+  kittyHolder?: string | null;
 }
 
 export interface RawGroupDetail {
@@ -163,17 +180,74 @@ export interface RawGroupDetail {
   owner?: string;
   members: RawMember[];
   createdAt?: string;
+  archivedAt?: string | null;
+  isDirect?: boolean;
+  kittyEnabled?: boolean;
+  kittyHolder?: string | null;
+}
+
+export interface RawExpenseDispute {
+  by?: string | { _id: string; name?: string };
+  person?: string | { _id: string; name?: string };
+  byName?: string;
+  reason: string;
+  createdAt: string;
 }
 
 export interface RawExpense {
   _id: string;
   description: string;
   amount: number;
-  paid_by: { _id: string; name: string; email?: string };
+  paid_by: { _id: string; name: string; email?: string; upiId?: string | null };
+  created_by?: string | { _id: string; name?: string };
+  createdBy?: string | { _id: string; name?: string };
+  createdByName?: string;
+  last_edited_by?: string | { _id: string; name?: string };
+  lastEditedBy?: string | { _id: string; name?: string };
+  category?: ExpenseCategory;
+  expenseDate?: string;
+  notes?: string;
+  disputes?: RawExpenseDispute[];
+  kind?: ExpenseKind;
+  source?: ExpenseSource;
   split_details: { id: string; name?: string; share: number }[];
   group: string;
   version?: number;
   createdAt: string;
+}
+
+export interface RawPaymentNudge {
+  _id: string;
+  group: string | { _id: string; name?: string };
+  groupName?: string;
+  from: string | { _id: string; name?: string };
+  fromName?: string;
+  to: string | { _id: string; name?: string };
+  toName?: string;
+  amount: number;
+  message?: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface RawRecurringTemplate {
+  _id: string;
+  group: string;
+  title?: string;
+  description?: string;
+  amount: number;
+  amountPaise?: number;
+  paid_by?: string | { _id: string; name?: string };
+  category?: ExpenseCategory;
+  splitMethod?: SplitMethod;
+  split_details: { id: string | { _id: string; name?: string }; share: number; sharePaise?: number }[];
+  notes?: string;
+  cadence?: TemplateCadence;
+  dayOfMonth: number;
+  nextDueDate: string;
+  paused?: boolean;
+  createdBy?: string;
+  createdAt?: string;
 }
 
 export interface RawSettlementHistoryItem {
@@ -222,8 +296,31 @@ export const api = {
       _id: string;
       name: string;
       email: string;
+      upiId?: string | null;
       keyRegistered?: boolean;
     }>(res);
+  },
+
+  async updateMyUpiId(
+    upiId: string | null,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = "/users/me/upi";
+    const bodyString = JSON.stringify({ upiId: upiId ?? "" });
+    const headers = await buildSignedAccountHeaders(
+      "PATCH",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "PATCH",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ upiId: string | null }>(res);
   },
 
   async updateMyName(
@@ -251,6 +348,7 @@ export const api = {
       _id: string;
       name: string;
       email: string;
+      upiId?: string | null;
       keyRegistered?: boolean;
     }>(res);
   },
@@ -298,15 +396,28 @@ export const api = {
     return handleJson<RawGroupDetail>(res);
   },
 
-  async createGroup(payload: {
-    name: string;
-    category: string;
-    members: { name: string; email: string }[];
-  }) {
-    const res = await fetch(`${BASE}/groups`, {
+  async createGroup(
+    payload: {
+      name: string;
+      category: string;
+      members: { name: string; email: string }[];
+    },
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = "/groups";
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedAccountHeaders(
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
       method: "POST",
-      headers: buildHeaders(),
-      body: JSON.stringify(payload),
+      headers,
+      body: bodyString,
     });
     return handleJson<{
       group: {
@@ -317,13 +428,21 @@ export const api = {
         createdAt: string;
       };
       groupSecret: string;
-      claimTokens: Record<string, string>;
+      claimTokens?: Record<string, string>;
     }>(res);
   },
 
-  async ensureDirectGroup(friendId: string, personId: string, nonce: string) {
+  async ensureDirectGroup(
+    friendId: string,
+    personId: string,
+    nonce: string,
+    friendEmail?: string
+  ) {
     const apiPath = "/groups/direct";
-    const bodyString = JSON.stringify({ friendId });
+    const bodyString = JSON.stringify({
+      friendId,
+      ...(friendEmail ? { friendEmail } : {}),
+    });
     const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,
@@ -574,6 +693,76 @@ export const api = {
     return handleJson<RawGroupDetail>(res);
   },
 
+  async updateGroup(
+    groupId: string,
+    payload: {
+      name?: string;
+      category?: string;
+      kittyEnabled?: boolean;
+      kittyHolder?: string | null;
+    },
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}`;
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "PATCH",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "PATCH",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawGroupDetail>(res);
+  },
+
+  async archiveGroup(
+    groupId: string,
+    archived: boolean,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/archive`;
+    const bodyString = JSON.stringify({ archived });
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "PATCH",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "PATCH",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawGroupDetail>(res);
+  },
+
+  async leaveGroup(groupId: string, personId: string, nonce: string) {
+    const apiPath = `/groups/${groupId}/leave`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+    });
+    return handleJson<void>(res);
+  },
+
   // Expenses & Balances
   async getGroupExpenses(
     groupId: string,
@@ -635,6 +824,11 @@ export const api = {
       description: string;
       amount: number;
       paid_by: string;
+      category?: ExpenseCategory;
+      expenseDate?: string;
+      notes?: string;
+      kind?: ExpenseKind;
+      source?: ExpenseSource;
       split_details: { id: string; share: number }[];
     },
     personId: string,
@@ -665,6 +859,11 @@ export const api = {
       description: string;
       amount: number;
       paid_by: string;
+      category?: ExpenseCategory;
+      expenseDate?: string;
+      notes?: string;
+      kind?: ExpenseKind;
+      source?: ExpenseSource;
       expectedVersion?: number;
       split_details: { id: string; share: number }[];
     },
@@ -687,6 +886,53 @@ export const api = {
       body: bodyString,
     });
     return handleJson<unknown>(res);
+  },
+
+  async disputeExpense(
+    groupId: string,
+    expenseId: string,
+    reason: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/expenses/${expenseId}/dispute`;
+    const bodyString = JSON.stringify({ reason });
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<unknown>(res);
+  },
+
+  async clearExpenseDispute(
+    groupId: string,
+    expenseId: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/expenses/${expenseId}/dispute`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "DELETE",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "DELETE",
+      headers,
+    });
+    return handleJson<void>(res);
   },
 
   async deleteExpense(
@@ -1127,5 +1373,285 @@ export const api = {
       remainingRecoveryCodes: number;
       groups: { groupId: string; groupSecret: string }[];
     }>(res);
+  },
+
+  // Payment Nudges & Web Push Subscriptions
+  async sendNudge(
+    groupId: string,
+    payload: { to: string; message?: string },
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/nudges`;
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawPaymentNudge | { nudge?: RawPaymentNudge; message?: string }>(res);
+  },
+
+  async listMyNudges(personId: string, nonce: string) {
+    const apiPath = "/users/me/nudges";
+    const headers = await buildSignedAccountHeaders(
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+    const data = await handleJson<
+      RawPaymentNudge[] | { items?: RawPaymentNudge[]; nudges?: RawPaymentNudge[] } | null
+    >(res);
+    if (!data) return [];
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data.items)) return data.items;
+    if (Array.isArray(data.nudges)) return data.nudges;
+    return [];
+  },
+
+  async getNudges(personId: string, nonce: string) {
+    return api.listMyNudges(personId, nonce);
+  },
+
+  async markNudgeRead(nudgeId: string, personId: string, nonce: string) {
+    const apiPath = `/users/me/nudges/${nudgeId}/read`;
+    const bodyString = "{}";
+    const headers = await buildSignedAccountHeaders(
+      "PATCH",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "PATCH",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ readAt?: string } | RawPaymentNudge | void>(res);
+  },
+
+  async getVapidKey() {
+    const res = await fetch(`${BASE}/users/push/vapid-key`, {
+      method: "GET",
+      cache: "no-store",
+    });
+    return handleJson<VapidKeyResponse>(res);
+  },
+
+  async subscribePush(
+    subscription: PushSubscriptionPayload | PushSubscriptionJSON,
+    personId: string,
+    nonce: string,
+    deviceLabel?: string
+  ) {
+    const apiPath = "/users/me/push-subscribe";
+    const endpoint = subscription.endpoint ?? "";
+    const keys = subscription.keys ?? {};
+    const resolvedLabel =
+      "deviceLabel" in subscription && subscription.deviceLabel
+        ? subscription.deviceLabel
+        : deviceLabel;
+    const bodyString = JSON.stringify({
+      endpoint,
+      keys: {
+        p256dh: keys.p256dh ?? "",
+        auth: keys.auth ?? "",
+      },
+      ...(resolvedLabel ? { deviceLabel: resolvedLabel } : {}),
+    });
+    const headers = await buildSignedAccountHeaders(
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ subscribed?: boolean; count?: number }>(res);
+  },
+
+  async unsubscribePush(endpoint: string, personId: string, nonce: string) {
+    const apiPath = "/users/me/push-subscribe";
+    const bodyString = JSON.stringify({ endpoint });
+    const headers = await buildSignedAccountHeaders(
+      "DELETE",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "DELETE",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ unsubscribed?: boolean } | void>(res);
+  },
+
+  // Recurring Group Templates
+  async getGroupTemplates(groupId: string, personId: string, nonce: string) {
+    const apiPath = `/groups/${groupId}/templates`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+    const data = await handleJson<
+      RawRecurringTemplate[] | { items?: RawRecurringTemplate[]; templates?: RawRecurringTemplate[] } | null
+    >(res);
+    if (!data) return [];
+    if (Array.isArray(data)) return data;
+    if (Array.isArray(data.items)) return data.items;
+    if (Array.isArray(data.templates)) return data.templates;
+    return [];
+  },
+
+  async createGroupTemplate(
+    groupId: string,
+    payload: {
+      title: string;
+      amount: number;
+      category?: ExpenseCategory;
+      notes?: string;
+      splitMethod: SplitMethod;
+      split_details: { id: string; share: number }[];
+      cadence: TemplateCadence;
+      dayOfMonth?: number;
+      nextDueDate?: string;
+    },
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/templates`;
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawRecurringTemplate>(res);
+  },
+
+  async updateGroupTemplate(
+    groupId: string,
+    templateId: string,
+    action: "advance" | "pause" | "resume",
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/templates/${templateId}`;
+    const bodyString = JSON.stringify({ action });
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "PATCH",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "PATCH",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawRecurringTemplate>(res);
+  },
+
+  async deleteGroupTemplate(
+    groupId: string,
+    templateId: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/templates/${templateId}`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "DELETE",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "DELETE",
+      headers,
+    });
+    return handleJson<void>(res);
+  },
+
+  // GDPR Data Export & Account Erasure
+  async exportMyData(personId: string, nonce: string) {
+    const apiPath = "/users/me/export";
+    const headers = await buildSignedAccountHeaders(
+      "GET",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "GET",
+      headers,
+      cache: "no-store",
+    });
+    return handleJson<ExportDataResponse>(res);
+  },
+
+  async deleteMyAccount(
+    payload: { confirmEmail: string; confirmUnsettled?: boolean },
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = "/users/me";
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedAccountHeaders(
+      "DELETE",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "DELETE",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<DeleteAccountResponse>(res);
   },
 };

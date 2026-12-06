@@ -6,6 +6,7 @@ import {
   computeSimplifiedDebts,
   formatINR,
 } from "@/core/ledger";
+import { readGuestSecret } from "@/core/storageConstants";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
   DebtEdge,
@@ -19,7 +20,9 @@ import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
-import { AccountPairingCard } from "@/features/devices/DevicesVaultView";
+import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
+
+const NUDGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
 function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
@@ -54,9 +57,17 @@ export function NetPositionAndSettlementsPanel({
   showSettlementsList = true,
   compactTransfersToggle = false,
 }: NetPositionAndSettlementsPanelProps) {
-  const { currentUser, tokens, activeNav, activeGroupId, simplifyDebts } =
-    useAppStore();
+  const {
+    currentUser,
+    tokens,
+    activeNav,
+    activeGroupId,
+    simplifyDebts,
+    sentNudgeCooldowns,
+    sendNudge,
+  } = useAppStore();
   const [transfersExpanded, setTransfersExpanded] = useState(false);
+  const [remindingKey, setRemindingKey] = useState<string | null>(null);
 
   const currentUserId = currentUser?.id ?? "";
   const personById = (id: string) => people.find((p) => p.id === id);
@@ -80,6 +91,9 @@ export function NetPositionAndSettlementsPanel({
     const gExp = expenses.filter((e) => e.groupId === g.id);
     const gSet = settlements.filter((s) => s.groupId === g.id);
     const balances = computeGroupBalances(g.memberIds, gExp, gSet);
+    if (g.archivedAt) {
+      balances["__archived__"] = 1;
+    }
     groupBalancesById.set(g.id, balances);
 
     const edges = simplifyDebts
@@ -119,7 +133,10 @@ export function NetPositionAndSettlementsPanel({
           <p className="text-body-sm text-light-on-surface-muted">
             Join this group to see your personal balance and settle up.
           </p>
-          {activeGroupId && tokens[activeGroupId]?.groupSecret && onJoinGroup && (
+          {activeGroupId &&
+            (tokens[activeGroupId]?.groupSecret ||
+              readGuestSecret(activeGroupId)) &&
+            onJoinGroup && (
             <button
               type="button"
               onClick={() => onJoinGroup(activeGroupId)}
@@ -300,7 +317,9 @@ export function NetPositionAndSettlementsPanel({
                       ? "You"
                       : toPerson?.name.split(" ")[0] ?? "?";
                     const hasAccess =
-                      fromYou && isTokenForUser(tokens[groupId], currentUserId, true);
+                      fromYou &&
+                      !groupBalancesById.get(groupId)?.["__archived__"] &&
+                      isTokenForUser(tokens[groupId], currentUserId, true);
                     const balances = groupBalancesById.get(groupId);
                     const maxNetSettle = (() => {
                       if (!hasAccess) return 0;
@@ -313,6 +332,17 @@ export function NetPositionAndSettlementsPanel({
                       );
                     })();
                     const canSettle = hasAccess && maxNetSettle >= 0.01;
+                    const canRemind =
+                      toYou &&
+                      Math.round(edge.amount * 100) >= 100 &&
+                      !groupBalancesById.get(groupId)?.["__archived__"] &&
+                      isTokenForUser(tokens[groupId], currentUserId, true);
+                    const nudgeKey = `${groupId}:${edge.from}`;
+                    const cooldownAt = sentNudgeCooldowns[nudgeKey];
+                    const isReminded =
+                      typeof cooldownAt === "number" &&
+                      Date.now() - cooldownAt < NUDGE_COOLDOWN_MS;
+                    const isReminding = remindingKey === nudgeKey;
 
                     return (
                       <motion.div
@@ -375,6 +405,35 @@ export function NetPositionAndSettlementsPanel({
                             settle net totals.
                           </p>
                         )}
+
+                        {canRemind && (
+                          <div className="flex items-center justify-end">
+                            <button
+                              type="button"
+                              disabled={isReminded || isReminding}
+                              onClick={async () => {
+                                setRemindingKey(nudgeKey);
+                                try {
+                                  await sendNudge(groupId, { to: edge.from });
+                                } finally {
+                                  setRemindingKey((cur) =>
+                                    cur === nudgeKey ? null : cur
+                                  );
+                                }
+                              }}
+                              className="min-h-[32px] px-3 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/40 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                            >
+                              <Icon name="notifications" size={14} />
+                              <span>
+                                {isReminding
+                                  ? "Sending..."
+                                  : isReminded
+                                    ? "Reminded (24h)"
+                                    : "Remind"}
+                              </span>
+                            </button>
+                          </div>
+                        )}
                       </motion.div>
                     );
                   })}
@@ -399,6 +458,7 @@ export interface RightInspectorProps {
   splittingFriendId?: string | null;
   onSettleEdge: (edge: DebtEdge, groupId: string) => void;
   onJoinGroup?: (groupId: string) => void;
+  onOpenGroup?: (groupId: string) => void;
   onSplitWithFriend?: (friend: Person) => void;
   onOpenAccountLink?: () => void;
 }
@@ -414,6 +474,7 @@ export function RightInspector({
   splittingFriendId = null,
   onSettleEdge,
   onJoinGroup,
+  onOpenGroup,
   onSplitWithFriend,
 }: RightInspectorProps) {
   const {
@@ -423,8 +484,14 @@ export function RightInspector({
     isOnline,
     isSyncingQueue,
     pendingQueue,
+    sentNudgeCooldowns,
+    sendNudge,
     flushQueue,
+    setActiveNav,
   } = useAppStore();
+  const [remindingFriendKey, setRemindingFriendKey] = useState<string | null>(
+    null
+  );
 
   const currentUserId = currentUser?.id ?? "";
 
@@ -578,28 +645,105 @@ export function RightInspector({
               </p>
             ) : (
               <div className="divide-y divide-warm-stone">
-                {groupRows.map(({ group, net }) => (
-                  <div
-                    key={group.id}
-                    className="py-2 first:pt-0 last:pb-0 flex items-center justify-between gap-2"
-                  >
-                    <span className="text-body-sm font-medium text-light-on-surface truncate">
-                      {group.name}
-                    </span>
-                    {Math.abs(net) < 0.01 ? (
-                      <span className="text-label-sm font-semibold text-light-on-surface-muted shrink-0">
-                        Settled
-                      </span>
-                    ) : (
-                      <CurrencyText
-                        amount={net}
-                        showSign
-                        semantic
-                        className="text-mono-sm font-semibold shrink-0"
-                      />
-                    )}
-                  </div>
-                ))}
+                {groupRows.map(({ group, net }) => {
+                  const canSettle =
+                    net < -0.01 &&
+                    !group.archivedAt &&
+                    isTokenForUser(tokens[group.id], currentUserId, true);
+                  const canRemindFriend =
+                    Math.round(net * 100) >= 100 &&
+                    !group.archivedAt &&
+                    isTokenForUser(tokens[group.id], currentUserId, true);
+                  const friendNudgeKey = `${group.id}:${selectedFriend.id}`;
+                  const friendCooldownAt = sentNudgeCooldowns[friendNudgeKey];
+                  const friendReminded =
+                    typeof friendCooldownAt === "number" &&
+                    Date.now() - friendCooldownAt < NUDGE_COOLDOWN_MS;
+                  const friendReminding = remindingFriendKey === friendNudgeKey;
+                  const openGroup = () =>
+                    onOpenGroup
+                      ? onOpenGroup(group.id)
+                      : setActiveNav("group", group.id);
+
+                  return (
+                    <div
+                      key={group.id}
+                      className="py-2.5 first:pt-0 last:pb-0 space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-body-sm font-medium text-light-on-surface truncate">
+                          {group.name}
+                        </span>
+                        {Math.abs(net) < 0.01 ? (
+                          <span className="text-label-sm font-semibold text-light-on-surface-muted shrink-0">
+                            Settled
+                          </span>
+                        ) : (
+                          <CurrencyText
+                            amount={net}
+                            showSign
+                            semantic
+                            className="text-mono-sm font-semibold shrink-0"
+                          />
+                        )}
+                      </div>
+
+                      <div className="flex items-center justify-end gap-1.5">
+                        {canRemindFriend && (
+                          <Button
+                            variant="secondary"
+                            size="sm"
+                            disabled={friendReminded || friendReminding}
+                            loading={friendReminding}
+                            loadingText="Sending..."
+                            onClick={async () => {
+                              setRemindingFriendKey(friendNudgeKey);
+                              try {
+                                await sendNudge(group.id, {
+                                  to: selectedFriend.id,
+                                });
+                              } finally {
+                                setRemindingFriendKey((cur) =>
+                                  cur === friendNudgeKey ? null : cur
+                                );
+                              }
+                            }}
+                            className="!min-h-[32px] !px-2.5 text-caption"
+                          >
+                            {friendReminded ? "Reminded (24h)" : "Remind"}
+                          </Button>
+                        )}
+                        {canSettle && (
+                          <Button
+                            variant="primary"
+                            size="sm"
+                            onClick={() =>
+                              onSettleEdge(
+                                {
+                                  from: currentUserId,
+                                  to: selectedFriend.id,
+                                  amount: Math.abs(net),
+                                },
+                                group.id
+                              )
+                            }
+                            className="!min-h-[32px] !px-2.5 text-caption"
+                          >
+                            Settle
+                          </Button>
+                        )}
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={openGroup}
+                          className="!min-h-[32px] !px-2.5 text-caption"
+                        >
+                          Open
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </article>

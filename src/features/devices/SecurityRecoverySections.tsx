@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { copyToClipboard } from "@/core/clipboard";
 import { formatShortDate } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import {
@@ -190,8 +191,12 @@ export function SecurityRecoverySections({
   };
 
   const handleCopyAllCodes = async () => {
-    if (!revealedCodes || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(revealedCodes.join("\n"));
+    if (!revealedCodes) return;
+    const ok = await copyToClipboard(revealedCodes.join("\n"));
+    if (!ok) {
+      pushToast("Could not copy recovery codes", "error");
+      return;
+    }
     setCopiedCodes(true);
     pushToast("Recovery codes copied", "success");
     window.setTimeout(() => setCopiedCodes(false), 2500);

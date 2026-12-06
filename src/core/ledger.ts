@@ -2,8 +2,10 @@ import type {
   DebtEdge,
   Expense,
   Person,
+  RecurringTemplate,
   Settlement,
   SplitMethod,
+  TemplateCadence,
 } from "@/core/types";
 
 export interface SplitPreviewInput {
@@ -211,8 +213,18 @@ export function computeSplitPreview({
   };
 }
 
+export function toPaise(amount: number): number {
+  if (!Number.isFinite(amount)) return 0;
+  return Math.round(amount * 100);
+}
+
+export function fromPaise(paise: number): number {
+  if (!Number.isFinite(paise)) return 0;
+  return Math.round(paise) / 100;
+}
+
 /**
- * Computes net balance for every member in a group.
+ * Computes net balance for every member in a group using integer paise.
  * Positive = owed money; Negative = owes money.
  */
 export function computeGroupBalances(
@@ -220,23 +232,27 @@ export function computeGroupBalances(
   expenses: Expense[],
   settlements: Settlement[]
 ): Record<string, number> {
-  const balances: Record<string, number> = {};
-  for (const id of memberIds) balances[id] = 0;
+  const balancesPaise: Record<string, number> = {};
+  for (const id of memberIds) balancesPaise[id] = 0;
 
   for (const exp of expenses) {
-    balances[exp.paidBy] = (balances[exp.paidBy] ?? 0) + exp.amount;
+    balancesPaise[exp.paidBy] =
+      (balancesPaise[exp.paidBy] ?? 0) + toPaise(exp.amount);
     for (const s of exp.splits) {
-      balances[s.personId] = (balances[s.personId] ?? 0) - s.share;
+      balancesPaise[s.personId] =
+        (balancesPaise[s.personId] ?? 0) - toPaise(s.share);
     }
   }
 
   for (const st of settlements) {
-    balances[st.from] = (balances[st.from] ?? 0) + st.amount;
-    balances[st.to] = (balances[st.to] ?? 0) - st.amount;
+    const amtPaise = toPaise(st.amount);
+    balancesPaise[st.from] = (balancesPaise[st.from] ?? 0) + amtPaise;
+    balancesPaise[st.to] = (balancesPaise[st.to] ?? 0) - amtPaise;
   }
 
-  for (const id of Object.keys(balances)) {
-    balances[id] = Math.round(balances[id] * 100) / 100;
+  const balances: Record<string, number> = {};
+  for (const [id, paise] of Object.entries(balancesPaise)) {
+    balances[id] = paise === 0 ? 0 : paise / 100;
   }
   return balances;
 }
@@ -245,84 +261,89 @@ export function computeGroupBalances(
  * Computes the user's net impact on a single expense.
  */
 export function getUserImpactOnExpense(expense: Expense, userId: string): number {
-  const paid = expense.paidBy === userId ? expense.amount : 0;
-  const owed = expense.splits.find((s) => s.personId === userId)?.share ?? 0;
-  return Math.round((paid - owed) * 100) / 100;
+  const paidPaise = expense.paidBy === userId ? toPaise(expense.amount) : 0;
+  const owedShare =
+    expense.splits.find((s) => s.personId === userId)?.share ?? 0;
+  const diffPaise = paidPaise - toPaise(owedShare);
+  return diffPaise === 0 ? 0 : diffPaise / 100;
 }
 
 /**
- * Computes simplified minimum-transaction debts from net balances.
+ * Computes simplified minimum-transaction debts from net balances using integer paise.
  */
 export function computeSimplifiedDebts(balances: Record<string, number>): DebtEdge[] {
-  const debtors: { id: string; amount: number }[] = [];
-  const creditors: { id: string; amount: number }[] = [];
+  const debtors: { id: string; paise: number }[] = [];
+  const creditors: { id: string; paise: number }[] = [];
 
   for (const [id, bal] of Object.entries(balances)) {
-    if (bal < -0.01) debtors.push({ id, amount: -bal });
-    else if (bal > 0.01) creditors.push({ id, amount: bal });
+    const paise = toPaise(bal);
+    if (paise <= -1) debtors.push({ id, paise: -paise });
+    else if (paise >= 1) creditors.push({ id, paise });
   }
 
-  debtors.sort((a, b) => b.amount - a.amount);
-  creditors.sort((a, b) => b.amount - a.amount);
+  debtors.sort((a, b) => b.paise - a.paise);
+  creditors.sort((a, b) => b.paise - a.paise);
 
   const edges: DebtEdge[] = [];
   while (debtors.length > 0 && creditors.length > 0) {
     const d = debtors[0];
     const c = creditors[0];
-    const amt = Math.round(Math.min(d.amount, c.amount) * 100) / 100;
+    const amtPaise = Math.min(d.paise, c.paise);
 
-    if (amt >= 0.01) {
-      edges.push({ from: d.id, to: c.id, amount: amt });
+    if (amtPaise >= 1) {
+      edges.push({ from: d.id, to: c.id, amount: amtPaise / 100 });
     }
 
-    d.amount = Math.round((d.amount - amt) * 100) / 100;
-    c.amount = Math.round((c.amount - amt) * 100) / 100;
+    d.paise -= amtPaise;
+    c.paise -= amtPaise;
 
-    if (d.amount < 0.01) debtors.shift();
-    if (c.amount < 0.01) creditors.shift();
+    if (d.paise < 1) debtors.shift();
+    if (c.paise < 1) creditors.shift();
   }
 
   return edges;
 }
 
 /**
- * Computes direct pairwise debts (when "Simplify Debts" is OFF).
+ * Computes direct pairwise debts (when "Simplify Debts" is OFF) using integer paise.
  */
 export function computeDirectDebts(
   expenses: Expense[],
   settlements: Settlement[]
 ): DebtEdge[] {
-  const pairNet: Record<string, number> = {};
-  const addFlow = (from: string, to: string, amount: number) => {
-    if (from === to || amount <= 0) return;
+  const pairNetPaise: Record<string, number> = {};
+  const addFlow = (from: string, to: string, amountPaise: number) => {
+    if (from === to || amountPaise <= 0) return;
     const [a, b] = from < to ? [from, to] : [to, from];
     const key = `${a}__${b}`;
     // positive means `a` owes `b`; negative means `b` owes `a`
-    pairNet[key] = (pairNet[key] ?? 0) + (from === a ? amount : -amount);
+    pairNetPaise[key] =
+      (pairNetPaise[key] ?? 0) + (from === a ? amountPaise : -amountPaise);
   };
 
   for (const exp of expenses) {
     for (const s of exp.splits) {
       if (s.personId !== exp.paidBy) {
-        addFlow(s.personId, exp.paidBy, s.share);
+        addFlow(s.personId, exp.paidBy, toPaise(s.share));
       }
     }
   }
 
   for (const st of settlements) {
     // Settlement reduces debt from `st.from` -> `st.to`
-    addFlow(st.to, st.from, st.amount);
+    addFlow(st.to, st.from, toPaise(st.amount));
   }
 
-  const edges: DebtEdge[] = [];
-  for (const [key, net] of Object.entries(pairNet)) {
-    const rounded = Math.round(net * 100) / 100;
-    if (Math.abs(rounded) < 0.01) continue;
+  const edges: { from: string; to: string; paise: number }[] = [];
+  for (const [key, netPaise] of Object.entries(pairNetPaise)) {
+    if (Math.abs(netPaise) < 1) continue;
     const [a, b] = key.split("__");
-    if (rounded > 0) edges.push({ from: a, to: b, amount: rounded });
-    else edges.push({ from: b, to: a, amount: -rounded });
+    if (netPaise > 0) edges.push({ from: a, to: b, paise: netPaise });
+    else edges.push({ from: b, to: a, paise: -netPaise });
   }
-  return edges.sort((x, y) => y.amount - x.amount);
+  return edges
+    .sort((x, y) => y.paise - x.paise)
+    .map(({ from, to, paise }) => ({ from, to, amount: paise / 100 }));
 }
 
 /**
@@ -343,4 +364,140 @@ export function buildUpiLink(
     tn: note,
   });
   return `upi://pay?${params.toString()}`;
+}
+
+/**
+ * Computes remaining Trip Kitty Pool balance in integer paise:
+ * kitty_topup adds to pool; kitty-funded expenses and kitty_refund subtract from pool.
+ */
+export function computeKittyRemainingPaise(expenses: Expense[]): number {
+  let remainingPaise = 0;
+  for (const exp of expenses) {
+    const amtPaise = toPaise(exp.amount);
+    if (exp.kind === "kitty_topup") {
+      remainingPaise += amtPaise;
+    } else if (exp.kind === "kitty_refund") {
+      remainingPaise -= amtPaise;
+    } else if (exp.source === "kitty") {
+      remainingPaise -= amtPaise;
+    }
+  }
+  return remainingPaise;
+}
+
+/**
+ * Computes remaining Trip Kitty Pool balance in INR using integer-paise math.
+ */
+export function computeKittyPoolBalance(expenses: Expense[]): number {
+  const paise = computeKittyRemainingPaise(expenses);
+  return paise === 0 ? 0 : paise / 100;
+}
+
+/**
+ * Returns true if an active recurring template is due on or before the end of today.
+ */
+export function isRecurringTemplateDue(
+  template: Pick<RecurringTemplate, "paused" | "nextDueDate">,
+  now: Date = new Date()
+): boolean {
+  if (template.paused) return false;
+  const due = new Date(template.nextDueDate);
+  if (Number.isNaN(due.getTime())) return false;
+  const endOfToday = new Date(now);
+  endOfToday.setHours(23, 59, 59, 999);
+  return due <= endOfToday;
+}
+
+/**
+ * Computes the next monthly due date (YYYY-MM-DD) clamped to day 1..28.
+ */
+export function computeNextMonthlyDueDate(
+  baseYmd: string,
+  dayOfMonth: number
+): string {
+  const clampedDay = Math.min(28, Math.max(1, Math.round(dayOfMonth)));
+  const parsed = new Date(`${baseYmd.slice(0, 10)}T00:00:00`);
+  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const nextMonth = new Date(base.getFullYear(), base.getMonth() + 1, clampedDay);
+  const y = nextMonth.getFullYear();
+  const m = String(nextMonth.getMonth() + 1).padStart(2, "0");
+  const d = String(nextMonth.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+/**
+ * Computes the next due date (YYYY-MM-DD) for a weekly or monthly template.
+ */
+export function computeNextDueDate(
+  baseYmd: string,
+  cadence: TemplateCadence,
+  dayOfMonth: number
+): string {
+  if (cadence === "weekly") {
+    const parsed = new Date(`${baseYmd.slice(0, 10)}T00:00:00`);
+    const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+    const nextWeek = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 7);
+    const y = nextWeek.getFullYear();
+    const m = String(nextWeek.getMonth() + 1).padStart(2, "0");
+    const d = String(nextWeek.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+  return computeNextMonthlyDueDate(baseYmd, dayOfMonth);
+}
+
+/**
+ * Resolves a RecurringTemplate's splitMethod & split definitions into exact INR shares
+ * summing to template.amount with integer-paise precision.
+ */
+export function resolveTemplateInrSplits(
+  template: Pick<RecurringTemplate, "amount" | "splitMethod" | "splits">
+): { personId: string; share: number }[] {
+  const memberIds = template.splits.map((s) => s.personId);
+  if (memberIds.length === 0) return [];
+  const amountPaise = toPaise(template.amount);
+  const splitSumPaise = template.splits.reduce(
+    (sum, s) => sum + toPaise(s.share),
+    0
+  );
+
+  if (template.splitMethod === "exact") {
+    return template.splits.map((s) => ({
+      personId: s.personId,
+      share: s.share,
+    }));
+  }
+
+  if (template.splitMethod === "equal") {
+    if (splitSumPaise === amountPaise) {
+      return template.splits.map((s) => ({
+        personId: s.personId,
+        share: s.share,
+      }));
+    }
+    return computeSplitPreview({
+      splitMethod: "equal",
+      activeMemberIds: memberIds,
+      amount: template.amount,
+    }).splits;
+  }
+
+  if (template.splitMethod === "percentage") {
+    const pctValues: Record<string, string> = {};
+    for (const s of template.splits) pctValues[s.personId] = String(s.share);
+    return computeSplitPreview({
+      splitMethod: "percentage",
+      activeMemberIds: memberIds,
+      amount: template.amount,
+      pctValues,
+    }).splits;
+  }
+
+  const shareValues: Record<string, string> = {};
+  for (const s of template.splits) shareValues[s.personId] = String(s.share);
+  return computeSplitPreview({
+    splitMethod: "shares",
+    activeMemberIds: memberIds,
+    amount: template.amount,
+    shareValues,
+  }).splits;
 }

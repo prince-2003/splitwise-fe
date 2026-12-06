@@ -15,7 +15,12 @@ export interface Person {
   id: string;
   name: string;
   email: string;
+  upiId?: string | null;
 }
+
+export type ExpenseKind = "standard" | "kitty_topup" | "kitty_refund";
+
+export type ExpenseSource = "personal" | "kitty";
 
 export interface Group {
   id: string;
@@ -24,6 +29,10 @@ export interface Group {
   memberIds: string[];
   owner?: string;
   createdAt?: string;
+  archivedAt?: string | null;
+  isDirect?: boolean;
+  kittyEnabled?: boolean;
+  kittyHolder?: string | null;
 }
 
 export interface LinkedDevice {
@@ -56,19 +65,108 @@ export interface ExpenseSplit {
   rawValue?: number;
 }
 
+export interface ExpenseDispute {
+  by: string;
+  byName?: string;
+  reason: string;
+  createdAt: string;
+}
+
 export interface Expense {
   id: string;
   groupId: string;
   title: string;
   amount: number;
   paidBy: string;
+  createdBy?: string;
+  createdByName?: string;
+  lastEditedBy?: string;
   date: string; // YYYY-MM-DD or ISO
   category: ExpenseCategory;
   splitMethod: SplitMethod;
   splits: ExpenseSplit[];
   notes?: string;
+  disputes?: ExpenseDispute[];
+  kind?: ExpenseKind;
+  source?: ExpenseSource;
   version?: number;
   createdAt: string;
+}
+
+export interface PaymentNudge {
+  id: string;
+  groupId: string;
+  groupName?: string;
+  from: string;
+  fromName?: string;
+  to: string;
+  toName?: string;
+  amount: number;
+  message?: string;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export type TemplateCadence = "weekly" | "monthly";
+
+export interface RecurringTemplate {
+  id: string;
+  groupId: string;
+  title: string;
+  amount: number;
+  amountPaise?: number;
+  paidBy?: string;
+  category: ExpenseCategory;
+  splitMethod: SplitMethod;
+  splits: { personId: string; share: number }[];
+  notes?: string;
+  cadence: TemplateCadence;
+  dayOfMonth: number;
+  nextDueDate: string;
+  paused: boolean;
+  createdBy?: string;
+  createdAt?: string;
+}
+
+export interface VapidKeyResponse {
+  enabled: boolean;
+  publicKey: string | null;
+}
+
+export interface PushSubscriptionPayload {
+  endpoint: string;
+  keys: {
+    p256dh: string;
+    auth: string;
+  };
+  deviceLabel?: string;
+}
+
+export interface ExportDataResponse {
+  exportedAt: string;
+  profile: {
+    id: string;
+    name: string;
+    email: string;
+    upiId: string | null;
+    createdAt: string | null;
+  };
+  devices: LinkedDevice[];
+  passkeys: PasskeyMetadata[];
+  groups: Record<string, unknown>[];
+  expenses: Record<string, unknown>[];
+  settlements: Record<string, unknown>[];
+}
+
+export interface UnsettledGroupErrorItem {
+  groupId: string;
+  groupName: string;
+  amount: number;
+}
+
+export interface DeleteAccountResponse {
+  deleted: boolean;
+  message?: string;
 }
 
 export interface Settlement {
@@ -78,6 +176,7 @@ export interface Settlement {
   to: string;
   amount: number;
   date: string;
+  settledAt?: string;
   note?: string;
 }
 
@@ -88,7 +187,7 @@ export interface DebtEdge {
 }
 
 export interface GroupTokens {
-  groupSecret: string;
+  groupSecret?: string;
   keyRegistered?: boolean;
   trustedForAccount?: boolean;
   personId?: string;
@@ -118,6 +217,11 @@ export type QueuedMutation =
         description: string;
         amount: number;
         paid_by: string;
+        category?: ExpenseCategory;
+        expenseDate?: string;
+        notes?: string;
+        kind?: ExpenseKind;
+        source?: ExpenseSource;
         expectedVersion?: number;
         split_details: { id: string; share: number }[];
       };
@@ -133,6 +237,11 @@ export type QueuedMutation =
         description: string;
         amount: number;
         paid_by: string;
+        category?: ExpenseCategory;
+        expenseDate?: string;
+        notes?: string;
+        kind?: ExpenseKind;
+        source?: ExpenseSource;
         expectedVersion?: number;
         split_details: { id: string; share: number }[];
       };
@@ -171,6 +280,11 @@ export interface SyncConflict {
     description: string;
     amount: number;
     paid_by: string;
+    category?: ExpenseCategory;
+    expenseDate?: string;
+    notes?: string;
+    kind?: ExpenseKind;
+    source?: ExpenseSource;
     split_details: { id: string; share: number }[];
   };
   currentVersion?: number;

@@ -146,11 +146,11 @@ describe("accountRecovery utilities & cross-user isolation", () => {
     expect(st.accountKeyTrusted).toBe(true);
     expect(st.tokens.g_old).toBeUndefined();
     expect(st.tokens.g_bob).toMatchObject({
-      groupSecret: "sec-bob",
       keyRegistered: true,
       trustedForAccount: true,
       personId: "u_new",
     });
+    expect(st.tokens.g_bob.groupSecret).toBeUndefined();
   });
 
   it("isolates ACCOUNT_KEY_SLOT when switching to a different email during backup code recovery", async () => {
@@ -404,9 +404,9 @@ describe("accountRecovery utilities & cross-user isolation", () => {
     expect(st.accountKeyOwnerEmail).toBe("bob@example.com");
     expect(st.tokens.g_alice).toBeUndefined();
     expect(st.tokens.g_bob).toMatchObject({
-      groupSecret: "sec-bob",
       keyRegistered: true,
       personId: "u_bob",
     });
+    expect(st.tokens.g_bob.groupSecret).toBeUndefined();
   });
 });

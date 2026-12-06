@@ -489,7 +489,7 @@ export function WelcomeEntryView({
           <span className="text-body-sm">
             Works offline • Syncs securely across your devices
           </span>
-          <span className="font-mono text-mono-sm tabular-mono">v2.4 PWA</span>
+          <span className="font-mono text-mono-sm tabular-mono">v1.0.0</span>
         </footer>
       </div>
     </div>

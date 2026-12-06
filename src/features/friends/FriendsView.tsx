@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { motion } from "motion/react";
-import { formatINR } from "@/core/ledger";
+import { formatINR, fromPaise, toPaise } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
 import { Button } from "@/ui/Button";
@@ -62,9 +62,9 @@ export function FriendsView({
   );
 
   const friendBalances = useMemo(() => {
-    const balances: Record<string, number> = {};
+    const balancesPaise: Record<string, number> = {};
     for (const p of people) {
-      if (p.id !== currentUserId) balances[p.id] = 0;
+      if (p.id !== currentUserId) balancesPaise[p.id] = 0;
     }
 
     for (const e of expenses) {
@@ -72,13 +72,15 @@ export function FriendsView({
       if (e.paidBy === currentUserId) {
         for (const s of e.splits) {
           if (s.personId !== currentUserId) {
-            balances[s.personId] = (balances[s.personId] ?? 0) + s.share;
+            balancesPaise[s.personId] =
+              (balancesPaise[s.personId] ?? 0) + toPaise(s.share);
           }
         }
       } else {
         const mySplit = e.splits.find((s) => s.personId === currentUserId);
         if (mySplit) {
-          balances[e.paidBy] = (balances[e.paidBy] ?? 0) - mySplit.share;
+          balancesPaise[e.paidBy] =
+            (balancesPaise[e.paidBy] ?? 0) - toPaise(mySplit.share);
         }
       }
     }
@@ -86,12 +88,18 @@ export function FriendsView({
     for (const st of settlements) {
       if (!accessibleGroupIds.has(st.groupId)) continue;
       if (st.from === currentUserId) {
-        balances[st.to] = (balances[st.to] ?? 0) + st.amount;
+        balancesPaise[st.to] =
+          (balancesPaise[st.to] ?? 0) + toPaise(st.amount);
       } else if (st.to === currentUserId) {
-        balances[st.from] = (balances[st.from] ?? 0) - st.amount;
+        balancesPaise[st.from] =
+          (balancesPaise[st.from] ?? 0) - toPaise(st.amount);
       }
     }
 
+    const balances: Record<string, number> = {};
+    for (const [id, paise] of Object.entries(balancesPaise)) {
+      balances[id] = fromPaise(paise);
+    }
     return balances;
   }, [people, expenses, settlements, accessibleGroupIds, currentUserId]);
 

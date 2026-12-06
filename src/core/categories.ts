@@ -55,21 +55,34 @@ export const CATEGORY_META: Record<
 
 export function inferCategory(description: string): ExpenseCategory {
   const d = description.toLowerCase();
-  if (/(grocer|milk|veggie|fruit|blinkit|zepto|instamart|supermarket)/.test(d))
+  if (
+    /(grocer|milk|veggie|fruit|blinkit|zepto|instamart|supermarket|bigbasket|bbnow|dmart|kirana)/.test(
+      d
+    )
+  )
     return "groceries";
-  if (/(bill|electric|wifi|internet|water|gas|bescom|recharge|utility)/.test(d))
+  if (
+    /(bill|electric|wifi|internet|water|gas|bescom|recharge|utility|jio|airtel|broadband|lpg|cylinder|maid|cook|dhobi)/.test(
+      d
+    )
+  )
     return "utilities";
   if (
-    /(cab|uber|ola|auto|taxi|flight|train|bus|metro|petrol|fuel|scooter|bike)/.test(
+    /(cab|uber|ola|auto|taxi|flight|train|bus|metro|petrol|fuel|scooter|bike|rapido|namma yatri|irctc|indigo|redbus|toll)/.test(
       d
     )
   )
     return "transport";
-  if (/(hotel|villa|airbnb|stay|rent|room|hostel|flat)/.test(d)) return "stay";
-  if (/(movie|concert|ticket|club|party|game|netflix)/.test(d))
+  if (/(\bpg\b|hotel|villa|airbnb|stay|rent|room|hostel|flat|oyo|zostel)/.test(d))
+    return "stay";
+  if (
+    /(movie|concert|ticket|club|party|game|netflix|bookmyshow|pvr|inox|turf|hotstar|spotify)/.test(
+      d
+    )
+  )
     return "entertainment";
   if (
-    /(dinner|lunch|breakfast|food|coffee|biryani|pizza|drink|cafe|meal|restaurant)/.test(
+    /(dinner|lunch|breakfast|food|coffee|biryani|pizza|drink|cafe|meal|restaurant|swiggy|zomato|chai|tiffin|dosa|thali|dhaba)/.test(
       d
     )
   )

@@ -1,22 +1,32 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { copyToClipboard } from "@/core/clipboard";
 import { computeGroupBalances } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
-import { useSplitrData } from "@/hooks/useSplitrData";
 import { Badge } from "@/ui/Badge";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
+import { Icon, type IconName } from "@/ui/Icon";
+import { SelectDropdown } from "@/ui/SelectDropdown";
+import { useSplitrData } from "@/hooks/useSplitrData";
 
 export interface GroupShareMembersModalProps {
   groupId: string | null;
-  initialTab?: "share" | "members";
+  initialTab?: "share" | "members" | "settings";
   onClose: () => void;
   onAddMember?: (groupId: string) => void;
   onRecoverMember?: (personId: string, name: string) => void;
 }
+
+const GROUP_CATEGORIES: { id: string; label: string; icon: IconName }[] = [
+  { id: "trip", label: "Trip", icon: "flight" },
+  { id: "travel", label: "Travel", icon: "directions_car" },
+  { id: "rent", label: "Rent", icon: "home" },
+  { id: "food", label: "Food", icon: "restaurant" },
+  { id: "default", label: "General", icon: "group" },
+];
 
 function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
@@ -40,17 +50,29 @@ export function GroupShareMembersModal({
     rotateInviteLink,
     kickMember,
     transferOwnership,
+    updateGroup,
+    archiveGroup,
+    leaveGroup,
     pushToast,
   } = useAppStore();
   const { groups, people, expenses, settlements } = useSplitrData();
 
-  const [activeTab, setActiveTab] = useState<"share" | "members">(initialTab);
+  const [activeTab, setActiveTab] = useState<"share" | "members" | "settings">(
+    initialTab
+  );
   const [link, setLink] = useState("");
   const [loadingLink, setLoadingLink] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [kickingId, setKickingId] = useState<string | null>(null);
   const [transferringId, setTransferringId] = useState<string | null>(null);
+  const [groupNameInput, setGroupNameInput] = useState("");
+  const [groupCategoryInput, setGroupCategoryInput] = useState("trip");
+  const [kittyEnabledInput, setKittyEnabledInput] = useState(false);
+  const [kittyHolderInput, setKittyHolderInput] = useState("");
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [archiving, setArchiving] = useState(false);
+  const [leaving, setLeaving] = useState(false);
 
   const group = groups.find((g) => g.id === groupId);
 
@@ -58,6 +80,16 @@ export function GroupShareMembersModal({
     if (!groupId) return;
     setActiveTab(initialTab);
   }, [groupId, initialTab]);
+
+  useEffect(() => {
+    if (!group) return;
+    setGroupNameInput(group.name);
+    setGroupCategoryInput(group.category || "trip");
+    setKittyEnabledInput(Boolean(group.kittyEnabled));
+    setKittyHolderInput(
+      group.kittyHolder || group.owner || group.memberIds[0] || ""
+    );
+  }, [group]);
 
   useEffect(() => {
     if (!groupId) {
@@ -120,13 +152,89 @@ export function GroupShareMembersModal({
     isTokenForUser(tokens[groupId], currentUserId, true)
   );
   const isOwner = !!(currentUserId && ownerId === currentUserId && hasWriteAccess);
+  const isDirectGroup = Boolean(
+    group &&
+      (group.isDirect ??
+        (group.category === "default" && group.memberIds.length === 2))
+  );
+  const showSettingsTab = Boolean(group && !isDirectGroup && hasWriteAccess);
+  const myNet =
+    memberRows.find((r) => r.id === currentUserId)?.net ?? 0;
+  const isMyBalanceSettled = Math.abs(myNet) < 0.01;
+  const isArchived = Boolean(group?.archivedAt);
 
   const handleCopy = async () => {
     if (!link) return;
-    await navigator.clipboard.writeText(link);
+    const ok = await copyToClipboard(link);
+    if (!ok) {
+      pushToast("Could not copy invite link automatically", "error");
+      return;
+    }
     setCopied(true);
     pushToast("Invite link copied", "success");
     window.setTimeout(() => setCopied(false), 2000);
+  };
+
+  const handleSaveSettings = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!groupId || !groupNameInput.trim() || savingSettings) return;
+    setSavingSettings(true);
+    try {
+      const prevKittyEnabled = Boolean(group?.kittyEnabled);
+      const prevKittyHolder = group?.kittyHolder ?? "";
+      const nextHolder = kittyHolderInput || ownerId;
+      const kittyChanged =
+        kittyEnabledInput !== prevKittyEnabled ||
+        (kittyEnabledInput && nextHolder !== prevKittyHolder);
+      await updateGroup(groupId, {
+        name: groupNameInput.trim(),
+        category: groupCategoryInput,
+        ...(kittyChanged
+          ? {
+              kittyEnabled: kittyEnabledInput,
+              kittyHolder: kittyEnabledInput ? nextHolder : null,
+            }
+          : {}),
+      });
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not update group",
+        "error"
+      );
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleToggleArchive = async () => {
+    if (!groupId || archiving) return;
+    setArchiving(true);
+    try {
+      await archiveGroup(groupId, !isArchived);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not update archive status",
+        "error"
+      );
+    } finally {
+      setArchiving(false);
+    }
+  };
+
+  const handleLeaveGroup = async () => {
+    if (!groupId || leaving) return;
+    setLeaving(true);
+    try {
+      await leaveGroup(groupId);
+      onClose();
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not leave group",
+        "error"
+      );
+    } finally {
+      setLeaving(false);
+    }
   };
 
   const handleRotate = async () => {
@@ -188,8 +296,10 @@ export function GroupShareMembersModal({
           {/* Mobile (< 768px) Segmented Control */}
           <div
             role="tablist"
-            aria-label="Share or manage members"
-            className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+            aria-label="Share, manage members, or group settings"
+            className={`md:hidden grid ${
+              showSettingsTab ? "grid-cols-3" : "grid-cols-2"
+            } gap-1 p-1 rounded-full bg-alabaster border border-warm-stone`}
           >
             <button
               type="button"
@@ -217,9 +327,252 @@ export function GroupShareMembersModal({
             >
               Members ({memberRows.length})
             </button>
+            {showSettingsTab && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "settings"}
+                onClick={() => setActiveTab("settings")}
+                className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
+                  activeTab === "settings"
+                    ? "bg-obsidian text-on-obsidian"
+                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                Settings
+              </button>
+            )}
           </div>
 
-        {/* Desktop 12-Col Grid / Mobile Tab Panels */}
+          {/* Desktop (>= 768px) Invite & Members vs Settings Switcher */}
+          {showSettingsTab && (
+            <div
+              role="tablist"
+              aria-label="Group modal sections"
+              className="hidden md:inline-grid grid-cols-2 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab !== "settings"}
+                onClick={() => setActiveTab("share")}
+                className={`min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                  activeTab !== "settings"
+                    ? "bg-obsidian text-on-obsidian"
+                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                Invite &amp; Members
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "settings"}
+                onClick={() => setActiveTab("settings")}
+                className={`min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                  activeTab === "settings"
+                    ? "bg-obsidian text-on-obsidian"
+                    : "text-light-on-surface-muted hover:text-light-on-surface"
+                }`}
+              >
+                Settings
+              </button>
+            </div>
+          )}
+
+        {activeTab === "settings" && showSettingsTab ? (
+          <div className="space-y-4">
+            {isOwner ? (
+              <>
+                <form
+                  onSubmit={(e) => void handleSaveSettings(e)}
+                  className="bg-alabaster border border-warm-stone rounded-xl p-4 space-y-4"
+                >
+                  <div className="space-y-1.5">
+                    <label
+                      htmlFor="edit-group-name"
+                      className="block text-label-sm text-light-on-surface-muted"
+                    >
+                      Group Name
+                    </label>
+                    <input
+                      id="edit-group-name"
+                      type="text"
+                      required
+                      disabled={isArchived || savingSettings}
+                      value={groupNameInput}
+                      onChange={(e) => setGroupNameInput(e.target.value)}
+                      className="min-h-[44px] w-full px-3.5 rounded-lg bg-light-surface-card border border-warm-stone text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-60"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <span className="block text-label-sm text-light-on-surface-muted">
+                      Category
+                    </span>
+                    <div className="flex flex-wrap gap-2">
+                      {GROUP_CATEGORIES.map((cat) => {
+                        const selected = groupCategoryInput === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            disabled={isArchived || savingSettings}
+                            onClick={() => setGroupCategoryInput(cat.id)}
+                            aria-pressed={selected}
+                            className={`min-h-[40px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-label-sm transition-colors cursor-pointer disabled:opacity-60 ${
+                              selected
+                                ? "bg-obsidian text-on-obsidian"
+                                : "bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
+                            }`}
+                          >
+                            <Icon name={cat.icon} size={15} />
+                            <span>{cat.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Trip Kitty Pool Toggle & Holder */}
+                  <div className="pt-3 border-t border-warm-stone space-y-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="space-y-0.5 min-w-0">
+                        <label
+                          htmlFor="enable-trip-kitty"
+                          className="block text-body-sm font-semibold text-light-on-surface"
+                        >
+                          Enable Trip Kitty Pool
+                        </label>
+                        <p className="text-caption text-light-on-surface-muted">
+                          Track a shared cash pool held by one member for group
+                          expenses.
+                        </p>
+                      </div>
+                      <button
+                        id="enable-trip-kitty"
+                        type="button"
+                        role="switch"
+                        aria-checked={kittyEnabledInput}
+                        disabled={isArchived || savingSettings}
+                        onClick={() => setKittyEnabledInput((prev) => !prev)}
+                        className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer disabled:opacity-60 ${
+                          kittyEnabledInput
+                            ? "bg-obsidian justify-end"
+                            : "bg-warm-stone justify-start"
+                        }`}
+                      >
+                        <span className="w-5 h-5 rounded-full bg-on-obsidian shadow-sm" />
+                      </button>
+                    </div>
+
+                    {kittyEnabledInput && (
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="kitty-holder-select"
+                          className="block text-label-sm text-light-on-surface-muted"
+                        >
+                          Kitty holder
+                        </label>
+                        <SelectDropdown
+                          id="kitty-holder-select"
+                          ariaLabel="Kitty holder"
+                          variant="field"
+                          disabled={isArchived || savingSettings}
+                          value={kittyHolderInput || ownerId}
+                          onChange={setKittyHolderInput}
+                          options={memberRows.map((m) => ({
+                            value: m.id,
+                            label:
+                              m.id === currentUserId ? `${m.name} (You)` : m.name,
+                          }))}
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end">
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      size="sm"
+                      disabled={isArchived || !groupNameInput.trim()}
+                      loading={savingSettings}
+                      loadingText="Saving..."
+                    >
+                      Save
+                    </Button>
+                  </div>
+                </form>
+
+                <div className="bg-alabaster border border-warm-stone rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="space-y-0.5">
+                    <h3 className="text-title-md font-semibold text-light-on-surface">
+                      {isArchived ? "Restore group" : "Archive group"}
+                    </h3>
+                    <p className="text-body-sm text-light-on-surface-muted">
+                      {isArchived
+                        ? "Restore this group to allow new expenses and settlements."
+                        : "Archived groups become read-only and tuck away on your dashboard."}
+                    </p>
+                  </div>
+
+                  <ConfirmAction
+                    idleLabel={
+                      <>
+                        <Icon name="archive" size={14} />
+                        <span>{isArchived ? "Unarchive Group" : "Archive Group"}</span>
+                      </>
+                    }
+                    confirmLabel={isArchived ? "Confirm Restore" : "Confirm Archive"}
+                    cancelLabel="Cancel"
+                    variant={isArchived ? "neutral" : "danger"}
+                    busy={archiving}
+                    busyLabel={isArchived ? "Restoring..." : "Archiving..."}
+                    onConfirm={handleToggleArchive}
+                  />
+                </div>
+              </>
+            ) : (
+              <div className="bg-alabaster border border-warm-stone rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="space-y-0.5">
+                  <h3 className="text-title-md font-semibold text-light-on-surface">
+                    Leave group
+                  </h3>
+                  <p className="text-body-sm text-light-on-surface-muted">
+                    {isMyBalanceSettled
+                      ? "Leave this group and remove it from your workspace."
+                      : "Settle your balance in this group before leaving."}
+                  </p>
+                </div>
+
+                <ConfirmAction
+                  idleLabel={
+                    <>
+                      {!isMyBalanceSettled && <Icon name="lock" size={13} />}
+                      <span>Leave Group</span>
+                    </>
+                  }
+                  confirmLabel="Confirm Leave"
+                  cancelLabel="Cancel"
+                  variant="danger"
+                  disabled={!isMyBalanceSettled}
+                  disabledTitle="Settle your balance before leaving"
+                  onDisabledClick={() =>
+                    pushToast(
+                      "Settle your balance before leaving this group.",
+                      "error"
+                    )
+                  }
+                  busy={leaving}
+                  busyLabel="Leaving..."
+                  onConfirm={handleLeaveGroup}
+                />
+              </div>
+            )}
+          </div>
+        ) : (
+        /* Desktop 12-Col Grid / Mobile Tab Panels */
         <div className="md:grid md:grid-cols-12 md:gap-5">
           {/* Left Column (5 cols on md+): Share QR + Invite URL + Reset Link */}
           <div
@@ -441,6 +794,7 @@ export function GroupShareMembersModal({
             </div>
           </div>
         </div>
+        )}
         </div>
       )}
     </BottomSheet>

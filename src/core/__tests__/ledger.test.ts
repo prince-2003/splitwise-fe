@@ -5,9 +5,14 @@ import {
   buildEvenPctMap,
   computeDirectDebts,
   computeGroupBalances,
+  computeKittyPoolBalance,
+  computeKittyRemainingPaise,
+  computeNextDueDate,
   computeSimplifiedDebts,
   computeSplitPreview,
   formatINR,
+  isRecurringTemplateDue,
+  resolveTemplateInrSplits,
 } from "@/core/ledger";
 import type { Expense, Settlement } from "@/core/types";
 
@@ -224,6 +229,114 @@ describe("computeGroupBalances, computeSimplifiedDebts, computeDirectDebts", () 
       { from: "c", to: "b", amount: 50 },
     ]);
   });
+
+  it("handles awkward fractional amounts (0.1, 0.2, 33.33, 100/3) with zero IEEE-754 drift", () => {
+    const fractionalExpenses: Expense[] = [
+      {
+        id: "f1",
+        groupId: "g1",
+        title: "Candy 0.1 + 0.2",
+        amount: 0.1 + 0.2,
+        paidBy: "a",
+        date: "2026-01-01",
+        category: "food",
+        splitMethod: "exact",
+        splits: [
+          { personId: "a", share: 0.1 },
+          { personId: "b", share: 0.2 },
+        ],
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+      {
+        id: "f2",
+        groupId: "g1",
+        title: "Repeating 100/3 splits",
+        amount: 99.99,
+        paidBy: "b",
+        date: "2026-01-02",
+        category: "food",
+        splitMethod: "equal",
+        splits: [
+          { personId: "a", share: 100 / 3 },
+          { personId: "b", share: 33.33 },
+          { personId: "c", share: 33.33 },
+        ],
+        createdAt: "2026-01-02T00:00:00Z",
+      },
+      {
+        id: "f3",
+        groupId: "g1",
+        title: "Thirds remainder",
+        amount: 100,
+        paidBy: "c",
+        date: "2026-01-03",
+        category: "other",
+        splitMethod: "equal",
+        splits: [
+          { personId: "a", share: 33.34 },
+          { personId: "b", share: 33.33 },
+          { personId: "c", share: 33.33 },
+        ],
+        createdAt: "2026-01-03T00:00:00Z",
+      },
+    ];
+
+    const rawBalances = computeGroupBalances(
+      ["a", "b", "c"],
+      fractionalExpenses,
+      []
+    );
+    // a: +0.30 - 0.10 - 33.33 - 33.34 = -66.47
+    // b: -0.20 + 99.99 - 33.33 - 33.33 = +33.13
+    // c: -33.33 + 100.00 - 33.33 = +33.34
+    expect(rawBalances).toEqual({
+      a: -66.47,
+      b: 33.13,
+      c: 33.34,
+    });
+
+    const simplified = computeSimplifiedDebts(rawBalances);
+    expect(simplified).toEqual([
+      { from: "a", to: "c", amount: 33.34 },
+      { from: "a", to: "b", amount: 33.13 },
+    ]);
+
+    const exactSettlements: Settlement[] = [
+      { id: "fs1", groupId: "g1", from: "a", to: "c", amount: 33.34, date: "2026-01-04" },
+      { id: "fs2", groupId: "g1", from: "a", to: "b", amount: 33.13, date: "2026-01-04" },
+    ];
+    const settledBalances = computeGroupBalances(
+      ["a", "b", "c"],
+      fractionalExpenses,
+      exactSettlements
+    );
+    expect(settledBalances).toEqual({ a: 0, b: 0, c: 0 });
+    expect(computeSimplifiedDebts(settledBalances)).toEqual([]);
+
+    // Direct debts with 0.1 / 0.2 cancellation balance cleanly to zero
+    const cancellingExpenses: Expense[] = Array.from({ length: 10 }, (_, idx) => ({
+      id: `c-${idx}`,
+      groupId: "g1",
+      title: "Micro split",
+      amount: 0.3,
+      paidBy: "a",
+      date: "2026-01-05",
+      category: "food",
+      splitMethod: "exact",
+      splits: [
+        { personId: "a", share: 0.1 },
+        { personId: "b", share: 0.2 },
+      ],
+      createdAt: "2026-01-05T00:00:00Z",
+    }));
+    const microSettlements: Settlement[] = [
+      { id: "ms1", groupId: "g1", from: "b", to: "a", amount: 2, date: "2026-01-06" },
+    ];
+    expect(computeDirectDebts(cancellingExpenses, microSettlements)).toEqual([]);
+    expect(
+      computeGroupBalances(["a", "b"], cancellingExpenses, microSettlements)
+    ).toEqual({ a: 0, b: 0 });
+  });
 });
 
 describe("formatINR", () => {
@@ -255,5 +368,113 @@ describe("categories", () => {
     expect(CATEGORY_META.stay.iconName).toBe("bed");
     expect(CATEGORY_META.entertainment.iconName).toBe("movie");
     expect(CATEGORY_META.other.iconName).toBe("receipt_long");
+  });
+});
+
+describe("Wave D ledger helpers (Trip Kitty & Recurring Templates)", () => {
+  it("computes Trip Kitty remaining balance in integer paise without float drift", () => {
+    const kittyExpenses: Expense[] = [
+      {
+        id: "k1",
+        groupId: "g1",
+        title: "Kitty Topup",
+        amount: 1000.1,
+        paidBy: "a",
+        date: "2026-12-01",
+        category: "other",
+        splitMethod: "exact",
+        kind: "kitty_topup",
+        source: "personal",
+        splits: [{ personId: "a", share: 1000.1 }],
+        createdAt: "2026-12-01T10:00:00Z",
+      },
+      {
+        id: "k2",
+        groupId: "g1",
+        title: "Snacks from Kitty",
+        amount: 333.35,
+        paidBy: "a",
+        date: "2026-12-02",
+        category: "food",
+        splitMethod: "equal",
+        kind: "standard",
+        source: "kitty",
+        splits: [
+          { personId: "a", share: 166.68 },
+          { personId: "b", share: 166.67 },
+        ],
+        createdAt: "2026-12-02T10:00:00Z",
+      },
+      {
+        id: "k3",
+        groupId: "g1",
+        title: "Refund",
+        amount: 166.75,
+        paidBy: "a",
+        date: "2026-12-03",
+        category: "other",
+        splitMethod: "exact",
+        kind: "kitty_refund",
+        source: "personal",
+        splits: [{ personId: "a", share: 166.75 }],
+        createdAt: "2026-12-03T10:00:00Z",
+      },
+    ];
+
+    expect(computeKittyRemainingPaise(kittyExpenses)).toBe(50000);
+    expect(computeKittyPoolBalance(kittyExpenses)).toBe(500);
+  });
+
+  it("evaluates recurring due dates, advances weekly/monthly, and resolves percentage/share template splits", () => {
+    const now = new Date("2026-12-06T12:00:00Z");
+    expect(
+      isRecurringTemplateDue(
+        { paused: false, nextDueDate: "2026-12-06T09:00:00Z" },
+        now
+      )
+    ).toBe(true);
+    expect(
+      isRecurringTemplateDue(
+        { paused: true, nextDueDate: "2026-12-01T09:00:00Z" },
+        now
+      )
+    ).toBe(false);
+    expect(
+      isRecurringTemplateDue(
+        { paused: false, nextDueDate: "2026-12-07T09:00:00Z" },
+        now
+      )
+    ).toBe(false);
+
+    expect(computeNextDueDate("2026-12-06", "weekly", 6)).toBe("2026-12-13");
+    expect(computeNextDueDate("2026-12-31", "monthly", 31)).toBe("2027-01-28");
+
+    expect(
+      resolveTemplateInrSplits({
+        amount: 1000,
+        splitMethod: "percentage",
+        splits: [
+          { personId: "a", share: 60 },
+          { personId: "b", share: 40 },
+        ],
+      })
+    ).toEqual([
+      { personId: "a", share: 600 },
+      { personId: "b", share: 400 },
+    ]);
+
+    expect(
+      resolveTemplateInrSplits({
+        amount: 100,
+        splitMethod: "shares",
+        splits: [
+          { personId: "a", share: 1 },
+          { personId: "b", share: 2 },
+        ],
+      })
+    ).toEqual([
+      { personId: "a", share: 33.33 },
+      { personId: "b", share: 66.67 },
+    ]);
   });
 });

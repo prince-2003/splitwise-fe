@@ -3,7 +3,8 @@ import { onlineManager } from "@tanstack/react-query";
 import { api } from "@/core/apiClient";
 import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
 import { invalidateUserGroups, queryClient } from "@/core/queryClient";
-import { STORAGE_KEYS } from "@/core/storageConstants";
+import { queryKeys } from "@/core/queryKeys";
+import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
 import {
   getActiveVerifiedToken,
   hasTrustedAccountToken,
@@ -60,6 +61,7 @@ export function useSyncLifecycle({
   const handleApprovalOutcome = useAppStore((s) => s.handleApprovalOutcome);
   const setIncomingApprovals = useAppStore((s) => s.setIncomingApprovals);
   const handleDeviceRevoked = useAppStore((s) => s.handleDeviceRevoked);
+  const handleAccountDeleted = useAppStore((s) => s.handleAccountDeleted);
   const handleGroupKicked = useAppStore((s) => s.handleGroupKicked);
 
   const accountKeyReady = useAccountKeyReady();
@@ -124,7 +126,10 @@ export function useSyncLifecycle({
         .openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink)
         .then(() => {
           const t = useAppStore.getState().tokens[inviteGroupId];
-          if (!inviteClaim && !inviteLink && t?.groupSecret && !t?.keyRegistered) {
+          const hasGuestSecret = !!(
+            t?.groupSecret || readGuestSecret(inviteGroupId)
+          );
+          if (!inviteClaim && !inviteLink && hasGuestSecret && !t?.keyRegistered) {
             onOpenJoinModalRef.current(inviteGroupId);
           }
         });
@@ -199,18 +204,56 @@ export function useSyncLifecycle({
     };
   }, [setOnlineStatus, flushQueue, refreshAll]);
 
-  // 4-second health poll when offline or pendingQueue has items
+  // 4-second health poll when offline or pendingQueue has items (paused while tab is hidden)
   useEffect(() => {
     if (isOnline && pendingQueueLength === 0) return;
-    const timer = window.setInterval(async () => {
-      if (!navigator.onLine) return;
+
+    let timer: number | null = null;
+
+    const pollHealth = async () => {
+      if (document.hidden || !navigator.onLine) return;
       const reachable = await api.pingHealth();
       if (reachable) {
         onlineManager.setOnline(true);
         setOnlineStatus(true);
       }
-    }, 4000);
-    return () => window.clearInterval(timer);
+    };
+
+    const startPolling = () => {
+      if (document.hidden || timer !== null) return;
+      timer = window.setInterval(() => {
+        void pollHealth();
+      }, 4000);
+    };
+
+    const stopPolling = () => {
+      if (timer !== null) {
+        window.clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        stopPolling();
+      } else {
+        const st = useAppStore.getState();
+        if (!st.isOnline || st.pendingQueue.length > 0) {
+          void pollHealth();
+        }
+        startPolling();
+      }
+    };
+
+    if (!document.hidden) {
+      startPolling();
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+
+    return () => {
+      stopPolling();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
   }, [isOnline, pendingQueueLength, setOnlineStatus]);
 
   // Reset auth-once tracking when active user changes
@@ -245,8 +288,8 @@ export function useSyncLifecycle({
     const disconnect = connectDeviceAuthWs({
       personId: verifiedPersonId || currentUser.id,
       proof:
-        verifiedGroupId && verifiedGroupSecret
-          ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret }
+        verifiedGroupId
+          ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret ?? "" }
           : undefined,
       watchRequestId: pendingReqId ?? undefined,
       watchPollToken: pendingPollToken,
@@ -266,6 +309,18 @@ export function useSyncLifecycle({
             if (!uid) continue;
             void queryClient.invalidateQueries({
               queryKey: ["account", uid, ...key.slice(1)],
+              exact: true,
+            });
+            continue;
+          }
+          if (key[0] === "user" && (key[1] === "nudges" || key[2] === "nudges")) {
+            const uid =
+              typeof key[1] === "string" && key[2] === "nudges"
+                ? key[1]
+                : st.currentUser?.id;
+            if (!uid) continue;
+            void queryClient.invalidateQueries({
+              queryKey: queryKeys.userNudges(uid),
               exact: true,
             });
             continue;
@@ -294,7 +349,10 @@ export function useSyncLifecycle({
         }
       },
       onDeviceRevoked: (kid) => {
-        void handleDeviceRevoked(kid);
+        void handleDeviceRevoked(kid || undefined, !kid);
+      },
+      onAccountDeleted: () => {
+        void handleAccountDeleted();
       },
       onGroupKicked: (groupId) => {
         handleGroupKicked(groupId);
@@ -326,6 +384,7 @@ export function useSyncLifecycle({
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onFocus);
     const fallbackTimer = window.setInterval(() => {
+      if (document.hidden) return;
       if (pendingReqId) void pollOutgoingApproval();
     }, 15_000);
 
@@ -352,6 +411,7 @@ export function useSyncLifecycle({
     handleApprovalOutcome,
     pollOutgoingApproval,
     handleDeviceRevoked,
+    handleAccountDeleted,
     handleGroupKicked,
   ]);
 

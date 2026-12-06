@@ -1,11 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { copyToClipboard } from "@/core/clipboard";
 import {
   applyPendingSwUpdate,
-  dismissPendingSwUpdate,
   hasPendingSwUpdate,
+  isSwUpdateBannerSnoozed,
+  setUpdateBlocked,
+  snoozeSwUpdateBanner,
   SW_UPDATE_EVENT,
 } from "@/core/swUpdate";
 import { MotionConfig } from "motion/react";
+import {
+  clearDraft,
+  readDraft,
+  readGuestSecret,
+  STORAGE_KEYS,
+} from "@/core/storageConstants";
 import {
   getActiveVerifiedToken,
   hasTrustedAccountToken,
@@ -19,6 +28,12 @@ import type {
   Person,
   SyncConflict,
 } from "@/core/types";
+import type {
+  ExpenseDraft,
+  ExpenseFormPrefill,
+} from "@/hooks/useExpenseForm";
+import type { GroupDraft } from "@/features/modals/CreateGroupModal";
+import type { SettleDraft } from "@/features/modals/SettleModal";
 import { usePwaBackStack } from "@/hooks/usePwaBackStack";
 import {
   useAccountDevicesQuery,
@@ -30,38 +45,132 @@ import {
   useSyncLifecycle,
   type ExternalInvitePromptPayload,
 } from "@/hooks/useSyncLifecycle";
-import { ActivityView } from "@/features/activity/ActivityView";
 import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
 import { ConflictBanner } from "@/features/banners/ConflictBanner";
 import { DashboardView } from "@/features/dashboard/DashboardView";
-import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
-import { FriendsView } from "@/features/friends/FriendsView";
-import { GroupLedgerView } from "@/features/group/GroupLedgerView";
-import { AddFriendModal } from "@/features/modals/AddFriendModal";
-import { ConflictDetailModal } from "@/features/modals/ConflictDetailModal";
-import { CreateGroupModal } from "@/features/modals/CreateGroupModal";
-import { ExpenseDetailModal } from "@/features/modals/ExpenseDetailModal";
-import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
-import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
-import {
-  ExternalInviteGuardModal,
-  IdentityModal,
-  JoinGroupModal,
-} from "@/features/modals/IdentityModals";
-import { RecoverMemberModal } from "@/features/modals/RecoverMemberModal";
-import { SettleModal } from "@/features/modals/SettleModal";
-import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
-import { InviteLandingView } from "@/features/onboarding/InviteLandingView";
-import { OnboardingCarousel } from "@/features/onboarding/OnboardingCarousel";
-import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
 import { AppShell } from "@/features/shell/AppShell";
 import { ToastStack } from "@/ui/ToastStack";
+
+const ActivityView = lazy(() =>
+  import("@/features/activity/ActivityView").then((m) => ({
+    default: m.ActivityView,
+  }))
+);
+const DevicesVaultView = lazy(() =>
+  import("@/features/devices/DevicesVaultView").then((m) => ({
+    default: m.DevicesVaultView,
+  }))
+);
+const FriendsView = lazy(() =>
+  import("@/features/friends/FriendsView").then((m) => ({
+    default: m.FriendsView,
+  }))
+);
+const GroupLedgerView = lazy(() =>
+  import("@/features/group/GroupLedgerView").then((m) => ({
+    default: m.GroupLedgerView,
+  }))
+);
+const AddFriendModal = lazy(() =>
+  import("@/features/modals/AddFriendModal").then((m) => ({
+    default: m.AddFriendModal,
+  }))
+);
+const ConflictDetailModal = lazy(() =>
+  import("@/features/modals/ConflictDetailModal").then((m) => ({
+    default: m.ConflictDetailModal,
+  }))
+);
+const CreateGroupModal = lazy(() =>
+  import("@/features/modals/CreateGroupModal").then((m) => ({
+    default: m.CreateGroupModal,
+  }))
+);
+const DeleteAccountModal = lazy(() =>
+  import("@/features/modals/DeleteAccountModal").then((m) => ({
+    default: m.DeleteAccountModal,
+  }))
+);
+const ExpenseDetailModal = lazy(() =>
+  import("@/features/modals/ExpenseDetailModal").then((m) => ({
+    default: m.ExpenseDetailModal,
+  }))
+);
+const ExpenseFormModal = lazy(() =>
+  import("@/features/modals/ExpenseFormModal").then((m) => ({
+    default: m.ExpenseFormModal,
+  }))
+);
+const FriendDetailModal = lazy(() =>
+  import("@/features/modals/FriendDetailModal").then((m) => ({
+    default: m.FriendDetailModal,
+  }))
+);
+const GroupShareMembersModal = lazy(() =>
+  import("@/features/modals/GroupShareMembersModal").then((m) => ({
+    default: m.GroupShareMembersModal,
+  }))
+);
+const ExternalInviteGuardModal = lazy(() =>
+  import("@/features/modals/IdentityModals").then((m) => ({
+    default: m.ExternalInviteGuardModal,
+  }))
+);
+const IdentityModal = lazy(() =>
+  import("@/features/modals/IdentityModals").then((m) => ({
+    default: m.IdentityModal,
+  }))
+);
+const JoinGroupModal = lazy(() =>
+  import("@/features/modals/IdentityModals").then((m) => ({
+    default: m.JoinGroupModal,
+  }))
+);
+const RecoverMemberModal = lazy(() =>
+  import("@/features/modals/RecoverMemberModal").then((m) => ({
+    default: m.RecoverMemberModal,
+  }))
+);
+const SettleModal = lazy(() =>
+  import("@/features/modals/SettleModal").then((m) => ({
+    default: m.SettleModal,
+  }))
+);
+const DeviceVerifyView = lazy(() =>
+  import("@/features/onboarding/DeviceVerifyView").then((m) => ({
+    default: m.DeviceVerifyView,
+  }))
+);
+const InviteLandingView = lazy(() =>
+  import("@/features/onboarding/InviteLandingView").then((m) => ({
+    default: m.InviteLandingView,
+  }))
+);
+const OnboardingCarousel = lazy(() =>
+  import("@/features/onboarding/OnboardingCarousel").then((m) => ({
+    default: m.OnboardingCarousel,
+  }))
+);
+const WelcomeEntryView = lazy(() =>
+  import("@/features/onboarding/WelcomeEntryView").then((m) => ({
+    default: m.WelcomeEntryView,
+  }))
+);
+
+function RouteSuspenseFallback() {
+  return <div className="min-h-screen bg-alabaster" aria-hidden="true" />;
+}
+
+function WorkspaceSuspenseFallback() {
+  return <div className="min-h-[40vh] bg-alabaster" aria-hidden="true" />;
+}
 
 export default function App() {
   const {
     currentUser,
     accountKeyTrusted,
     tokens,
+    pendingQueue,
     activeNav,
     activeGroupId,
     pendingApprovalRequest,
@@ -85,17 +194,31 @@ export default function App() {
     people,
     expenses,
     settlements,
+    nudges = [],
+    activeGroupTemplates = [],
     groupErrors,
     hasMoreExpensesByGroup,
     loadingOlderGroupId,
     loadOlderExpenses,
+    hasMoreSettlementsByGroup,
+    loadingOlderSettlementsGroupId,
+    loadOlderSettlements,
     isLoading,
     isFetching,
+    error: dataError,
     refreshAll,
   } = useSplitrData();
 
+  const unreadNudgesCount = nudges.filter(
+    (n) => !n.readAt && (!currentUser?.id || n.to === currentUser.id)
+  ).length;
+
   const verifiedEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
   const verifiedGroupId = verifiedEntry?.[0] ?? null;
+
+  const activeGroupObj = activeGroupId
+    ? groups.find((g) => g.id === activeGroupId)
+    : undefined;
 
   const canAddExpense =
     !!currentUser &&
@@ -103,6 +226,7 @@ export default function App() {
     (activeNav !== "group" ||
       !!(
         activeGroupId &&
+        !activeGroupObj?.archivedAt &&
         isTokenForUser(tokens[activeGroupId], currentUser.id, true)
       ));
 
@@ -117,6 +241,9 @@ export default function App() {
   // Modal & sheet state
   const [expenseModalOpen, setExpenseModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
+  const [expensePrefill, setExpensePrefill] =
+    useState<ExpenseFormPrefill | null>(null);
+  const [deleteAccountModalOpen, setDeleteAccountModalOpen] = useState(false);
   const [inspectingExpense, setInspectingExpense] = useState<Expense | null>(null);
   const [focusedExpenseId, setFocusedExpenseId] = useState<string | null>(null);
   const [splittingFriendId, setSplittingFriendId] = useState<string | null>(null);
@@ -133,7 +260,7 @@ export default function App() {
   } | null>(null);
   const [shareMembersState, setShareMembersState] = useState<{
     groupId: string;
-    initialTab: "share" | "members";
+    initialTab: "share" | "members" | "settings";
   } | null>(null);
   const [recoverState, setRecoverState] = useState<{
     memberName: string;
@@ -144,6 +271,26 @@ export default function App() {
   const [inspectingConflict, setInspectingConflict] =
     useState<SyncConflict | null>(null);
   const [selectedFriend, setSelectedFriend] = useState<Person | null>(null);
+  const [mobileFriendDetail, setMobileFriendDetail] = useState<Person | null>(
+    null
+  );
+  const [isDesktop, setIsDesktop] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return true;
+    }
+    return window.matchMedia("(min-width: 768px)").matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") {
+      return;
+    }
+    const mq = window.matchMedia("(min-width: 768px)");
+    setIsDesktop(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsDesktop(e.matches);
+    mq.addEventListener?.("change", onChange);
+    return () => mq.removeEventListener?.("change", onChange);
+  }, []);
   const [pairingRefreshKey, setPairingRefreshKey] = useState(0);
   const [viewOnlyGroupIds, setViewOnlyGroupIds] = useState<
     Record<string, boolean>
@@ -163,10 +310,14 @@ export default function App() {
   const [swUpdateReady, setSwUpdateReady] = useState<boolean>(() =>
     hasPendingSwUpdate()
   );
+  const [swBannerSnoozed, setSwBannerSnoozed] = useState<boolean>(() =>
+    isSwUpdateBannerSnoozed()
+  );
 
   useEffect(() => {
     const onSwUpdate = () => {
-      setSwUpdateReady(true);
+      setSwUpdateReady(hasPendingSwUpdate());
+      setSwBannerSnoozed(isSwUpdateBannerSnoozed());
     };
     window.addEventListener(SW_UPDATE_EVENT, onSwUpdate);
     return () => {
@@ -184,8 +335,13 @@ export default function App() {
   }, []);
 
   const closeAllOverlays = useCallback(() => {
+    clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
+    clearDraft(STORAGE_KEYS.DRAFT_SETTLE);
+    clearDraft(STORAGE_KEYS.DRAFT_GROUP);
     setExpenseModalOpen(false);
     setEditingExpense(null);
+    setExpensePrefill(null);
+    setDeleteAccountModalOpen(false);
     setInspectingExpense(null);
     setIdentityModalOpen(false);
     setGroupModalOpen(false);
@@ -197,24 +353,144 @@ export default function App() {
     setRecoverState(null);
     setInspectingConflict(null);
     setPendingExternalInvite(null);
+    setMobileFriendDetail(null);
   }, []);
 
   const anyOverlayOpen =
     expenseModalOpen ||
+    !!editingExpense ||
     !!inspectingExpense ||
     identityModalOpen ||
     groupModalOpen ||
+    deleteAccountModalOpen ||
     friendModalOpen ||
     !!joinGroupId ||
     !!settleTarget ||
     !!shareMembersState ||
     !!recoverState ||
     !!inspectingConflict ||
-    !!pendingExternalInvite;
+    !!pendingExternalInvite ||
+    !!mobileFriendDetail;
+
+  const updateBlocked = anyOverlayOpen || pendingQueue.length > 0;
+  const wasUpdateBlockedRef = useRef(false);
+
+  useEffect(() => {
+    setUpdateBlocked(updateBlocked);
+    if (updateBlocked) {
+      wasUpdateBlockedRef.current = true;
+    }
+  }, [updateBlocked]);
+
+  useEffect(() => {
+    if (!swUpdateReady || updateBlocked || swBannerSnoozed) return;
+    if (wasUpdateBlockedRef.current || document.hidden) {
+      void applyPendingSwUpdate();
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      if (!updateBlocked && !isSwUpdateBannerSnoozed()) {
+        void applyPendingSwUpdate();
+      }
+    }, 1500);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [swUpdateReady, updateBlocked, swBannerSnoozed]);
+
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (
+        document.visibilityState === "visible" &&
+        hasPendingSwUpdate() &&
+        !anyOverlayOpen &&
+        pendingQueue.length === 0 &&
+        !isSwUpdateBannerSnoozed()
+      ) {
+        void applyPendingSwUpdate();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [anyOverlayOpen, pendingQueue.length]);
+
+  const draftRestoredRef = useRef(false);
+
+  useEffect(() => {
+    if (draftRestoredRef.current || !currentUser) return;
+
+    const expenseDraft = readDraft<ExpenseDraft>(
+      STORAGE_KEYS.DRAFT_EXPENSE,
+      currentUser.id
+    );
+    if (expenseDraft) {
+      if (expenseDraft.mode === "edit" && expenseDraft.editingExpenseId) {
+        const targetExpense = expenses.find(
+          (e) => e.id === expenseDraft.editingExpenseId
+        );
+        if (targetExpense) {
+          draftRestoredRef.current = true;
+          setEditingExpense(targetExpense);
+          setExpenseModalOpen(true);
+          pushToast("App updated — unsaved draft restored", "info");
+          return;
+        }
+        if (isLoading) return;
+        clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
+      } else if (expenseDraft.mode === "new") {
+        if (groups.length === 0 && isLoading) return;
+        if (groups.length > 0) {
+          draftRestoredRef.current = true;
+          setEditingExpense(null);
+          setExpenseModalOpen(true);
+          pushToast("App updated — unsaved draft restored", "info");
+          return;
+        }
+        clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
+      }
+    }
+
+    const settleDraft = readDraft<SettleDraft>(
+      STORAGE_KEYS.DRAFT_SETTLE,
+      currentUser.id
+    );
+    if (settleDraft) {
+      if (groups.length === 0 && isLoading) return;
+      draftRestoredRef.current = true;
+      setSettleTarget({
+        edge: {
+          from: settleDraft.fromId,
+          to: settleDraft.toId,
+          amount: settleDraft.maxAmount,
+        },
+        groupId: settleDraft.groupId,
+      });
+      pushToast("App updated — unsaved draft restored", "info");
+      return;
+    }
+
+    const groupDraft = readDraft<GroupDraft>(
+      STORAGE_KEYS.DRAFT_GROUP,
+      currentUser.id
+    );
+    if (groupDraft) {
+      draftRestoredRef.current = true;
+      setGroupModalOpen(true);
+      pushToast("App updated — unsaved draft restored", "info");
+      return;
+    }
+
+    if (!isLoading) {
+      draftRestoredRef.current = true;
+    }
+  }, [currentUser, groups, expenses, isLoading, pushToast]);
 
   const handleOpenNewExpense = useCallback(() => {
     if (!canAddExpense) return;
     setEditingExpense(null);
+    setExpensePrefill(null);
     setExpenseModalOpen(true);
   }, [canAddExpense]);
 
@@ -278,25 +554,42 @@ export default function App() {
     }
   }, [currentUser]);
 
-  // Keep selectedFriend synced with updated people list
+  // Keep selectedFriend & mobileFriendDetail synced with updated people list
   useEffect(() => {
-    if (!selectedFriend) return;
-    const fresh = people.find((p) => p.id === selectedFriend.id) ?? null;
-    if (!fresh) {
-      setSelectedFriend(null);
-    } else if (fresh.name !== selectedFriend.name) {
-      setSelectedFriend(fresh);
+    if (selectedFriend) {
+      const fresh = people.find((p) => p.id === selectedFriend.id) ?? null;
+      if (!fresh) {
+        setSelectedFriend(null);
+      } else if (
+        fresh.name !== selectedFriend.name ||
+        fresh.upiId !== selectedFriend.upiId
+      ) {
+        setSelectedFriend(fresh);
+      }
     }
-  }, [people, selectedFriend]);
+    if (mobileFriendDetail) {
+      const freshMobile =
+        people.find((p) => p.id === mobileFriendDetail.id) ?? null;
+      if (!freshMobile) {
+        setMobileFriendDetail(null);
+      } else if (
+        freshMobile.name !== mobileFriendDetail.name ||
+        freshMobile.upiId !== mobileFriendDetail.upiId
+      ) {
+        setMobileFriendDetail(freshMobile);
+      }
+    }
+  }, [people, selectedFriend, mobileFriendDetail]);
 
   const handleSplitWithFriend = async (friend: Person) => {
     if (splittingFriendId) return;
     setSplittingFriendId(friend.id);
     try {
-      const groupId = await ensureDirectGroup(friend.id);
+      const groupId = await ensureDirectGroup(friend.id, friend);
       if (groupId) {
         setActiveNav("group", groupId);
         setEditingExpense(null);
+        setExpensePrefill(null);
         setExpenseModalOpen(true);
       }
     } catch (err) {
@@ -318,15 +611,13 @@ export default function App() {
     try {
       const url = await generateMemberRecoveryUrl(groupId, targetPersonId);
       setRecoverState({ memberName, url, loading: false });
-      try {
-        await navigator.clipboard.writeText(url);
-        pushToast(
-          `Sign-in link for ${memberName} copied (expires in 5m).`,
-          "success"
-        );
-      } catch {
-        pushToast("Sign-in link generated (expires in 5m).", "info");
-      }
+      const copied = await copyToClipboard(url);
+      pushToast(
+        copied
+          ? `Sign-in link for ${memberName} copied (expires in 5m).`
+          : "Sign-in link generated (expires in 5m).",
+        copied ? "success" : "info"
+      );
     } catch (err) {
       setRecoverState({
         memberName,
@@ -348,7 +639,7 @@ export default function App() {
     : undefined;
 
   const modals = (
-    <>
+    <Suspense fallback={null}>
       <ExpenseDetailModal
         expense={inspectingExpense}
         onClose={() => setInspectingExpense(null)}
@@ -369,8 +660,15 @@ export default function App() {
         onClose={() => {
           setExpenseModalOpen(false);
           setEditingExpense(null);
+          setExpensePrefill(null);
         }}
         editingExpense={editingExpense}
+        prefill={expensePrefill}
+      />
+
+      <DeleteAccountModal
+        isOpen={deleteAccountModalOpen}
+        onClose={() => setDeleteAccountModalOpen(false)}
       />
 
       <IdentityModal
@@ -441,52 +739,69 @@ export default function App() {
         conflict={inspectingConflict}
         onClose={() => setInspectingConflict(null)}
       />
-    </>
+
+      <FriendDetailModal
+        friend={mobileFriendDetail}
+        groups={groups}
+        expenses={expenses}
+        settlements={settlements}
+        splittingFriendId={splittingFriendId}
+        onClose={() => setMobileFriendDetail(null)}
+        onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+        onOpenGroup={(gid) => setActiveNav("group", gid)}
+        onInspectExpense={(exp) => setInspectingExpense(exp)}
+        onSplitWithFriend={(friend) => {
+          void handleSplitWithFriend(friend);
+        }}
+      />
+    </Suspense>
   );
 
-  const swUpdateBanner = swUpdateReady ? (
-    <div
-      role="status"
-      aria-live="polite"
-      className="fixed bottom-24 left-4 right-4 md:bottom-6 md:left-6 md:right-auto z-[55] pointer-events-none flex justify-center md:justify-start"
-    >
-      <div className="pointer-events-auto inline-flex items-center gap-3 bg-obsidian text-on-obsidian border border-obsidian-inset rounded-full px-4 py-2 shadow-(--shadow-overlay) max-w-full">
-        <span
-          className="w-2 h-2 rounded-full bg-emerald shrink-0"
-          aria-hidden="true"
-        />
-        <span className="text-label-sm font-semibold whitespace-nowrap">
-          New version ready
-        </span>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void applyPendingSwUpdate()}
-            className="min-h-[32px] px-3 rounded-full bg-alabaster text-obsidian text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-          >
-            Reload
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              dismissPendingSwUpdate();
-              setSwUpdateReady(false);
-            }}
-            className="min-h-[32px] px-2.5 rounded-full text-warm-stone hover:text-on-obsidian text-label-sm font-medium transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-          >
-            Dismiss
-          </button>
+  const swUpdateBanner =
+    swUpdateReady && !swBannerSnoozed ? (
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed bottom-24 left-4 right-4 md:bottom-6 md:left-6 md:right-auto z-[55] pointer-events-none flex justify-center md:justify-start"
+      >
+        <div className="pointer-events-auto inline-flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-3 bg-obsidian text-on-obsidian border border-obsidian-inset rounded-2xl sm:rounded-full px-4 py-2 shadow-(--shadow-overlay) max-w-full">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span
+              className="w-2 h-2 rounded-full bg-emerald shrink-0"
+              aria-hidden="true"
+            />
+            <span className="text-label-sm font-semibold">
+              Update ready — applying automatically when you&apos;re done
+            </span>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+            <button
+              type="button"
+              onClick={() => void applyPendingSwUpdate()}
+              className="min-h-[32px] px-3 rounded-full bg-alabaster text-obsidian text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+            >
+              Update now
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                snoozeSwUpdateBanner(120_000);
+              }}
+              className="min-h-[32px] px-2.5 rounded-full text-warm-stone hover:text-on-obsidian text-label-sm font-medium transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+            >
+              Later
+            </button>
+          </div>
         </div>
       </div>
-    </div>
-  ) : null;
+    ) : null;
 
   // 1. Standalone Guest Group Invite Landing (when opening ?group=...&secret=... unauthenticated)
   if (
     !currentUser &&
     activeNav === "group" &&
     activeGroupId &&
-    activeGroupTokens?.groupSecret &&
+    (activeGroupTokens?.groupSecret || readGuestSecret(activeGroupId)) &&
     !isTokenForUser(activeGroupTokens, undefined, true) &&
     !viewOnlyGroupIds[activeGroupId]
   ) {
@@ -495,24 +810,26 @@ export default function App() {
       : undefined;
     return (
       <>
-        <InviteLandingView
-          groupId={activeGroupId}
-          groupName={activeGroup?.name}
-          groupCategory={activeGroup?.category}
-          memberCount={activeGroup?.memberIds.length}
-          inviterName={ownerName}
-          onPreviewViewOnly={() =>
-            setViewOnlyGroupIds((prev) => ({
-              ...prev,
-              [activeGroupId]: true,
-            }))
-          }
-          onUseRecoveryLink={() => {
-            setWelcomeRecoveryMode(true);
-            setActiveNav("dashboard", null);
-          }}
-          onJoined={() => setActiveNav("group", activeGroupId)}
-        />
+        <Suspense fallback={<RouteSuspenseFallback />}>
+          <InviteLandingView
+            groupId={activeGroupId}
+            groupName={activeGroup?.name}
+            groupCategory={activeGroup?.category}
+            memberCount={activeGroup?.memberIds.length}
+            inviterName={ownerName}
+            onPreviewViewOnly={() =>
+              setViewOnlyGroupIds((prev) => ({
+                ...prev,
+                [activeGroupId]: true,
+              }))
+            }
+            onUseRecoveryLink={() => {
+              setWelcomeRecoveryMode(true);
+              setActiveNav("dashboard", null);
+            }}
+            onJoined={() => setActiveNav("group", activeGroupId)}
+          />
+        </Suspense>
         {modals}
         {swUpdateBanner}
         <ToastStack />
@@ -525,13 +842,14 @@ export default function App() {
     if (verifyScreenMode) {
       return (
         <>
-          <DeviceVerifyView
-            wsConnected={wsConnected}
-            onCreateGroup={() => setGroupModalOpen(true)}
-            onSwitchAccount={() => setVerifyScreenMode(false)}
-            onUnlocked={() => setVerifyScreenMode(false)}
-            onDismiss={() => setVerifyScreenMode(false)}
-          />
+          <Suspense fallback={<RouteSuspenseFallback />}>
+            <DeviceVerifyView
+              wsConnected={wsConnected}
+              onSwitchAccount={() => setVerifyScreenMode(false)}
+              onUnlocked={() => setVerifyScreenMode(false)}
+              onDismiss={() => setVerifyScreenMode(false)}
+            />
+          </Suspense>
           {modals}
           {swUpdateBanner}
           <ToastStack />
@@ -541,7 +859,9 @@ export default function App() {
     if (!welcomeRecoveryMode && !onboarded) {
       return (
         <>
-          <OnboardingCarousel onComplete={handleCompleteOnboarding} />
+          <Suspense fallback={<RouteSuspenseFallback />}>
+            <OnboardingCarousel onComplete={handleCompleteOnboarding} />
+          </Suspense>
           {modals}
           {swUpdateBanner}
           <ToastStack />
@@ -550,20 +870,22 @@ export default function App() {
     }
     return (
       <>
-        <WelcomeEntryView
-          initialRecoveryMode={welcomeRecoveryMode}
-          onSuccess={() => {
-            setWelcomeRecoveryMode(false);
-            const st = useAppStore.getState();
-            if (
-              st.pendingApprovalRequest ||
-              st.approvalStatus === "expired" ||
-              st.approvalStatus === "denied"
-            ) {
-              setVerifyScreenMode(true);
-            }
-          }}
-        />
+        <Suspense fallback={<RouteSuspenseFallback />}>
+          <WelcomeEntryView
+            initialRecoveryMode={welcomeRecoveryMode}
+            onSuccess={() => {
+              setWelcomeRecoveryMode(false);
+              const st = useAppStore.getState();
+              if (
+                st.pendingApprovalRequest ||
+                st.approvalStatus === "expired" ||
+                st.approvalStatus === "denied"
+              ) {
+                setVerifyScreenMode(true);
+              }
+            }}
+          />
+        </Suspense>
         {modals}
         {swUpdateBanner}
         <ToastStack />
@@ -586,19 +908,20 @@ export default function App() {
   if (needsVerificationScreen) {
     return (
       <>
-        <DeviceVerifyView
-          wsConnected={wsConnected}
-          onCreateGroup={() => setGroupModalOpen(true)}
-          onSwitchAccount={() => setVerifyScreenMode(false)}
-          onUnlocked={() => setVerifyScreenMode(false)}
-          onDismiss={() => {
-            setVerifyScreenMode(false);
-            setVerifyDismissed(true);
-            if (activeNav === "devices" && !hasTrustedAccountAccess) {
-              setActiveNav("dashboard");
-            }
-          }}
-        />
+        <Suspense fallback={<RouteSuspenseFallback />}>
+          <DeviceVerifyView
+            wsConnected={wsConnected}
+            onSwitchAccount={() => setVerifyScreenMode(false)}
+            onUnlocked={() => setVerifyScreenMode(false)}
+            onDismiss={() => {
+              setVerifyScreenMode(false);
+              setVerifyDismissed(true);
+              if (activeNav === "devices" && !hasTrustedAccountAccess) {
+                setActiveNav("dashboard");
+              }
+            }}
+          />
+        </Suspense>
         {modals}
         {swUpdateBanner}
         <ToastStack />
@@ -611,88 +934,120 @@ export default function App() {
     switch (activeNav) {
       case "activity":
         return (
-          <ActivityView
-            groups={groups}
-            people={people}
-            expenses={expenses}
-            settlements={settlements}
-            isLoading={isLoading}
-            onInspectExpense={(exp) => setInspectingExpense(exp)}
-          />
+          <Suspense fallback={<WorkspaceSuspenseFallback />}>
+            <ActivityView
+              groups={groups}
+              people={people}
+              expenses={expenses}
+              settlements={settlements}
+              nudges={nudges}
+              isLoading={isLoading}
+              onInspectExpense={(exp) => setInspectingExpense(exp)}
+              onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+            />
+          </Suspense>
         );
       case "friends":
         return (
-          <FriendsView
-            groups={groups}
-            people={people}
-            expenses={expenses}
-            settlements={settlements}
-            selectedFriend={selectedFriend}
-            splittingFriendId={splittingFriendId}
-            isLoading={isLoading}
-            onAddFriend={() => {
-              setFriendTargetGroupId(null);
-              setFriendModalOpen(true);
-            }}
-            onSplitWithFriend={(friend) => {
-              void handleSplitWithFriend(friend);
-            }}
-            onSelectFriend={(friend) => setSelectedFriend(friend)}
-          />
+          <Suspense fallback={<WorkspaceSuspenseFallback />}>
+            <FriendsView
+              groups={groups}
+              people={people}
+              expenses={expenses}
+              settlements={settlements}
+              selectedFriend={selectedFriend}
+              splittingFriendId={splittingFriendId}
+              isLoading={isLoading}
+              error={dataError}
+              onRetry={() => void refreshAll()}
+              onAddFriend={() => {
+                setFriendTargetGroupId(null);
+                setFriendModalOpen(true);
+              }}
+              onSplitWithFriend={(friend) => {
+                void handleSplitWithFriend(friend);
+              }}
+              onSelectFriend={(friend) => {
+                if (isDesktop) {
+                  setSelectedFriend(friend);
+                } else {
+                  setMobileFriendDetail(friend);
+                }
+              }}
+            />
+          </Suspense>
         );
       case "devices":
         return (
-          <DevicesVaultView
-            hasTrustedAccountAccess={hasTrustedAccountAccess}
-            devices={accountDevicesQuery.data ?? []}
-            loading={accountDevicesQuery.isLoading}
-            fetching={accountDevicesQuery.isFetching}
-            pairingRefreshKey={pairingRefreshKey}
-            onRefreshDevices={async () => {
-              setPairingRefreshKey((k) => k + 1);
-              await Promise.all([
-                accountDevicesQuery.refetch({ throwOnError: true }),
-                hasTrustedAccountAccess
-                  ? incomingApprovalsQuery.refetch()
-                  : Promise.resolve(),
-              ]);
-            }}
-            groups={groups}
-          />
+          <Suspense fallback={<WorkspaceSuspenseFallback />}>
+            <DevicesVaultView
+              hasTrustedAccountAccess={hasTrustedAccountAccess}
+              devices={accountDevicesQuery.data ?? []}
+              loading={accountDevicesQuery.isLoading}
+              fetching={accountDevicesQuery.isFetching}
+              pairingRefreshKey={pairingRefreshKey}
+              onRefreshDevices={async () => {
+                setPairingRefreshKey((k) => k + 1);
+                await Promise.all([
+                  accountDevicesQuery.refetch({ throwOnError: true }),
+                  hasTrustedAccountAccess
+                    ? incomingApprovalsQuery.refetch()
+                    : Promise.resolve(),
+                ]);
+              }}
+              groups={groups}
+              onOpenDeleteAccount={() => setDeleteAccountModalOpen(true)}
+            />
+          </Suspense>
         );
       case "group":
         return (
-          <GroupLedgerView
-            groups={groups}
-            people={people}
-            expenses={expenses}
-            settlements={settlements}
-            groupErrors={groupErrors}
-            hasMoreExpensesByGroup={hasMoreExpensesByGroup}
-            loadingOlderGroupId={loadingOlderGroupId}
-            isLoading={isLoading}
-            focusedExpenseId={focusedExpenseId}
-            onClearFocusedExpense={() => setFocusedExpenseId(null)}
-            onLoadOlderExpenses={loadOlderExpenses}
-            onNewExpense={handleOpenNewExpense}
-            onEditExpense={(exp) => {
-              setEditingExpense(exp);
-              setExpenseModalOpen(true);
-            }}
-            onNewGroup={() => setGroupModalOpen(true)}
-            onAddMemberToGroup={(gid) => {
-              setFriendTargetGroupId(gid);
-              setFriendModalOpen(true);
-            }}
-            onShareGroup={(gid) =>
-              setShareMembersState({ groupId: gid, initialTab: "share" })
-            }
-            onViewMembers={(gid) =>
-              setShareMembersState({ groupId: gid, initialTab: "members" })
-            }
-            onJoinGroup={(gid) => setJoinGroupId(gid)}
-            onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
-          />
+          <Suspense fallback={<WorkspaceSuspenseFallback />}>
+            <GroupLedgerView
+              groups={groups}
+              people={people}
+              expenses={expenses}
+              settlements={settlements}
+              groupErrors={groupErrors}
+              hasMoreExpensesByGroup={hasMoreExpensesByGroup}
+              loadingOlderGroupId={loadingOlderGroupId}
+              hasMoreSettlementsByGroup={hasMoreSettlementsByGroup}
+              loadingOlderSettlementsGroupId={loadingOlderSettlementsGroupId}
+              isLoading={isLoading}
+              focusedExpenseId={focusedExpenseId}
+              onClearFocusedExpense={() => setFocusedExpenseId(null)}
+              onLoadOlderExpenses={loadOlderExpenses}
+              onLoadOlderSettlements={loadOlderSettlements}
+              onNewExpense={handleOpenNewExpense}
+              onEditExpense={(exp) => {
+                setExpensePrefill(null);
+                setEditingExpense(exp);
+                setExpenseModalOpen(true);
+              }}
+              templates={activeGroupTemplates}
+              onPrefillExpense={(pf) => {
+                setEditingExpense(null);
+                setExpensePrefill(pf);
+                setExpenseModalOpen(true);
+              }}
+              onNewGroup={() => setGroupModalOpen(true)}
+              onAddMemberToGroup={(gid) => {
+                setFriendTargetGroupId(gid);
+                setFriendModalOpen(true);
+              }}
+              onShareGroup={(gid) =>
+                setShareMembersState({ groupId: gid, initialTab: "share" })
+              }
+              onViewMembers={(gid) =>
+                setShareMembersState({ groupId: gid, initialTab: "members" })
+              }
+              onGroupSettings={(gid) =>
+                setShareMembersState({ groupId: gid, initialTab: "settings" })
+              }
+              onJoinGroup={(gid) => setJoinGroupId(gid)}
+              onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+            />
+          </Suspense>
         );
       case "dashboard":
       default:
@@ -704,6 +1059,8 @@ export default function App() {
             settlements={settlements}
             hasTrustedAccountAccess={hasTrustedAccountAccess}
             isLoading={isLoading}
+            error={dataError}
+            onRetry={() => void refreshAll()}
             onNewGroup={() => setGroupModalOpen(true)}
             onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
             onJoinGroup={(gid) => setJoinGroupId(gid)}
@@ -724,6 +1081,7 @@ export default function App() {
         hasTrustedAccountAccess={hasTrustedAccountAccess}
         pairingRefreshKey={pairingRefreshKey}
         isFetching={isFetching}
+        unreadNudgesCount={unreadNudgesCount}
         selectedFriend={selectedFriend}
         splittingFriendId={splittingFriendId}
         onRefresh={refreshAll}

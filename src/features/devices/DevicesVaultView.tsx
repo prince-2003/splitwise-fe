@@ -1,15 +1,22 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { QRCodeSVG } from "qrcode.react";
+import { api } from "@/core/apiClient";
 import {
+  generateNonce,
   getAccountKeyKid,
   getCurrentGroupKeyKid,
+  getDeviceLabel,
 } from "@/core/deviceAuth";
 import { formatShortDate } from "@/core/ledger";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { getActiveVerifiedToken, useAppStore } from "@/core/store";
 import type { Group, LinkedDevice } from "@/core/types";
+import {
+  AccountPairingCard,
+  InfoDisclosure,
+  InfoToggleButton,
+} from "@/features/devices/AccountPairingCard";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -19,6 +26,8 @@ import { Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
 import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 
+export { AccountPairingCard, type AccountPairingCardProps } from "@/features/devices/AccountPairingCard";
+
 export interface DevicesVaultViewProps {
   hasTrustedAccountAccess: boolean;
   devices: LinkedDevice[];
@@ -27,327 +36,45 @@ export interface DevicesVaultViewProps {
   pairingRefreshKey?: number;
   onRefreshDevices?: () => void | Promise<unknown>;
   groups?: Group[];
+  onOpenDeleteAccount?: () => void;
+}
+
+const LazyDeleteAccountModal = lazy(() =>
+  import("@/features/modals/DeleteAccountModal").then((m) => ({
+    default: m.DeleteAccountModal,
+  }))
+);
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = window.atob(base64);
+  const buffer = new ArrayBuffer(rawData.length);
+  const outputArray = new Uint8Array(buffer);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function detectIosUnpinned(): boolean {
+  if (typeof navigator === "undefined" || typeof window === "undefined") {
+    return false;
+  }
+  const isIos =
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (!isIos) return false;
+  const isStandalone =
+    Boolean(window.matchMedia?.("(display-mode: standalone)")?.matches) ||
+    Boolean((navigator as { standalone?: boolean }).standalone === true);
+  return !isStandalone;
 }
 
 type ExtendedDevice = LinkedDevice & {
   legacyKid?: string;
   groupCount?: number;
 };
-
-function InfoToggleButton({
-  open,
-  onToggle,
-  label,
-  tone = "light",
-}: {
-  open: boolean;
-  onToggle: () => void;
-  label: string;
-  tone?: "light" | "dark";
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-label={label}
-      className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ${
-        tone === "dark"
-          ? `focus-visible:outline-on-obsidian ${
-              open
-                ? "bg-light-secondary text-on-obsidian"
-                : "text-warm-stone hover:text-on-obsidian hover:bg-light-secondary/70"
-            }`
-          : `focus-visible:outline-obsidian ${
-              open
-                ? "bg-light-surface-subtle text-light-on-surface"
-                : "text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
-            }`
-      }`}
-    >
-      <Icon name="info" size={16} />
-    </button>
-  );
-}
-
-function InfoDisclosure({
-  open,
-  tone = "light",
-  children,
-}: {
-  open: boolean;
-  tone?: "light" | "dark";
-  children: ReactNode;
-}) {
-  return (
-    <AnimatePresence initial={false}>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.15 }}
-          className={`rounded-lg px-3 py-2 text-body-sm border ${
-            tone === "dark"
-              ? "bg-light-secondary/70 border-white/10 text-warm-stone"
-              : "bg-light-surface-subtle border-warm-stone text-light-on-surface-muted"
-          }`}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-export interface AccountPairingCardProps {
-  refreshTrigger?: number;
-}
-
-export function AccountPairingCard({
-  refreshTrigger = 0,
-}: AccountPairingCardProps) {
-  const currentUser = useAppStore((s) => s.currentUser);
-  const fetchAccountPairingLink = useAppStore(
-    (s) => s.fetchAccountPairingLink
-  );
-  const pushToast = useAppStore((s) => s.pushToast);
-
-  const [url, setUrl] = useState("");
-  const [expiresAt, setExpiresAt] = useState<number | null>(null);
-  const [linkLoading, setLinkLoading] = useState(false);
-  const [linkError, setLinkError] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(300);
-  const [infoOpen, setInfoOpen] = useState(false);
-
-  const mountedRef = useRef(true);
-  const requestIdRef = useRef(0);
-  const prevRefreshTriggerRef = useRef(refreshTrigger);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => {
-      mountedRef.current = false;
-    };
-  }, []);
-
-  const loadAccountLink = useCallback(
-    async (forceRefresh = false, showToastOnError = forceRefresh) => {
-      if (!currentUser) return;
-      const reqId = ++requestIdRef.current;
-      const cache = useAppStore.getState().accountPairingCache;
-      const hasValidCache =
-        !forceRefresh &&
-        !!cache &&
-        cache.userId === currentUser.id &&
-        cache.expiresAt - Date.now() > 1000;
-
-      if (hasValidCache) {
-        setUrl(cache.url);
-        setExpiresAt(cache.expiresAt);
-        setSecondsLeft(
-          Math.max(0, Math.ceil((cache.expiresAt - Date.now()) / 1000))
-        );
-        setLinkError("");
-        setLinkLoading(false);
-      } else {
-        setLinkLoading(true);
-        setLinkError("");
-        setUrl("");
-        setExpiresAt(null);
-        setCopied(false);
-        setSecondsLeft(300);
-      }
-
-      try {
-        const res = await fetchAccountPairingLink(forceRefresh);
-        if (!mountedRef.current || reqId !== requestIdRef.current) return;
-        setUrl(res.url);
-        setExpiresAt(res.expiresAt);
-        setSecondsLeft(
-          Math.max(0, Math.ceil((res.expiresAt - Date.now()) / 1000))
-        );
-      } catch (err) {
-        if (!mountedRef.current || reqId !== requestIdRef.current) return;
-        const msg =
-          err instanceof Error
-            ? err.message
-            : "Could not create account pairing link.";
-        setLinkError(msg);
-        if (showToastOnError) {
-          pushToast(msg, "error");
-        }
-      } finally {
-        if (mountedRef.current && reqId === requestIdRef.current) {
-          setLinkLoading(false);
-        }
-      }
-    },
-    [currentUser, fetchAccountPairingLink, pushToast]
-  );
-
-  useEffect(() => {
-    if (!currentUser?.id) return;
-    void loadAccountLink(false, false);
-  }, [currentUser?.id, loadAccountLink]);
-
-  useEffect(() => {
-    const prev = prevRefreshTriggerRef.current;
-    prevRefreshTriggerRef.current = refreshTrigger;
-    if (refreshTrigger > 0 && refreshTrigger !== prev) {
-      void loadAccountLink(true, false);
-    }
-  }, [refreshTrigger, loadAccountLink]);
-
-  useEffect(() => {
-    if (!currentUser || !expiresAt) return;
-
-    const countdown = window.setInterval(() => {
-      const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
-      setSecondsLeft(remaining);
-      if (expiresAt <= Date.now()) {
-        window.clearInterval(countdown);
-        void loadAccountLink(true, false);
-      }
-    }, 1000);
-
-    return () => {
-      window.clearInterval(countdown);
-    };
-  }, [currentUser, expiresAt, loadAccountLink]);
-
-  const handleCopy = async () => {
-    if (!url || !navigator.clipboard) return;
-    await navigator.clipboard.writeText(url);
-    setCopied(true);
-    pushToast("Sign-in link copied", "success");
-    window.setTimeout(() => setCopied(false), 2500);
-  };
-
-  const mins = Math.floor(secondsLeft / 60);
-  const secs = String(secondsLeft % 60).padStart(2, "0");
-
-  return (
-    <Card
-      variant="obsidian"
-      padding="lg"
-      className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col gap-[clamp(0.75rem,2.5vw,1rem)]"
-    >
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="text-title-md font-semibold text-on-obsidian">
-              Sign in on another device
-            </h2>
-            <InfoToggleButton
-              open={infoOpen}
-              onToggle={() => setInfoOpen((prev) => !prev)}
-              label="About device pairing"
-              tone="dark"
-            />
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono">
-              {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
-            </span>
-            <button
-              type="button"
-              onClick={() => void loadAccountLink(true)}
-              disabled={linkLoading}
-              aria-label="Regenerate pairing link"
-              title="Regenerate pairing link"
-              className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-            >
-              <Icon
-                name="refresh"
-                size={14}
-                className={linkLoading ? "animate-spin" : ""}
-              />
-            </button>
-          </div>
-        </div>
-        <InfoDisclosure open={infoOpen} tone="dark">
-          Scan this QR on your phone or tablet for instant sign-in — no
-          password needed.
-        </InfoDisclosure>
-      </header>
-
-      <div className="flex justify-center py-1">
-        {linkLoading ? (
-          <div className="w-[clamp(132px,42vw,152px)] aspect-square rounded-lg bg-light-secondary flex items-center justify-center text-body-sm text-warm-stone">
-            Generating QR...
-          </div>
-        ) : linkError || !url ? (
-          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-secondary flex flex-col items-center justify-center gap-3 text-center">
-            <span className="text-body-sm text-warm-stone">
-              {linkError || "Pairing link unavailable"}
-            </span>
-            <button
-              type="button"
-              disabled={linkLoading}
-              onClick={() => void loadAccountLink(true)}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-            >
-              <Icon name="refresh" size={14} />
-              <span>Generate new</span>
-            </button>
-          </div>
-        ) : secondsLeft === 0 ? (
-          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-secondary flex flex-col items-center justify-center gap-3 text-center">
-            <span className="text-body-sm text-warm-stone">Link expired</span>
-            <button
-              type="button"
-              disabled={linkLoading}
-              onClick={() => void loadAccountLink(true)}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-            >
-              <Icon name="refresh" size={14} />
-              <span>Generate new</span>
-            </button>
-          </div>
-        ) : (
-          <div className="bg-on-obsidian rounded-lg p-3 w-[clamp(132px,42vw,152px)]">
-            <QRCodeSVG
-              value={url}
-              size={152}
-              className="w-full h-auto block"
-              fgColor="#121316"
-              bgColor="#FFFFFF"
-            />
-          </div>
-        )}
-      </div>
-
-      <div className="min-h-[52px]">
-        {linkLoading ? (
-          <div className="min-h-[52px] rounded-full bg-light-secondary/60 flex items-center px-4 text-body-sm text-warm-stone/70">
-            Preparing pairing link...
-          </div>
-        ) : url && secondsLeft > 0 ? (
-          <div className="min-h-[52px] flex items-center gap-2 bg-light-secondary rounded-full py-1 pl-3.5 pr-1">
-            <input
-              type="text"
-              readOnly
-              value={url}
-              aria-label="Account pairing link"
-              onClick={(e) => e.currentTarget.select()}
-              className="flex-1 min-w-0 bg-transparent rounded-full px-1.5 font-mono text-mono-sm text-on-obsidian focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian truncate"
-            />
-            <button
-              type="button"
-              onClick={() => void handleCopy()}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-            >
-              <Icon name={copied ? "check" : "content_copy"} size={14} />
-              <span>{copied ? "Copied" : "Copy"}</span>
-            </button>
-          </div>
-        ) : null}
-      </div>
-    </Card>
-  );
-}
 
 export function DevicesVaultView({
   hasTrustedAccountAccess,
@@ -357,16 +84,74 @@ export function DevicesVaultView({
   pairingRefreshKey = 0,
   onRefreshDevices,
   groups = [],
+  onOpenDeleteAccount,
 }: DevicesVaultViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
   const revokeAccountDevice = useAppStore((s) => s.revokeAccountDevice);
+  const updateMyUpiId = useAppStore((s) => s.updateMyUpiId);
+  const exportMyData = useAppStore((s) => s.exportMyData);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [currentKid, setCurrentKid] = useState<string | null>(null);
   const [revokingKid, setRevokingKid] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [devicesInfoOpen, setDevicesInfoOpen] = useState(false);
+  const [upiInput, setUpiInput] = useState(currentUser?.upiId ?? "");
+  const [savingUpi, setSavingUpi] = useState(false);
+  const [upiError, setUpiError] = useState("");
+  const [pushSubscribed, setPushSubscribed] = useState(false);
+  const [pushBusy, setPushBusy] = useState(false);
+  const [pushSupported] = useState<boolean>(() => {
+    if (typeof window === "undefined" || typeof navigator === "undefined") {
+      return false;
+    }
+    return (
+      "serviceWorker" in navigator &&
+      "PushManager" in window &&
+      "Notification" in window
+    );
+  });
+  const [notificationPermission, setNotificationPermission] = useState<
+    NotificationPermission | "unsupported"
+  >(() => {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      return "unsupported";
+    }
+    return Notification.permission;
+  });
+  const [exportingData, setExportingData] = useState(false);
+  const [localDeleteOpen, setLocalDeleteOpen] = useState(false);
+
+  const iosUnpinned = detectIosUnpinned();
+
+  useEffect(() => {
+    setUpiInput(currentUser?.upiId ?? "");
+  }, [currentUser?.upiId]);
+
+  useEffect(() => {
+    if (
+      !hasTrustedAccountAccess ||
+      !pushSupported ||
+      iosUnpinned ||
+      typeof navigator === "undefined" ||
+      !navigator.serviceWorker?.ready
+    ) {
+      return;
+    }
+    let active = true;
+    navigator.serviceWorker.ready
+      .then((reg) => reg.pushManager?.getSubscription?.())
+      .then((sub) => {
+        if (active) setPushSubscribed(Boolean(sub));
+      })
+      .catch(() => {
+        // Ignore unavailable service worker in dev/test
+      });
+    return () => {
+      active = false;
+    };
+  }, [hasTrustedAccountAccess, pushSupported, iosUnpinned]);
 
   const isRefreshing = refreshing || fetching;
 
@@ -463,6 +248,108 @@ export function DevicesVaultView({
     }
   };
 
+  const handleSaveUpi = async (e: FormEvent) => {
+    e.preventDefault();
+    if (savingUpi) return;
+    setUpiError("");
+    const trimmed = upiInput.trim();
+    if (trimmed && !/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(trimmed)) {
+      setUpiError("Enter a valid UPI ID (e.g. name@okaxis).");
+      return;
+    }
+    setSavingUpi(true);
+    try {
+      await updateMyUpiId(trimmed || null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Could not save UPI ID.";
+      setUpiError(msg);
+      pushToast(msg, "error");
+    } finally {
+      setSavingUpi(false);
+    }
+  };
+
+  const handleTogglePush = async () => {
+    if (!currentUser || pushBusy || !pushSupported || iosUnpinned) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      pushToast("You are offline — reconnect to update push reminders.", "error");
+      return;
+    }
+    setPushBusy(true);
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const existingSub = await reg.pushManager.getSubscription();
+      if (pushSubscribed || existingSub) {
+        if (existingSub) {
+          const endpoint = existingSub.endpoint;
+          await existingSub.unsubscribe();
+          await api.unsubscribePush(endpoint, currentUser.id, generateNonce());
+        }
+        setPushSubscribed(false);
+        pushToast("Push reminders disabled", "info");
+        return;
+      }
+
+      const perm =
+        Notification.permission === "granted"
+          ? "granted"
+          : await Notification.requestPermission();
+      setNotificationPermission(perm);
+      if (perm !== "granted") {
+        pushToast(
+          "Notification permission was not granted. In-app reminders still work.",
+          "info"
+        );
+        return;
+      }
+
+      const vapid = await api.getVapidKey();
+      if (!vapid.enabled || !vapid.publicKey) {
+        pushToast(
+          "Push notifications are not configured on this server yet. In-app reminders still work.",
+          "info"
+        );
+        return;
+      }
+      const sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapid.publicKey),
+      });
+      await api.subscribePush(
+        sub.toJSON(),
+        currentUser.id,
+        generateNonce(),
+        getDeviceLabel()
+      );
+      setPushSubscribed(true);
+      pushToast("Push reminders enabled", "success");
+    } catch (err) {
+      pushToast(
+        err instanceof Error
+          ? err.message
+          : "Could not update push reminder settings.",
+        "error"
+      );
+    } finally {
+      setPushBusy(false);
+    }
+  };
+
+  const handleExportData = async () => {
+    if (exportingData) return;
+    setExportingData(true);
+    try {
+      await exportMyData();
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not download data export.",
+        "error"
+      );
+    } finally {
+      setExportingData(false);
+    }
+  };
+
   return (
     <div className="space-y-4 sm:space-y-5">
       <header className="space-y-2">
@@ -507,6 +394,77 @@ export function DevicesVaultView({
       <div className="md:hidden">
         <AccountPairingCard refreshTrigger={pairingRefreshKey} />
       </div>
+
+      {/* UPI ID Settings */}
+      <section aria-labelledby="upi-settings-heading" className="space-y-2.5">
+        <h2
+          id="upi-settings-heading"
+          className="text-headline-md font-semibold text-light-on-surface"
+        >
+          Your UPI ID
+        </h2>
+        <Card variant="elevated" padding="md" className="p-4 space-y-2.5">
+          <p className="text-body-sm text-light-on-surface-muted">
+            Save your UPI VPA so friends can copy it in one tap when settling up
+            with you.
+          </p>
+          <form
+            onSubmit={(e) => void handleSaveUpi(e)}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+          >
+            <label htmlFor="my-upi-id" className="sr-only">
+              Your UPI ID
+            </label>
+            <input
+              id="my-upi-id"
+              type="text"
+              value={upiInput}
+              onChange={(e) => setUpiInput(e.target.value)}
+              placeholder="e.g. ananya@okaxis"
+              className="min-h-[44px] flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-warm-stone font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            />
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                type="submit"
+                variant="primary"
+                size="sm"
+                loading={savingUpi}
+                loadingText="Saving..."
+                className="min-h-[44px] sm:min-h-[40px]"
+              >
+                Save UPI ID
+              </Button>
+              {currentUser?.upiId && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={savingUpi}
+                  onClick={() => {
+                    setUpiInput("");
+                    void updateMyUpiId(null).catch((err) => {
+                      pushToast(
+                        err instanceof Error
+                          ? err.message
+                          : "Could not remove UPI ID",
+                        "error"
+                      );
+                    });
+                  }}
+                  className="min-h-[44px] sm:min-h-[40px]"
+                >
+                  Clear
+                </Button>
+              )}
+            </div>
+          </form>
+          {upiError && (
+            <p role="alert" className="text-body-sm text-light-error">
+              {upiError}
+            </p>
+          )}
+        </Card>
+      </section>
 
       {/* Linked Devices List */}
       <section aria-label="Linked Devices List" className="space-y-3">
@@ -629,6 +587,131 @@ export function DevicesVaultView({
       <SecurityRecoverySections
         hasTrustedAccountAccess={hasTrustedAccountAccess}
       />
+
+      {/* Push Reminders (Opt-In) */}
+      <section aria-labelledby="push-reminders-heading" className="space-y-3">
+        <h2
+          id="push-reminders-heading"
+          className="text-headline-md font-semibold text-light-on-surface"
+        >
+          Notifications
+        </h2>
+        <Card
+          variant="elevated"
+          padding="lg"
+          className="p-[clamp(0.875rem,3vw,1.25rem)]"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0 text-light-on-surface">
+                <Icon name="notifications" size={18} />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-title-md font-semibold text-light-on-surface">
+                  Push Reminders
+                </p>
+                <p className="text-body-sm text-light-on-surface-muted">
+                  {iosUnpinned
+                    ? "Add Splitr to Home Screen to enable push reminders (in-app reminders always work)."
+                    : !pushSupported
+                      ? "Push reminders are not supported in this browser (in-app reminders always work)."
+                      : notificationPermission === "denied"
+                        ? "Notifications are blocked in your browser settings. In-app reminders still work."
+                        : "Get notified on this device when a friend sends a payment reminder. Amounts are never shown on lock screens."}
+                </p>
+              </div>
+            </div>
+
+            {!iosUnpinned && pushSupported && notificationPermission !== "denied" && (
+              <Button
+                type="button"
+                variant={pushSubscribed ? "secondary" : "primary"}
+                size="sm"
+                loading={pushBusy}
+                loadingText={pushSubscribed ? "Disabling..." : "Enabling..."}
+                onClick={() => void handleTogglePush()}
+                className="shrink-0 !min-h-[40px] !px-4"
+              >
+                {pushSubscribed ? "Disable Push" : "Enable Push Reminders"}
+              </Button>
+            )}
+          </div>
+        </Card>
+      </section>
+
+      {/* Privacy & Data (GDPR Export & Account Erasure) */}
+      <section aria-labelledby="privacy-data-heading" className="space-y-3">
+        <h2
+          id="privacy-data-heading"
+          className="text-headline-md font-semibold text-light-on-surface"
+        >
+          Privacy &amp; Data
+        </h2>
+        <Card
+          variant="elevated"
+          padding="lg"
+          className="p-[clamp(0.875rem,3vw,1.25rem)] space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-title-md font-semibold text-light-on-surface">
+                Export your Splitr data
+              </p>
+              <p className="text-body-sm text-light-on-surface-muted">
+                Download a JSON copy of your profile, groups, expenses, and
+                settlements.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={exportingData}
+              loadingText="Downloading..."
+              onClick={() => void handleExportData()}
+              className="shrink-0 !min-h-[40px] !px-3.5"
+            >
+              <Icon name="download" size={15} />
+              <span>Download my data (JSON)</span>
+            </Button>
+          </div>
+
+          <div className="pt-3 border-t border-warm-stone flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-0.5 min-w-0">
+              <p className="text-title-md font-semibold text-light-on-surface">
+                Delete account
+              </p>
+              <p className="text-body-sm text-light-on-surface-muted">
+                Erase personal details, devices, and passkeys while preserving
+                co-member ledger math.
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="danger"
+              size="sm"
+              onClick={() =>
+                onOpenDeleteAccount
+                  ? onOpenDeleteAccount()
+                  : setLocalDeleteOpen(true)
+              }
+              className="shrink-0 !min-h-[40px] !px-3.5"
+            >
+              <Icon name="delete" size={15} />
+              <span>Delete account</span>
+            </Button>
+          </div>
+        </Card>
+      </section>
+
+      {!onOpenDeleteAccount && localDeleteOpen && (
+        <Suspense fallback={null}>
+          <LazyDeleteAccountModal
+            isOpen={localDeleteOpen}
+            onClose={() => setLocalDeleteOpen(false)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

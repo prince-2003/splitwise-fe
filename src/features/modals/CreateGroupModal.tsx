@@ -1,8 +1,23 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  clearDraft,
+  readDraft,
+  STORAGE_KEYS,
+  writeDraft,
+} from "@/core/storageConstants";
 import { useAppStore } from "@/core/store";
+import { SW_APPLYING_EVENT } from "@/core/swUpdate";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { Icon, type IconName } from "@/ui/Icon";
+
+export interface GroupDraft {
+  userId: string;
+  name: string;
+  category: string;
+  members: { name: string; email: string }[];
+  updatedAt: number;
+}
 
 export interface CreateGroupModalProps {
   isOpen: boolean;
@@ -23,14 +38,96 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
   const [category, setCategory] = useState("trip");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  const closingOrSavedRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
+  const latestDraftRef = useRef<GroupDraft | null>(null);
+
+  const currentUserId = currentUser?.id ?? "";
+
+  useEffect(() => {
+    if (!isOpen) {
+      latestDraftRef.current = null;
+      setHydrated(false);
+      return;
+    }
+    closingOrSavedRef.current = false;
+    const draft = currentUserId
+      ? readDraft<GroupDraft>(STORAGE_KEYS.DRAFT_GROUP, currentUserId)
+      : null;
+
+    setName(draft?.name ?? "");
+    setCategory(draft?.category || "trip");
+    setSubmitting(false);
+    setError("");
+    setHydrated(true);
+  }, [isOpen, currentUserId]);
+
+  latestDraftRef.current =
+    isOpen && hydrated && currentUser && !closingOrSavedRef.current
+      ? {
+          userId: currentUser.id,
+          name,
+          category,
+          members: [{ name: currentUser.name, email: currentUser.email }],
+          updatedAt: Date.now(),
+        }
+      : null;
+
+  useEffect(() => {
+    if (!isOpen || !hydrated || closingOrSavedRef.current || !latestDraftRef.current) {
+      return;
+    }
+    const snapshot: GroupDraft = {
+      ...latestDraftRef.current,
+      updatedAt: Date.now(),
+    };
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      if (!closingOrSavedRef.current) {
+        writeDraft(STORAGE_KEYS.DRAFT_GROUP, snapshot);
+      }
+    }, 150);
+
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [isOpen, hydrated, currentUser, name, category]);
 
   useEffect(() => {
     if (!isOpen) return;
-    setName("");
-    setCategory("trip");
-    setSubmitting(false);
-    setError("");
+    const flushDraft = () => {
+      if (closingOrSavedRef.current || !latestDraftRef.current) return;
+      writeDraft(STORAGE_KEYS.DRAFT_GROUP, {
+        ...latestDraftRef.current,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener("pagehide", flushDraft);
+    window.addEventListener(SW_APPLYING_EVENT, flushDraft);
+    return () => {
+      window.removeEventListener("pagehide", flushDraft);
+      window.removeEventListener(SW_APPLYING_EVENT, flushDraft);
+    };
   }, [isOpen]);
+
+  const cancelAndClearDraft = useCallback(() => {
+    closingOrSavedRef.current = true;
+    latestDraftRef.current = null;
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    clearDraft(STORAGE_KEYS.DRAFT_GROUP);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    cancelAndClearDraft();
+    onClose();
+  }, [cancelAndClearDraft, onClose]);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,6 +148,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
         category,
         members: [{ name: currentUser.name, email: currentUser.email }],
       });
+      cancelAndClearDraft();
       setName("");
       onClose();
     } catch (err) {
@@ -65,7 +163,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
   return (
     <BottomSheet
       isOpen={isOpen}
-      onClose={onClose}
+      onClose={handleClose}
       title="Create Group"
       maxWidthClass="md:max-w-[460px]"
     >
@@ -138,7 +236,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
         )}
 
         <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" disabled={submitting} onClick={onClose}>
+          <Button variant="secondary" disabled={submitting} onClick={handleClose}>
             Cancel
           </Button>
           <Button

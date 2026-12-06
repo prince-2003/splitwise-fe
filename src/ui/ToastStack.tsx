@@ -37,9 +37,9 @@ export function ToastStack() {
                   dismissToast(t.id);
                 }
               }}
-              role="status"
-              aria-live="polite"
-              className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2.5 border border-obsidian-inset shadow-(--shadow-overlay) will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
+              role={t.type === "error" ? "alert" : "status"}
+              aria-live={t.type === "error" ? "assertive" : "polite"}
+              className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2 border border-obsidian-inset shadow-(--shadow-overlay) will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
             >
               <span className="flex items-center gap-2.5 min-w-0">
                 <span
@@ -54,7 +54,7 @@ export function ToastStack() {
                 type="button"
                 onClick={() => dismissToast(t.id)}
                 aria-label="Dismiss notification"
-                className="min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian focus-visible:outline-on-obsidian -mr-1 shrink-0 cursor-pointer transition-colors"
+                className="relative min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian focus-visible:outline-on-obsidian -mr-2 shrink-0 cursor-pointer transition-colors after:content-[''] after:absolute after:-inset-1"
               >
                 <Icon name="close" size={14} />
               </button>

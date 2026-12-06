@@ -34,6 +34,7 @@ export interface AppShellProps {
   hasTrustedAccountAccess?: boolean;
   pairingRefreshKey?: number;
   isFetching?: boolean;
+  unreadNudgesCount?: number;
   selectedFriend?: Person | null;
   splittingFriendId?: string | null;
   banners?: ReactNode;
@@ -62,6 +63,7 @@ export function AppShell({
   hasTrustedAccountAccess,
   pairingRefreshKey = 0,
   isFetching = false,
+  unreadNudgesCount = 0,
   selectedFriend = null,
   splittingFriendId = null,
   banners,
@@ -130,7 +132,9 @@ export function AppShell({
   );
   const canCreateExpense =
     !!currentUser &&
-    visibleGroups.some((g) => isTokenForUser(tokens[g.id], currentUserId, true));
+    visibleGroups.some(
+      (g) => !g.archivedAt && isTokenForUser(tokens[g.id], currentUserId, true)
+    );
 
   const renderMobileStatusPill = () => {
     if (!isOnline) {
@@ -234,6 +238,7 @@ export function AppShell({
         hasTrustedAccountAccess={trustedAccess}
         isFetching={isFetching}
         collapsed={sidebarCollapsed}
+        unreadNudgesCount={unreadNudgesCount}
         onToggleCollapse={toggleSidebar}
         onRefresh={onRefresh}
         onNewExpense={onNewExpense}
@@ -351,6 +356,11 @@ export function AppShell({
             <button
               type="button"
               aria-current={activeNav === "activity" ? "page" : undefined}
+              aria-label={
+                unreadNudgesCount > 0
+                  ? `Activity (${unreadNudgesCount} unread)`
+                  : "Activity"
+              }
               onClick={() => setActiveNav("activity", null)}
               className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "activity"
@@ -366,7 +376,15 @@ export function AppShell({
                     : "scale-x-0 opacity-0"
                 }`}
               />
-              <Icon name="receipt_long" size={22} />
+              <span className="relative inline-flex">
+                <Icon name="receipt_long" size={22} />
+                {unreadNudgesCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute -top-0.5 -right-1.5 w-2 h-2 rounded-full bg-coral"
+                  />
+                )}
+              </span>
               <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
                 Activity
               </span>

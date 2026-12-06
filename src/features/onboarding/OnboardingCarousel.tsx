@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Card } from "@/ui/Card";
@@ -357,6 +357,7 @@ const slideVariants = {
 const AUTO_ADVANCE_MS = 4200;
 
 export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
+  const slidePanelId = useId();
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState(1);
   const [isHovered, setIsHovered] = useState(false);
@@ -414,7 +415,11 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
 
   return (
     <div
-      className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-alabaster text-obsidian flex flex-col px-4 sm:px-6 pt-[max(clamp(0.5rem,1.6dvh,1.25rem),env(safe-area-inset-top))] pb-[max(clamp(0.625rem,2dvh,1.5rem),env(safe-area-inset-bottom))]"
+      tabIndex={0}
+      role="region"
+      aria-roledescription="carousel"
+      aria-label="Splitr onboarding"
+      className="h-[100dvh] max-h-[100dvh] overflow-hidden bg-alabaster text-obsidian flex flex-col px-4 sm:px-6 pt-[max(clamp(0.5rem,1.6dvh,1.25rem),env(safe-area-inset-top))] pb-[max(clamp(0.625rem,2dvh,1.5rem),env(safe-area-inset-bottom))] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       onKeyDown={(e) => {
         if (e.key === "ArrowRight") {
           e.preventDefault();
@@ -446,6 +451,8 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
 
         {/* Swipeable Center Stage */}
         <main
+          id={slidePanelId}
+          role="tabpanel"
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
           className="flex-1 min-h-0 flex flex-col justify-center overflow-y-auto overflow-x-hidden no-scrollbar py-[clamp(0.25rem,1dvh,0.75rem)]"
@@ -510,6 +517,7 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  aria-controls={slidePanelId}
                   aria-label={`Slide ${idx + 1} of ${SLIDES.length}: ${slide.title}`}
                   onClick={() => goToSlide(idx)}
                   className="py-1.5 px-1 flex items-center justify-center cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-full"

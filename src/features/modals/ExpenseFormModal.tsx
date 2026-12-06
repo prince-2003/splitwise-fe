@@ -1,19 +1,40 @@
-import { formatINR } from "@/core/ledger";
+import { useEffect, useState } from "react";
+import { CATEGORY_META } from "@/core/categories";
+import {
+  computeNextDueDate,
+  formatINR,
+  formatShortDate,
+} from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense, SplitMethod } from "@/core/types";
-import { useExpenseForm } from "@/hooks/useExpenseForm";
+import type { Expense, ExpenseCategory, SplitMethod } from "@/core/types";
+import {
+  useExpenseForm,
+  type ExpenseFormPrefill,
+} from "@/hooks/useExpenseForm";
 import { useSplitrData } from "@/hooks/useSplitrData";
 import { Badge } from "@/ui/Badge";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
+import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { SelectDropdown } from "@/ui/SelectDropdown";
+
+function formatDatePillLabel(ymd: string, todayYmd: string): string {
+  if (!ymd || ymd === todayYmd) return "Today";
+  const d = new Date(`${todayYmd}T00:00:00`);
+  d.setDate(d.getDate() - 1);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  if (ymd === `${y}-${m}-${day}`) return "Yesterday";
+  return formatShortDate(ymd);
+}
 
 export interface ExpenseFormModalProps {
   isOpen: boolean;
   onClose: () => void;
   editingExpense?: Expense | null;
+  prefill?: ExpenseFormPrefill | null;
 }
 
 const SPLIT_TABS: { id: SplitMethod; label: string }[] = [
@@ -27,16 +48,35 @@ export function ExpenseFormModal({
   isOpen,
   onClose,
   editingExpense = null,
+  prefill = null,
 }: ExpenseFormModalProps) {
-  const { currentUser, tokens, activeGroupId, addExpense, updateExpense } =
-    useAppStore();
+  const {
+    currentUser,
+    tokens,
+    activeGroupId,
+    addExpense,
+    updateExpense,
+    createGroupTemplate,
+    updateGroupTemplate,
+  } = useAppStore();
   const { people, groups } = useSplitrData();
 
+  const [categoryRowOpen, setCategoryRowOpen] = useState(false);
+  const [notesExpanded, setNotesExpanded] = useState(false);
+
   const currentUserId = currentUser?.id ?? "";
+
+  useEffect(() => {
+    if (!isOpen) {
+      setCategoryRowOpen(false);
+      setNotesExpanded(false);
+    }
+  }, [isOpen]);
 
   const form = useExpenseForm({
     isOpen,
     editingExpense,
+    prefill,
     activeGroupId,
     groups,
     people,
@@ -48,20 +88,84 @@ export function ExpenseFormModal({
           title: payload.title,
           amount: payload.amount,
           paidBy: payload.paidBy,
+          category: payload.category,
+          expenseDate: payload.expenseDate,
+          notes: payload.notes ?? "",
+          kind: payload.kind,
+          source: payload.source,
           splits: payload.splits,
         });
       } else {
+        if (
+          (payload.templateIdToAdvance || payload.repeatMonthly) &&
+          typeof navigator !== "undefined" &&
+          !navigator.onLine
+        ) {
+          throw new Error(
+            "You are offline — reconnect before posting or scheduling recurring expenses."
+          );
+        }
         await addExpense({
           groupId: payload.groupId,
           title: payload.title,
           amount: payload.amount,
           paidBy: payload.paidBy,
+          category: payload.category,
+          expenseDate: payload.expenseDate,
+          notes: payload.notes,
+          kind: payload.kind,
+          source: payload.source,
           splits: payload.splits,
         });
+        if (payload.templateIdToAdvance) {
+          await updateGroupTemplate(
+            payload.groupId,
+            payload.templateIdToAdvance,
+            "advance"
+          );
+        }
+        if (payload.repeatMonthly && payload.dayOfMonth) {
+          const cadence = payload.cadence ?? "monthly";
+          await createGroupTemplate(payload.groupId, {
+            title: payload.title,
+            amount: payload.amount,
+            paidBy: payload.paidBy,
+            category: payload.category,
+            notes: payload.notes,
+            splitMethod: payload.splitMethod ?? "exact",
+            splits: payload.templateSplits ?? payload.splits,
+            cadence,
+            dayOfMonth: payload.dayOfMonth,
+            nextDueDate: computeNextDueDate(
+              payload.expenseDate,
+              cadence,
+              payload.dayOfMonth
+            ),
+          });
+        }
       }
     },
     onClose,
   });
+
+  const activeCategoryMeta = CATEGORY_META[form.category] ?? CATEGORY_META.other;
+  const showNotesInput = notesExpanded || form.notes.length > 0;
+  const isDirectGroup = Boolean(
+    form.selectedGroup &&
+      (form.selectedGroup.isDirect ??
+        (form.selectedGroup.category === "default" &&
+          form.selectedGroup.memberIds.length === 2))
+  );
+  const canRepeatMonthly =
+    !editingExpense &&
+    !isDirectGroup &&
+    !prefill?.kind &&
+    form.kind === "standard";
+  const repeatDay = Math.min(
+    28,
+    Math.max(1, parseInt((form.expenseDate || form.todayYmd).slice(8, 10), 10) || 1)
+  );
+  const isKittyGroup = Boolean(form.selectedGroup?.kittyEnabled);
 
   const showBalanceEvenly =
     (form.splitMethod === "exact" || form.splitMethod === "percentage") &&
@@ -72,8 +176,18 @@ export function ExpenseFormModal({
   return (
     <BottomSheet
       isOpen={isOpen}
-      onClose={onClose}
-      title={editingExpense ? "Edit Expense" : "New Expense"}
+      onClose={form.handleClose}
+      title={
+        editingExpense
+          ? "Edit Expense"
+          : prefill?.kind === "kitty_topup"
+            ? "Contribute to Kitty"
+            : prefill?.kind === "kitty_refund"
+              ? "Kitty Closeout Refund"
+              : prefill?.source === "kitty"
+                ? "Spend from Kitty"
+                : "New Expense"
+      }
       maxWidthClass="md:max-w-[520px]"
     >
       <form
@@ -116,30 +230,259 @@ export function ExpenseFormModal({
           </div>
         </div>
 
-        {/* Description */}
-        <div className="space-y-1.5">
-          <label
-            htmlFor="expense-description"
-            className="block text-label-sm text-light-on-surface-muted"
-          >
-            Description
-            <span className="text-coral ml-0.5" aria-hidden="true">
-              *
-            </span>
-          </label>
-          <input
-            id="expense-description"
-            type="text"
-            required
-            aria-required="true"
-            value={form.title}
-            onChange={(e) => form.setTitle(e.target.value)}
-            placeholder="e.g. Groceries, Electricity bill, Cab fare"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-          />
+        {/* Description + Compact Metadata Strip */}
+        <div className="space-y-2">
+          <div className="space-y-1.5">
+            <label
+              htmlFor="expense-description"
+              className="block text-label-sm text-light-on-surface-muted"
+            >
+              Description
+              <span className="text-coral ml-0.5" aria-hidden="true">
+                *
+              </span>
+            </label>
+            <input
+              id="expense-description"
+              type="text"
+              required
+              aria-required="true"
+              value={form.title}
+              onChange={(e) => form.setTitle(e.target.value)}
+              placeholder="e.g. Groceries, Electricity bill, Cab fare"
+              className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            />
+          </div>
+
+          {/* Metadata Strip: Category, Date, Notes toggle */}
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              aria-expanded={categoryRowOpen}
+              onClick={() => setCategoryRowOpen((prev) => !prev)}
+              className={`min-h-[36px] px-3 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                categoryRowOpen
+                  ? "bg-obsidian text-on-obsidian border-obsidian"
+                  : "bg-alabaster border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
+              }`}
+            >
+              <CategoryGlyph category={form.category} size={14} />
+              <span>{activeCategoryMeta.label}</span>
+              <Icon
+                name={categoryRowOpen ? "expand_less" : "expand_more"}
+                size={14}
+              />
+            </button>
+
+            <label className="relative min-h-[36px] px-3 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer focus-within:ring-2 focus-within:ring-obsidian/20 focus-within:border-obsidian">
+              <Icon
+                name="calendar"
+                size={14}
+                className="text-light-on-surface-muted"
+              />
+              <span>{formatDatePillLabel(form.expenseDate, form.todayYmd)}</span>
+              <input
+                type="date"
+                aria-label="Expense date"
+                max={form.todayYmd}
+                value={form.expenseDate}
+                onChange={(e) => {
+                  if (e.target.value) {
+                    form.setExpenseDate(e.target.value);
+                  }
+                }}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+              />
+            </label>
+
+            <button
+              type="button"
+              aria-expanded={showNotesInput}
+              onClick={() => setNotesExpanded((prev) => !prev)}
+              className={`min-h-[36px] px-3 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                form.notes.trim()
+                  ? "bg-light-surface-subtle border-obsidian/40 text-light-on-surface"
+                  : "bg-alabaster border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
+              }`}
+            >
+              <Icon name="edit" size={13} />
+              <span>{form.notes.trim() ? "Note" : "+ Add note"}</span>
+            </button>
+
+            {canRepeatMonthly && (
+              <button
+                type="button"
+                aria-pressed={form.repeatMonthly}
+                onClick={() => form.setRepeatMonthly(!form.repeatMonthly)}
+                className={`min-h-[36px] px-3 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                  form.repeatMonthly
+                    ? "bg-obsidian text-on-obsidian border-obsidian"
+                    : "bg-alabaster border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
+                }`}
+              >
+                <Icon name="repeat" size={13} />
+                <span>
+                  {form.repeatMonthly
+                    ? form.cadence === "weekly"
+                      ? "Repeat weekly"
+                      : `Repeat monthly (Day ${repeatDay})`
+                    : "Repeat monthly"}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {canRepeatMonthly && form.repeatMonthly && (
+            <div
+              role="group"
+              aria-label="Repeat cadence"
+              className="flex flex-wrap items-center gap-1.5"
+            >
+              <span className="text-caption text-light-on-surface-muted mr-1">
+                Cadence:
+              </span>
+              {(["monthly", "weekly"] as const).map((cad) => {
+                const selected = form.cadence === cad;
+                return (
+                  <button
+                    key={cad}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => form.setCadence(cad)}
+                    className={`min-h-[30px] px-2.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
+                      selected
+                        ? "bg-obsidian text-on-obsidian"
+                        : "bg-alabaster border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                    }`}
+                  >
+                    {cad === "monthly" ? "Monthly" : "Weekly"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {isKittyGroup && (
+            <div
+              role="group"
+              aria-label="Trip Kitty mode"
+              className="flex flex-wrap items-center gap-1.5 pt-0.5"
+            >
+              {(
+                [
+                  {
+                    id: "personal",
+                    label: "Personal",
+                    active: form.kind === "standard" && form.source === "personal",
+                    onSelect: () => {
+                      form.setKind("standard");
+                      form.setSource("personal");
+                    },
+                  },
+                  {
+                    id: "kitty_spend",
+                    label: "Pay from Kitty",
+                    active: form.kind === "standard" && form.source === "kitty",
+                    onSelect: () => {
+                      form.setKind("standard");
+                      form.setSource("kitty");
+                    },
+                  },
+                  {
+                    id: "kitty_topup",
+                    label: "Top up Kitty",
+                    active: form.kind === "kitty_topup",
+                    onSelect: () => {
+                      form.setKind("kitty_topup");
+                      form.setSource("personal");
+                    },
+                  },
+                  {
+                    id: "kitty_refund",
+                    label: "Refund Kitty",
+                    active: form.kind === "kitty_refund",
+                    onSelect: () => {
+                      form.setKind("kitty_refund");
+                      form.setSource("personal");
+                    },
+                  },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  aria-pressed={opt.active}
+                  onClick={opt.onSelect}
+                  className={`min-h-[30px] px-2.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
+                    opt.active
+                      ? "bg-emerald-tint text-on-emerald-tint border border-emerald/35"
+                      : "bg-alabaster border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {categoryRowOpen && (
+            <div
+              role="group"
+              aria-label="Choose category"
+              className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+            >
+              {(
+                Object.entries(CATEGORY_META) as [
+                  ExpenseCategory,
+                  (typeof CATEGORY_META)[ExpenseCategory],
+                ][]
+              ).map(([catKey, meta]) => {
+                const selected = form.category === catKey;
+                return (
+                  <button
+                    key={catKey}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => {
+                      form.setCategory(catKey);
+                      setCategoryRowOpen(false);
+                    }}
+                    className={`min-h-[40px] px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                      selected
+                        ? "bg-obsidian text-on-obsidian border border-transparent"
+                        : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                    }`}
+                  >
+                    <Icon name={meta.iconName} size={14} />
+                    <span>{meta.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {showNotesInput && (
+            <div className="space-y-1">
+              <label htmlFor="expense-notes" className="sr-only">
+                Expense notes
+              </label>
+              <textarea
+                id="expense-notes"
+                rows={2}
+                maxLength={500}
+                value={form.notes}
+                onChange={(e) => form.setNotes(e.target.value)}
+                placeholder="Optional note (e.g. shared cab from airport, split itemised)"
+                className="w-full px-3.5 py-2 rounded-lg bg-alabaster border border-warm-stone text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 resize-none"
+              />
+              <p className="text-right text-caption font-mono tabular-mono text-light-on-surface-muted">
+                {form.notes.length}/500
+              </p>
+            </div>
+          )}
         </div>
 
-        {/* Group + Locked Paid By */}
+        {/* Group + Paid By */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
             <label
@@ -159,31 +502,46 @@ export function ExpenseFormModal({
               onChange={form.handleGroupChange}
               disabled={!!editingExpense}
               options={groups.map((g) => {
-                const canWrite = isTokenForUser(tokens[g.id], currentUserId, true);
+                const canWrite =
+                  !g.archivedAt &&
+                  isTokenForUser(tokens[g.id], currentUserId, true);
                 return {
                   value: g.id,
                   label: g.name,
                   disabled: !canWrite,
-                  hint: !canWrite ? "(View-only)" : undefined,
+                  hint: g.archivedAt
+                    ? "(Archived)"
+                    : !canWrite
+                      ? "(View-only)"
+                      : undefined,
                 };
               })}
             />
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-label-sm text-light-on-surface-muted">
+            <label
+              htmlFor="expense-paid-by"
+              className="block text-label-sm text-light-on-surface-muted"
+            >
               Paid by
-            </span>
-            <div className="min-h-[48px] w-full px-3.5 rounded-lg bg-light-surface-subtle border border-warm-stone flex items-center justify-between gap-2 text-body-md text-light-on-surface">
-              <span className="truncate font-medium">
-                {currentUser ? `${currentUser.name} (You)` : "You"}
-              </span>
-              <Icon
-                name="lock"
-                size={15}
-                className="text-light-on-surface-muted"
-              />
-            </div>
+            </label>
+            <SelectDropdown
+              id="expense-paid-by"
+              ariaLabel="Paid by"
+              variant="field"
+              value={form.paidBy}
+              onChange={form.setPaidBy}
+              options={form.groupMembers.map((m) => ({
+                value: m.id,
+                label: m.id === currentUserId ? `${m.name} (You)` : m.name,
+              }))}
+            />
+            {form.paidBy !== currentUserId && (
+              <p className="text-caption text-light-on-surface-muted">
+                Added by You · Only you can edit or delete this entry
+              </p>
+            )}
           </div>
         </div>
 
@@ -449,7 +807,7 @@ export function ExpenseFormModal({
           <Button
             variant="secondary"
             disabled={form.submitting}
-            onClick={onClose}
+            onClick={form.handleClose}
           >
             Cancel
           </Button>

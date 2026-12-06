@@ -49,6 +49,7 @@ export interface DeviceAuthWsCallbacks {
     meta: WsInvalidationActor
   ) => void;
   onDeviceRevoked?: (kid: string) => void;
+  onAccountDeleted?: () => void;
   onGroupKicked?: (groupId: string) => void;
   onAuthError?: (message: string, code?: WsAuthErrorCode) => void;
   onStatusChange?: (connected: boolean) => void;
@@ -60,6 +61,7 @@ export interface DeviceAuthWsCallbacks {
  */
 export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
   let closed = false;
+  let terminalHandled = false;
   let ws: WebSocket | null = null;
   let reconnectTimer: number | null = null;
 
@@ -166,8 +168,22 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
             );
           }
           cb.onResolved(msg.status, msg.groups);
+        } else if (
+          msg?.type === "account:deleted" ||
+          (msg?.type === "device:revoked" && msg?.reason === "account_deleted")
+        ) {
+          closed = true;
+          terminalHandled = true;
+          if (reconnectTimer !== null) {
+            window.clearTimeout(reconnectTimer);
+            reconnectTimer = null;
+          }
+          window.setTimeout(() => {
+            cb.onAccountDeleted?.();
+          }, 50);
         } else if (msg?.type === "device:revoked" && typeof msg.kid === "string") {
           closed = true;
+          terminalHandled = true;
           if (reconnectTimer !== null) {
             window.clearTimeout(reconnectTimer);
             reconnectTimer = null;
@@ -201,6 +217,14 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
       cb.onStatusChange?.(false);
       if (event.code === 4001) {
         closed = true;
+        if (!terminalHandled) {
+          terminalHandled = true;
+          if (/account deleted/i.test(event.reason || "")) {
+            cb.onAccountDeleted?.();
+          } else {
+            cb.onDeviceRevoked?.("");
+          }
+        }
         return;
       }
       if (!closed && navigator.onLine) {

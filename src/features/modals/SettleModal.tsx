@@ -1,13 +1,33 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
+import { QRCodeSVG } from "qrcode.react";
+import { copyToClipboard } from "@/core/clipboard";
 import { formatINR } from "@/core/ledger";
+import {
+  clearDraft,
+  readDraft,
+  STORAGE_KEYS,
+  writeDraft,
+} from "@/core/storageConstants";
 import { useAppStore } from "@/core/store";
+import { SW_APPLYING_EVENT } from "@/core/swUpdate";
 import type { DebtEdge } from "@/core/types";
 import { useSplitrData } from "@/hooks/useSplitrData";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
 import { EASE_TACTILE } from "@/ui/motion";
+
+export interface SettleDraft {
+  userId: string;
+  groupId: string;
+  fromId: string;
+  toId: string;
+  maxAmount: number;
+  amountStr: string;
+  note: string;
+  updatedAt: number;
+}
 
 export interface SettleModalProps {
   target: { edge: DebtEdge; groupId: string } | null;
@@ -25,7 +45,7 @@ function getInitials(name?: string | null): string {
 }
 
 export function SettleModal({ target, onClose }: SettleModalProps) {
-  const { currentUser, recordSettlement } = useAppStore();
+  const { currentUser, recordSettlement, pushToast } = useAppStore();
   const { people, groups } = useSplitrData();
 
   const [note, setNote] = useState("");
@@ -33,29 +53,128 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
   const [submitting, setSubmitting] = useState(false);
   const [settledSuccess, setSettledSuccess] = useState(false);
   const [error, setError] = useState("");
+  const [copiedField, setCopiedField] = useState<"upi" | "amount" | null>(null);
+  const [mobileQrOpen, setMobileQrOpen] = useState(false);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const closeTimerRef = useRef<number | null>(null);
+  const debounceTimerRef = useRef<number | null>(null);
+  const closingOrSavedRef = useRef(false);
+  const latestDraftRef = useRef<SettleDraft | null>(null);
+
+  const edge = target?.edge;
+  const groupId = target?.groupId ?? "";
+  const currentUserId = currentUser?.id ?? "";
+  const sessionKey = target
+    ? `${target.groupId}:${target.edge.from}:${target.edge.to}`
+    : null;
 
   useEffect(() => {
     if (closeTimerRef.current !== null) {
       window.clearTimeout(closeTimerRef.current);
       closeTimerRef.current = null;
     }
-    setNote("");
-    setCustomAmt(target ? String(target.edge.amount) : "");
+    if (!target || !sessionKey) {
+      latestDraftRef.current = null;
+      setHydratedKey(null);
+      return;
+    }
+    closingOrSavedRef.current = false;
+    const draft = currentUserId
+      ? readDraft<SettleDraft>(STORAGE_KEYS.DRAFT_SETTLE, currentUserId)
+      : null;
+    const matches =
+      !!draft &&
+      draft.groupId === target.groupId &&
+      draft.fromId === target.edge.from &&
+      draft.toId === target.edge.to;
+
+    setNote(matches && draft ? draft.note : "");
+    setCustomAmt(matches && draft ? draft.amountStr : String(target.edge.amount));
     setError("");
     setSubmitting(false);
     setSettledSuccess(false);
+    setCopiedField(null);
+    setMobileQrOpen(false);
+    setHydratedKey(sessionKey);
     return () => {
       if (closeTimerRef.current !== null) {
         window.clearTimeout(closeTimerRef.current);
         closeTimerRef.current = null;
       }
     };
+  }, [target, sessionKey, currentUserId]);
+
+  const isHydrated =
+    !!target && !!currentUserId && !!sessionKey && hydratedKey === sessionKey;
+
+  latestDraftRef.current =
+    isHydrated && target && !closingOrSavedRef.current
+      ? {
+          userId: currentUserId,
+          groupId: target.groupId,
+          fromId: target.edge.from,
+          toId: target.edge.to,
+          maxAmount: target.edge.amount,
+          amountStr: customAmt,
+          note,
+          updatedAt: Date.now(),
+        }
+      : null;
+
+  useEffect(() => {
+    if (!isHydrated || closingOrSavedRef.current || !latestDraftRef.current) {
+      return;
+    }
+    const snapshot: SettleDraft = {
+      ...latestDraftRef.current,
+      updatedAt: Date.now(),
+    };
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      if (!closingOrSavedRef.current) {
+        writeDraft(STORAGE_KEYS.DRAFT_SETTLE, snapshot);
+      }
+    }, 150);
+
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [isHydrated, currentUserId, target, customAmt, note]);
+
+  useEffect(() => {
+    if (!target) return;
+    const flushDraft = () => {
+      if (closingOrSavedRef.current || !latestDraftRef.current) return;
+      writeDraft(STORAGE_KEYS.DRAFT_SETTLE, {
+        ...latestDraftRef.current,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener("pagehide", flushDraft);
+    window.addEventListener(SW_APPLYING_EVENT, flushDraft);
+    return () => {
+      window.removeEventListener("pagehide", flushDraft);
+      window.removeEventListener(SW_APPLYING_EVENT, flushDraft);
+    };
   }, [target]);
 
-  const edge = target?.edge;
-  const groupId = target?.groupId ?? "";
-  const currentUserId = currentUser?.id ?? "";
+  const cancelAndClearDraft = useCallback(() => {
+    closingOrSavedRef.current = true;
+    latestDraftRef.current = null;
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    clearDraft(STORAGE_KEYS.DRAFT_SETTLE);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    cancelAndClearDraft();
+    onClose();
+  }, [cancelAndClearDraft, onClose]);
   const fromPerson = edge ? people.find((p) => p.id === edge.from) : undefined;
   const toPerson = edge ? people.find((p) => p.id === edge.to) : undefined;
   const group = groupId ? groups.find((g) => g.id === groupId) : undefined;
@@ -71,6 +190,53 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
 
   const amt = parseFloat(customAmt) || 0;
   const maxAmount = edge?.amount ?? 0;
+  const recipientUpiId =
+    edge && edge.to !== currentUserId ? toPerson?.upiId?.trim() || null : null;
+
+  const formattedCopyAmount =
+    amt > 0
+      ? Math.round(amt * 100) % 100 === 0
+        ? String(Math.round(amt))
+        : amt.toFixed(2)
+      : "";
+
+  const upiQrPayload =
+    recipientUpiId && amt > 0 && toPerson
+      ? `upi://pay?${new URLSearchParams({
+          pa: recipientUpiId,
+          pn: toPerson.name,
+          am: amt.toFixed(2),
+          cu: "INR",
+          ...(note.trim() ? { tn: note.trim() } : {}),
+        }).toString()}`
+      : null;
+
+  const handleCopyUpi = async () => {
+    if (!recipientUpiId) return;
+    const ok = await copyToClipboard(recipientUpiId);
+    if (!ok) {
+      pushToast("Could not copy UPI ID", "error");
+      return;
+    }
+    setCopiedField("upi");
+    pushToast("UPI ID copied", "success");
+    window.setTimeout(() => setCopiedField((c) => (c === "upi" ? null : c)), 2000);
+  };
+
+  const handleCopyAmount = async () => {
+    if (!formattedCopyAmount) return;
+    const ok = await copyToClipboard(formattedCopyAmount);
+    if (!ok) {
+      pushToast("Could not copy amount", "error");
+      return;
+    }
+    setCopiedField("amount");
+    pushToast(`Copied ₹${formattedCopyAmount}`, "success");
+    window.setTimeout(
+      () => setCopiedField((c) => (c === "amount" ? null : c)),
+      2000
+    );
+  };
 
   const handleConfirm = async (e: FormEvent) => {
     e.preventDefault();
@@ -78,6 +244,10 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     setError("");
     if (amt <= 0) {
       setError("Amount must be greater than ₹0.");
+      return;
+    }
+    if (maxAmount > 0 && Math.round(amt * 100) > Math.round(maxAmount * 100)) {
+      setError(`Amount cannot exceed ${formatINR(maxAmount)}.`);
       return;
     }
     setSubmitting(true);
@@ -89,6 +259,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
         amount: Math.round(amt * 100) / 100,
         note: note.trim() || undefined,
       });
+      cancelAndClearDraft();
       setNote("");
       setCustomAmt("");
       setSettledSuccess(true);
@@ -108,7 +279,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
   return (
     <BottomSheet
       isOpen={!!target}
-      onClose={onClose}
+      onClose={handleClose}
       title="Record settlement"
       maxWidthClass="md:max-w-[460px]"
     >
@@ -191,20 +362,122 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           )}
         </div>
 
+        {/* UPI Payment Assist */}
+        {recipientUpiId && (
+          <div className="bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <span className="block text-label-sm text-light-on-surface-muted">
+                  Pay via UPI to {toLabel}
+                </span>
+                <p className="font-mono text-mono-sm font-semibold text-light-on-surface truncate mt-0.5">
+                  {recipientUpiId}
+                </p>
+              </div>
+              <span className="px-2 py-0.5 rounded-full bg-light-surface-card border border-warm-stone text-caption font-semibold text-light-on-surface-muted shrink-0">
+                UPI VPA
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                onClick={() => void handleCopyUpi()}
+                className="flex-1 min-h-[40px] gap-1.5"
+              >
+                <Icon
+                  name={copiedField === "upi" ? "check" : "content_copy"}
+                  size={14}
+                />
+                <span>
+                  {copiedField === "upi" ? "UPI Copied" : "Copy UPI ID"}
+                </span>
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={amt <= 0}
+                onClick={() => void handleCopyAmount()}
+                className="flex-1 min-h-[40px] gap-1.5"
+              >
+                <Icon
+                  name={copiedField === "amount" ? "check" : "content_copy"}
+                  size={14}
+                />
+                <span>
+                  {copiedField === "amount"
+                    ? "Amount Copied"
+                    : `Copy ₹${formattedCopyAmount || "0"}`}
+                </span>
+              </Button>
+            </div>
+
+            {upiQrPayload && (
+              <>
+                <div className="hidden md:flex flex-col items-center gap-2 pt-2 border-t border-warm-stone">
+                  <div className="bg-light-surface-card border border-warm-stone rounded-lg p-2.5">
+                    <QRCodeSVG
+                      value={upiQrPayload}
+                      size={128}
+                      fgColor="#121316"
+                      bgColor="#FFFFFF"
+                    />
+                  </div>
+                  <p className="text-caption text-light-on-surface-muted text-center">
+                    Scan with any UPI app on your phone
+                  </p>
+                </div>
+
+                <div className="md:hidden pt-1">
+                  <button
+                    type="button"
+                    aria-expanded={mobileQrOpen}
+                    onClick={() => setMobileQrOpen((prev) => !prev)}
+                    className="inline-flex items-center gap-1.5 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer"
+                  >
+                    <Icon name="qr_code_2" size={15} />
+                    <span>{mobileQrOpen ? "Hide QR" : "Show QR"}</span>
+                  </button>
+
+                  {mobileQrOpen && (
+                    <div className="mt-2.5 flex flex-col items-center gap-2 pt-2.5 border-t border-warm-stone">
+                      <div className="bg-light-surface-card border border-warm-stone rounded-lg p-2.5">
+                        <QRCodeSVG
+                          value={upiQrPayload}
+                          size={128}
+                          fgColor="#121316"
+                          bgColor="#FFFFFF"
+                        />
+                      </div>
+                      <p className="text-caption text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-1.5 text-center">
+                        UPI apps cap payments from gallery QR screenshots at
+                        ₹2,000. Copy UPI ID above for larger amounts.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         {/* Payment Note + Suggestion Chips */}
         <div className="space-y-2">
           <label
             htmlFor="settlement-note"
             className="block text-label-sm text-light-on-surface-muted"
           >
-            Payment note (optional)
+            Payment note / UPI ref (optional)
           </label>
           <input
             id="settlement-note"
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Add UPI ref or note..."
+            placeholder="Add UTR / UPI ref or note..."
             className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
           <div className="flex flex-wrap items-center gap-1.5">

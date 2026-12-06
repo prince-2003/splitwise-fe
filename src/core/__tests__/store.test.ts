@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk, hasAccountKey } from "@/core/deviceAuth";
+import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
+import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
 import { PAIRING_LINK_TTL_MS, purgeForeignSessionTokens, useAppStore } from "@/core/store";
 
 describe("useAppStore critical contracts", () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+    queryClient.clear();
     useAppStore.setState({
       currentUser: { id: "u1", name: "Ananya", email: "ananya@example.com" },
       accountKeyTrusted: true,
@@ -424,10 +428,204 @@ describe("useAppStore critical contracts", () => {
     expect(st.activeNav).toBe("group");
     expect(st.activeGroupId).toBe("g_direct_1");
     expect(st.tokens.g_direct_1).toMatchObject({
-      groupSecret: "sec-direct",
       keyRegistered: true,
       personId: "u1",
     });
+    expect(st.tokens.g_direct_1.groupSecret).toBeUndefined();
+  });
+
+  it("scrubs groupSecret for keyRegistered tokens in setGroupTokens, partialize, and onRehydrateStorage while storing guest secrets in sessionStorage", async () => {
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+
+    // 1. Pre-claim guest preview writes secret to sessionStorage, not localStorage
+    useAppStore.getState().setGroupTokens("g_guest", {
+      groupSecret: "guest-sec-123",
+      keyRegistered: false,
+    });
+    expect(readGuestSecret("g_guest")).toBe("guest-sec-123");
+    const afterGuestPersist = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE) || "{}"
+    );
+    expect(afterGuestPersist.state?.tokens?.g_guest?.groupSecret).toBeUndefined();
+
+    // 2. Claiming/registering strips groupSecret and clears guest sessionStorage
+    useAppStore.getState().setGroupTokens("g_guest", {
+      groupSecret: "guest-sec-123",
+      keyRegistered: true,
+      trustedForAccount: true,
+      personId: "u1",
+    });
+    expect(useAppStore.getState().tokens.g_guest.groupSecret).toBeUndefined();
+    expect(readGuestSecret("g_guest")).toBeUndefined();
+
+    // 3. Rehydrating legacy localStorage with groupSecret on keyRegistered:true scrubs disk + memory without logging out or wiping IDB keys
+    localStorage.setItem(
+      STORAGE_KEYS.ZUSTAND_STORE,
+      JSON.stringify({
+        state: {
+          currentUser: { id: "u1", name: "Ananya", email: "ananya@example.com" },
+          accountKeyTrusted: true,
+          tokens: {
+            g_legacy: {
+              groupSecret: "legacy-disk-secret",
+              keyRegistered: true,
+              trustedForAccount: true,
+              personId: "u1",
+            },
+            g_preview: {
+              keyRegistered: false,
+            },
+          },
+          pendingQueue: [],
+          conflicts: [],
+          simplifyDebts: true,
+        },
+        version: 0,
+      })
+    );
+    sessionStorage.setItem(
+      STORAGE_KEYS.GUEST_SECRETS,
+      JSON.stringify({ g_preview: "tab-guest-sec" })
+    );
+
+    await useAppStore.persist.rehydrate();
+
+    const rehydrated = useAppStore.getState();
+    expect(rehydrated.currentUser?.id).toBe("u1");
+    expect(rehydrated.tokens.g_legacy).toEqual({
+      keyRegistered: true,
+      trustedForAccount: true,
+      personId: "u1",
+    });
+    expect(rehydrated.tokens.g_legacy.groupSecret).toBeUndefined();
+    expect(rehydrated.tokens.g_preview.groupSecret).toBe("tab-guest-sec");
+    expect(await hasAccountKey()).toBe(true);
+
+    const scrubbedStorage = JSON.parse(
+      localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE) || "{}"
+    );
+    expect(scrubbedStorage.state.tokens.g_legacy.groupSecret).toBeUndefined();
+    expect(scrubbedStorage.state.tokens.g_preview.groupSecret).toBeUndefined();
+  });
+
+  it("fetchInviteLink throws offline friendly error and fetches via query without storing groupSecret", async () => {
+    const onlineSpy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await expect(
+      useAppStore.getState().fetchInviteLink("g1")
+    ).rejects.toThrow("Reconnect to copy the invite link");
+
+    onlineSpy.mockReturnValue(true);
+    const inviteSpy = vi
+      .spyOn(api, "getInviteSecret")
+      .mockResolvedValueOnce({ groupSecret: "fresh-inv-sec" });
+
+    const link = await useAppStore.getState().fetchInviteLink("g1");
+    expect(inviteSpy).toHaveBeenCalledWith("g1", "u1", expect.any(String));
+    expect(link).toContain("?group=g1&secret=fresh-inv-sec");
+    expect(useAppStore.getState().tokens.g1.groupSecret).toBe("sec-1");
+  });
+
+  it("createGroup requires trusted account and signs POST /groups with account key", async () => {
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+
+    const createSpy = vi.spyOn(api, "createGroup").mockResolvedValueOnce({
+      group: {
+        _id: "g_new",
+        name: "Goa Trip",
+        category: "trip",
+        members: ["u1"],
+        createdAt: "2026-12-06T00:00:00.000Z",
+      },
+      groupSecret: "sec-new",
+    });
+
+    const gid = await useAppStore.getState().createGroup({
+      name: "Goa Trip",
+      category: "trip",
+      members: [{ name: "Ananya", email: "ananya@example.com" }],
+    });
+
+    expect(gid).toBe("g_new");
+    expect(createSpy).toHaveBeenCalledWith(
+      {
+        name: "Goa Trip",
+        category: "trip",
+        members: [{ name: "Ananya", email: "ananya@example.com" }],
+      },
+      "u1",
+      expect.any(String)
+    );
+    const tok = useAppStore.getState().tokens.g_new;
+    expect(tok).toEqual({
+      keyRegistered: true,
+      trustedForAccount: true,
+      personId: "u1",
+    });
+
+    // Rejects untrusted device
+    useAppStore.setState({ accountKeyTrusted: false, tokens: {} });
+    await expect(
+      useAppStore.getState().createGroup({
+        name: "Blocked Trip",
+        category: "trip",
+        members: [{ name: "Ananya", email: "ananya@example.com" }],
+      })
+    ).rejects.toThrow("Please verify this device before creating a group.");
+  });
+
+  it("ensureDirectGroup forwards friendEmail from friendHint or cached groupDetail", async () => {
+    const ensureSpy = vi
+      .spyOn(api, "ensureDirectGroup")
+      .mockResolvedValue({
+        group: {
+          _id: "g_dm_1",
+          name: "Ananya & Kabir",
+          category: "default",
+          owner: "u1",
+          members: [
+            { _id: "u1", name: "Ananya", email: "ananya@example.com" },
+            { _id: "u3", name: "Kabir", email: "kabir@example.com" },
+          ],
+        },
+        groupSecret: "sec-dm",
+        claimToken: null,
+        created: true,
+      });
+
+    // From friendHint
+    await useAppStore.getState().ensureDirectGroup("u3", {
+      id: "u3",
+      name: "Kabir",
+      email: "kabir@example.com",
+    });
+    expect(ensureSpy).toHaveBeenNthCalledWith(
+      1,
+      "u3",
+      "u1",
+      expect.any(String),
+      "kabir@example.com"
+    );
+
+    // From cached groupDetail when no friendHint is passed (3-member shared group)
+    queryClient.setQueryData(queryKeys.groupDetail("g1"), {
+      _id: "g1",
+      name: "Shared",
+      members: [
+        { _id: "u1", name: "Ananya", email: "ananya@example.com" },
+        { _id: "u4", name: "Meera", email: "meera@example.com" },
+        { _id: "u5", name: "Rohan", email: "rohan@example.com" },
+      ],
+    });
+    await useAppStore.getState().ensureDirectGroup("u4");
+    expect(ensureSpy).toHaveBeenNthCalledWith(
+      2,
+      "u4",
+      "u1",
+      expect.any(String),
+      "meera@example.com"
+    );
   });
 
   it("caches account pairing link for 5 minutes, supports forceRefresh, and rotates on expiry", async () => {
@@ -468,5 +666,161 @@ describe("useAppStore critical contracts", () => {
     // Cleared on logoutUser
     await useAppStore.getState().logoutUser();
     expect(useAppStore.getState().accountPairingCache).toBeNull();
+  });
+
+  it("handles sendNudge success & 429 cooldown, recurring templates, and handleAccountDeleted", async () => {
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+
+    const nudgeSpy = vi
+      .spyOn(api, "sendNudge")
+      .mockResolvedValueOnce({ message: "Sent" })
+      .mockRejectedValueOnce(
+        new ApiError(429, "Too many requests", {
+          message: "You already nudged this member within the last 24 hours.",
+        })
+      );
+
+    const ok = await useAppStore
+      .getState()
+      .sendNudge("g1", { to: "u2", message: "Please settle" });
+    expect(ok).toBe(true);
+    expect(nudgeSpy).toHaveBeenCalledWith(
+      "g1",
+      { to: "u2", message: "Please settle" },
+      "u1",
+      expect.any(String)
+    );
+    expect(useAppStore.getState().sentNudgeCooldowns["g1:u2"]).toBeTypeOf("number");
+
+    const rateLimited = await useAppStore
+      .getState()
+      .sendNudge("g1", { to: "u3" });
+    expect(rateLimited).toBe(false);
+    expect(useAppStore.getState().sentNudgeCooldowns["g1:u3"]).toBeTypeOf("number");
+    expect(
+      useAppStore
+        .getState()
+        .toasts.some((t) => /24 hours/i.test(t.message))
+    ).toBe(true);
+
+    // Offline guard on createGroupTemplate
+    const onlineSpy = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await expect(
+      useAppStore.getState().createGroupTemplate("g1", {
+        title: "Rent",
+        amount: 24000,
+        splitMethod: "equal",
+        splits: [{ personId: "u1", share: 24000 }],
+        cadence: "monthly",
+        dayOfMonth: 5,
+      })
+    ).rejects.toThrow(/offline/i);
+    onlineSpy.mockReturnValue(true);
+
+    // Online createGroupTemplate + postRecurringTemplate
+    const tplCreateSpy = vi
+      .spyOn(api, "createGroupTemplate")
+      .mockResolvedValueOnce({
+        _id: "tpl_1",
+        group: "g1",
+        title: "Rent",
+        amount: 24000,
+        splitMethod: "percentage",
+        split_details: [
+          { id: "u1", share: 50 },
+          { id: "u2", share: 50 },
+        ],
+        cadence: "monthly",
+        dayOfMonth: 5,
+        nextDueDate: "2026-12-05T12:00:00.000Z",
+      });
+    await useAppStore.getState().createGroupTemplate("g1", {
+      title: "Rent",
+      amount: 24000,
+      splitMethod: "percentage",
+      splits: [
+        { personId: "u1", share: 50 },
+        { personId: "u2", share: 50 },
+      ],
+      cadence: "monthly",
+      dayOfMonth: 5,
+    });
+    expect(tplCreateSpy).toHaveBeenCalledWith(
+      "g1",
+      expect.objectContaining({
+        title: "Rent",
+        amount: 24000,
+        splitMethod: "percentage",
+        cadence: "monthly",
+        dayOfMonth: 5,
+      }),
+      "u1",
+      expect.any(String)
+    );
+
+    const addExpSpy = vi
+      .spyOn(api, "addExpense")
+      .mockResolvedValueOnce({ _id: "exp_tpl_1" });
+    const tplPatchSpy = vi
+      .spyOn(api, "updateGroupTemplate")
+      .mockResolvedValueOnce({
+        _id: "tpl_1",
+        group: "g1",
+        title: "Rent",
+        amount: 24000,
+        splitMethod: "percentage",
+        split_details: [
+          { id: "u1", share: 50 },
+          { id: "u2", share: 50 },
+        ],
+        cadence: "monthly",
+        dayOfMonth: 5,
+        nextDueDate: "2027-01-05T12:00:00.000Z",
+      });
+
+    await useAppStore.getState().postRecurringTemplate("g1", {
+      id: "tpl_1",
+      groupId: "g1",
+      title: "Rent",
+      amount: 24000,
+      category: "stay",
+      splitMethod: "percentage",
+      splits: [
+        { personId: "u1", share: 50 },
+        { personId: "u2", share: 50 },
+      ],
+      cadence: "monthly",
+      dayOfMonth: 5,
+      nextDueDate: "2026-12-05T12:00:00.000Z",
+      paused: false,
+    });
+    expect(addExpSpy).toHaveBeenCalledWith(
+      "g1",
+      expect.objectContaining({
+        description: "Rent",
+        amount: 24000,
+        split_details: [
+          { id: "u1", share: 12000 },
+          { id: "u2", share: 12000 },
+        ],
+      }),
+      "u1",
+      expect.any(String)
+    );
+    expect(tplPatchSpy).toHaveBeenCalledWith(
+      "g1",
+      "tpl_1",
+      "advance",
+      "u1",
+      expect.any(String)
+    );
+
+    // handleAccountDeleted clears session and device keys cleanly
+    await useAppStore.getState().handleAccountDeleted();
+    const afterDelete = useAppStore.getState();
+    expect(afterDelete.currentUser).toBeNull();
+    expect(afterDelete.tokens).toEqual({});
+    expect(await hasAccountKey()).toBe(false);
   });
 });

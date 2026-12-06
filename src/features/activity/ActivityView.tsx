@@ -1,9 +1,17 @@
 import { useCallback, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { getUserImpactOnExpense } from "@/core/ledger";
+import { formatINR, getUserImpactOnExpense } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+import type {
+  DebtEdge,
+  Expense,
+  Group,
+  PaymentNudge,
+  Person,
+  Settlement,
+} from "@/core/types";
 import { Badge } from "@/ui/Badge";
+import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
@@ -16,8 +24,10 @@ export interface ActivityViewProps {
   people: Person[];
   expenses: Expense[];
   settlements: Settlement[];
+  nudges?: PaymentNudge[];
   isLoading?: boolean;
   onInspectExpense?: (expense: Expense) => void;
+  onSettleEdge?: (edge: DebtEdge, groupId: string) => void;
 }
 
 type ActivityFilter = "all" | "expenses" | "settlements";
@@ -57,14 +67,17 @@ export function ActivityView({
   people,
   expenses,
   settlements,
+  nudges = [],
   isLoading = false,
   onInspectExpense,
+  onSettleEdge,
 }: ActivityViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
   const pendingQueue = useAppStore((s) => s.pendingQueue);
   const setActiveNav = useAppStore((s) => s.setActiveNav);
   const voidSettlement = useAppStore((s) => s.voidSettlement);
+  const markNudgeRead = useAppStore((s) => s.markNudgeRead);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [filter, setFilter] = useState<ActivityFilter>("all");
@@ -95,6 +108,17 @@ export function ActivityView({
   const groupById = useCallback(
     (id: string) => groups.find((g) => g.id === id),
     [groups]
+  );
+
+  const incomingReminders = useMemo(
+    () =>
+      nudges
+        .filter((n) => !n.readAt && (!currentUserId || n.to === currentUserId))
+        .slice()
+        .sort((a, b) =>
+          a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0
+        ),
+    [nudges, currentUserId]
   );
 
   const canVoidSettlement = useCallback(
@@ -148,10 +172,10 @@ export function ActivityView({
     if (filter === "all" || filter === "settlements") {
       for (const s of settlements) {
         if (!accessibleGroupIds.has(s.groupId)) continue;
-        const dateKey = (s.date || "").slice(0, 10);
+        const dateKey = (s.date || s.settledAt || "").slice(0, 10);
         items.push({
           kind: "settlement",
-          sortKey: `${dateKey}T23:59:59.000Z`,
+          sortKey: s.settledAt || `${dateKey}T23:59:59.000Z`,
           dateKey,
           data: s,
         });
@@ -233,6 +257,86 @@ export function ActivityView({
           })}
         </div>
       </header>
+
+      {/* Incoming Payment Reminders */}
+      {incomingReminders.length > 0 && (
+        <section aria-label="Payment reminders" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
+              Reminders ({incomingReminders.length})
+            </h2>
+          </div>
+          <div className="space-y-2">
+            {incomingReminders.map((nudge) => {
+              const senderName =
+                nudge.fromName ||
+                personById(nudge.from)?.name ||
+                "A group member";
+              const groupName =
+                nudge.groupName ||
+                groupById(nudge.groupId)?.name ||
+                "your group";
+
+              return (
+                <Card
+                  key={nudge.id}
+                  variant="amber"
+                  padding="md"
+                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-lg bg-light-surface-card border border-amber/30 flex items-center justify-center shrink-0 text-on-amber-tint">
+                      <Icon name="notifications" size={18} />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-body-sm font-semibold text-on-amber-tint">
+                        {senderName} reminded you to settle{" "}
+                        {formatINR(nudge.amount)} in {groupName}
+                      </p>
+                      {nudge.message && (
+                        <p className="text-body-sm text-on-amber-tint/90">
+                          &ldquo;{nudge.message}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0 ml-auto">
+                    {onSettleEdge && currentUserId && (
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        onClick={() => {
+                          onSettleEdge(
+                            {
+                              from: currentUserId,
+                              to: nudge.from,
+                              amount: nudge.amount,
+                            },
+                            nudge.groupId
+                          );
+                          void markNudgeRead(nudge.id);
+                        }}
+                        className="!min-h-[36px] !px-3.5"
+                      >
+                        Settle
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => void markNudgeRead(nudge.id)}
+                      className="!min-h-[36px] !px-3"
+                    >
+                      Dismiss
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Chronological Grouped Stream */}
       {isLoading && groupedItems.length === 0 ? (

@@ -10,6 +10,8 @@ import {
   type RawUserGroup,
 } from "@/core/apiClient";
 import { inferCategory } from "@/core/categories";
+import { copyToClipboard } from "@/core/clipboard";
+import { resolveTemplateInrSplits } from "@/core/ledger";
 import {
   bindAccountKeyToGroup,
   clearAllDeviceKeys,
@@ -20,6 +22,7 @@ import {
   getDeviceLabel,
   hasAccountKey,
   prepareGroupKeyForRegistration,
+  syncGroupKeyToAccount,
 } from "@/core/deviceAuth";
 import {
   clearPersistedQueryCache,
@@ -28,8 +31,16 @@ import {
   queryClient,
 } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
-import { STORAGE_KEYS } from "@/core/storageConstants";
+import {
+  clearGuestSecret,
+  readGuestSecret,
+  STORAGE_KEYS,
+  writeGuestSecret,
+} from "@/core/storageConstants";
 import type {
+  ExpenseCategory,
+  ExpenseKind,
+  ExpenseSource,
   Group,
   GroupTokens,
   IncomingApprovalRequest,
@@ -37,7 +48,10 @@ import type {
   NavSection,
   Person,
   QueuedMutation,
+  RecurringTemplate,
+  SplitMethod,
   SyncConflict,
+  TemplateCadence,
   ToastMessage,
 } from "@/core/types";
 
@@ -64,6 +78,27 @@ export function purgeForeignSessionTokens(
     if (tok && tok.personId === targetUserId) {
       cleaned[gid] = tok;
     }
+  }
+  return cleaned;
+}
+
+function omitGroupSecret(tok: GroupTokens): GroupTokens {
+  if (!("groupSecret" in tok)) return tok;
+  const copy = { ...tok };
+  delete copy.groupSecret;
+  return copy;
+}
+
+function sanitizeTokensForPersist(
+  tokens: Record<string, GroupTokens>
+): Record<string, GroupTokens> {
+  const cleaned: Record<string, GroupTokens> = {};
+  for (const [gid, tok] of Object.entries(tokens)) {
+    if (!tok) continue;
+    if (!tok.keyRegistered && tok.groupSecret) {
+      writeGuestSecret(gid, tok.groupSecret);
+    }
+    cleaned[gid] = omitGroupSecret(tok);
   }
   return cleaned;
 }
@@ -183,6 +218,13 @@ function buildSyncConflictFromMutation(
       description: item.payload.description,
       amount: item.payload.amount,
       paid_by: item.payload.paid_by,
+      ...(item.payload.category ? { category: item.payload.category } : {}),
+      ...(item.payload.expenseDate
+        ? { expenseDate: item.payload.expenseDate }
+        : {}),
+      ...(item.payload.notes ? { notes: item.payload.notes } : {}),
+      ...(item.payload.kind ? { kind: item.payload.kind } : {}),
+      ...(item.payload.source ? { source: item.payload.source } : {}),
       split_details: item.payload.split_details,
     },
     currentVersion,
@@ -205,6 +247,7 @@ export interface AppStore {
   syncingGroupIds: string[];
   isOnline: boolean;
   toasts: ToastMessage[];
+  sentNudgeCooldowns: Record<string, number>;
 
   pendingApprovalRequest: PendingApproval | null;
   approvalStatus: ApprovalStatus | null;
@@ -243,6 +286,11 @@ export interface AppStore {
     title: string;
     amount: number;
     paidBy: string;
+    category?: ExpenseCategory;
+    expenseDate?: string;
+    notes?: string;
+    kind?: ExpenseKind;
+    source?: ExpenseSource;
     splits: { personId: string; share: number }[];
   }) => Promise<void>;
 
@@ -253,11 +301,22 @@ export interface AppStore {
       title: string;
       amount: number;
       paidBy: string;
+      category?: ExpenseCategory;
+      expenseDate?: string;
+      notes?: string;
+      kind?: ExpenseKind;
+      source?: ExpenseSource;
       splits: { personId: string; share: number }[];
     }
   ) => Promise<void>;
 
   deleteExpense: (groupId: string, expenseId: string) => Promise<void>;
+  disputeExpense: (
+    groupId: string,
+    expenseId: string,
+    reason: string
+  ) => Promise<void>;
+  clearExpenseDispute: (groupId: string, expenseId: string) => Promise<void>;
 
   recordSettlement: (payload: {
     groupId: string;
@@ -269,6 +328,56 @@ export interface AppStore {
 
   voidSettlement: (groupId: string, settlementId: string) => Promise<void>;
   transferOwnership: (groupId: string, newOwnerId: string) => Promise<void>;
+  updateGroup: (
+    groupId: string,
+    payload: {
+      name?: string;
+      category?: string;
+      kittyEnabled?: boolean;
+      kittyHolder?: string | null;
+    }
+  ) => Promise<void>;
+  archiveGroup: (groupId: string, archived: boolean) => Promise<void>;
+  leaveGroup: (groupId: string) => Promise<void>;
+  updateMyUpiId: (upiId: string | null) => Promise<void>;
+
+  sendNudge: (
+    groupId: string,
+    payload: { to: string; message?: string }
+  ) => Promise<boolean>;
+  markNudgeRead: (nudgeId: string) => Promise<void>;
+
+  createGroupTemplate: (
+    groupId: string,
+    payload: {
+      title: string;
+      amount: number;
+      paidBy?: string;
+      category?: ExpenseCategory;
+      notes?: string;
+      splitMethod?: SplitMethod;
+      splits: { personId: string; share: number }[];
+      cadence?: TemplateCadence;
+      dayOfMonth?: number;
+      nextDueDate?: string;
+    }
+  ) => Promise<void>;
+  updateGroupTemplate: (
+    groupId: string,
+    templateId: string,
+    action: "advance" | "pause" | "resume"
+  ) => Promise<void>;
+  deleteGroupTemplate: (groupId: string, templateId: string) => Promise<void>;
+  postRecurringTemplate: (
+    groupId: string,
+    template: RecurringTemplate
+  ) => Promise<void>;
+
+  exportMyData: () => Promise<void>;
+  deleteMyAccount: (payload: {
+    confirmEmail: string;
+    confirmUnsettled?: boolean;
+  }) => Promise<void>;
 
   createGroup: (payload: {
     name: string;
@@ -314,6 +423,7 @@ export interface AppStore {
     action: "approve" | "deny"
   ) => Promise<void>;
   handleDeviceRevoked: (revokedKid?: string, force?: boolean) => Promise<void>;
+  handleAccountDeleted: () => Promise<void>;
   handleGroupKicked: (groupId: string) => void;
   generateAccountLinkUrl: () => Promise<string>;
   fetchAccountPairingLink: (
@@ -365,6 +475,7 @@ export const useAppStore = create<AppStore>()(
       syncingGroupIds: [],
       isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
       toasts: [],
+      sentNudgeCooldowns: {},
       pendingApprovalRequest: null,
       approvalStatus: null,
       accountPairingCache: null,
@@ -393,18 +504,42 @@ export const useAppStore = create<AppStore>()(
       setGroupTokens: (groupId, patch) =>
         set((s) => {
           const prev = s.tokens[groupId] ?? {
-            groupSecret: "",
             keyRegistered: false,
           };
+          const keyRegistered =
+            patch.keyRegistered ?? prev.keyRegistered ?? false;
           const trustedForAccount =
             patch.trustedForAccount ?? prev.trustedForAccount;
+          const personId = patch.personId ?? prev.personId;
+
+          if (keyRegistered) {
+            clearGuestSecret(groupId);
+            return {
+              tokens: {
+                ...s.tokens,
+                [groupId]: {
+                  keyRegistered: true,
+                  ...(personId !== undefined ? { personId } : {}),
+                  ...(trustedForAccount !== undefined
+                    ? { trustedForAccount }
+                    : {}),
+                },
+              },
+            };
+          }
+
+          const nextSecret =
+            patch.groupSecret ?? prev.groupSecret ?? readGuestSecret(groupId);
+          if (nextSecret) {
+            writeGuestSecret(groupId, nextSecret);
+          }
           return {
             tokens: {
               ...s.tokens,
               [groupId]: {
-                groupSecret: patch.groupSecret ?? prev.groupSecret,
-                keyRegistered: patch.keyRegistered ?? prev.keyRegistered,
-                personId: patch.personId ?? prev.personId,
+                ...(nextSecret ? { groupSecret: nextSecret } : {}),
+                keyRegistered: false,
+                ...(personId !== undefined ? { personId } : {}),
                 ...(trustedForAccount !== undefined
                   ? { trustedForAccount }
                   : {}),
@@ -490,7 +625,12 @@ export const useAppStore = create<AppStore>()(
             t.trustedForAccount !== false
         );
         set((s) => ({
-          currentUser: { id: u._id, name: u.name, email: u.email },
+          currentUser: {
+            id: u._id,
+            name: u.name,
+            email: u.email,
+            ...(u.upiId !== undefined ? { upiId: u.upiId } : {}),
+          },
           accountKeyTrusted: !!u.keyRegistered || hasExistingTrustedToken,
           accountKeyOwnerEmail: u.email.trim().toLowerCase(),
           tokens: scopedTokens,
@@ -504,6 +644,7 @@ export const useAppStore = create<AppStore>()(
                 pendingApprovalRequest: null,
                 approvalStatus: null,
                 accountPairingCache: null,
+                sentNudgeCooldowns: {},
                 activeNav: "dashboard" as const,
                 activeGroupId: null,
               }
@@ -625,6 +766,7 @@ export const useAppStore = create<AppStore>()(
             pendingApprovalRequest: null,
             approvalStatus: null,
             accountPairingCache: null,
+            sentNudgeCooldowns: {},
             activeNav: "dashboard",
             activeGroupId: null,
           };
@@ -645,6 +787,7 @@ export const useAppStore = create<AppStore>()(
           pendingApprovalRequest: null,
           approvalStatus: null,
           accountPairingCache: null,
+          sentNudgeCooldowns: {},
           activeNav: "dashboard",
           activeGroupId: null,
         });
@@ -833,10 +976,13 @@ export const useAppStore = create<AppStore>()(
         try {
           const existingTok = get().tokens[groupId];
           const curUserId = get().currentUser?.id;
+          const storedGuestSecret =
+            existingTok?.groupSecret || readGuestSecret(groupId);
           const activeSecret =
             groupSecret ||
-            (isTokenForUser(existingTok, curUserId)
-              ? existingTok?.groupSecret
+            (isTokenForUser(existingTok, curUserId) ||
+            (!existingTok?.keyRegistered && !existingTok?.personId)
+              ? storedGuestSecret
               : undefined);
           let claimedPersonId: string | undefined;
 
@@ -876,11 +1022,11 @@ export const useAppStore = create<AppStore>()(
                       pendingApprovalRequest: null,
                       approvalStatus: null,
                       accountPairingCache: null,
+                      sentNudgeCooldowns: {},
                     }
                   : {}),
               }));
               get().setGroupTokens(groupId, {
-                groupSecret: activeSecret,
                 keyRegistered: true,
                 trustedForAccount: linked.trustedForAccount ?? false,
                 personId: linked.personId,
@@ -952,7 +1098,6 @@ export const useAppStore = create<AppStore>()(
                 }));
               }
               get().setGroupTokens(groupId, {
-                groupSecret: activeSecret,
                 keyRegistered: true,
                 trustedForAccount: claimed.trustedForAccount ?? true,
                 personId: claimed.personId,
@@ -1020,7 +1165,8 @@ export const useAppStore = create<AppStore>()(
       },
 
       joinGroupViaInvite: async (groupId, name, email) => {
-        const secret = get().tokens[groupId]?.groupSecret;
+        const secret =
+          get().tokens[groupId]?.groupSecret || readGuestSecret(groupId);
         if (!secret) {
           throw new Error("Please open the group using a valid invite link.");
         }
@@ -1083,11 +1229,11 @@ export const useAppStore = create<AppStore>()(
                 conflicts: [],
                 pendingApprovalRequest: null,
                 approvalStatus: null,
+                sentNudgeCooldowns: {},
               }
             : {}),
         }));
         get().setGroupTokens(groupId, {
-          groupSecret: secret,
           keyRegistered: true,
           trustedForAccount: joined.trustedForAccount ?? true,
           personId,
@@ -1101,7 +1247,18 @@ export const useAppStore = create<AppStore>()(
         get().pushToast(`Joined group as ${userObj.name}`, "success");
       },
 
-      addExpense: async ({ groupId, title, amount, paidBy, splits }) => {
+      addExpense: async ({
+        groupId,
+        title,
+        amount,
+        paidBy,
+        category,
+        expenseDate,
+        notes,
+        kind,
+        source,
+        splits,
+      }) => {
         const t = get().tokens[groupId];
         const personId = t?.personId || get().currentUser?.id;
         if (!t?.keyRegistered || !personId) {
@@ -1113,10 +1270,16 @@ export const useAppStore = create<AppStore>()(
         }
 
         const nonce = generateNonce();
+        const trimmedNotes = notes?.trim();
         const apiPayload = {
           description: title,
           amount,
           paid_by: paidBy,
+          ...(category ? { category } : {}),
+          ...(expenseDate ? { expenseDate } : {}),
+          ...(trimmedNotes ? { notes: trimmedNotes } : {}),
+          ...(kind ? { kind } : {}),
+          ...(source ? { source } : {}),
           split_details: splits.map((s) => ({ id: s.personId, share: s.share })),
         };
 
@@ -1164,16 +1327,16 @@ export const useAppStore = create<AppStore>()(
       updateExpense: async (
         groupId,
         expenseId,
-        { title, amount, paidBy, splits }
+        { title, amount, paidBy, category, expenseDate, notes, kind, source, splits }
       ) => {
         const t = get().tokens[groupId];
         const personId = t?.personId || get().currentUser?.id;
         if (!t?.keyRegistered || !personId) {
           get().pushToast(
-            "Only the person who paid can edit this expense.",
+            "Only the expense creator can edit this expense.",
             "error"
           );
-          throw new Error("Only the person who paid can edit this expense.");
+          throw new Error("Only the expense creator can edit this expense.");
         }
 
         const cachedExps = unwrapPaginated(
@@ -1183,10 +1346,16 @@ export const useAppStore = create<AppStore>()(
         ).items;
         const existingExp = cachedExps.find((e) => e._id === expenseId);
         const nonce = generateNonce();
+        const trimmedNotes = notes !== undefined ? notes.trim() : undefined;
         const apiPayload = {
           description: title,
           amount,
           paid_by: paidBy,
+          ...(category ? { category } : {}),
+          ...(expenseDate ? { expenseDate } : {}),
+          ...(trimmedNotes !== undefined ? { notes: trimmedNotes } : {}),
+          ...(kind ? { kind } : {}),
+          ...(source ? { source } : {}),
           expectedVersion: existingExp?.version ?? 1,
           split_details: splits.map((s) => ({ id: s.personId, share: s.share })),
         };
@@ -1318,6 +1487,49 @@ export const useAppStore = create<AppStore>()(
         }
       },
 
+      disputeExpense: async (groupId, expenseId, reason) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to flag an expense.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        const trimmed = reason.trim();
+        if (!trimmed) {
+          throw new Error("Please enter a reason for flagging this expense.");
+        }
+        await api.disputeExpense(
+          groupId,
+          expenseId,
+          trimmed,
+          personId,
+          generateNonce()
+        );
+        await invalidateGroupQueries(groupId);
+        get().pushToast("Expense flagged for review", "info");
+      },
+
+      clearExpenseDispute: async (groupId, expenseId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to clear a dispute.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        await api.clearExpenseDispute(
+          groupId,
+          expenseId,
+          personId,
+          generateNonce()
+        );
+        await invalidateGroupQueries(groupId);
+        get().pushToast("Dispute cleared", "success");
+      },
+
       recordSettlement: async ({ groupId, from, to, amount, note }) => {
         const t = get().tokens[groupId];
         const personId = t?.personId || get().currentUser?.id;
@@ -1400,13 +1612,39 @@ export const useAppStore = create<AppStore>()(
       },
 
       createGroup: async ({ name, category, members }) => {
-        const res = await api.createGroup({ name, category, members });
+        const user = get().currentUser;
+        if (!user) {
+          throw new Error("Please sign in first before creating a group.");
+        }
+        let accountKeyReady = await hasAccountKey();
+        if (!accountKeyReady) {
+          for (const [gid, tok] of Object.entries(get().tokens)) {
+            if (isTokenForUser(tok, user.id, true)) {
+              if (await syncGroupKeyToAccount(gid)) {
+                accountKeyReady = true;
+                break;
+              }
+            }
+          }
+        }
+        const isTrusted = hasTrustedAccountToken(
+          get().tokens,
+          user.id,
+          accountKeyReady,
+          get().accountKeyTrusted
+        );
+        if (!isTrusted) {
+          throw new Error("Please verify this device before creating a group.");
+        }
+
+        const res = await api.createGroup(
+          { name, category, members },
+          user.id,
+          generateNonce()
+        );
         const groupId = res.group._id;
-        const userId = get().currentUser?.id;
 
-        get().setGroupTokens(groupId, { groupSecret: res.groupSecret });
-
-        const myClaim = userId ? res.claimTokens[userId] : undefined;
+        const myClaim = res.claimTokens?.[user.id];
         if (myClaim) {
           const pubJwk = await prepareGroupKeyForRegistration(groupId);
           const claimed = await api.claimMemberToken(
@@ -1421,14 +1659,23 @@ export const useAppStore = create<AppStore>()(
             trustedForAccount: true,
             personId: claimed.personId,
           });
-          set({
-            accountKeyTrusted: true,
-            accountKeyOwnerEmail: get().currentUser?.email?.trim().toLowerCase() ?? null,
+        } else {
+          await prepareGroupKeyForRegistration(groupId);
+          get().setGroupTokens(groupId, {
+            keyRegistered: true,
+            trustedForAccount: true,
+            personId: user.id,
           });
         }
 
+        set({
+          accountKeyTrusted: true,
+          accountKeyOwnerEmail:
+            get().currentUser?.email?.trim().toLowerCase() ?? null,
+        });
+
         await Promise.all([
-          invalidateUserGroups(userId),
+          invalidateUserGroups(user.id),
           invalidateGroupQueries(groupId),
         ]);
         set({ activeNav: "group", activeGroupId: groupId });
@@ -1436,7 +1683,7 @@ export const useAppStore = create<AppStore>()(
         return groupId;
       },
 
-      ensureDirectGroup: async (friendId) => {
+      ensureDirectGroup: async (friendId, friendHint) => {
         const me = get().currentUser;
         if (!me) throw new Error("Please sign in first.");
         if (!friendId) throw new Error("Friend not found.");
@@ -1491,16 +1738,50 @@ export const useAppStore = create<AppStore>()(
           );
         }
 
+        let friendEmail = friendHint?.email?.trim() || undefined;
+        if (!friendEmail) {
+          for (const g of candidateMap.values()) {
+            const match = g.members?.find(
+              (m) => m._id === friendId && m.email?.trim()
+            );
+            if (match?.email?.trim()) {
+              friendEmail = match.email.trim();
+              break;
+            }
+          }
+        }
+        if (!friendEmail) {
+          const detailQueries = queryClient.getQueriesData<RawGroupDetail>({
+            queryKey: ["group"],
+          });
+          for (const [key, detail] of detailQueries) {
+            if (
+              key[2] !== "detail" ||
+              !detail ||
+              !Array.isArray(detail.members)
+            ) {
+              continue;
+            }
+            const match = detail.members.find(
+              (m) => m._id === friendId && m.email?.trim()
+            );
+            if (match?.email?.trim()) {
+              friendEmail = match.email.trim();
+              break;
+            }
+          }
+        }
+
         const task = (async () => {
           const res = await api.ensureDirectGroup(
             friendId,
             me.id,
-            generateNonce()
+            generateNonce(),
+            friendEmail
           );
           const groupId = res.group._id;
           await bindAccountKeyToGroup(groupId);
           get().setGroupTokens(groupId, {
-            groupSecret: res.groupSecret,
             keyRegistered: true,
             trustedForAccount: true,
             personId: me.id,
@@ -1525,18 +1806,7 @@ export const useAppStore = create<AppStore>()(
 
           if (res.created && res.claimToken && res.groupSecret) {
             const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}&claim=${res.claimToken}`;
-            let copied = false;
-            if (
-              typeof navigator !== "undefined" &&
-              navigator.clipboard?.writeText
-            ) {
-              try {
-                await navigator.clipboard.writeText(personalUrl);
-                copied = true;
-              } catch {
-                copied = false;
-              }
-            }
+            const copied = await copyToClipboard(personalUrl);
             get().pushToast(
               copied ? "Personal invite link copied" : `Opened ${res.group.name}`,
               copied ? "success" : "info"
@@ -1594,26 +1864,25 @@ export const useAppStore = create<AppStore>()(
           invalidateGroupQueries(groupId),
           invalidateUserGroups(get().currentUser?.id),
         ]);
-        if (res.claimToken && navigator.clipboard) {
-          let secret = t.groupSecret;
-          if (!secret) {
-            try {
-              const inv = await api.getInviteSecret(
-                groupId,
-                personId,
-                generateNonce()
-              );
-              secret = inv.groupSecret;
-              get().setGroupTokens(groupId, { groupSecret: secret });
-            } catch {
-              // Ignore if invite secret unavailable
-            }
+        if (res.claimToken) {
+          let secret: string | undefined;
+          try {
+            const inv = await api.getInviteSecret(
+              groupId,
+              personId,
+              generateNonce()
+            );
+            secret = inv.groupSecret;
+          } catch {
+            // Ignore if invite secret unavailable
           }
           if (secret) {
             const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${secret}&claim=${res.claimToken}`;
-            await navigator.clipboard.writeText(personalUrl).catch(() => {});
+            const copied = await copyToClipboard(personalUrl);
             get().pushToast(
-              `${name} added — personal invite link copied`,
+              copied
+                ? `${name} added — personal invite link copied`
+                : `${name} added to group`,
               "success"
             );
             return;
@@ -1657,6 +1926,21 @@ export const useAppStore = create<AppStore>()(
             title: conflict.localPayload.description,
             amount: conflict.localPayload.amount,
             paidBy: conflict.localPayload.paid_by,
+            ...(conflict.localPayload.category
+              ? { category: conflict.localPayload.category }
+              : {}),
+            ...(conflict.localPayload.expenseDate
+              ? { expenseDate: conflict.localPayload.expenseDate }
+              : {}),
+            ...(conflict.localPayload.notes
+              ? { notes: conflict.localPayload.notes }
+              : {}),
+            ...(conflict.localPayload.kind
+              ? { kind: conflict.localPayload.kind }
+              : {}),
+            ...(conflict.localPayload.source
+              ? { source: conflict.localPayload.source }
+              : {}),
             splits: conflict.localPayload.split_details.map((s) => ({
               personId: s.id,
               share: s.share,
@@ -1730,14 +2014,18 @@ export const useAppStore = create<AppStore>()(
         const curUserId = get().currentUser?.id;
         const personId = t?.personId || curUserId;
         if (isTokenForUser(t, curUserId, true) && personId) {
+          if (!navigator.onLine) {
+            throw new Error("Reconnect to copy the invite link");
+          }
           const res = await queryClient.fetchQuery({
             queryKey: queryKeys.groupInvite(groupId),
             queryFn: () => api.getInviteSecret(groupId, personId, generateNonce()),
           });
-          get().setGroupTokens(groupId, { groupSecret: res.groupSecret });
           return `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}`;
         }
-        const cached = isTokenForUser(t, curUserId) ? t?.groupSecret : undefined;
+        const cached =
+          (!t?.keyRegistered ? t?.groupSecret : undefined) ||
+          readGuestSecret(groupId);
         if (cached) {
           return `${window.location.origin}/?group=${groupId}&secret=${cached}`;
         }
@@ -1757,7 +2045,6 @@ export const useAppStore = create<AppStore>()(
           personId,
           generateNonce()
         );
-        get().setGroupTokens(groupId, { groupSecret: res.groupSecret });
         queryClient.setQueryData(queryKeys.groupInvite(groupId), res);
         get().pushToast("Invite link reset — old links invalidated", "success");
         return `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}`;
@@ -1776,17 +2063,12 @@ export const useAppStore = create<AppStore>()(
           personId,
           generateNonce()
         );
-        let secret = t.groupSecret;
-        if (!secret) {
-          const inv = await api.getInviteSecret(
-            groupId,
-            personId,
-            generateNonce()
-          );
-          secret = inv.groupSecret;
-          get().setGroupTokens(groupId, { groupSecret: secret });
-        }
-        return `${window.location.origin}/?group=${groupId}&secret=${secret}&link=${res.linkToken}`;
+        const inv = await api.getInviteSecret(
+          groupId,
+          personId,
+          generateNonce()
+        );
+        return `${window.location.origin}/?group=${groupId}&secret=${inv.groupSecret}&link=${res.linkToken}`;
       },
 
       fetchMyDevices: async (groupId) => {
@@ -1825,17 +2107,12 @@ export const useAppStore = create<AppStore>()(
           ownerId,
           generateNonce()
         );
-        let secret = t.groupSecret;
-        if (!secret) {
-          const inv = await api.getInviteSecret(
-            groupId,
-            ownerId,
-            generateNonce()
-          );
-          secret = inv.groupSecret;
-          get().setGroupTokens(groupId, { groupSecret: secret });
-        }
-        return `${window.location.origin}/?group=${groupId}&secret=${secret}&link=${res.linkToken}`;
+        const inv = await api.getInviteSecret(
+          groupId,
+          ownerId,
+          generateNonce()
+        );
+        return `${window.location.origin}/?group=${groupId}&secret=${inv.groupSecret}&link=${res.linkToken}`;
       },
 
       kickMember: async (groupId, targetPersonId) => {
@@ -1882,6 +2159,360 @@ export const useAppStore = create<AppStore>()(
           invalidateGroupQueries(groupId),
           invalidateUserGroups(get().currentUser?.id),
         ]);
+      },
+
+      updateGroup: async (groupId, payload) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to update group settings.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Only the group owner can update group settings.");
+        }
+        await api.updateGroup(groupId, payload, personId, generateNonce());
+        get().pushToast("Group updated", "success");
+        await Promise.all([
+          invalidateGroupQueries(groupId),
+          invalidateUserGroups(get().currentUser?.id),
+        ]);
+      },
+
+      archiveGroup: async (groupId, archived) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to update archive status.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Only the group owner can archive this group.");
+        }
+        await api.archiveGroup(groupId, archived, personId, generateNonce());
+        get().pushToast(
+          archived ? "Group archived (read-only)" : "Group restored",
+          "info"
+        );
+        await Promise.all([
+          invalidateGroupQueries(groupId),
+          invalidateUserGroups(get().currentUser?.id),
+        ]);
+      },
+
+      leaveGroup: async (groupId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to leave this group.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join this group first.");
+        }
+        await api.leaveGroup(groupId, personId, generateNonce());
+        const userId = get().currentUser?.id;
+        set((s) => {
+          const nextTokens = { ...s.tokens };
+          delete nextTokens[groupId];
+          const leavingActive =
+            s.activeNav === "group" && s.activeGroupId === groupId;
+          return {
+            pendingQueue: s.pendingQueue.filter((q) => q.groupId !== groupId),
+            tokens: nextTokens,
+            ...(leavingActive
+              ? { activeNav: "dashboard" as const, activeGroupId: null }
+              : {}),
+          };
+        });
+        queryClient.removeQueries({ queryKey: ["group", groupId] });
+        await invalidateUserGroups(userId);
+        get().pushToast("Left group", "info");
+      },
+
+      updateMyUpiId: async (upiId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to save your UPI ID.");
+        }
+        const user = get().currentUser;
+        if (!user) {
+          throw new Error("Please sign in first.");
+        }
+        const normalized = upiId?.trim() || "";
+        const updated = await api.updateMyUpiId(
+          normalized,
+          user.id,
+          generateNonce()
+        );
+        set((s) => ({
+          currentUser: s.currentUser
+            ? { ...s.currentUser, upiId: updated.upiId }
+            : null,
+        }));
+        await Promise.all([
+          invalidateUserGroups(user.id),
+          queryClient.invalidateQueries({ queryKey: ["group"] }),
+        ]);
+        get().pushToast(
+          updated.upiId ? "UPI ID saved" : "UPI ID removed",
+          "success"
+        );
+      },
+
+      sendNudge: async (groupId, { to, message }) => {
+        if (!navigator.onLine) {
+          get().pushToast(
+            "You are offline — reconnect to send a payment reminder.",
+            "error"
+          );
+          return false;
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          get().pushToast(
+            "Join the group first before sending reminders.",
+            "error"
+          );
+          return false;
+        }
+        const cooldownKey = `${groupId}:${to}`;
+        try {
+          await api.sendNudge(
+            groupId,
+            { to, ...(message?.trim() ? { message: message.trim() } : {}) },
+            personId,
+            generateNonce()
+          );
+          set((s) => ({
+            sentNudgeCooldowns: {
+              ...s.sentNudgeCooldowns,
+              [cooldownKey]: Date.now(),
+            },
+          }));
+          get().pushToast("Reminder sent", "success");
+          return true;
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 429) {
+            set((s) => ({
+              sentNudgeCooldowns: {
+                ...s.sentNudgeCooldowns,
+                [cooldownKey]: Date.now(),
+              },
+            }));
+            const rawServerMsg =
+              typeof err.data?.message === "string" && /24/i.test(err.data.message)
+                ? err.data.message
+                : "Reminder already sent — you can remind once every 24 hours.";
+            get().pushToast(rawServerMsg, "error");
+            return false;
+          }
+          get().pushToast(
+            err instanceof Error ? err.message : "Could not send reminder",
+            "error"
+          );
+          return false;
+        }
+      },
+
+      markNudgeRead: async (nudgeId) => {
+        const user = get().currentUser;
+        if (!user) return;
+        const nowIso = new Date().toISOString();
+        queryClient.setQueryData(
+          queryKeys.userNudges(user.id),
+          (prev: unknown) => {
+            if (!Array.isArray(prev)) return prev;
+            return prev.map((n: Record<string, unknown>) =>
+              n && (n._id === nudgeId || n.id === nudgeId)
+                ? { ...n, readAt: (n.readAt as string | null) ?? nowIso }
+                : n
+            );
+          }
+        );
+        if (!navigator.onLine) return;
+        try {
+          await api.markNudgeRead(nudgeId, user.id, generateNonce());
+          await queryClient.invalidateQueries({
+            queryKey: queryKeys.userNudges(user.id),
+            exact: true,
+          });
+        } catch {
+          // Keep optimistic dismissal if transient error occurs
+        }
+      },
+
+      createGroupTemplate: async (
+        groupId,
+        {
+          title,
+          amount,
+          category,
+          notes,
+          splitMethod = "exact",
+          splits,
+          cadence = "monthly",
+          dayOfMonth = 1,
+          nextDueDate,
+        }
+      ) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to save a recurring template.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        const clampedDay = Math.min(28, Math.max(1, Math.round(dayOfMonth)));
+        await api.createGroupTemplate(
+          groupId,
+          {
+            title: title.trim(),
+            amount,
+            ...(category ? { category } : {}),
+            ...(notes?.trim() ? { notes: notes.trim() } : {}),
+            splitMethod,
+            split_details: splits.map((s) => ({ id: s.personId, share: s.share })),
+            cadence,
+            dayOfMonth: clampedDay,
+            ...(nextDueDate ? { nextDueDate } : {}),
+          },
+          personId,
+          generateNonce()
+        );
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.groupTemplates(groupId),
+          exact: true,
+        });
+      },
+
+      updateGroupTemplate: async (groupId, templateId, action) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to update templates.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        await api.updateGroupTemplate(
+          groupId,
+          templateId,
+          action,
+          personId,
+          generateNonce()
+        );
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.groupTemplates(groupId),
+          exact: true,
+        });
+        if (action === "advance") {
+          get().pushToast("Skipped to next occurrence", "info");
+        } else if (action === "pause") {
+          get().pushToast("Recurring template paused", "info");
+        } else {
+          get().pushToast("Recurring template resumed", "success");
+        }
+      },
+
+      deleteGroupTemplate: async (groupId, templateId) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to delete templates.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        await api.deleteGroupTemplate(
+          groupId,
+          templateId,
+          personId,
+          generateNonce()
+        );
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.groupTemplates(groupId),
+          exact: true,
+        });
+        get().pushToast("Recurring template removed", "info");
+      },
+
+      postRecurringTemplate: async (groupId, template) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to post recurring expense.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        const d = new Date();
+        const todayYmd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const resolvedSplits = resolveTemplateInrSplits(template);
+        await get().addExpense({
+          groupId,
+          title: template.title,
+          amount: template.amount,
+          paidBy: template.paidBy || personId,
+          category: template.category,
+          expenseDate: todayYmd,
+          notes: template.notes,
+          splits: resolvedSplits,
+        });
+        await api.updateGroupTemplate(
+          groupId,
+          template.id,
+          "advance",
+          personId,
+          generateNonce()
+        );
+        await queryClient.invalidateQueries({
+          queryKey: queryKeys.groupTemplates(groupId),
+          exact: true,
+        });
+      },
+
+      exportMyData: async () => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to download your data.");
+        }
+        const user = get().currentUser;
+        if (!user) {
+          throw new Error("Please sign in first.");
+        }
+        const data = await api.exportMyData(user.id, generateNonce());
+        const d = new Date();
+        const ymd = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        const blob = new Blob([JSON.stringify(data, null, 2)], {
+          type: "application/json",
+        });
+        const url = URL.createObjectURL(blob);
+        try {
+          const anchor = document.createElement("a");
+          anchor.href = url;
+          anchor.download = `splitr-export-${ymd}.json`;
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+        get().pushToast("Data export downloaded", "success");
+      },
+
+      deleteMyAccount: async ({ confirmEmail, confirmUnsettled }) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to delete your account.");
+        }
+        const user = get().currentUser;
+        if (!user) {
+          throw new Error("Please sign in first.");
+        }
+        await api.deleteMyAccount(
+          { confirmEmail, confirmUnsettled },
+          user.id,
+          generateNonce()
+        );
+        await get().switchAccountCleanly();
+        get().pushToast("Account permanently deleted", "info");
       },
 
       fetchAccountDevices: async () => {
@@ -2027,7 +2658,6 @@ export const useAppStore = create<AppStore>()(
         for (const g of groups) {
           await bindAccountKeyToGroup(g.groupId);
           get().setGroupTokens(g.groupId, {
-            groupSecret: g.groupSecret,
             keyRegistered: true,
             trustedForAccount: true,
             personId: user.id,
@@ -2164,6 +2794,7 @@ export const useAppStore = create<AppStore>()(
             pendingApprovalRequest: null,
             approvalStatus: null,
             accountPairingCache: null,
+            sentNudgeCooldowns: {},
             activeNav: "dashboard" as const,
             activeGroupId: null,
           };
@@ -2174,6 +2805,14 @@ export const useAppStore = create<AppStore>()(
           "This device was revoked from another device. You have been signed out.",
           "error"
         );
+      },
+
+      handleAccountDeleted: async () => {
+        const hadSession =
+          Boolean(get().currentUser) || Object.keys(get().tokens).length > 0;
+        if (!hadSession) return;
+        await get().switchAccountCleanly();
+        get().pushToast("Your account has been permanently deleted.", "info");
       },
 
       handleGroupKicked: (groupId) => {
@@ -2341,6 +2980,7 @@ export const useAppStore = create<AppStore>()(
                 pendingQueue: [],
                 conflicts: [],
                 accountPairingCache: null,
+                sentNudgeCooldowns: {},
                 activeNav: "dashboard" as const,
                 activeGroupId: null,
               }
@@ -2349,7 +2989,6 @@ export const useAppStore = create<AppStore>()(
         for (const g of groups) {
           await bindAccountKeyToGroup(g.groupId);
           get().setGroupTokens(g.groupId, {
-            groupSecret: g.groupSecret,
             keyRegistered: true,
             trustedForAccount: true,
             personId: person._id,
@@ -2382,11 +3021,57 @@ export const useAppStore = create<AppStore>()(
         currentUser: state.currentUser,
         accountKeyTrusted: state.accountKeyTrusted,
         accountKeyOwnerEmail: state.accountKeyOwnerEmail,
-        tokens: state.tokens,
+        tokens: sanitizeTokensForPersist(state.tokens),
         pendingQueue: state.pendingQueue,
         conflicts: state.conflicts,
         simplifyDebts: state.simplifyDebts,
       }),
+      onRehydrateStorage: () => (state) => {
+        if (!state || !state.tokens) return;
+        let hadLegacySecret = false;
+        const scrubbed: Record<string, GroupTokens> = {};
+        for (const [gid, tok] of Object.entries(state.tokens)) {
+          if (!tok) continue;
+          if ("groupSecret" in tok && tok.groupSecret !== undefined) {
+            hadLegacySecret = true;
+          }
+          if (tok.keyRegistered) {
+            clearGuestSecret(gid);
+            scrubbed[gid] = omitGroupSecret(tok);
+          } else {
+            const sessionSecret = readGuestSecret(gid);
+            if (tok.groupSecret && !sessionSecret) {
+              writeGuestSecret(gid, tok.groupSecret);
+            }
+            const effectiveSecret = tok.groupSecret || sessionSecret;
+            const base = omitGroupSecret(tok);
+            scrubbed[gid] = effectiveSecret
+              ? { ...base, groupSecret: effectiveSecret }
+              : base;
+          }
+        }
+        state.tokens = scrubbed;
+        if (hadLegacySecret && typeof localStorage !== "undefined") {
+          try {
+            const raw = localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE);
+            if (raw) {
+              const parsed = JSON.parse(raw) as {
+                state?: { tokens?: Record<string, GroupTokens> };
+                version?: number;
+              };
+              if (parsed?.state) {
+                parsed.state.tokens = sanitizeTokensForPersist(scrubbed);
+                localStorage.setItem(
+                  STORAGE_KEYS.ZUSTAND_STORE,
+                  JSON.stringify(parsed)
+                );
+              }
+            }
+          } catch {
+            // Ignore storage rewrite errors
+          }
+        }
+      },
     }
   )
 );

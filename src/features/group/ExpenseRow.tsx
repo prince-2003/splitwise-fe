@@ -23,6 +23,7 @@ export interface ExpenseRowProps {
   isRecentlySynced?: boolean;
   index?: number;
   hasWriteAccess: boolean;
+  isArchived?: boolean;
   groupName?: string;
   onEdit: (expense: Expense) => void;
   onDelete: (groupId: string, expenseId: string) => void | Promise<void>;
@@ -42,6 +43,7 @@ export function ExpenseRow({
   isRecentlySynced = false,
   index = 0,
   hasWriteAccess,
+  isArchived = false,
   groupName,
   onEdit,
   onDelete,
@@ -60,8 +62,21 @@ export function ExpenseRow({
   const isSettled = Math.abs(impact) < 0.01;
   const canMutate =
     Boolean(currentUserId) &&
-    expense.paidBy === currentUserId &&
-    hasWriteAccess;
+    (expense.createdBy || expense.paidBy) === currentUserId &&
+    hasWriteAccess &&
+    !isArchived;
+
+  const creatorLabel =
+    expense.createdBy && expense.createdBy !== expense.paidBy
+      ? expense.createdBy === currentUserId
+        ? "You"
+        : (
+            expense.createdByName ||
+            people.find((p) => p.id === expense.createdBy)?.name ||
+            "Member"
+          ).split(" ")[0]
+      : null;
+  const isDisputed = Boolean(expense.disputes && expense.disputes.length > 0);
 
   const memberCount = expense.splits.length;
 
@@ -118,6 +133,11 @@ export function ExpenseRow({
                   Pending sync
                 </Badge>
               )}
+              {isDisputed && (
+                <Badge variant="coral" size="sm">
+                  Disputed
+                </Badge>
+              )}
               {groupName && (
                 <Badge variant="outline" size="sm">
                   {groupName}
@@ -125,7 +145,8 @@ export function ExpenseRow({
               )}
             </div>
             <p className="text-body-sm text-light-on-surface-muted sm:truncate mt-0.5">
-              {formatShortDate(expense.date)} • Paid by {payerLabel} •{" "}
+              {formatShortDate(expense.date)} • Paid by {payerLabel}
+              {creatorLabel ? ` • Added by ${creatorLabel}` : ""} •{" "}
               {memberCount} {memberCount === 1 ? "member" : "members"}
             </p>
           </div>
@@ -166,6 +187,14 @@ export function ExpenseRow({
       >
         <div className="min-h-0 overflow-hidden" inert={!isExpanded}>
           <div className="px-3 sm:px-4 py-3 sm:py-4 border-t border-warm-stone flex flex-col gap-3">
+            {expense.notes && (
+              <div className="bg-alabaster border border-warm-stone rounded-lg px-3 py-2 text-body-sm text-light-on-surface whitespace-pre-wrap break-words">
+                <span className="text-label-sm font-semibold text-light-on-surface-muted mr-1.5">
+                  Note:
+                </span>
+                {expense.notes}
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
                 {expense.splits.map((s) => {

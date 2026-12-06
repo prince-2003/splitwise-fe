@@ -1,7 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
-import { formatINR, formatShortDate } from "@/core/ledger";
+import { exportGroupCsv, printGroupLedger } from "@/core/exportLedger";
+import {
+  computeKittyRemainingPaise,
+  formatINR,
+  formatShortDate,
+  fromPaise,
+  isRecurringTemplateDue,
+  toPaise,
+} from "@/core/ledger";
+import { readGuestSecret } from "@/core/storageConstants";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
   DebtEdge,
@@ -9,8 +18,10 @@ import type {
   ExpenseCategory,
   Group,
   Person,
+  RecurringTemplate,
   Settlement,
 } from "@/core/types";
+import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
 import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
 import { Badge } from "@/ui/Badge";
@@ -44,16 +55,22 @@ export interface GroupLedgerViewProps {
   groupErrors: Record<string, string>;
   hasMoreExpensesByGroup: Record<string, boolean>;
   loadingOlderGroupId: string | null;
+  hasMoreSettlementsByGroup?: Record<string, boolean>;
+  loadingOlderSettlementsGroupId?: string | null;
   isLoading: boolean;
   onLoadOlderExpenses: (groupId: string) => Promise<void>;
+  onLoadOlderSettlements?: (groupId: string) => Promise<void>;
   onNewExpense: () => void;
   onEditExpense: (expense: Expense) => void;
   onNewGroup: () => void;
   onAddMemberToGroup: (groupId: string) => void;
   onShareGroup: (groupId: string) => void;
   onViewMembers: (groupId: string) => void;
+  onGroupSettings?: (groupId: string) => void;
   onJoinGroup: (groupId: string) => void;
   onSettleEdge: (edge: DebtEdge, groupId: string) => void;
+  templates?: RecurringTemplate[];
+  onPrefillExpense?: (prefill: ExpenseFormPrefill) => void;
   focusedExpenseId?: string | null;
   onClearFocusedExpense?: () => void;
 }
@@ -71,13 +88,19 @@ export function GroupLedgerView({
   groupErrors,
   hasMoreExpensesByGroup,
   loadingOlderGroupId,
+  hasMoreSettlementsByGroup = {},
+  loadingOlderSettlementsGroupId = null,
   isLoading,
   onLoadOlderExpenses,
+  onLoadOlderSettlements,
   onEditExpense,
   onNewGroup,
   onShareGroup,
+  onGroupSettings,
   onJoinGroup,
   onSettleEdge,
+  templates = [],
+  onPrefillExpense,
   focusedExpenseId = null,
   onClearFocusedExpense,
 }: GroupLedgerViewProps) {
@@ -91,6 +114,9 @@ export function GroupLedgerView({
     toggleSimplifyDebts,
     deleteExpense,
     voidSettlement,
+    postRecurringTemplate,
+    updateGroupTemplate,
+    deleteGroupTemplate,
     pushToast,
   } = useAppStore();
 
@@ -106,6 +132,14 @@ export function GroupLedgerView({
   const [payerFilter, setPayerFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [voidingId, setVoidingId] = useState<string | null>(null);
+  const [showAllSettlements, setShowAllSettlements] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
+  const [preparingPrint, setPreparingPrint] = useState(false);
+  const [postingTemplateId, setPostingTemplateId] = useState<string | null>(null);
+  const [skippingTemplateId, setSkippingTemplateId] = useState<string | null>(null);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [togglingTemplateId, setTogglingTemplateId] = useState<string | null>(null);
+  const [deletingTemplateId, setDeletingTemplateId] = useState<string | null>(null);
   const [recentlySyncedIds, setRecentlySyncedIds] = useState<Set<string>>(
     () => new Set()
   );
@@ -140,6 +174,8 @@ export function GroupLedgerView({
     setCategoryFilter("all");
     setPayerFilter("all");
     setExpandedId(null);
+    setShowAllSettlements(false);
+    setTemplatesOpen(false);
   }, [activeGroupId]);
 
   const personById = useCallback(
@@ -157,8 +193,18 @@ export function GroupLedgerView({
   const hasWriteAccess = Boolean(
     activeGroup && isTokenForUser(activeGroupTokens, currentUserId, true)
   );
-  const hasGroupSecret = Boolean(activeGroupTokens?.groupSecret);
-  const canAddExpenseInActiveGroup = hasWriteAccess;
+  const isArchived = Boolean(activeGroup?.archivedAt);
+  const isDirectGroup = Boolean(
+    activeGroup &&
+      (activeGroup.isDirect ??
+        (activeGroup.category === "default" &&
+          activeGroup.memberIds.length === 2))
+  );
+  const hasGroupSecret = Boolean(
+    activeGroup &&
+      (activeGroupTokens?.groupSecret || readGuestSecret(activeGroup.id))
+  );
+  const canAddExpenseInActiveGroup = hasWriteAccess && !isArchived;
 
   const pendingExpenseIds = useMemo(() => {
     const ids = new Set<string>();
@@ -180,6 +226,34 @@ export function GroupLedgerView({
     if (!activeGroup) return [];
     return expenses.filter((e) => e.groupId === activeGroup.id);
   }, [expenses, activeGroup]);
+
+  const groupTemplates = useMemo(() => {
+    if (!activeGroup || !hasWriteAccess || isArchived || isDirectGroup) {
+      return [];
+    }
+    return templates.filter((t) => t.groupId === activeGroup.id);
+  }, [activeGroup, hasWriteAccess, isArchived, isDirectGroup, templates]);
+
+  const dueTemplates = useMemo(
+    () => groupTemplates.filter((t) => isRecurringTemplateDue(t)),
+    [groupTemplates]
+  );
+
+  const kittyRemainingPaise = useMemo(() => {
+    if (!activeGroup?.kittyEnabled) return 0;
+    return computeKittyRemainingPaise(groupExpenses);
+  }, [activeGroup?.kittyEnabled, groupExpenses]);
+  const kittyRemaining = kittyRemainingPaise / 100;
+  const kittyHolderId = activeGroup
+    ? activeGroup.kittyHolder ||
+      activeGroup.owner ||
+      activeGroup.memberIds[0] ||
+      currentUserId
+    : "";
+  const kittyHolderName =
+    kittyHolderId === currentUserId
+      ? "You"
+      : personById(kittyHolderId)?.name.split(" ")[0] ?? "Member";
 
   useEffect(() => {
     if (!focusedExpenseId || !activeGroup) return;
@@ -256,7 +330,10 @@ export function GroupLedgerView({
   }, [activeGroup, groupExpenses]);
 
   const totalSpend = useMemo(
-    () => groupExpenses.reduce((sum, e) => sum + e.amount, 0),
+    () =>
+      fromPaise(
+        groupExpenses.reduce((sum, e) => sum + toPaise(e.amount), 0)
+      ),
     [groupExpenses]
   );
 
@@ -284,17 +361,20 @@ export function GroupLedgerView({
       .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
   }, [groupExpenses, categoryFilter, payerFilter, search, personById]);
 
-  const groupSettlements = useMemo(() => {
+  const allGroupSettlements = useMemo(() => {
     if (!activeGroup) return [];
-    return settlements
-      .filter((s) => s.groupId === activeGroup.id)
-      .slice(0, 10);
+    return settlements.filter((s) => s.groupId === activeGroup.id);
   }, [settlements, activeGroup]);
+
+  const groupSettlements = useMemo(() => {
+    if (showAllSettlements) return allGroupSettlements;
+    return allGroupSettlements.slice(0, 10);
+  }, [allGroupSettlements, showAllSettlements]);
 
   const canVoidSettlement = useCallback(
     (s: Settlement) => {
       if (!currentUserId || s.id.startsWith("offline_")) return false;
-      if (!activeGroup || !hasWriteAccess) return false;
+      if (!activeGroup || !hasWriteAccess || isArchived) return false;
       const ownerId = activeGroup.owner || activeGroup.memberIds[0];
       return (
         s.from === currentUserId ||
@@ -302,8 +382,51 @@ export function GroupLedgerView({
         ownerId === currentUserId
       );
     },
-    [currentUserId, activeGroup, hasWriteAccess]
+    [currentUserId, activeGroup, hasWriteAccess, isArchived]
   );
+
+  const handleExportCsv = async () => {
+    if (!activeGroup || exportingCsv) return;
+    setExportingCsv(true);
+    try {
+      await exportGroupCsv({
+        group: activeGroup,
+        people,
+        expenses,
+        settlements,
+        currentUserId,
+        hasMoreExpenses: Boolean(hasMoreExpensesByGroup[activeGroup.id]),
+        hasMoreSettlements: Boolean(hasMoreSettlementsByGroup[activeGroup.id]),
+      });
+      pushToast("CSV exported", "success");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not export CSV",
+        "error"
+      );
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    if (!activeGroup || preparingPrint) return;
+    setPreparingPrint(true);
+    try {
+      await printGroupLedger(
+        activeGroup.id,
+        Boolean(hasMoreExpensesByGroup[activeGroup.id]),
+        Boolean(hasMoreSettlementsByGroup[activeGroup.id])
+      );
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not prepare print view",
+        "error"
+      );
+    } finally {
+      setPreparingPrint(false);
+    }
+  };
 
   const handleVoidSettlement = useCallback(
     async (groupId: string, settlementId: string) => {
@@ -329,6 +452,70 @@ export function GroupLedgerView({
     },
     [deleteExpense]
   );
+
+  const handlePostTemplate = async (template: RecurringTemplate) => {
+    if (!activeGroup || postingTemplateId || skippingTemplateId) return;
+    setPostingTemplateId(template.id);
+    try {
+      await postRecurringTemplate(activeGroup.id, template);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not post recurring expense",
+        "error"
+      );
+    } finally {
+      setPostingTemplateId(null);
+    }
+  };
+
+  const handleSkipTemplate = async (template: RecurringTemplate) => {
+    if (!activeGroup || postingTemplateId || skippingTemplateId) return;
+    setSkippingTemplateId(template.id);
+    try {
+      await updateGroupTemplate(activeGroup.id, template.id, "advance");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not skip template",
+        "error"
+      );
+    } finally {
+      setSkippingTemplateId(null);
+    }
+  };
+
+  const handleTogglePauseTemplate = async (template: RecurringTemplate) => {
+    if (!activeGroup || togglingTemplateId || deletingTemplateId) return;
+    setTogglingTemplateId(template.id);
+    try {
+      await updateGroupTemplate(
+        activeGroup.id,
+        template.id,
+        template.paused ? "resume" : "pause"
+      );
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not update template",
+        "error"
+      );
+    } finally {
+      setTogglingTemplateId(null);
+    }
+  };
+
+  const handleDeleteTemplate = async (template: RecurringTemplate) => {
+    if (!activeGroup || togglingTemplateId || deletingTemplateId) return;
+    setDeletingTemplateId(template.id);
+    try {
+      await deleteGroupTemplate(activeGroup.id, template.id);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not delete template",
+        "error"
+      );
+    } finally {
+      setDeletingTemplateId(null);
+    }
+  };
 
   if (!activeGroup) {
     if (isLoading) {
@@ -424,7 +611,7 @@ export function GroupLedgerView({
         </div>
 
         {/* Action Row */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="no-print flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             size="sm"
@@ -464,8 +651,63 @@ export function GroupLedgerView({
               />
             </span>
           </button>
+
+          {!isDirectGroup && hasWriteAccess && onGroupSettings && (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="Group settings"
+              onClick={() => onGroupSettings(activeGroup.id)}
+              className="px-3"
+            >
+              <Icon name="settings" size={15} />
+              <span className="hidden sm:inline">Settings</span>
+            </Button>
+          )}
+
+          {hasWriteAccess && (
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={exportingCsv}
+                loadingText="Exporting..."
+                onClick={() => void handleExportCsv()}
+                className="px-3 gap-1.5"
+              >
+                <Icon name="download" size={15} />
+                <span>Export CSV</span>
+              </Button>
+
+              <Button
+                variant="secondary"
+                size="sm"
+                loading={preparingPrint}
+                loadingText="Preparing..."
+                onClick={() => void handlePrintPdf()}
+                className="px-3 gap-1.5"
+              >
+                <Icon name="print" size={15} />
+                <span>Print / Save PDF</span>
+              </Button>
+            </>
+          )}
         </div>
       </header>
+
+      {/* Archived Read-Only Banner */}
+      {isArchived && (
+        <Card variant="subtle" padding="sm" className="flex items-center gap-2.5">
+          <Icon
+            name="archive"
+            size={16}
+            className="text-light-on-surface-muted shrink-0"
+          />
+          <p className="text-body-sm font-medium text-light-on-surface-muted">
+            This group is archived — read-only
+          </p>
+        </Card>
+      )}
 
       {/* Group Access / Invite / Error Banners */}
       {!hasWriteAccess && !hasGroupSecret && (
@@ -570,6 +812,303 @@ export function GroupLedgerView({
           mobileTab === "balances" ? "hidden md:block space-y-5" : "space-y-5"
         }
       >
+        {/* Trip Kitty Pool Card */}
+        {activeGroup.kittyEnabled && (
+          <Card
+            variant="elevated"
+            padding="md"
+            className="p-3.5 sm:p-4 space-y-3"
+            aria-label="Trip Kitty Pool"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-lg bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
+                  <Icon name="account_balance_wallet" size={18} />
+                </div>
+                <div className="min-w-0">
+                  <h2 className="text-title-md font-semibold text-light-on-surface">
+                    Trip Kitty Pool
+                  </h2>
+                  <p className="text-body-sm text-light-on-surface-muted truncate">
+                    Held by {kittyHolderName}
+                  </p>
+                </div>
+              </div>
+
+              <div className="text-right shrink-0">
+                <span className="block text-label-sm text-light-on-surface-muted">
+                  Remaining Pool
+                </span>
+                <span
+                  className={`tabular-mono text-mono-md font-bold ${
+                    kittyRemainingPaise > 0
+                      ? "text-light-success"
+                      : kittyRemainingPaise < 0
+                        ? "text-light-error"
+                        : "text-light-on-surface"
+                  }`}
+                >
+                  {formatINR(kittyRemaining)}
+                </span>
+              </div>
+            </div>
+
+            {hasWriteAccess && !isArchived && onPrefillExpense && (
+              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-warm-stone">
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() =>
+                    onPrefillExpense({
+                      key: `kitty-topup-${activeGroup.id}-${Date.now()}`,
+                      groupId: activeGroup.id,
+                      title: "Kitty Contribution",
+                      paidBy: currentUserId,
+                      category: "other",
+                      kind: "kitty_topup",
+                      split100ToPersonId: kittyHolderId,
+                    })
+                  }
+                  className="!min-h-[36px] !px-3"
+                >
+                  Top up Kitty
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() =>
+                    onPrefillExpense({
+                      key: `kitty-spend-${activeGroup.id}-${Date.now()}`,
+                      groupId: activeGroup.id,
+                      title: "",
+                      paidBy: kittyHolderId,
+                      source: "kitty",
+                    })
+                  }
+                  className="!min-h-[36px] !px-3"
+                >
+                  Pay from Kitty
+                </Button>
+
+                {kittyRemainingPaise > 0 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() =>
+                      onPrefillExpense({
+                        key: `kitty-closeout-${activeGroup.id}-${Date.now()}`,
+                        groupId: activeGroup.id,
+                        title: "Kitty Closeout Refund",
+                        amount: kittyRemaining,
+                        paidBy: kittyHolderId,
+                        category: "other",
+                        kind: "kitty_refund",
+                      })
+                    }
+                    className="!min-h-[36px] !px-3 ml-auto"
+                  >
+                    Refund Kitty ({formatINR(kittyRemaining)})
+                  </Button>
+                )}
+              </div>
+            )}
+          </Card>
+        )}
+
+        {/* Due Recurring Review Banner */}
+        {dueTemplates.length > 0 && (
+          <section aria-label="Due recurring expenses" className="space-y-2">
+            {dueTemplates.map((tpl) => {
+              const busy =
+                postingTemplateId === tpl.id || skippingTemplateId === tpl.id;
+              return (
+                <Card
+                  key={tpl.id}
+                  variant="subtle"
+                  padding="md"
+                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-warm-stone"
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <div className="w-8 h-8 rounded-lg bg-light-surface-card border border-warm-stone flex items-center justify-center shrink-0 text-light-on-surface">
+                      <Icon name="repeat" size={16} />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <p className="text-body-sm font-semibold text-light-on-surface truncate">
+                          {tpl.title}
+                        </p>
+                        <Badge variant="neutral" size="sm">
+                          {tpl.cadence === "weekly" ? "Due weekly" : "Due monthly"}
+                        </Badge>
+                      </div>
+                      <p className="text-caption text-light-on-surface-muted">
+                        {tpl.cadence === "weekly"
+                          ? "Weekly"
+                          : `Monthly on day ${tpl.dayOfMonth}`}{" "}
+                        •{" "}
+                        <span className="tabular-mono font-semibold text-light-on-surface">
+                          {formatINR(tpl.amount)}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0 ml-auto">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      disabled={busy}
+                      loading={postingTemplateId === tpl.id}
+                      loadingText="Posting..."
+                      onClick={() => void handlePostTemplate(tpl)}
+                      className="!min-h-[34px] !px-3"
+                    >
+                      Post {formatINR(tpl.amount)}
+                    </Button>
+                    {onPrefillExpense && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() =>
+                          onPrefillExpense({
+                            key: `tpl-${tpl.id}`,
+                            groupId: activeGroup.id,
+                            title: tpl.title,
+                            amount: tpl.amount,
+                            paidBy: tpl.paidBy || currentUserId,
+                            category: tpl.category,
+                            notes: tpl.notes,
+                            splitMethod: tpl.splitMethod,
+                            splits: tpl.splits,
+                            templateIdToAdvance: tpl.id,
+                          })
+                        }
+                        className="!min-h-[34px] !px-3"
+                      >
+                        Edit &amp; Post
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      loading={skippingTemplateId === tpl.id}
+                      loadingText="Skipping..."
+                      onClick={() => void handleSkipTemplate(tpl)}
+                      className="!min-h-[34px] !px-2.5"
+                    >
+                      Skip
+                    </Button>
+                  </div>
+                </Card>
+              );
+            })}
+          </section>
+        )}
+
+        {/* Collapsible Recurring Templates Management */}
+        {groupTemplates.length > 0 && (
+          <div className="space-y-2">
+            <button
+              type="button"
+              aria-expanded={templatesOpen}
+              onClick={() => setTemplatesOpen((prev) => !prev)}
+              className="inline-flex items-center gap-1.5 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer px-0.5"
+            >
+              <Icon name="repeat" size={14} />
+              <span>Recurring templates ({groupTemplates.length})</span>
+              <Icon
+                name={templatesOpen ? "expand_less" : "expand_more"}
+                size={14}
+              />
+            </button>
+
+            {templatesOpen && (
+              <Card
+                variant="elevated"
+                padding="none"
+                className="divide-y divide-warm-stone overflow-hidden"
+              >
+                {groupTemplates.map((tpl) => {
+                  const ownerId = activeGroup.owner || activeGroup.memberIds[0];
+                  const canManage =
+                    !tpl.createdBy ||
+                    tpl.createdBy === currentUserId ||
+                    ownerId === currentUserId;
+                  const rowBusy =
+                    togglingTemplateId === tpl.id ||
+                    deletingTemplateId === tpl.id;
+                  return (
+                    <div
+                      key={tpl.id}
+                      className="p-3 sm:p-3.5 flex flex-wrap items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="text-body-sm font-semibold text-light-on-surface truncate">
+                            {tpl.title}
+                          </span>
+                          <Badge
+                            variant={tpl.paused ? "neutral" : "emerald"}
+                            size="sm"
+                          >
+                            {tpl.paused ? "Paused" : "Active"}
+                          </Badge>
+                        </div>
+                        <p className="text-caption text-light-on-surface-muted">
+                          {tpl.cadence === "weekly"
+                            ? "Weekly"
+                            : `Monthly (Day ${tpl.dayOfMonth})`}{" "}
+                          · Next: {formatShortDate(tpl.nextDueDate)} ·{" "}
+                          <span className="tabular-mono font-semibold text-light-on-surface">
+                            {formatINR(tpl.amount)}
+                          </span>
+                        </p>
+                      </div>
+
+                      {canManage && (
+                        <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="sm"
+                            disabled={rowBusy}
+                            loading={togglingTemplateId === tpl.id}
+                            loadingText="Updating..."
+                            onClick={() => void handleTogglePauseTemplate(tpl)}
+                            className="!min-h-[32px] !px-2.5"
+                          >
+                            {tpl.paused ? "Resume" : "Pause"}
+                          </Button>
+                          <ConfirmAction
+                            compact
+                            idleLabel="Delete"
+                            confirmLabel="Confirm"
+                            cancelLabel="Cancel"
+                            variant="danger"
+                            busy={deletingTemplateId === tpl.id}
+                            busyLabel="Deleting..."
+                            ariaLabel={`Delete ${tpl.title} template`}
+                            onConfirm={() => handleDeleteTemplate(tpl)}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </Card>
+            )}
+          </div>
+        )}
+
         {/* Search + Category Pills + Payer Filter */}
         <div className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
@@ -712,6 +1251,7 @@ export function GroupLedgerView({
                   }
                   isRecentlySynced={recentlySyncedIds.has(expense.id)}
                   hasWriteAccess={hasWriteAccess}
+                  isArchived={isArchived}
                   onEdit={onEditExpense}
                   onDelete={handleDeleteExpense}
                 />
@@ -720,7 +1260,7 @@ export function GroupLedgerView({
           )}
 
           {hasMoreExpensesByGroup[activeGroup.id] && (
-            <div className="flex justify-center pt-1">
+            <div className="no-print flex justify-center pt-1">
               <Button
                 variant="secondary"
                 size="sm"
@@ -735,15 +1275,28 @@ export function GroupLedgerView({
         </section>
 
         {/* Recorded Settlements Section */}
-        {groupSettlements.length > 0 && (
+        {allGroupSettlements.length > 0 && (
           <section aria-label="Recorded Settlements" className="space-y-3">
-            <div className="flex items-center justify-between px-0.5">
+            <div className="flex items-center justify-between gap-2 px-0.5">
               <h2 className="text-title-md font-semibold text-light-on-surface">
                 Recorded Settlements
               </h2>
-              <span className="text-mono-sm text-light-on-surface-muted tabular-mono">
-                {groupSettlements.length} shown
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-mono-sm text-light-on-surface-muted tabular-mono">
+                  {groupSettlements.length} of {allGroupSettlements.length} shown
+                </span>
+                {allGroupSettlements.length > 10 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSettlements((prev) => !prev)}
+                    className="no-print text-label-sm font-semibold text-light-on-surface hover:underline cursor-pointer"
+                  >
+                    {showAllSettlements
+                      ? "Show fewer"
+                      : `Show all (${allGroupSettlements.length})`}
+                  </button>
+                )}
+              </div>
             </div>
 
             <Card
@@ -829,6 +1382,20 @@ export function GroupLedgerView({
                 );
               })}
             </Card>
+
+            {hasMoreSettlementsByGroup[activeGroup.id] && onLoadOlderSettlements && (
+              <div className="no-print flex justify-center pt-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  loading={loadingOlderSettlementsGroupId === activeGroup.id}
+                  loadingText="Loading older settlements..."
+                  onClick={() => void onLoadOlderSettlements(activeGroup.id)}
+                >
+                  Load older settlements
+                </Button>
+              </div>
+            )}
           </section>
         )}
       </div>

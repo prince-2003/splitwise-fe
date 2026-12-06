@@ -34,7 +34,6 @@ function formatApprovalCode(raw?: string | null): string {
 
 export function DeviceVerifyView({
   wsConnected = false,
-  onCreateGroup,
   onSwitchAccount,
   onUnlocked,
   onDismiss,
@@ -46,7 +45,6 @@ export function DeviceVerifyView({
   const resendOutgoingApproval = useAppStore((s) => s.resendOutgoingApproval);
   const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
-  const setActiveNav = useAppStore((s) => s.setActiveNav);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [resending, setResending] = useState(false);
@@ -97,14 +95,6 @@ export function DeviceVerifyView({
     } finally {
       setUnlocking(false);
     }
-  };
-
-  const handleCreateGroup = () => {
-    if (onCreateGroup) {
-      onCreateGroup();
-      return;
-    }
-    setActiveNav("dashboard", null);
   };
 
   const handlePasskeySignIn = async () => {
@@ -195,7 +185,7 @@ export function DeviceVerifyView({
           <span className="text-body-sm text-warm-stone">
             No verified device found yet for{" "}
             {currentUser?.email || "this account"}. Open or paste your group
-            invite link below, or create a new group.
+            invite link below.
           </span>
         </div>
       );
@@ -442,16 +432,8 @@ export function DeviceVerifyView({
             </section>
 
             {/* Quiet Fallback */}
-            <div className="flex flex-wrap items-center justify-center gap-2 text-center">
-              <button
-                type="button"
-                disabled={passkeyLoading || unlocking}
-                onClick={handleCreateGroup}
-                className="inline-flex items-center justify-center min-h-[48px] px-4 rounded-md text-label-lg font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-              >
-                Create New Group
-              </button>
-              {onDismiss && (
+            {onDismiss && (
+              <div className="flex flex-wrap items-center justify-center gap-2 text-center">
                 <button
                   type="button"
                   disabled={passkeyLoading || unlocking}
@@ -461,8 +443,8 @@ export function DeviceVerifyView({
                   <Icon name="arrow_back" size={16} />
                   <span>{currentUser ? "Browse read-only" : "Back"}</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
           </div>
         </main>
 

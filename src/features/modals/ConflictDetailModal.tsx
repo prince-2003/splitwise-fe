@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { CATEGORY_META } from "@/core/categories";
+import { formatShortDate } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import type { SyncConflict } from "@/core/types";
 import { useSplitrData } from "@/hooks/useSplitrData";
@@ -135,6 +137,39 @@ export function ConflictDetailModal({
               {resolvePersonName(conflict.localPayload.paid_by)}
             </span>
           </div>
+
+          {(conflict.localPayload.category || conflict.localPayload.expenseDate) && (
+            <div className="pt-2.5 border-t border-warm-stone flex flex-wrap items-center justify-between gap-2 text-body-sm">
+              {conflict.localPayload.category && (
+                <span className="text-light-on-surface-muted">
+                  Category:{" "}
+                  <strong className="font-semibold text-light-on-surface">
+                    {CATEGORY_META[conflict.localPayload.category]?.label ??
+                      conflict.localPayload.category}
+                  </strong>
+                </span>
+              )}
+              {conflict.localPayload.expenseDate && (
+                <span className="text-light-on-surface-muted">
+                  Date:{" "}
+                  <strong className="font-semibold text-light-on-surface tabular-mono">
+                    {formatShortDate(conflict.localPayload.expenseDate)}
+                  </strong>
+                </span>
+              )}
+            </div>
+          )}
+
+          {conflict.localPayload.notes && (
+            <div className="pt-2.5 border-t border-warm-stone text-body-sm">
+              <span className="block text-label-sm text-light-on-surface-muted">
+                Note
+              </span>
+              <p className="text-light-on-surface mt-0.5 whitespace-pre-wrap break-words">
+                {conflict.localPayload.notes}
+              </p>
+            </div>
+          )}
 
           {conflict.localPayload.split_details.length > 0 && (
             <div className="pt-2.5 border-t border-warm-stone space-y-1.5">

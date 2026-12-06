@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
+import { copyToClipboard } from "@/core/clipboard";
 import { useAppStore } from "@/core/store";
 import { Badge } from "@/ui/Badge";
 import { BottomSheet } from "@/ui/BottomSheet";
@@ -34,7 +35,11 @@ export function RecoverMemberModal({
 
   const handleCopy = async () => {
     if (!url) return;
-    await navigator.clipboard.writeText(url);
+    const ok = await copyToClipboard(url);
+    if (!ok) {
+      pushToast("Could not copy access link", "error");
+      return;
+    }
     setCopied(true);
     pushToast("Access link copied", "success");
     window.setTimeout(() => setCopied(false), 2000);

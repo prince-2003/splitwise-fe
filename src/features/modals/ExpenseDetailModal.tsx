@@ -28,13 +28,29 @@ export function ExpenseDetailModal({
   onEdit,
   onOpenInGroup,
 }: ExpenseDetailModalProps) {
-  const { currentUser, tokens, pendingQueue, deleteExpense } = useAppStore();
+  const {
+    currentUser,
+    tokens,
+    pendingQueue,
+    deleteExpense,
+    disputeExpense,
+    clearExpenseDispute,
+    pushToast,
+  } = useAppStore();
   const { groups, people } = useSplitrData();
 
   const [deleting, setDeleting] = useState(false);
+  const [disputeOpen, setDisputeOpen] = useState(false);
+  const [disputeReason, setDisputeReason] = useState("");
+  const [disputing, setDisputing] = useState(false);
+  const [clearingDispute, setClearingDispute] = useState(false);
 
   useEffect(() => {
     setDeleting(false);
+    setDisputeOpen(false);
+    setDisputeReason("");
+    setDisputing(false);
+    setClearingDispute(false);
   }, [expense?.id]);
 
   const currentUserId = currentUser?.id ?? "";
@@ -56,11 +72,26 @@ export function ExpenseDetailModal({
         ))
   );
 
+  const hasWriteAccess = Boolean(
+    expense &&
+      currentUserId &&
+      isTokenForUser(tokens[expense.groupId], currentUserId, true)
+  );
+  const isArchived = Boolean(group?.archivedAt);
   const canMutate = Boolean(
     expense &&
       currentUserId &&
-      expense.paidBy === currentUserId &&
-      isTokenForUser(tokens[expense.groupId], currentUserId, true)
+      (expense.createdBy || expense.paidBy) === currentUserId &&
+      hasWriteAccess &&
+      !isArchived
+  );
+  const canFlagDispute = Boolean(
+    expense &&
+      currentUserId &&
+      !canMutate &&
+      hasWriteAccess &&
+      !isArchived &&
+      !isPendingSync
   );
 
   const payerName = expense
@@ -68,6 +99,24 @@ export function ExpenseDetailModal({
       ? "You"
       : people.find((p) => p.id === expense.paidBy)?.name || "Member"
     : "";
+
+  const creatorName =
+    expense && expense.createdBy && expense.createdBy !== expense.paidBy
+      ? expense.createdBy === currentUserId
+        ? "You"
+        : expense.createdByName ||
+          people.find((p) => p.id === expense.createdBy)?.name ||
+          "Member"
+      : null;
+
+  const hasDisputes = Boolean(expense?.disputes && expense.disputes.length > 0);
+  const myDispute = expense?.disputes?.find((d) => d.by === currentUserId);
+  const canClearDispute = Boolean(
+    hasDisputes &&
+      hasWriteAccess &&
+      !isArchived &&
+      (canMutate || myDispute)
+  );
 
   const impact =
     expense && currentUserId
@@ -83,6 +132,38 @@ export function ExpenseDetailModal({
       onClose();
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleDisputeSubmit = async () => {
+    if (!expense || disputing) return;
+    setDisputing(true);
+    try {
+      await disputeExpense(expense.groupId, expense.id, disputeReason);
+      setDisputeOpen(false);
+      setDisputeReason("");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not flag expense",
+        "error"
+      );
+    } finally {
+      setDisputing(false);
+    }
+  };
+
+  const handleClearDispute = async () => {
+    if (!expense || clearingDispute) return;
+    setClearingDispute(true);
+    try {
+      await clearExpenseDispute(expense.groupId, expense.id);
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not clear dispute",
+        "error"
+      );
+    } finally {
+      setClearingDispute(false);
     }
   };
 
@@ -128,7 +209,17 @@ export function ExpenseDetailModal({
                     Pending sync
                   </Badge>
                 )}
+                {hasDisputes && (
+                  <Badge variant="coral" size="sm">
+                    Disputed
+                  </Badge>
+                )}
               </div>
+              {creatorName && (
+                <p className="text-caption text-light-on-surface-muted">
+                  Added by {creatorName}
+                </p>
+              )}
             </div>
           </div>
 
@@ -197,6 +288,105 @@ export function ExpenseDetailModal({
             </div>
           </div>
 
+          {/* Notes Block */}
+          {expense.notes && (
+            <div className="bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5 space-y-1">
+              <span className="block text-label-sm text-light-on-surface-muted">
+                Note
+              </span>
+              <p className="text-body-sm text-light-on-surface whitespace-pre-wrap break-words">
+                {expense.notes}
+              </p>
+            </div>
+          )}
+
+          {/* Disputes Block */}
+          {hasDisputes && expense.disputes && (
+            <div className="bg-coral-tint/60 border border-coral/25 rounded-xl px-3.5 py-2.5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-1.5 text-label-sm font-semibold text-on-coral-tint">
+                  <Icon name="flag" size={14} />
+                  <span>Flagged for review</span>
+                </span>
+                {canClearDispute && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={clearingDispute}
+                    loadingText="Clearing..."
+                    onClick={() => void handleClearDispute()}
+                    className="!min-h-[32px] !px-2.5"
+                  >
+                    Resolve
+                  </Button>
+                )}
+              </div>
+              <div className="space-y-1">
+                {expense.disputes.map((d, i) => {
+                  const who =
+                    d.by === currentUserId
+                      ? "You"
+                      : d.byName ||
+                        people.find((p) => p.id === d.by)?.name ||
+                        "Member";
+                  return (
+                    <p
+                      key={`${d.by}-${i}`}
+                      className="text-body-sm text-on-coral-tint"
+                    >
+                      <strong className="font-semibold">{who}:</strong>{" "}
+                      {d.reason}
+                    </p>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Flag / Dispute Input Drawer */}
+          {canFlagDispute && disputeOpen && (
+            <div className="bg-alabaster border border-warm-stone rounded-xl p-3 space-y-2.5">
+              <label
+                htmlFor="expense-dispute-reason"
+                className="block text-label-sm font-semibold text-light-on-surface"
+              >
+                Why are you flagging this expense?
+              </label>
+              <input
+                id="expense-dispute-reason"
+                type="text"
+                maxLength={200}
+                value={disputeReason}
+                onChange={(e) => setDisputeReason(e.target.value)}
+                placeholder="e.g. Wrong amount or split"
+                className="min-h-[40px] w-full px-3 rounded-lg bg-light-surface-card border border-warm-stone text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={disputing}
+                  onClick={() => {
+                    setDisputeOpen(false);
+                    setDisputeReason("");
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={disputing}
+                  loadingText="Flagging..."
+                  disabled={!disputeReason.trim()}
+                  onClick={() => void handleDisputeSubmit()}
+                >
+                  Submit Flag
+                </Button>
+              </div>
+            </div>
+          )}
+
           {/* Actions */}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-warm-stone">
             {canMutate ? (
@@ -226,6 +416,15 @@ export function ExpenseDetailModal({
                   onConfirm={handleDelete}
                 />
               </div>
+            ) : canFlagDispute ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setDisputeOpen((prev) => !prev)}
+              >
+                <Icon name="flag" size={14} />
+                <span>{disputeOpen ? "Hide Flag" : "Flag / Dispute"}</span>
+              </Button>
             ) : (
               <div />
             )}

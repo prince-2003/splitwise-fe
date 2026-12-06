@@ -84,6 +84,7 @@ export function DashboardView({
   const [pastedLink, setPastedLink] = useState("");
   const [unlockingLink, setUnlockingLink] = useState(false);
   const [linkError, setLinkError] = useState("");
+  const [archivedOpen, setArchivedOpen] = useState(false);
 
   const currentUserId = currentUser?.id ?? "";
   const accountKeyReady = useAccountKeyReady();
@@ -175,6 +176,16 @@ export function DashboardView({
     return accessibleGroups;
   }, [verifiedGroupId, isTrustedAccount, groups, accessibleGroups]);
 
+  const activeDisplayGroups = useMemo(
+    () => displayGroups.filter((g) => !g.archivedAt),
+    [displayGroups]
+  );
+
+  const archivedDisplayGroups = useMemo(
+    () => displayGroups.filter((g) => !!g.archivedAt),
+    [displayGroups]
+  );
+
   const pendingExpenseIds = useMemo(() => {
     const ids = new Set<string>();
     for (const q of pendingQueue) {
@@ -236,7 +247,7 @@ export function DashboardView({
         </div>
 
         <h2 className="md:hidden text-headline-md font-semibold text-light-on-surface">
-          Your Groups ({displayGroups.length})
+          Your Groups ({activeDisplayGroups.length})
         </h2>
 
         <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 md:gap-2.5">
@@ -351,7 +362,7 @@ export function DashboardView({
       >
         <div className="hidden md:flex items-center justify-between gap-2">
           <h2 className="text-headline-md font-semibold text-light-on-surface">
-            Your Groups ({displayGroups.length})
+            Your Groups ({activeDisplayGroups.length})
           </h2>
         </div>
 
@@ -456,102 +467,196 @@ export function DashboardView({
             </div>
           </Card>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-            {displayGroups.map((g, idx) => {
-              const gExp = expenses.filter((e) => e.groupId === g.id);
-              const gSet = settlements.filter((s) => s.groupId === g.id);
-              const bal = computeGroupBalances(g.memberIds, gExp, gSet);
-              const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
-              const totalSpend = gExp.reduce((sum, e) => sum + e.amount, 0);
-              const hasAccess = isTokenForUser(
-                tokens[g.id],
-                currentUserId,
-                true
-              );
+          <div className="space-y-4">
+            {activeDisplayGroups.length > 0 && (
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                {activeDisplayGroups.map((g, idx) => {
+                  const gExp = expenses.filter((e) => e.groupId === g.id);
+                  const gSet = settlements.filter((s) => s.groupId === g.id);
+                  const bal = computeGroupBalances(g.memberIds, gExp, gSet);
+                  const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
+                  const totalSpend = gExp.reduce((sum, e) => sum + e.amount, 0);
+                  const hasAccess = isTokenForUser(
+                    tokens[g.id],
+                    currentUserId,
+                    true
+                  );
 
-              return (
-                <motion.button
-                  key={g.id}
-                  type="button"
-                  initial={idx < 6 ? { opacity: 0, y: 8 } : false}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={
-                    idx < 6
-                      ? { ...LIST_SPRING, delay: staggerDelay(idx) }
-                      : undefined
-                  }
-                  onClick={() => setActiveNav("group", g.id)}
-                  className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
-                      <Icon
-                        name={getGroupIconName(g.category)}
-                        size={20}
-                        className="text-on-obsidian"
-                      />
-                    </div>
-                    <div className="min-w-0">
-                      <h3 className="text-title-md font-semibold text-light-on-surface truncate">
-                        {g.name}
-                      </h3>
-                      <p className="text-body-sm text-light-on-surface-muted truncate">
-                        {hasAccess ? (
-                          <>
-                            {g.memberIds.length}{" "}
-                            {g.memberIds.length === 1 ? "member" : "members"} •{" "}
-                            <span className="tabular-mono">
-                              {formatINR(totalSpend)}
-                            </span>{" "}
-                            • {gExp.length}{" "}
-                            {gExp.length === 1 ? "expense" : "expenses"}
-                          </>
-                        ) : isTrustedAccount ? (
-                          `${g.memberIds.length} ${
-                            g.memberIds.length === 1 ? "member" : "members"
-                          } • Loading group access...`
-                        ) : (
-                          `${g.memberIds.length} ${
-                            g.memberIds.length === 1 ? "member" : "members"
-                          } • Needs invite link to open`
-                        )}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <div className="text-right">
-                      {!hasAccess ? (
-                        <Badge variant="neutral" size="sm">
-                          {isTrustedAccount ? "Loading" : "Locked"}
-                        </Badge>
-                      ) : Math.abs(net) < 0.01 ? (
-                        <Badge variant="emerald" size="sm">
-                          Settled
-                        </Badge>
-                      ) : (
-                        <div>
-                          <Badge
-                            variant={net > 0 ? "emerald" : "coral"}
-                            size="sm"
-                          >
-                            <CurrencyText amount={net} showSign />
-                          </Badge>
-                          <span className="hidden md:block text-label-sm text-light-on-surface-muted mt-1">
-                            {net > 0 ? "Owed to you" : "You owe"}
-                          </span>
+                  return (
+                    <motion.button
+                      key={g.id}
+                      type="button"
+                      initial={idx < 6 ? { opacity: 0, y: 8 } : false}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={
+                        idx < 6
+                          ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                          : undefined
+                      }
+                      onClick={() => setActiveNav("group", g.id)}
+                      className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
+                          <Icon
+                            name={getGroupIconName(g.category)}
+                            size={20}
+                            className="text-on-obsidian"
+                          />
                         </div>
-                      )}
-                    </div>
-                    <Icon
-                      name="chevron_right"
-                      size={18}
-                      className="text-light-on-surface-muted"
-                    />
+                        <div className="min-w-0">
+                          <h3 className="text-title-md font-semibold text-light-on-surface truncate">
+                            {g.name}
+                          </h3>
+                          <p className="text-body-sm text-light-on-surface-muted truncate">
+                            {hasAccess ? (
+                              <>
+                                {g.memberIds.length}{" "}
+                                {g.memberIds.length === 1 ? "member" : "members"}{" "}
+                                •{" "}
+                                <span className="tabular-mono">
+                                  {formatINR(totalSpend)}
+                                </span>{" "}
+                                • {gExp.length}{" "}
+                                {gExp.length === 1 ? "expense" : "expenses"}
+                              </>
+                            ) : isTrustedAccount ? (
+                              `${g.memberIds.length} ${
+                                g.memberIds.length === 1 ? "member" : "members"
+                              } • Loading group access...`
+                            ) : (
+                              `${g.memberIds.length} ${
+                                g.memberIds.length === 1 ? "member" : "members"
+                              } • Needs invite link to open`
+                            )}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <div className="text-right">
+                          {!hasAccess ? (
+                            <Badge variant="neutral" size="sm">
+                              {isTrustedAccount ? "Loading" : "Locked"}
+                            </Badge>
+                          ) : Math.abs(net) < 0.01 ? (
+                            <Badge variant="emerald" size="sm">
+                              Settled
+                            </Badge>
+                          ) : (
+                            <div>
+                              <Badge
+                                variant={net > 0 ? "emerald" : "coral"}
+                                size="sm"
+                              >
+                                <CurrencyText amount={net} showSign />
+                              </Badge>
+                              <span className="hidden md:block text-label-sm text-light-on-surface-muted mt-1">
+                                {net > 0 ? "Owed to you" : "You owe"}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                        <Icon
+                          name="chevron_right"
+                          size={18}
+                          className="text-light-on-surface-muted"
+                        />
+                      </div>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            )}
+
+            {archivedDisplayGroups.length > 0 && (
+              <div className="space-y-2.5">
+                <button
+                  type="button"
+                  aria-expanded={archivedOpen}
+                  onClick={() => setArchivedOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer"
+                >
+                  <Icon name="archive" size={14} />
+                  <span>Archived ({archivedDisplayGroups.length})</span>
+                  <Icon
+                    name={archivedOpen ? "expand_less" : "expand_more"}
+                    size={15}
+                  />
+                </button>
+
+                {archivedOpen && (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                    {archivedDisplayGroups.map((g) => {
+                      const gExp = expenses.filter((e) => e.groupId === g.id);
+                      const gSet = settlements.filter((s) => s.groupId === g.id);
+                      const bal = computeGroupBalances(g.memberIds, gExp, gSet);
+                      const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
+                      const totalSpend = gExp.reduce(
+                        (sum, e) => sum + e.amount,
+                        0
+                      );
+
+                      return (
+                        <button
+                          key={g.id}
+                          type="button"
+                          onClick={() => setActiveNav("group", g.id)}
+                          className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 min-h-[48px] flex items-center justify-between gap-3 opacity-80 hover:opacity-100 hover:border-light-outline-strong transition-all cursor-pointer"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-10 h-10 rounded-xl bg-light-surface-subtle border border-warm-stone text-light-on-surface-muted flex items-center justify-center shrink-0">
+                              <Icon
+                                name={getGroupIconName(g.category)}
+                                size={18}
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-1.5">
+                                <h3 className="text-title-md font-semibold text-light-on-surface truncate">
+                                  {g.name}
+                                </h3>
+                                <Badge variant="neutral" size="sm">
+                                  Archived
+                                </Badge>
+                              </div>
+                              <p className="text-body-sm text-light-on-surface-muted truncate">
+                                {g.memberIds.length}{" "}
+                                {g.memberIds.length === 1 ? "member" : "members"}{" "}
+                                •{" "}
+                                <span className="tabular-mono">
+                                  {formatINR(totalSpend)}
+                                </span>
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            {Math.abs(net) < 0.01 ? (
+                              <Badge variant="neutral" size="sm">
+                                Settled
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant={net > 0 ? "emerald" : "coral"}
+                                size="sm"
+                              >
+                                <CurrencyText amount={net} showSign />
+                              </Badge>
+                            )}
+                            <Icon
+                              name="chevron_right"
+                              size={18}
+                              className="text-light-on-surface-muted"
+                            />
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
-                </motion.button>
-              );
-            })}
+                )}
+              </div>
+            )}
           </div>
         )}
       </section>

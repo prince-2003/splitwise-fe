@@ -7,6 +7,8 @@ import {
   type PaginatedResponse,
   type RawExpense,
   type RawGroupDetail,
+  type RawPaymentNudge,
+  type RawRecurringTemplate,
   type RawSettlementHistoryItem,
   type RawUserGroup,
 } from "@/core/apiClient";
@@ -24,23 +26,69 @@ import {
   queryClient,
 } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
+import { readGuestSecret } from "@/core/storageConstants";
 import {
   hasTrustedAccountToken,
   inferCategory,
   isTokenForUser,
   useAppStore,
 } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+import type {
+  Expense,
+  ExpenseDispute,
+  Group,
+  PaymentNudge,
+  Person,
+  RecurringTemplate,
+  Settlement,
+} from "@/core/types";
+
+function extractId(
+  val?: string | { _id: string; name?: string }
+): string | undefined {
+  if (!val) return undefined;
+  return typeof val === "string" ? val : val._id;
+}
+
+function extractName(
+  val?: string | { _id: string; name?: string }
+): string | undefined {
+  if (!val || typeof val === "string") return undefined;
+  return val.name;
+}
 
 function mapRawExpense(groupId: string, e: RawExpense): Expense {
+  const createdBySource = e.created_by ?? e.createdBy;
+  const lastEditedBySource = e.last_edited_by ?? e.lastEditedBy;
+  const createdBy = extractId(createdBySource);
+  const createdByName = e.createdByName || extractName(createdBySource);
+  const lastEditedBy = extractId(lastEditedBySource);
+  const disputes: ExpenseDispute[] | undefined = Array.isArray(e.disputes)
+    ? e.disputes.map((d) => {
+        const actorSource = d.person ?? d.by;
+        return {
+          by: extractId(actorSource) || "",
+          byName: d.byName || extractName(actorSource),
+          reason: d.reason,
+          createdAt: d.createdAt,
+        };
+      })
+    : undefined;
+
   return {
     id: e._id,
     groupId,
     title: e.description,
     amount: e.amount,
     paidBy: e.paid_by?._id ?? "",
-    date: (e.createdAt || new Date().toISOString()).slice(0, 10),
-    category: inferCategory(e.description),
+    ...(createdBy ? { createdBy } : {}),
+    ...(createdByName ? { createdByName } : {}),
+    ...(lastEditedBy ? { lastEditedBy } : {}),
+    date: (e.expenseDate || e.createdAt || new Date().toISOString()).slice(
+      0,
+      10
+    ),
+    category: e.category || inferCategory(e.description),
     splitMethod: "exact",
     version: e.version ?? 1,
     splits: e.split_details.map((s) => ({
@@ -48,7 +96,60 @@ function mapRawExpense(groupId: string, e: RawExpense): Expense {
       name: s.name,
       share: s.share,
     })),
+    ...(e.notes ? { notes: e.notes } : {}),
+    ...(disputes && disputes.length > 0 ? { disputes } : {}),
+    ...(e.kind ? { kind: e.kind } : {}),
+    ...(e.source ? { source: e.source } : {}),
     createdAt: e.createdAt,
+  };
+}
+
+function mapRawNudge(n: RawPaymentNudge): PaymentNudge {
+  const groupId = extractId(n.group) || "";
+  const groupName = n.groupName || extractName(n.group);
+  const from = extractId(n.from) || "";
+  const fromName = n.fromName || extractName(n.from);
+  const to = extractId(n.to) || "";
+  const toName = n.toName || extractName(n.to);
+  return {
+    id: n._id,
+    groupId,
+    ...(groupName ? { groupName } : {}),
+    from,
+    ...(fromName ? { fromName } : {}),
+    to,
+    ...(toName ? { toName } : {}),
+    amount: n.amount,
+    ...(n.message ? { message: n.message } : {}),
+    readAt: n.readAt ?? null,
+    createdAt: n.createdAt,
+  };
+}
+
+function mapRawTemplate(t: RawRecurringTemplate): RecurringTemplate {
+  const title = t.title ?? t.description ?? "";
+  return {
+    id: t._id,
+    groupId: t.group,
+    title,
+    amount: t.amount,
+    ...(t.amountPaise !== undefined ? { amountPaise: t.amountPaise } : {}),
+    paidBy: extractId(t.paid_by) || extractId(t.createdBy) || "",
+    category: t.category || inferCategory(title),
+    splitMethod: t.splitMethod ?? "exact",
+    splits: Array.isArray(t.split_details)
+      ? t.split_details.map((s) => ({
+          personId: extractId(s.id) || "",
+          share: s.share,
+        }))
+      : [],
+    ...(t.notes ? { notes: t.notes } : {}),
+    cadence: t.cadence ?? "monthly",
+    dayOfMonth: t.dayOfMonth ?? 1,
+    nextDueDate: t.nextDueDate,
+    paused: Boolean(t.paused),
+    ...(t.createdBy ? { createdBy: t.createdBy } : {}),
+    ...(t.createdAt ? { createdAt: t.createdAt } : {}),
   };
 }
 
@@ -63,6 +164,7 @@ function mapRawSettlement(
     to: st.to?._id ?? "",
     amount: st.amount,
     date: (st.settledAt || new Date().toISOString()).slice(0, 10),
+    settledAt: st.settledAt,
     note: st.note,
   };
 }
@@ -140,7 +242,10 @@ export function useGroupDetailQuery(groupId: string | null) {
   const userId = currentUser?.id ?? "";
   const tok = groupId ? tokens[groupId] : undefined;
   const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
-  const guestSecret = !isVerified ? tok?.groupSecret : undefined;
+  const guestSecret =
+    !isVerified && groupId
+      ? tok?.groupSecret || readGuestSecret(groupId)
+      : undefined;
   const personId = tok?.personId || userId;
 
   return useQuery<RawGroupDetail>({
@@ -183,6 +288,41 @@ export function useGroupSettlementsQuery(groupId: string | null) {
     queryKey: queryKeys.groupSettlements(groupId || "__none__"),
     enabled: !!groupId && isVerified && !!personId,
     queryFn: () => api.getGroupSettlements(groupId!, personId, generateNonce()),
+  });
+}
+
+export function useGroupTemplatesQuery(groupId: string | null) {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const tokens = useAppStore((s) => s.tokens);
+  const userId = currentUser?.id ?? "";
+  const tok = groupId ? tokens[groupId] : undefined;
+  const isVerified = !!(groupId && isTokenForUser(tok, userId, true));
+  const personId = tok?.personId || userId;
+
+  return useQuery<RawRecurringTemplate[]>({
+    queryKey: queryKeys.groupTemplates(groupId || "__none__"),
+    enabled: !!groupId && isVerified && !!personId,
+    queryFn: () => api.getGroupTemplates(groupId!, personId, generateNonce()),
+  });
+}
+
+export function useUserNudgesQuery() {
+  const currentUser = useAppStore((s) => s.currentUser);
+  const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
+  const tokens = useAppStore((s) => s.tokens);
+  const accountKeyReady = useAccountKeyReady();
+  const userId = currentUser?.id ?? "";
+  const isTrusted = hasTrustedAccountToken(
+    tokens,
+    userId,
+    accountKeyReady,
+    accountKeyTrusted
+  );
+
+  return useQuery<RawPaymentNudge[]>({
+    queryKey: queryKeys.userNudges(userId || "__anon__"),
+    enabled: !!userId && accountKeyReady && isTrusted,
+    queryFn: () => api.getNudges(userId, generateNonce()),
   });
 }
 
@@ -306,6 +446,7 @@ export function useSplitrData() {
     accountKeyTrusted
   );
   const userGroupsQuery = useUserGroupsQuery();
+  const userNudgesQuery = useUserNudgesQuery();
   const rawUserGroups = useMemo(
     () => userGroupsQuery.data ?? [],
     [userGroupsQuery.data]
@@ -343,9 +484,10 @@ export function useSplitrData() {
   // Active group detail (covers both verified active group member updates and pre-claim guest invite preview)
   const activeDetailGroupId = activeNav === "group" ? activeGroupId : null;
   const activeDetailQuery = useGroupDetailQuery(activeDetailGroupId);
-  // Keep balances & settlements queries active for the active verified group so WS invalidations keep them fresh
+  // Keep balances, settlements, and recurring templates queries active for the active verified group so WS invalidations keep them fresh
   useGroupBalancesQuery(activeDetailGroupId);
   useGroupSettlementsQuery(activeDetailGroupId);
+  const activeTemplatesQuery = useGroupTemplatesQuery(activeDetailGroupId);
 
   // Auto-unlock newly invited/created groups whenever this device holds a trusted account key
   // (works even when starting from 0 prior groups where `tokens` is empty).
@@ -382,7 +524,6 @@ export function useSplitrData() {
           if (!isTokenForUser(existingTok, userId, true)) {
             await bindAccountKeyToGroup(g.groupId);
             setGroupTokens(g.groupId, {
-              groupSecret: g.groupSecret,
               keyRegistered: true,
               trustedForAccount: true,
               personId: userId,
@@ -499,6 +640,8 @@ export function useSplitrData() {
   });
 
   const [loadingOlderGroupId, setLoadingOlderGroupId] = useState<string | null>(null);
+  const [loadingOlderSettlementsGroupId, setLoadingOlderSettlementsGroupId] =
+    useState<string | null>(null);
 
   const loadOlderExpenses = useCallback(async (groupId: string) => {
     if (!navigator.onLine) return;
@@ -538,6 +681,46 @@ export function useSplitrData() {
     }
   }, []);
 
+  const loadOlderSettlements = useCallback(async (groupId: string) => {
+    if (!navigator.onLine) return;
+    const raw = queryClient.getQueryData<
+      RawSettlementHistoryItem[] | PaginatedResponse<RawSettlementHistoryItem>
+    >(queryKeys.groupSettlementsHistory(groupId));
+    const current = unwrapPaginated(raw);
+    if (!current.hasMore || !current.nextCursor) return;
+
+    const st = useAppStore.getState();
+    const personId = st.tokens[groupId]?.personId || st.currentUser?.id;
+    if (!personId) return;
+
+    setLoadingOlderSettlementsGroupId(groupId);
+    try {
+      const older = await api.getSettlementHistory(
+        groupId,
+        personId,
+        generateNonce(),
+        { limit: 50, before: current.nextCursor }
+      );
+      const seen = new Set(current.items.map((s) => s._id));
+      const merged = [
+        ...current.items,
+        ...older.items.filter((s) => !seen.has(s._id)),
+      ];
+      queryClient.setQueryData<PaginatedResponse<RawSettlementHistoryItem>>(
+        queryKeys.groupSettlementsHistory(groupId),
+        {
+          items: merged,
+          nextCursor: older.nextCursor,
+          hasMore: older.hasMore,
+        }
+      );
+    } finally {
+      setLoadingOlderSettlementsGroupId((cur) =>
+        cur === groupId ? null : cur
+      );
+    }
+  }, []);
+
   const refreshAll = useCallback(async () => {
     if (!navigator.onLine) return;
     const st = useAppStore.getState();
@@ -566,6 +749,7 @@ export function useSplitrData() {
           id: m._id,
           name: m.name,
           email: m.email || existing?.email || "",
+          upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
         });
       }
       groupMap.set(g._id, {
@@ -575,6 +759,10 @@ export function useSplitrData() {
         memberIds: g.members.map((m) => m._id),
         owner: g.owner || g.members[0]?._id,
         createdAt: g.createdAt,
+        archivedAt: g.archivedAt ?? null,
+        ...(g.isDirect !== undefined ? { isDirect: g.isDirect } : {}),
+        ...(g.kittyEnabled !== undefined ? { kittyEnabled: g.kittyEnabled } : {}),
+        ...(g.kittyHolder !== undefined ? { kittyHolder: g.kittyHolder } : {}),
       });
     }
 
@@ -586,6 +774,7 @@ export function useSplitrData() {
           id: m._id,
           name: m.name,
           email: m.email || existing?.email || "",
+          upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
         });
       }
       groupMap.set(d._id, {
@@ -595,6 +784,10 @@ export function useSplitrData() {
         memberIds: d.members.map((m) => m._id),
         owner: d.owner || d.members[0]?._id,
         createdAt: d.createdAt,
+        archivedAt: d.archivedAt ?? null,
+        ...(d.isDirect !== undefined ? { isDirect: d.isDirect } : {}),
+        ...(d.kittyEnabled !== undefined ? { kittyEnabled: d.kittyEnabled } : {}),
+        ...(d.kittyHolder !== undefined ? { kittyHolder: d.kittyHolder } : {}),
       });
     }
 
@@ -607,6 +800,7 @@ export function useSplitrData() {
           id: m._id,
           name: m.name,
           email: m.email || existing?.email || "",
+          upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
         });
       }
       groupMap.set(activeDetail._id, {
@@ -616,11 +810,22 @@ export function useSplitrData() {
         memberIds: activeDetail.members.map((m) => m._id),
         owner: activeDetail.owner || activeDetail.members[0]?._id,
         createdAt: activeDetail.createdAt,
+        archivedAt: activeDetail.archivedAt ?? null,
+        ...(activeDetail.isDirect !== undefined
+          ? { isDirect: activeDetail.isDirect }
+          : {}),
+        ...(activeDetail.kittyEnabled !== undefined
+          ? { kittyEnabled: activeDetail.kittyEnabled }
+          : {}),
+        ...(activeDetail.kittyHolder !== undefined
+          ? { kittyHolder: activeDetail.kittyHolder }
+          : {}),
       });
     }
 
     const groupErrors: Record<string, string> = {};
     const hasMoreExpensesByGroup: Record<string, boolean> = {};
+    const hasMoreSettlementsByGroup: Record<string, boolean> = {};
     let expenses: Expense[] = [];
     let settlements: Settlement[] = [];
 
@@ -640,17 +845,30 @@ export function useSplitrData() {
       const expPage = unwrapPaginated(expQ?.data);
       hasMoreExpensesByGroup[g._id] = expPage.hasMore;
       for (const raw of expPage.items) {
-        if (raw.paid_by && !peopleMap.has(raw.paid_by._id)) {
-          peopleMap.set(raw.paid_by._id, {
-            id: raw.paid_by._id,
-            name: raw.paid_by.name,
-            email: raw.paid_by.email || "",
-          });
+        if (raw.paid_by) {
+          const existingPayer = peopleMap.get(raw.paid_by._id);
+          if (!existingPayer) {
+            peopleMap.set(raw.paid_by._id, {
+              id: raw.paid_by._id,
+              name: raw.paid_by.name,
+              email: raw.paid_by.email || "",
+              upiId: raw.paid_by.upiId,
+            });
+          } else if (
+            raw.paid_by.upiId !== undefined &&
+            existingPayer.upiId === undefined
+          ) {
+            peopleMap.set(raw.paid_by._id, {
+              ...existingPayer,
+              upiId: raw.paid_by.upiId,
+            });
+          }
         }
         expenses.push(mapRawExpense(g._id, raw));
       }
 
       const stlPage = unwrapPaginated(stlData);
+      hasMoreSettlementsByGroup[g._id] = stlPage.hasMore;
       for (const raw of stlPage.items) {
         settlements.push(mapRawSettlement(g._id, raw));
       }
@@ -665,9 +883,14 @@ export function useSplitrData() {
           title: item.payload.description,
           amount: item.payload.amount,
           paidBy: item.payload.paid_by,
-          date: item.createdAt.slice(0, 10),
-          category: inferCategory(item.payload.description),
+          createdBy: userId,
+          createdByName: currentUser?.name,
+          date: item.payload.expenseDate || item.createdAt.slice(0, 10),
+          category: item.payload.category || inferCategory(item.payload.description),
           splitMethod: "exact",
+          ...(item.payload.notes ? { notes: item.payload.notes } : {}),
+          ...(item.payload.kind ? { kind: item.payload.kind } : {}),
+          ...(item.payload.source ? { source: item.payload.source } : {}),
           splits: item.payload.split_details.map((s) => ({
             personId: s.id,
             name: peopleMap.get(s.id)?.name,
@@ -684,7 +907,19 @@ export function useSplitrData() {
                 title: item.payload.description,
                 amount: item.payload.amount,
                 paidBy: item.payload.paid_by,
-                category: inferCategory(item.payload.description),
+                lastEditedBy: userId,
+                date: item.payload.expenseDate || e.date,
+                category:
+                  item.payload.category || inferCategory(item.payload.description),
+                ...(item.payload.notes !== undefined
+                  ? { notes: item.payload.notes }
+                  : {}),
+                ...(item.payload.kind !== undefined
+                  ? { kind: item.payload.kind }
+                  : {}),
+                ...(item.payload.source !== undefined
+                  ? { source: item.payload.source }
+                  : {}),
                 splits: item.payload.split_details.map((s) => ({
                   personId: s.id,
                   name: peopleMap.get(s.id)?.name,
@@ -703,6 +938,7 @@ export function useSplitrData() {
           to: item.payload.to,
           amount: item.payload.amount,
           date: item.createdAt.slice(0, 10),
+          settledAt: item.createdAt,
           note: item.payload.note,
         };
         settlements = [optimisticStl, ...settlements];
@@ -719,17 +955,34 @@ export function useSplitrData() {
       activeDetailQuery.isFetching ||
       expenseQueries.some((q) => q.isFetching);
 
+    const error = userGroupsQuery.isError
+      ? userGroupsQuery.error instanceof Error
+        ? userGroupsQuery.error.message
+        : "Could not load your groups."
+      : null;
+
+    const nudges = (userNudgesQuery.data ?? []).map(mapRawNudge);
+    const activeGroupTemplates = (activeTemplatesQuery.data ?? []).map(
+      mapRawTemplate
+    );
+
     return {
       groups: Array.from(groupMap.values()),
       people: Array.from(peopleMap.values()),
       expenses,
       settlements,
+      nudges,
+      activeGroupTemplates,
       groupErrors,
       hasMoreExpensesByGroup,
       loadingOlderGroupId,
       loadOlderExpenses,
+      hasMoreSettlementsByGroup,
+      loadingOlderSettlementsGroupId,
+      loadOlderSettlements,
       isLoading,
       isFetching,
+      error,
       refreshAll,
     };
   }, [
@@ -746,8 +999,14 @@ export function useSplitrData() {
     pendingQueue,
     userGroupsQuery.isLoading,
     userGroupsQuery.isFetching,
+    userGroupsQuery.isError,
+    userGroupsQuery.error,
+    userNudgesQuery.data,
+    activeTemplatesQuery.data,
     loadingOlderGroupId,
     loadOlderExpenses,
+    loadingOlderSettlementsGroupId,
+    loadOlderSettlements,
     refreshAll,
   ]);
 

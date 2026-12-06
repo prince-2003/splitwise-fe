@@ -1,30 +1,101 @@
 import {
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type FormEvent,
 } from "react";
+import { inferCategory } from "@/core/categories";
 import {
   buildEvenExactMap,
   buildEvenPctMap,
   computeSplitPreview,
   type SplitPreviewResult,
 } from "@/core/ledger";
+import {
+  clearDraft,
+  readDraft,
+  STORAGE_KEYS,
+  writeDraft,
+} from "@/core/storageConstants";
 import { isTokenForUser } from "@/core/store";
+import { SW_APPLYING_EVENT } from "@/core/swUpdate";
 import type {
   Expense,
+  ExpenseCategory,
+  ExpenseKind,
+  ExpenseSource,
   Group,
   GroupTokens,
   Person,
   SplitMethod,
+  TemplateCadence,
 } from "@/core/types";
+
+export function getTodayYmd(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+export interface ExpenseDraft {
+  userId: string;
+  mode: "new" | "edit";
+  editingExpenseId: string | null;
+  groupId: string;
+  title: string;
+  amountStr: string;
+  paidBy: string;
+  category?: ExpenseCategory;
+  categoryManuallyChosen?: boolean;
+  expenseDate?: string;
+  notes?: string;
+  kind?: ExpenseKind;
+  source?: ExpenseSource;
+  splitMethod: SplitMethod;
+  included: Record<string, boolean>;
+  exactValues: Record<string, string>;
+  pctValues: Record<string, string>;
+  shareValues: Record<string, string>;
+  updatedAt: number;
+}
+
+export interface ExpenseFormPrefill {
+  key?: string;
+  groupId?: string;
+  title?: string;
+  amount?: number;
+  paidBy?: string;
+  category?: ExpenseCategory;
+  notes?: string;
+  splitMethod?: SplitMethod;
+  splits?: { personId: string; share: number }[];
+  split100ToPersonId?: string;
+  kind?: ExpenseKind;
+  source?: ExpenseSource;
+  templateIdToAdvance?: string;
+}
 
 export interface ExpenseFormSavePayload {
   groupId: string;
   title: string;
   amount: number;
   paidBy: string;
+  category: ExpenseCategory;
+  expenseDate: string;
+  notes?: string;
+  kind?: ExpenseKind;
+  source?: ExpenseSource;
+  repeatMonthly?: boolean;
+  cadence?: TemplateCadence;
+  dayOfMonth?: number;
+  splitMethod?: SplitMethod;
+  templateSplits?: { personId: string; share: number }[];
+  templateIdToAdvance?: string;
   splits: { personId: string; share: number }[];
   editingExpenseId?: string;
 }
@@ -32,6 +103,7 @@ export interface ExpenseFormSavePayload {
 export interface UseExpenseFormOptions {
   isOpen: boolean;
   editingExpense?: Expense | null;
+  prefill?: ExpenseFormPrefill | null;
   activeGroupId: string | null;
   groups: Group[];
   people: Person[];
@@ -53,6 +125,22 @@ export interface UseExpenseFormResult {
   amountNum: number;
   handleAmountChange: (nextAmountStr: string) => void;
   paidBy: string;
+  setPaidBy: (personId: string) => void;
+  category: ExpenseCategory;
+  setCategory: (category: ExpenseCategory) => void;
+  expenseDate: string;
+  setExpenseDate: (date: string) => void;
+  todayYmd: string;
+  notes: string;
+  setNotes: (notes: string) => void;
+  kind: ExpenseKind;
+  setKind: (kind: ExpenseKind) => void;
+  source: ExpenseSource;
+  setSource: (source: ExpenseSource) => void;
+  repeatMonthly: boolean;
+  setRepeatMonthly: (repeat: boolean) => void;
+  cadence: TemplateCadence;
+  setCadence: (cadence: TemplateCadence) => void;
   splitMethod: SplitMethod;
   handleTabChange: (tabId: SplitMethod) => void;
   included: Record<string, boolean>;
@@ -72,6 +160,7 @@ export interface UseExpenseFormResult {
   setError: (error: string) => void;
   submitting: boolean;
   handleSubmit: (e?: FormEvent) => Promise<void>;
+  handleClose: () => void;
 }
 
 function buildEvenShareMap(memberIds: string[]): Record<string, string> {
@@ -89,6 +178,7 @@ function buildEvenShareMap(memberIds: string[]): Record<string, string> {
 export function useExpenseForm({
   isOpen,
   editingExpense = null,
+  prefill = null,
   activeGroupId,
   groups,
   people,
@@ -98,18 +188,30 @@ export function useExpenseForm({
   onClose,
 }: UseExpenseFormOptions): UseExpenseFormResult {
   const writableGroups = useMemo(
-    () => groups.filter((g) => isTokenForUser(tokens[g.id], currentUserId, true)),
+    () =>
+      groups.filter(
+        (g) => !g.archivedAt && isTokenForUser(tokens[g.id], currentUserId, true)
+      ),
     [groups, tokens, currentUserId]
   );
+
+  const todayYmd = getTodayYmd();
 
   const [groupId, setGroupId] = useState(
     activeGroupId || writableGroups[0]?.id || groups[0]?.id || ""
   );
-  const [title, setTitle] = useState("");
+  const [title, setTitleState] = useState("");
   const [amountStr, setAmountStr] = useState("");
   const [paidBy, setPaidBy] = useState(
     editingExpense ? editingExpense.paidBy : currentUserId
   );
+  const [category, setCategoryState] = useState<ExpenseCategory>("other");
+  const [expenseDate, setExpenseDate] = useState<string>(todayYmd);
+  const [notes, setNotesState] = useState("");
+  const [kind, setKind] = useState<ExpenseKind>("standard");
+  const [source, setSource] = useState<ExpenseSource>("personal");
+  const [repeatMonthly, setRepeatMonthly] = useState(false);
+  const [cadence, setCadence] = useState<TemplateCadence>("monthly");
   const [splitMethod, setSplitMethod] = useState<SplitMethod>("equal");
   const [submitting, setSubmitting] = useState(false);
 
@@ -129,31 +231,113 @@ export function useExpenseForm({
   );
 
   const initSessionRef = useRef<string | null>(null);
+  const categoryOverrideRef = useRef(false);
   const exactCustomizedRef = useRef(false);
   const pctCustomizedRef = useRef(false);
   const shareCustomizedRef = useRef(false);
+  const closingOrSavedRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
+  const latestDraftRef = useRef<ExpenseDraft | null>(null);
+  const [hydratedSession, setHydratedSession] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) {
+  const sessionKey = isOpen
+    ? editingExpense
+      ? `edit:${editingExpense.id}`
+      : prefill
+        ? `prefill:${prefill.key ?? prefill.templateIdToAdvance ?? `${prefill.kind ?? ""}:${prefill.source ?? ""}:${prefill.groupId ?? activeGroupId ?? ""}`}`
+        : `new:${activeGroupId ?? ""}`
+    : null;
+
+  useLayoutEffect(() => {
+    if (!isOpen || !sessionKey) {
       initSessionRef.current = null;
+      latestDraftRef.current = null;
+      setHydratedSession(null);
       return;
     }
 
-    const sessionKey = editingExpense
-      ? `edit:${editingExpense.id}`
-      : `new:${activeGroupId ?? ""}`;
     if (initSessionRef.current === sessionKey) return;
     if (!editingExpense && groups.length === 0) return;
     initSessionRef.current = sessionKey;
+    closingOrSavedRef.current = false;
 
     setError("");
     setSubmitting(false);
 
+    const draft =
+      currentUserId && !prefill
+        ? readDraft<ExpenseDraft>(STORAGE_KEYS.DRAFT_EXPENSE, currentUserId)
+        : null;
+    const draftMatches =
+      !!draft &&
+      !prefill &&
+      (editingExpense
+        ? draft.mode === "edit" && draft.editingExpenseId === editingExpense.id
+        : draft.mode === "new");
+
+    if (draftMatches && draft) {
+      const fallbackGroupId = editingExpense
+        ? editingExpense.groupId
+        : (activeGroupId &&
+            isTokenForUser(tokens[activeGroupId], currentUserId, true) &&
+            !groups.find((g) => g.id === activeGroupId)?.archivedAt
+            ? activeGroupId
+            : "") ||
+          writableGroups[0]?.id ||
+          groups[0]?.id ||
+          "";
+      const resolvedGroupId = groups.some((g) => g.id === draft.groupId)
+        ? draft.groupId
+        : fallbackGroupId;
+
+      setGroupId(resolvedGroupId);
+      setTitleState(draft.title);
+      setAmountStr(draft.amountStr);
+      setPaidBy(
+        draft.paidBy || (editingExpense ? editingExpense.paidBy : currentUserId)
+      );
+      categoryOverrideRef.current = Boolean(
+        draft.categoryManuallyChosen ?? (draft.mode === "edit")
+      );
+      setCategoryState(draft.category ?? inferCategory(draft.title));
+      setExpenseDate(draft.expenseDate || todayYmd);
+      setNotesState((draft.notes ?? "").slice(0, 500));
+      setKind(draft.kind ?? "standard");
+      setSource(draft.source ?? "personal");
+      setSplitMethod(draft.splitMethod);
+      setIncluded(draft.included ?? {});
+      setExactValues(draft.exactValues ?? {});
+      setPctValues(draft.pctValues ?? {});
+      setShareValues(draft.shareValues ?? {});
+
+      exactCustomizedRef.current =
+        draft.mode === "edit" ||
+        (draft.splitMethod === "exact" &&
+          Object.values(draft.exactValues ?? {}).some((v) => v !== ""));
+      pctCustomizedRef.current =
+        draft.splitMethod === "percentage" &&
+        Object.values(draft.pctValues ?? {}).some((v) => v !== "");
+      shareCustomizedRef.current =
+        draft.splitMethod === "shares" &&
+        Object.values(draft.shareValues ?? {}).some((v) => v !== "");
+      setHydratedSession(sessionKey);
+      return;
+    }
+
     if (editingExpense) {
       setGroupId(editingExpense.groupId);
-      setTitle(editingExpense.title);
+      setTitleState(editingExpense.title);
       setAmountStr(String(editingExpense.amount));
       setPaidBy(editingExpense.paidBy);
+      categoryOverrideRef.current = true;
+      setCategoryState(editingExpense.category ?? inferCategory(editingExpense.title));
+      setExpenseDate(
+        (editingExpense.date || editingExpense.createdAt || todayYmd).slice(0, 10)
+      );
+      setNotesState((editingExpense.notes ?? "").slice(0, 500));
+      setKind(editingExpense.kind ?? "standard");
+      setSource(editingExpense.source ?? "personal");
+      setRepeatMonthly(false);
       setSplitMethod("exact");
       exactCustomizedRef.current = true;
       pctCustomizedRef.current = false;
@@ -175,18 +359,143 @@ export function useExpenseForm({
       setExactValues(ex);
       setPctValues(buildEvenPctMap(activeIds));
       setShareValues(sh);
-    } else {
+    } else if (prefill) {
       const targetGrpId =
-        (activeGroupId && isTokenForUser(tokens[activeGroupId], currentUserId, true)
+        (prefill.groupId &&
+          isTokenForUser(tokens[prefill.groupId], currentUserId, true) &&
+          !groups.find((g) => g.id === prefill.groupId)?.archivedAt
+          ? prefill.groupId
+          : "") ||
+        (activeGroupId &&
+          isTokenForUser(tokens[activeGroupId], currentUserId, true) &&
+          !groups.find((g) => g.id === activeGroupId)?.archivedAt
           ? activeGroupId
           : "") ||
         writableGroups[0]?.id ||
         groups[0]?.id ||
         "";
       setGroupId(targetGrpId);
-      setTitle("");
+      setTitleState(prefill.title ?? "");
+      setAmountStr(
+        prefill.amount !== undefined && prefill.amount > 0
+          ? String(prefill.amount)
+          : ""
+      );
+      setPaidBy(prefill.paidBy || currentUserId);
+      categoryOverrideRef.current = Boolean(prefill.category);
+      setCategoryState(
+        prefill.category ?? (prefill.title ? inferCategory(prefill.title) : "other")
+      );
+      setExpenseDate(todayYmd);
+      setNotesState((prefill.notes ?? "").slice(0, 500));
+      setKind(prefill.kind ?? "standard");
+      setSource(prefill.source ?? "personal");
+      setRepeatMonthly(false);
+      setCadence("monthly");
+
+      const grp = groups.find((g) => g.id === targetGrpId);
+      const mIds = grp?.memberIds ?? [];
+
+      if (prefill.split100ToPersonId) {
+        const targetId = prefill.split100ToPersonId;
+        const inc: Record<string, boolean> = {};
+        const pct: Record<string, string> = {};
+        for (const mId of mIds) {
+          inc[mId] = mId === targetId;
+          pct[mId] = mId === targetId ? "100" : "0";
+        }
+        exactCustomizedRef.current = false;
+        pctCustomizedRef.current = true;
+        shareCustomizedRef.current = false;
+        setSplitMethod("percentage");
+        setIncluded(inc);
+        setExactValues({});
+        setPctValues(pct);
+        setShareValues(buildEvenShareMap(mIds));
+      } else if (prefill.splits && prefill.splits.length > 0) {
+        const inc: Record<string, boolean> = {};
+        const ex: Record<string, string> = {};
+        const pct: Record<string, string> = {};
+        const sh: Record<string, string> = {};
+        const activeIds: string[] = [];
+        for (const mId of mIds) {
+          const sp = prefill.splits.find((s) => s.personId === mId);
+          inc[mId] = !!sp;
+          if (sp) activeIds.push(mId);
+          ex[mId] = sp ? String(sp.share) : "";
+          pct[mId] = sp ? String(sp.share) : "0";
+          sh[mId] = sp ? String(sp.share) : "1";
+        }
+        const prefillMethod = prefill.splitMethod ?? "exact";
+        if (prefillMethod === "percentage") {
+          exactCustomizedRef.current = false;
+          pctCustomizedRef.current = true;
+          shareCustomizedRef.current = false;
+          setSplitMethod("percentage");
+          setExactValues({});
+          setPctValues(pct);
+          setShareValues(buildEvenShareMap(mIds));
+        } else if (prefillMethod === "shares") {
+          exactCustomizedRef.current = false;
+          pctCustomizedRef.current = false;
+          shareCustomizedRef.current = true;
+          setSplitMethod("shares");
+          setExactValues({});
+          setPctValues(buildEvenPctMap(activeIds));
+          setShareValues(sh);
+        } else if (prefillMethod === "equal") {
+          exactCustomizedRef.current = false;
+          pctCustomizedRef.current = false;
+          shareCustomizedRef.current = false;
+          setSplitMethod("equal");
+          setExactValues({});
+          setPctValues(buildEvenPctMap(activeIds));
+          setShareValues(buildEvenShareMap(mIds));
+        } else {
+          exactCustomizedRef.current = true;
+          pctCustomizedRef.current = false;
+          shareCustomizedRef.current = false;
+          setSplitMethod("exact");
+          setExactValues(ex);
+          setPctValues(buildEvenPctMap(activeIds));
+          setShareValues(buildEvenShareMap(mIds));
+        }
+        setIncluded(inc);
+      } else {
+        const inc: Record<string, boolean> = {};
+        for (const mId of mIds) {
+          inc[mId] = true;
+        }
+        exactCustomizedRef.current = false;
+        pctCustomizedRef.current = false;
+        shareCustomizedRef.current = false;
+        setSplitMethod("equal");
+        setIncluded(inc);
+        setExactValues({});
+        setPctValues(buildEvenPctMap(mIds));
+        setShareValues(buildEvenShareMap(mIds));
+      }
+    } else {
+      const targetGrpId =
+        (activeGroupId &&
+          isTokenForUser(tokens[activeGroupId], currentUserId, true) &&
+          !groups.find((g) => g.id === activeGroupId)?.archivedAt
+          ? activeGroupId
+          : "") ||
+        writableGroups[0]?.id ||
+        groups[0]?.id ||
+        "";
+      setGroupId(targetGrpId);
+      setTitleState("");
       setAmountStr("");
       setPaidBy(currentUserId);
+      categoryOverrideRef.current = false;
+      setCategoryState("other");
+      setExpenseDate(todayYmd);
+      setNotesState("");
+      setKind("standard");
+      setSource("personal");
+      setRepeatMonthly(false);
       setSplitMethod("equal");
       exactCustomizedRef.current = false;
       pctCustomizedRef.current = false;
@@ -203,15 +512,134 @@ export function useExpenseForm({
       setPctValues(buildEvenPctMap(mIds));
       setShareValues(buildEvenShareMap(mIds));
     }
+    setHydratedSession(sessionKey);
   }, [
     isOpen,
+    sessionKey,
     editingExpense,
+    prefill,
     activeGroupId,
     groups,
     tokens,
     writableGroups,
     currentUserId,
+    todayYmd,
   ]);
+
+  const setTitle = useCallback((nextTitle: string) => {
+    setTitleState(nextTitle);
+    if (!categoryOverrideRef.current) {
+      setCategoryState(inferCategory(nextTitle));
+    }
+  }, []);
+
+  const setCategory = useCallback((nextCategory: ExpenseCategory) => {
+    categoryOverrideRef.current = true;
+    setCategoryState(nextCategory);
+  }, []);
+
+  const setNotes = useCallback((nextNotes: string) => {
+    setNotesState(nextNotes.slice(0, 500));
+  }, []);
+
+  const isHydrated =
+    isOpen && !!currentUserId && !!sessionKey && hydratedSession === sessionKey;
+
+  latestDraftRef.current =
+    isHydrated && !closingOrSavedRef.current
+      ? {
+          userId: currentUserId,
+          mode: editingExpense ? "edit" : "new",
+          editingExpenseId: editingExpense?.id ?? null,
+          groupId,
+          title,
+          amountStr,
+          paidBy,
+          category,
+          categoryManuallyChosen: categoryOverrideRef.current,
+          expenseDate,
+          notes,
+          kind,
+          source,
+          splitMethod,
+          included,
+          exactValues,
+          pctValues,
+          shareValues,
+          updatedAt: Date.now(),
+        }
+      : null;
+
+  useEffect(() => {
+    if (!isHydrated || closingOrSavedRef.current || !latestDraftRef.current) {
+      return;
+    }
+    const snapshot: ExpenseDraft = {
+      ...latestDraftRef.current,
+      updatedAt: Date.now(),
+    };
+    debounceTimerRef.current = window.setTimeout(() => {
+      debounceTimerRef.current = null;
+      if (!closingOrSavedRef.current) {
+        writeDraft(STORAGE_KEYS.DRAFT_EXPENSE, snapshot);
+      }
+    }, 150);
+
+    return () => {
+      if (debounceTimerRef.current !== null) {
+        window.clearTimeout(debounceTimerRef.current);
+        debounceTimerRef.current = null;
+      }
+    };
+  }, [
+    isHydrated,
+    currentUserId,
+    editingExpense,
+    groupId,
+    title,
+    amountStr,
+    paidBy,
+    category,
+    expenseDate,
+    notes,
+    splitMethod,
+    included,
+    exactValues,
+    pctValues,
+    shareValues,
+  ]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const flushDraft = () => {
+      if (closingOrSavedRef.current || !latestDraftRef.current) return;
+      writeDraft(STORAGE_KEYS.DRAFT_EXPENSE, {
+        ...latestDraftRef.current,
+        updatedAt: Date.now(),
+      });
+    };
+    window.addEventListener("pagehide", flushDraft);
+    window.addEventListener(SW_APPLYING_EVENT, flushDraft);
+    return () => {
+      window.removeEventListener("pagehide", flushDraft);
+      window.removeEventListener(SW_APPLYING_EVENT, flushDraft);
+    };
+  }, [isOpen]);
+
+  const cancelAndClearDraft = useCallback(() => {
+    closingOrSavedRef.current = true;
+    latestDraftRef.current = null;
+    if (debounceTimerRef.current !== null) {
+      window.clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    cancelAndClearDraft();
+    onClose();
+  }, [cancelAndClearDraft, onClose]);
 
   const amountNum = parseFloat(amountStr) || 0;
   const activeMembers = useMemo(
@@ -227,6 +655,9 @@ export function useExpenseForm({
     setGroupId(newGrpId);
     const grp = groups.find((g) => g.id === newGrpId);
     const mIds = grp?.memberIds ?? [];
+    if (!mIds.includes(paidBy)) {
+      setPaidBy(mIds.includes(currentUserId) ? currentUserId : mIds[0] ?? currentUserId);
+    }
     const inc: Record<string, boolean> = {};
     for (const mId of mIds) {
       inc[mId] = true;
@@ -346,16 +777,57 @@ export function useExpenseForm({
       return;
     }
 
+    if (notes.length > 500) {
+      setError("Notes must be 500 characters or fewer.");
+      return;
+    }
+
     setSubmitting(true);
     try {
+      const effectiveDate = expenseDate || todayYmd;
+      const dayOfMonth = Math.min(
+        28,
+        Math.max(1, parseInt(effectiveDate.slice(8, 10), 10) || 1)
+      );
+      const templateSplits =
+        splitMethod === "percentage"
+          ? activeMemberIds.map((id) => ({
+              personId: id,
+              share: parseFloat(pctValues[id] || "0") || 0,
+            }))
+          : splitMethod === "shares"
+            ? activeMemberIds.map((id) => ({
+                personId: id,
+                share: parseFloat(shareValues[id] || "1") || 0,
+              }))
+            : splitPreview.splits;
       await onSave({
         groupId,
         title: title.trim(),
         amount: Math.round(amountNum * 100) / 100,
         paidBy,
+        category,
+        expenseDate: effectiveDate,
+        notes: notes.trim() || undefined,
+        ...(selectedGroup?.kittyEnabled
+          ? { kind, source }
+          : {}),
+        ...(!editingExpense && repeatMonthly
+          ? {
+              repeatMonthly: true,
+              cadence,
+              dayOfMonth,
+              splitMethod,
+              templateSplits,
+            }
+          : {}),
+        ...(prefill?.templateIdToAdvance
+          ? { templateIdToAdvance: prefill.templateIdToAdvance }
+          : {}),
         splits: splitPreview.splits,
         ...(editingExpense ? { editingExpenseId: editingExpense.id } : {}),
       });
+      cancelAndClearDraft();
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save expense.");
@@ -376,6 +848,22 @@ export function useExpenseForm({
     amountNum,
     handleAmountChange,
     paidBy,
+    setPaidBy,
+    category,
+    setCategory,
+    expenseDate,
+    setExpenseDate,
+    todayYmd,
+    notes,
+    setNotes,
+    kind,
+    setKind,
+    source,
+    setSource,
+    repeatMonthly,
+    setRepeatMonthly,
+    cadence,
+    setCadence,
     splitMethod,
     handleTabChange,
     included,
@@ -395,5 +883,6 @@ export function useExpenseForm({
     setError,
     submitting,
     handleSubmit,
+    handleClose,
   };
 }

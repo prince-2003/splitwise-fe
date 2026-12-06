@@ -40,6 +40,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ["/sw-push.js"],
         // Precache full App Shell + self-hosted woff2 fonts for instant offline cold-start
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -54,6 +55,34 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(path.dirname(fileURLToPath(import.meta.url)), "src"),
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return;
+          if (
+            id.includes("/node_modules/react/") ||
+            id.includes("/node_modules/react-dom/") ||
+            id.includes("/node_modules/scheduler/")
+          ) {
+            return "vendor-react";
+          }
+          if (id.includes("@tanstack/react-query")) {
+            return "vendor-query";
+          }
+          if (id.includes("/node_modules/motion/") || id.includes("framer-motion")) {
+            return "vendor-motion";
+          }
+          if (id.includes("@simplewebauthn")) {
+            return "vendor-webauthn";
+          }
+          if (id.includes("qrcode.react")) {
+            return "vendor-qr";
+          }
+        },
+      },
     },
   },
 });
