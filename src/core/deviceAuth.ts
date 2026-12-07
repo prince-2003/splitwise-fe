@@ -1,4 +1,5 @@
 import { STORAGE_KEYS } from "@/core/storageConstants";
+import { buildCanonicalRequest } from "@/contract";
 
 const DB_NAME = STORAGE_KEYS.AUTH_IDB_NAME;
 const STORE_NAME = STORAGE_KEYS.AUTH_IDB_STORE;
@@ -180,7 +181,7 @@ async function signWithSlot(
 ): Promise<string> {
   const kp = await getOrCreateGroupKeyPair(slot);
   const bodyHash = await sha256Hex(bodyString);
-  const canonical = `${method.toUpperCase()}:${apiPath}:${timestamp}:${nonce}:${bodyHash}`;
+  const canonical = buildCanonicalRequest({ method, apiPath, timestamp, nonce, bodyHash });
 
   const sigBuf = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },

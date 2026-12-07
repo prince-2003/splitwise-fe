@@ -135,6 +135,26 @@ describe("invite link expiry", () => {
     );
   });
 
+  it("hides 'Send new invite link' for claimed members and keeps it for unclaimed or unknown", async () => {
+    mockHookState.people = [alice, { ...bob, claimed: true }];
+    const { unmount } = renderWithQuery(
+      <GroupShareMembersModal groupId="g1" initialTab="members" onClose={vi.fn()} />
+    );
+    expect(
+      screen.queryByRole("button", { name: /Send new invite link to Bob/i })
+    ).not.toBeInTheDocument();
+    unmount();
+
+    mockHookState.people = [alice, { ...bob, claimed: false }];
+    const second = renderWithQuery(
+      <GroupShareMembersModal groupId="g1" initialTab="members" onClose={vi.fn()} />
+    );
+    expect(
+      screen.getByRole("button", { name: /Send new invite link to Bob/i })
+    ).toBeInTheDocument();
+    second.unmount();
+  });
+
   it("an already-claimed member (409) surfaces a clear toast", async () => {
     vi.spyOn(api, "inviteMember").mockRejectedValue(
       new ApiError(409, "This member has already claimed their seat.")

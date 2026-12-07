@@ -1,0 +1,375 @@
+import { api, ApiError } from "@/core/apiClient";
+import { generateNonce } from "@/core/deviceAuth";
+import { invalidateGroupQueries, invalidateUserGroups } from "@/core/queryClient";
+import type { SyncConflict } from "@/core/types";
+import type { StateCreator } from "zustand";
+import { isNetworkError, isIdempotencyInProgress, buildSyncConflictFromMutation } from "@/core/store/helpers";
+import type { AppStore, QueueSlice } from "@/core/store/types";
+
+export const createQueueSlice: StateCreator<
+  AppStore,
+  [["zustand/persist", unknown]],
+  [],
+  QueueSlice
+> = (set, get) => ({
+  pendingQueue: [],
+  conflicts: [],
+
+  isSyncingQueue: false,
+  syncingGroupIds: [],
+  flushQueue: async () => {
+    if (!navigator.onLine) return;
+    if (get().pendingNudgeReads.length > 0) void get().flushNudgeReads();
+    if (get().isSyncingQueue) return;
+    if (get().pendingQueue.length === 0) return;
+    // Serialize flushes across tabs: two tabs replaying the same persisted
+    // queue concurrently race on the server's idempotency lock.
+    const locks =
+      typeof navigator !== "undefined" ? navigator.locks : undefined;
+    if (locks?.request) {
+      await locks.request(
+        "splitr-flush-queue",
+        { ifAvailable: true },
+        async (lock) => {
+          if (lock) await get()._flushQueueLocked();
+        }
+      );
+      return;
+    }
+    await get()._flushQueueLocked();
+  },
+
+  _flushQueueLocked: async () => {
+    if (get().isSyncingQueue || !navigator.onLine) return;
+    const queue = [...get().pendingQueue];
+    if (queue.length === 0) return;
+
+    const syncingIds = Array.from(new Set(queue.map((q) => q.groupId)));
+    set({ isSyncingQueue: true, syncingGroupIds: syncingIds });
+    const tempIdMap: Record<string, string> = {};
+    const touchedGroups = new Set<string>();
+    let syncedCount = 0;
+
+    try {
+      for (const item of queue) {
+        const t = get().tokens[item.groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        const resolvedExpenseId =
+          item.type === "UPDATE_EXPENSE" || item.type === "DELETE_EXPENSE"
+            ? tempIdMap[item.expenseId] ?? item.expenseId
+            : undefined;
+
+        if (!t?.keyRegistered || !personId) {
+          const permissionMessage =
+            "Device permission could not be verified before syncing this change.";
+          const conflict = buildSyncConflictFromMutation(
+            item,
+            "validation_rejected",
+            permissionMessage,
+            personId,
+            undefined,
+            resolvedExpenseId
+          );
+          set((s) => ({
+            pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+            conflicts: [...s.conflicts, conflict],
+          }));
+          get().pushToast(permissionMessage, "error");
+          continue;
+        }
+
+        let createdExpenseId: string | undefined;
+        try {
+          if (item.type === "ADD_EXPENSE") {
+            const created = await api.addExpense(
+              item.groupId,
+              item.payload,
+              personId,
+              item.nonce
+            );
+            if (created?._id) {
+              createdExpenseId = created._id;
+              tempIdMap[item.tempId] = created._id;
+            }
+          } else if (item.type === "UPDATE_EXPENSE") {
+            const realId = resolvedExpenseId ?? item.expenseId;
+            await api.updateExpense(
+              item.groupId,
+              realId,
+              item.payload,
+              personId,
+              item.nonce
+            );
+          } else if (item.type === "DELETE_EXPENSE") {
+            const realId = resolvedExpenseId ?? item.expenseId;
+            await api.deleteExpense(
+              item.groupId,
+              realId,
+              personId,
+              item.nonce,
+              item.expectedVersion
+            );
+          } else if (item.type === "RECORD_SETTLEMENT") {
+            await api.recordSettlement(
+              item.groupId,
+              item.payload,
+              personId,
+              item.nonce
+            );
+          }
+
+          set((s) => ({
+            pendingQueue: s.pendingQueue
+              .filter((q) => q.id !== item.id)
+              .map((q) =>
+                createdExpenseId &&
+                item.type === "ADD_EXPENSE" &&
+                (q.type === "UPDATE_EXPENSE" ||
+                  q.type === "DELETE_EXPENSE") &&
+                q.expenseId === item.tempId
+                  ? { ...q, expenseId: createdExpenseId }
+                  : q
+              ),
+          }));
+          touchedGroups.add(item.groupId);
+          syncedCount++;
+        } catch (err) {
+          if (isNetworkError(err)) {
+            break;
+          }
+          // Transient/auth-recoverable failures: keep the item (and every
+          // item after it, preserving FIFO order) and retry on the next
+          // flush with the SAME nonce, so nothing is lost or duplicated.
+          //  - 429: rate limited
+          //  - 401: e.g. clock skew outside the signature window
+          //  - 409 "already in progress": another tab/request holds the
+          //    idempotency lock for this nonce
+          if (
+            err instanceof ApiError &&
+            (err.status === 429 ||
+              err.status === 401 ||
+              (err.status === 409 && isIdempotencyInProgress(err)))
+          ) {
+            if (err.status === 401) {
+              get().pushToast(
+                "Sync paused: request was rejected. Check your device clock — changes are kept and will retry.",
+                "error"
+              );
+            } else if (err.status === 429) {
+              get().pushToast(
+                "Sync paused: too many requests. Changes are kept and will retry shortly.",
+                "info"
+              );
+            }
+            break;
+          }
+          if (
+            err instanceof ApiError &&
+            (err.status === 400 || err.status === 404 || err.status === 409)
+          ) {
+            const currentVersion =
+              typeof err.data?.currentVersion === "number"
+                ? err.data.currentVersion
+                : undefined;
+            let reason: SyncConflict["reason"] = "validation_rejected";
+            if (
+              item.type === "UPDATE_EXPENSE" &&
+              (err.status === 409 || err.status === 404)
+            ) {
+              reason =
+                err.data?.reason === "deleted"
+                  ? "deleted"
+                  : err.data?.reason === "version_mismatch"
+                  ? "version_mismatch"
+                  : "not_found";
+            } else if (
+              item.type === "DELETE_EXPENSE" &&
+              err.status === 409
+            ) {
+              reason = "version_mismatch";
+            }
+            const conflict = buildSyncConflictFromMutation(
+              item,
+              reason,
+              err.message,
+              personId,
+              currentVersion,
+              resolvedExpenseId
+            );
+            set((s) => ({
+              pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+              conflicts: [...s.conflicts, conflict],
+            }));
+            get().pushToast("Sync conflict needs your review", "error");
+            continue;
+          }
+          if (err instanceof ApiError && err.status >= 500) {
+            break;
+          }
+          if (err instanceof ApiError && err.status === 403) {
+            get().setGroupTokens(item.groupId, { keyRegistered: false });
+            void invalidateUserGroups(get().currentUser?.id);
+          }
+          set((s) => ({
+            pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+          }));
+          get().pushToast(
+            err instanceof Error ? `Sync skipped: ${err.message}` : "Sync error",
+            "error"
+          );
+        }
+      }
+    } finally {
+      set({ isSyncingQueue: false, syncingGroupIds: [] });
+    }
+
+    if (syncedCount > 0) {
+      get().pushToast(
+        `Synced ${syncedCount} offline ${syncedCount === 1 ? "change" : "changes"}`,
+        "success"
+      );
+      await Promise.all([
+        ...Array.from(touchedGroups).map((gid) => invalidateGroupQueries(gid)),
+        invalidateUserGroups(get().currentUser?.id),
+      ]);
+    }
+  },
+
+  resolveConflict: async (conflictId, action) => {
+    const conflict = get().conflicts.find((c) => c.id === conflictId);
+    if (!conflict) return;
+
+    if (action === "discard") {
+      set((s) => ({
+        conflicts: s.conflicts.filter((c) => c.id !== conflictId),
+      }));
+      await invalidateGroupQueries(conflict.groupId);
+      get().pushToast("Conflict discarded", "info");
+      return;
+    }
+
+    if (action === "recreate") {
+      set((s) => ({
+        conflicts: s.conflicts.filter((c) => c.id !== conflictId),
+      }));
+      if (
+        conflict.mutationType === "RECORD_SETTLEMENT" &&
+        conflict.settlementTo
+      ) {
+        await get().recordSettlement({
+          groupId: conflict.groupId,
+          from: conflict.localPayload.paid_by,
+          to: conflict.settlementTo,
+          amount: conflict.localPayload.amount,
+          note: conflict.settlementNote,
+        });
+        return;
+      }
+      await get().addExpense({
+        groupId: conflict.groupId,
+        title: conflict.localPayload.description,
+        amount: conflict.localPayload.amount,
+        paidBy: conflict.localPayload.paid_by,
+        ...(conflict.localPayload.category
+          ? { category: conflict.localPayload.category }
+          : {}),
+        ...(conflict.localPayload.expenseDate
+          ? { expenseDate: conflict.localPayload.expenseDate }
+          : {}),
+        ...(conflict.localPayload.notes !== undefined
+          ? { notes: conflict.localPayload.notes }
+          : {}),
+        ...(conflict.localPayload.kind
+          ? { kind: conflict.localPayload.kind }
+          : {}),
+        ...(conflict.localPayload.source
+          ? { source: conflict.localPayload.source }
+          : {}),
+        splits: conflict.localPayload.split_details.map((s) => ({
+          personId: s.id,
+          share: s.share,
+        })),
+      });
+      return;
+    }
+
+    if (action === "overwrite") {
+      const t = get().tokens[conflict.groupId];
+      const personId = t?.personId || get().currentUser?.id;
+      if (!t?.keyRegistered || !personId) {
+        throw new Error(
+          "Group device key is not verified yet. Re-open the invite link before retrying."
+        );
+      }
+      // Creates reuse the original queued nonce: if the first attempt
+      // actually landed, the server replays it instead of duplicating.
+      const isCreate =
+        conflict.mutationType === "RECORD_SETTLEMENT" ||
+        conflict.mutationType === "ADD_EXPENSE" ||
+        !conflict.expenseId;
+      const nonce =
+        isCreate && conflict.originalNonce
+          ? conflict.originalNonce
+          : generateNonce();
+      if (
+        conflict.mutationType === "RECORD_SETTLEMENT" &&
+        conflict.settlementTo
+      ) {
+        const conflictFrom = conflict.localPayload.paid_by;
+        await api.recordSettlement(
+          conflict.groupId,
+          {
+            to: conflict.settlementTo,
+            amount: conflict.localPayload.amount,
+            note: conflict.settlementNote,
+            // Receiver-recorded payments carry the payer explicitly.
+            ...(conflictFrom &&
+            conflictFrom !== personId &&
+            conflict.settlementTo === personId
+              ? { from: conflictFrom }
+              : {}),
+          },
+          personId,
+          nonce
+        );
+      } else if (
+        conflict.mutationType === "DELETE_EXPENSE" &&
+        conflict.expenseId
+      ) {
+        await api.deleteExpense(
+          conflict.groupId,
+          conflict.expenseId,
+          personId,
+          nonce,
+          conflict.currentVersion
+        );
+      } else if (
+        conflict.mutationType === "ADD_EXPENSE" ||
+        !conflict.expenseId
+      ) {
+        await api.addExpense(
+          conflict.groupId,
+          conflict.localPayload,
+          personId,
+          nonce
+        );
+      } else {
+        await api.updateExpense(
+          conflict.groupId,
+          conflict.expenseId,
+          {
+            ...conflict.localPayload,
+            expectedVersion: conflict.currentVersion,
+          },
+          personId,
+          nonce
+        );
+      }
+      set((s) => ({
+        conflicts: s.conflicts.filter((c) => c.id !== conflictId),
+      }));
+      await invalidateGroupQueries(conflict.groupId);
+      get().pushToast("Retried offline change", "success");
+    }
+  },
+});

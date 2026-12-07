@@ -183,7 +183,7 @@ export function ApprovalBanners({
                       <span className="tabular-mono font-semibold tracking-wider text-obsidian">
                         {formatCode(pendingApprovalRequest.code)}
                       </span>
-                      <span className="ml-2 text-[12px] text-light-on-surface-muted">
+                      <span className="ml-2 text-label-sm text-light-on-surface-muted">
                         ({wsConnected ? "Waiting for approval…" : "Checking…"})
                       </span>
                     </>

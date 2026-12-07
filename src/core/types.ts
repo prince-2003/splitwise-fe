@@ -16,6 +16,8 @@ export interface Person {
   name: string;
   email: string;
   upiId?: string | null;
+  /** Server-provided: member has claimed their seat. Undefined on older servers. */
+  claimed?: boolean;
 }
 
 export type ExpenseKind = "standard" | "kitty_topup" | "kitty_refund";

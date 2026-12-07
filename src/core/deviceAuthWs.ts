@@ -1,3 +1,4 @@
+import { WS_SERVER_EVENTS, WS_CLIENT_EVENTS, type WsServerEventType } from "@/contract";
 import {
   generateNonce,
   hasAccountKey,
@@ -37,16 +38,7 @@ export interface WsMemberRecoveryIssued {
 }
 
 /** Every server -> client message type this socket understands. */
-export type WsServerMessageType =
-  | "auth_ok"
-  | "auth_error"
-  | "query:invalidate"
-  | "device_auth:pending"
-  | "device_auth:resolved"
-  | "device:revoked"
-  | "account:deleted"
-  | "group:kicked"
-  | "group:member_recovery_issued";
+export type WsServerMessageType = WsServerEventType;
 
 export interface DeviceAuthWsCallbacks {
   personId: string;
@@ -109,7 +101,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
-                type: "auth_device",
+                type: WS_CLIENT_EVENTS.AUTH_DEVICE,
                 personId: cb.personId,
                 nonce,
                 timestamp,
@@ -131,7 +123,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
-                type: "auth_device",
+                type: WS_CLIENT_EVENTS.AUTH_DEVICE,
                 personId: cb.personId,
                 groupId: cb.proof.groupId,
                 nonce,
@@ -148,7 +140,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
       if (cb.watchRequestId && ws.readyState === WebSocket.OPEN) {
         ws.send(
           JSON.stringify({
-            type: "watch_request",
+            type: WS_CLIENT_EVENTS.WATCH_REQUEST,
             requestId: cb.watchRequestId,
             pollToken: cb.watchPollToken,
           })
@@ -159,9 +151,9 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
     ws.onmessage = (event) => {
       try {
         const msg = JSON.parse(event.data);
-        if (msg?.type === "auth_ok" && typeof msg.personId === "string") {
+        if (msg?.type === WS_SERVER_EVENTS.AUTH_OK && typeof msg.personId === "string") {
           cb.onAuthOk?.(msg.personId);
-        } else if (msg?.type === "query:invalidate" && Array.isArray(msg.keys)) {
+        } else if (msg?.type === WS_SERVER_EVENTS.QUERY_INVALIDATE && Array.isArray(msg.keys)) {
           const validKeys = msg.keys.filter(
             (k: unknown): k is readonly unknown[] => Array.isArray(k) && k.length > 0
           );
@@ -172,18 +164,18 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
               actorKid: typeof msg.actorKid === "string" ? msg.actorKid : undefined,
             });
           }
-        } else if (msg?.type === "device_auth:pending" && Array.isArray(msg.requests)) {
+        } else if (msg?.type === WS_SERVER_EVENTS.DEVICE_AUTH_PENDING && Array.isArray(msg.requests)) {
           cb.onPendingApprovals(msg.requests, Boolean(msg.replay));
           for (const req of msg.requests) {
             if (req?._id && ws?.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ type: "device_auth:ack", requestId: req._id }));
+              ws.send(JSON.stringify({ type: WS_CLIENT_EVENTS.DEVICE_AUTH_ACK, requestId: req._id }));
             }
           }
-        } else if (msg?.type === "device_auth:resolved") {
+        } else if (msg?.type === WS_SERVER_EVENTS.DEVICE_AUTH_RESOLVED) {
           if (msg.requestId && ws?.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
-                type: "device_auth:resolved_ack",
+                type: WS_CLIENT_EVENTS.DEVICE_AUTH_RESOLVED_ACK,
                 requestId: msg.requestId,
                 pollToken: cb.watchPollToken,
               })
@@ -195,8 +187,8 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
             typeof msg.personId === "string" ? msg.personId : undefined
           );
         } else if (
-          msg?.type === "account:deleted" ||
-          (msg?.type === "device:revoked" && msg?.reason === "account_deleted")
+          msg?.type === WS_SERVER_EVENTS.ACCOUNT_DELETED ||
+          (msg?.type === WS_SERVER_EVENTS.DEVICE_REVOKED && msg?.reason === "account_deleted")
         ) {
           closed = true;
           terminalHandled = true;
@@ -207,7 +199,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           window.setTimeout(() => {
             cb.onAccountDeleted?.();
           }, 50);
-        } else if (msg?.type === "device:revoked" && typeof msg.kid === "string") {
+        } else if (msg?.type === WS_SERVER_EVENTS.DEVICE_REVOKED && typeof msg.kid === "string") {
           closed = true;
           terminalHandled = true;
           if (reconnectTimer !== null) {
@@ -217,7 +209,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           if (msg.requestId && ws?.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
-                type: "device:revoked_ack",
+                type: WS_CLIENT_EVENTS.DEVICE_REVOKED_ACK,
                 requestId: msg.requestId,
               })
             );
@@ -226,10 +218,10 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           window.setTimeout(() => {
             cb.onDeviceRevoked?.(revokedKid);
           }, 50);
-        } else if (msg?.type === "group:kicked" && typeof msg.groupId === "string") {
+        } else if (msg?.type === WS_SERVER_EVENTS.GROUP_KICKED && typeof msg.groupId === "string") {
           cb.onGroupKicked?.(msg.groupId);
         } else if (
-          msg?.type === "group:member_recovery_issued" &&
+          msg?.type === WS_SERVER_EVENTS.GROUP_MEMBER_RECOVERY_ISSUED &&
           typeof msg.groupId === "string"
         ) {
           const event: WsMemberRecoveryIssued = {
@@ -242,7 +234,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           // Persist the alert even if no UI callback is wired (survives reloads).
           useSecurityAlertsStore.getState().addMemberRecoveryAlert(cb.personId, event);
           cb.onMemberRecoveryIssued?.(event);
-        } else if (msg?.type === "auth_error") {
+        } else if (msg?.type === WS_SERVER_EVENTS.AUTH_ERROR) {
           cb.onAuthError?.(
             typeof msg.message === "string" ? msg.message : "Device authentication failed",
             typeof msg.code === "string" ? msg.code : undefined

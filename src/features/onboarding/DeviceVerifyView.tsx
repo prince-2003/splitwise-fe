@@ -206,13 +206,13 @@ export function DeviceVerifyView({
             <span className="text-body-sm text-warm-stone block truncate">
               Waiting for approval from your other device…
             </span>
-            <span className="text-[0.6875rem] leading-4 text-warm-stone/75 block truncate">
+            <span className="text-caption leading-4 text-warm-stone/75 block truncate">
               Requesting from {deviceLabel}
             </span>
           </div>
         </div>
         <span
-          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.6875rem] leading-4 font-mono tabular-mono shrink-0 ${
+          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-caption leading-4 font-mono tabular-mono shrink-0 ${
             wsConnected
               ? "bg-amber-tint text-on-amber-tint"
               : "bg-light-secondary text-warm-stone"

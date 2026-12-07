@@ -16,6 +16,7 @@ import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon, type IconName } from "@/ui/Icon";
 import { SelectDropdown } from "@/ui/SelectDropdown";
 import { useSplitrData } from "@/hooks/useSplitrData";
+import { QR_BG, QR_FG } from "@/ui/qrColors";
 
 export interface GroupShareMembersModalProps {
   groupId: string | null;
@@ -152,6 +153,7 @@ export function GroupShareMembersModal({
         id,
         name: person?.name || "Unknown member",
         email: person?.email || "",
+        claimed: person?.claimed,
         isOwner: id === ownerId,
         net: balance,
       };
@@ -624,8 +626,8 @@ export function GroupShareMembersModal({
                   <QRCodeSVG
                     value={link}
                     size={152}
-                    fgColor="#121316"
-                    bgColor="#FFFFFF"
+                    fgColor={QR_FG}
+                    bgColor={QR_BG}
                   />
                 )}
               </div>
@@ -813,13 +815,13 @@ export function GroupShareMembersModal({
                       </div>
                     </div>
 
-                    {hasWriteAccess && !isSelf && (
+                    {hasWriteAccess && !isSelf && m.claimed !== true && (
                       <button
                         type="button"
                         disabled={invitingId === m.id}
                         aria-label={`Send new invite link to ${m.name}`}
                         onClick={() => void handleSendInvite(m.id, m.name)}
-                        className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+                        className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
                       >
                         {invitingId === m.id ? "Sending..." : "Send new invite link"}
                       </button>
@@ -833,7 +835,7 @@ export function GroupShareMembersModal({
                             disabled={kickingId === m.id || transferringId === m.id}
                             aria-label={`Send access link for ${m.name}`}
                             onClick={() => onRecoverMember(m.id, m.name)}
-                            className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                           >
                             Send link
                           </button>

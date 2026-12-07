@@ -1,3 +1,4 @@
+import { paiseToRupees, rupeesToPaise, splitEvenBasisPoints, splitEvenPaise } from "@/contract";
 import type {
   DebtEdge,
   Expense,
@@ -62,14 +63,10 @@ export function buildEvenExactMap(
 ): Record<string, string> {
   const map: Record<string, string> = {};
   if (memberIds.length === 0 || totalAmount <= 0) return map;
-  const totalCents = Math.round(totalAmount * 100);
-  const baseCents = Math.floor(totalCents / memberIds.length);
-  let remainderCents = totalCents - baseCents * memberIds.length;
-  for (const id of memberIds) {
-    const cents = baseCents + (remainderCents > 0 ? 1 : 0);
-    if (remainderCents > 0) remainderCents -= 1;
-    map[id] = (cents / 100).toFixed(2);
-  }
+  const shares = splitEvenPaise(rupeesToPaise(totalAmount), memberIds.length);
+  memberIds.forEach((id, i) => {
+    map[id] = (shares[i] / 100).toFixed(2);
+  });
   return map;
 }
 
@@ -80,14 +77,10 @@ export function buildEvenExactMap(
 export function buildEvenPctMap(memberIds: string[]): Record<string, string> {
   const map: Record<string, string> = {};
   if (memberIds.length === 0) return map;
-  const totalBps = 10000;
-  const baseBps = Math.floor(totalBps / memberIds.length);
-  let remainderBps = totalBps - baseBps * memberIds.length;
-  for (const id of memberIds) {
-    const bps = baseBps + (remainderBps > 0 ? 1 : 0);
-    if (remainderBps > 0) remainderBps -= 1;
-    map[id] = (bps / 100).toFixed(2);
-  }
+  const shares = splitEvenBasisPoints(memberIds.length);
+  memberIds.forEach((id, i) => {
+    map[id] = (shares[i] / 100).toFixed(2);
+  });
   return map;
 }
 
@@ -109,16 +102,10 @@ export function computeSplitPreview({
   if (splitMethod === "equal") {
     const count = activeMemberIds.length;
     if (count > 0 && amountCents > 0) {
-      const baseCents = Math.floor(amountCents / count);
-      let remainderCents = amountCents - baseCents * count;
-      for (const id of activeMemberIds) {
-        const extra = remainderCents > 0 ? 1 : 0;
-        if (remainderCents > 0) remainderCents -= 1;
-        result.push({
-          personId: id,
-          share: (baseCents + extra) / 100,
-        });
-      }
+      const shares = splitEvenPaise(amountCents, count);
+      activeMemberIds.forEach((id, i) => {
+        result.push({ personId: id, share: shares[i] / 100 });
+      });
     }
     return {
       splits: result,
@@ -221,12 +208,12 @@ export function computeSplitPreview({
 
 export function toPaise(amount: number): number {
   if (!Number.isFinite(amount)) return 0;
-  return Math.round(amount * 100);
+  return rupeesToPaise(amount);
 }
 
 export function fromPaise(paise: number): number {
   if (!Number.isFinite(paise)) return 0;
-  return Math.round(paise) / 100;
+  return paiseToRupees(paise);
 }
 
 /** Legacy settlement rows (no status) were applied immediately → confirmed. */

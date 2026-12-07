@@ -803,6 +803,7 @@ export function useSplitrData() {
           name: m.name,
           email: m.email || existing?.email || "",
           upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
+          claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
         });
       }
       groupMap.set(g._id, {
@@ -828,6 +829,7 @@ export function useSplitrData() {
           name: m.name,
           email: m.email || existing?.email || "",
           upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
+          claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
         });
       }
       groupMap.set(d._id, {
@@ -854,6 +856,7 @@ export function useSplitrData() {
           name: m.name,
           email: m.email || existing?.email || "",
           upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
+          claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
         });
       }
       groupMap.set(activeDetail._id, {

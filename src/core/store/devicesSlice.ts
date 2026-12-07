@@ -1,0 +1,521 @@
+import { api, ApiError } from "@/core/apiClient";
+import { bindAccountKeyToGroup, clearAllDeviceKeys, exportAccountPublicKeyJwk, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
+import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
+import { queryKeys } from "@/core/queryKeys";
+import type { StateCreator } from "zustand";
+import { purgeForeignSessionTokens, isTokenForUser, PAIRING_LINK_TTL_MS } from "@/core/store/helpers";
+import { pairing, clearPairingInFlight } from "@/core/store/pairing";
+import type { AppStore, IncomingApproval, DevicesSlice } from "@/core/store/types";
+
+export const createDevicesSlice: StateCreator<
+  AppStore,
+  [["zustand/persist", unknown]],
+  [],
+  DevicesSlice
+> = (set, get) => ({
+  pendingApprovalRequest: null,
+  approvalStatus: null,
+  accountPairingCache: null,
+
+  generateDeviceLinkUrl: async (groupId) => {
+    const t = get().tokens[groupId];
+    const personId = t?.personId || get().currentUser?.id;
+    if (!t?.keyRegistered || !personId) {
+      throw new Error(
+        "Only verified group members can link another device."
+      );
+    }
+    const res = await api.createDeviceLink(
+      groupId,
+      personId,
+      generateNonce()
+    );
+    const inv = await api.getInviteSecret(
+      groupId,
+      personId,
+      generateNonce()
+    );
+    return `${window.location.origin}/?group=${groupId}&secret=${inv.groupSecret}&link=${res.linkToken}`;
+  },
+
+  fetchMyDevices: async (groupId) => {
+    const t = get().tokens[groupId];
+    const personId = t?.personId || get().currentUser?.id;
+    if (!t?.keyRegistered || !personId) return [];
+    return queryClient.fetchQuery({
+      queryKey: queryKeys.groupDevices(groupId),
+      queryFn: () => api.getMyDevices(groupId, personId, generateNonce()),
+    });
+  },
+
+  revokeDevice: async (groupId, kid) => {
+    const t = get().tokens[groupId];
+    const personId = t?.personId || get().currentUser?.id;
+    if (!t?.keyRegistered || !personId) {
+      throw new Error("Please join the group first.");
+    }
+    await api.revokeDevice(groupId, kid, personId, generateNonce());
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.groupDevices(groupId),
+      exact: true,
+    });
+    get().pushToast("Device revoked", "info");
+  },
+
+  generateMemberRecoveryUrl: async (groupId, targetPersonId) => {
+    const t = get().tokens[groupId];
+    const ownerId = t?.personId || get().currentUser?.id;
+    if (!t?.keyRegistered || !ownerId) {
+      throw new Error("Only the group owner can generate a recovery link.");
+    }
+    const res = await api.recoverMemberDevice(
+      groupId,
+      targetPersonId,
+      ownerId,
+      generateNonce()
+    );
+    const inv = await api.getInviteSecret(
+      groupId,
+      ownerId,
+      generateNonce()
+    );
+    return `${window.location.origin}/?group=${groupId}&secret=${inv.groupSecret}&link=${res.linkToken}`;
+  },
+
+  fetchAccountDevices: async () => {
+    const user = get().currentUser;
+    if (!user) return [];
+    return queryClient.fetchQuery({
+      queryKey: queryKeys.accountDevices(user.id),
+      queryFn: () => api.listAccountDevices(user.id, generateNonce()),
+    });
+  },
+
+  revokeAccountDevice: async (kid) => {
+    if (!navigator.onLine) {
+      throw new Error("You are offline — reconnect to revoke a device.");
+    }
+    const user = get().currentUser;
+    if (!user) {
+      throw new Error("Please verify this device first.");
+    }
+    await api.revokeAccountDevice(kid, user.id, generateNonce());
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.accountDevices(user.id),
+      exact: true,
+    });
+    get().pushToast("Device revoked", "info");
+  },
+
+  dismissOutgoingApproval: () =>
+    set({ pendingApprovalRequest: null, approvalStatus: null }),
+
+  resendOutgoingApproval: async () => {
+    const user = get().currentUser;
+    if (!user) return;
+    if (!navigator.onLine) {
+      get().pushToast(
+        "You are offline — reconnect to resend approval request.",
+        "error"
+      );
+      return;
+    }
+    try {
+      const pubJwk = await exportAccountPublicKeyJwk();
+      const res = await api.requestDeviceApproval(
+        user.email,
+        pubJwk,
+        getDeviceLabel()
+      );
+      if (res.requiresApproval && res.requestId && res.code) {
+        set({
+          pendingApprovalRequest: {
+            requestId: res.requestId,
+            code: res.code,
+            pollToken: res.pollToken,
+          },
+          approvalStatus: "waiting",
+        });
+        get().pushToast(
+          `Enter code ${res.code} on your other device to approve`,
+          "success"
+        );
+      } else if (res.hasRegisteredDevices === false) {
+        set({ pendingApprovalRequest: null, approvalStatus: "no_device" });
+        get().pushToast(
+          "No verified device found yet — open your group invite link to verify.",
+          "info"
+        );
+      } else {
+        get().pushToast(
+          "No other registered device found for this account",
+          "info"
+        );
+      }
+    } catch (err) {
+      get().pushToast(
+        err instanceof Error
+          ? err.message
+          : "Could not resend approval request",
+        "error"
+      );
+    }
+  },
+
+  unlockWithLinkUrl: async (rawUrl) => {
+    const trimmed = rawUrl.trim();
+    if (!trimmed) {
+      throw new Error("Please paste an invite or recovery link.");
+    }
+    let params: URLSearchParams;
+    try {
+      const parsed = new URL(
+        trimmed.startsWith("http")
+          ? trimmed
+          : `${window.location.origin}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`
+      );
+      params = parsed.searchParams;
+    } catch {
+      throw new Error("That does not look like a valid Splitr link.");
+    }
+
+    const accountLink = params.get("accountLink") || undefined;
+    const groupId = params.get("group") || undefined;
+    const secret = params.get("secret") || undefined;
+    const claim = params.get("claim") || undefined;
+    const link = params.get("link") || undefined;
+
+    if (accountLink || (groupId && (claim || link))) {
+      const st = get();
+      if (st.currentUser && st.accountKeyTrusted) {
+        await st.switchAccountCleanly();
+      } else if (
+        !st.currentUser &&
+        !st.accountKeyOwnerEmail &&
+        Object.keys(st.tokens).length === 0 &&
+        (await hasAccountKey())
+      ) {
+        await clearAllDeviceKeys();
+      }
+    }
+
+    if (accountLink) {
+      await get().completeAccountLink(accountLink);
+      return;
+    }
+    if (groupId && (secret || claim || link)) {
+      const ok = await get().openInviteGroup(groupId, secret, claim, link);
+      if (!ok) {
+        throw new Error("Could not open invite or recovery link.");
+      }
+      return;
+    }
+    throw new Error("Link is missing invite or recovery parameters.");
+  },
+
+  applyApprovedGroups: async (groups, approvedPersonId) => {
+    const prevUser = get().currentUser;
+    if (!prevUser || !get().pendingApprovalRequest) return;
+    // Sign-in of an existing account starts without a personId (POST /users
+    // no longer reveals it); the approval response is where we learn it.
+    const personId = approvedPersonId || prevUser.id;
+    if (!personId) {
+      // Approved but id unknown (legacy server/WS replay): fetch via poll.
+      set({ approvalStatus: "waiting" });
+      return;
+    }
+    const user =
+      prevUser.id === personId ? prevUser : { ...prevUser, id: personId };
+    set((s) => ({
+      ...(prevUser.id !== personId
+        ? {
+            currentUser: user,
+            tokens: purgeForeignSessionTokens(s.tokens, personId),
+          }
+        : {}),
+      accountKeyTrusted: true,
+      accountKeyOwnerEmail: user.email.trim().toLowerCase(),
+      pendingApprovalRequest: null,
+      approvalStatus: null,
+    }));
+    for (const g of groups) {
+      await bindAccountKeyToGroup(g.groupId);
+      get().setGroupTokens(g.groupId, {
+        keyRegistered: true,
+        trustedForAccount: true,
+        personId: user.id,
+      });
+    }
+    await invalidateUserGroups(user.id);
+    await Promise.all(
+      groups.map((g) => invalidateGroupQueries(g.groupId))
+    );
+    get().pushToast("Device approved — full access unlocked", "success");
+  },
+
+  handleApprovalOutcome: (status) => {
+    if (!get().pendingApprovalRequest) return;
+    set({ pendingApprovalRequest: null, approvalStatus: status });
+    if (status === "denied") {
+      get().pushToast(
+        "Sign-in request was denied on your other device",
+        "error"
+      );
+    } else if (status === "expired") {
+      get().pushToast(
+        "Approval code expired — tap Resend to try again",
+        "info"
+      );
+    }
+  },
+
+  setIncomingApprovals: (list, replay = true) => {
+    const userId = get().currentUser?.id;
+    if (!userId) return;
+    if (replay) {
+      queryClient.setQueryData(queryKeys.accountApprovals(userId), list);
+      return;
+    }
+    queryClient.setQueryData<IncomingApproval[]>(
+      queryKeys.accountApprovals(userId),
+      (prev) => {
+        const existing = Array.isArray(prev) ? prev : [];
+        const seen = new Set(list.map((r) => r._id));
+        return [...list, ...existing.filter((r) => !seen.has(r._id))];
+      }
+    );
+  },
+
+  pollOutgoingApproval: async () => {
+    const req = get().pendingApprovalRequest;
+    const user = get().currentUser;
+    if (!req || !user || !navigator.onLine) return;
+    try {
+      const res = await api.getDeviceApprovalStatus(
+        req.requestId,
+        req.pollToken
+      );
+      if (res.status === "approved" && res.groups) {
+        await get().applyApprovedGroups(res.groups, res.personId);
+      } else if (res.status === "denied" || res.status === "expired") {
+        get().handleApprovalOutcome(res.status);
+      }
+    } catch {
+      // Ignore transient poll errors
+    }
+  },
+
+  checkIncomingApprovals: async () => {
+    const user = get().currentUser;
+    if (!user || !navigator.onLine) return;
+    try {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.accountApprovals(user.id),
+        exact: true,
+      });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        void get().handleDeviceRevoked();
+      }
+    }
+  },
+
+  handleDeviceRevoked: async (revokedKid, force = false) => {
+    const user = get().currentUser;
+    if (!user) return;
+    const currentTokens = get().tokens;
+    const matchedGroupIds: string[] = [];
+
+    if (revokedKid) {
+      const accountKid = await getAccountKeyKid();
+      if (accountKid && accountKid === revokedKid) {
+        for (const [gid, tok] of Object.entries(currentTokens)) {
+          if (isTokenForUser(tok, user.id, true)) {
+            matchedGroupIds.push(gid);
+          }
+        }
+      } else {
+        for (const [gid, tok] of Object.entries(currentTokens)) {
+          if (!isTokenForUser(tok, user.id, true)) continue;
+          const gKid = await getCurrentGroupKeyKid(gid);
+          if (gKid && gKid === revokedKid) {
+            matchedGroupIds.push(gid);
+          }
+        }
+      }
+      // Another device was revoked, not this browser (unless 0-group account key matched or forced)
+      if (
+        !force &&
+        matchedGroupIds.length === 0 &&
+        !(accountKid && accountKid === revokedKid)
+      ) {
+        return;
+      }
+    } else {
+      for (const [gid, tok] of Object.entries(currentTokens)) {
+        if (isTokenForUser(tok, user.id, true)) {
+          matchedGroupIds.push(gid);
+        }
+      }
+    }
+
+    if (!force && matchedGroupIds.length === 0 && !revokedKid) return;
+
+    clearPairingInFlight();
+    set((s) => {
+      const nextTokens = { ...s.tokens };
+      for (const gid of matchedGroupIds) {
+        delete nextTokens[gid];
+      }
+      return {
+        currentUser: null,
+        accountKeyTrusted: false,
+        accountKeyOwnerEmail: null,
+        tokens: nextTokens,
+        pendingQueue: [],
+        pendingNudgeReads: [],
+        conflicts: [],
+        pendingApprovalRequest: null,
+        approvalStatus: null,
+        accountPairingCache: null,
+        sentNudgeCooldowns: {},
+        activeNav: "dashboard" as const,
+        activeGroupId: null,
+      };
+    });
+    await clearAllDeviceKeys();
+    await clearPersistedQueryCache();
+    get().pushToast(
+      "This device was revoked from another device. You have been signed out.",
+      "error"
+    );
+  },
+
+  respondIncomingApproval: async (requestId, action, code) => {
+    if (!navigator.onLine) {
+      get().pushToast(
+        "You are offline — reconnect to approve or deny this sign-in.",
+        "error"
+      );
+      return;
+    }
+    const user = get().currentUser;
+    if (!user) return;
+    await api.respondToDeviceApproval(
+      requestId,
+      action,
+      user.id,
+      generateNonce(),
+      code
+    );
+    queryClient.setQueryData<IncomingApproval[]>(
+      queryKeys.accountApprovals(user.id),
+      (prev = []) => prev.filter((r) => r._id !== requestId)
+    );
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.accountApprovals(user.id),
+      exact: true,
+    });
+    get().pushToast(
+      action === "approve"
+        ? "New device approved"
+        : "Sign-in request denied",
+      action === "approve" ? "success" : "info"
+    );
+  },
+
+  generateAccountLinkUrl: async () => {
+    const user = get().currentUser;
+    if (!user) {
+      throw new Error(
+        "Please sign in first before linking another device."
+      );
+    }
+    const res = await api.createAccountLink(user.id, generateNonce());
+    return `${window.location.origin}/?accountLink=${res.accountLinkToken}`;
+  },
+
+  cancelAccountPairingLink: async () => {
+    const user = get().currentUser;
+    clearPairingInFlight();
+    set({ accountPairingCache: null });
+    if (!user || !navigator.onLine) return;
+    try {
+      await api.cancelAccountLinks(user.id, generateNonce());
+    } catch {
+      // Best effort: the link still expires server-side after 5 minutes.
+    }
+  },
+
+  fetchAccountPairingLink: async (forceRefresh = false) => {
+    const user = get().currentUser;
+    if (!user) {
+      throw new Error(
+        "Please sign in first before linking another device."
+      );
+    }
+
+    const cache = get().accountPairingCache;
+    if (
+      !forceRefresh &&
+      cache &&
+      cache.userId === user.id &&
+      cache.expiresAt - Date.now() > 1000
+    ) {
+      return { url: cache.url, expiresAt: cache.expiresAt };
+    }
+
+    if (
+      !forceRefresh &&
+      pairing.inFlight &&
+      pairing.inFlight.userId === user.id
+    ) {
+      return pairing.inFlight.promise;
+    }
+
+    const seq = ++pairing.seq;
+    const requestPromise = (async () => {
+      const url = await get().generateAccountLinkUrl();
+      const expiresAt = Date.now() + PAIRING_LINK_TTL_MS;
+      if (get().currentUser?.id === user.id && seq === pairing.seq) {
+        set({
+          accountPairingCache: { userId: user.id, url, expiresAt },
+        });
+      }
+      return { url, expiresAt };
+    })();
+
+    pairing.inFlight = { userId: user.id, seq, promise: requestPromise };
+    try {
+      return await requestPromise;
+    } finally {
+      if (pairing.inFlight?.seq === seq) {
+        pairing.inFlight = null;
+      }
+    }
+  },
+
+  completeAccountLink: async (accountLinkToken) => {
+    try {
+      const pubJwk = await exportAccountPublicKeyJwk();
+      const res = await api.completeAccountLink(
+        accountLinkToken,
+        pubJwk,
+        getDeviceLabel()
+      );
+      await get().hydrateRecoveredSession({
+        person: res.person,
+        groups: res.groups,
+        toastMessage: `All groups linked for ${res.person.name}`,
+      });
+    } catch (err) {
+      get().pushToast(
+        err instanceof Error
+          ? err.message
+          : "Account link expired or invalid",
+        "error"
+      );
+      throw err;
+    }
+  },
+});
