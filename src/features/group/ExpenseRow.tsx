@@ -1,11 +1,16 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
+  expenseStatusOf,
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
 } from "@/core/ledger";
 import type { Expense, Person } from "@/core/types";
+import {
+  ExpenseConfirmationPanel,
+  ExpenseStatusBadge,
+} from "@/features/group/ExpenseConfirmation";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -77,6 +82,11 @@ export function ExpenseRow({
           ).split(" ")[0]
       : null;
   const isDisputed = Boolean(expense.disputes && expense.disputes.length > 0);
+  // Pending/rejected expenses don't move balances: render them muted with a dashed border.
+  const status = expenseStatusOf(expense);
+  const isInactive = status !== "active";
+  const isCreator =
+    Boolean(currentUserId) && (expense.createdBy || expense.paidBy) === currentUserId;
 
   const memberCount = expense.splits.length;
 
@@ -100,12 +110,17 @@ export function ExpenseRow({
           ? { ...LIST_SPRING, delay: staggerDelay(index) }
           : { duration: 0 }
       }
+      data-expense-status={status}
       className={`rounded-xl border transition-colors duration-300 ${
         isRecentlySynced
           ? "bg-emerald-tint/25 border-emerald/50"
-          : isExpanded
-            ? "bg-light-surface-card border-obsidian"
-            : "bg-light-surface-card border-warm-stone hover:border-light-outline-strong"
+          : isInactive
+            ? `bg-alabaster border-dashed ${
+                isExpanded ? "border-obsidian" : "border-light-outline-strong"
+              }`
+            : isExpanded
+              ? "bg-light-surface-card border-obsidian"
+              : "bg-light-surface-card border-warm-stone hover:border-light-outline-strong"
       }`}
     >
       <button
@@ -133,6 +148,11 @@ export function ExpenseRow({
                   Pending sync
                 </Badge>
               )}
+              <ExpenseStatusBadge
+                expense={expense}
+                people={people}
+                currentUserId={currentUserId}
+              />
               {isDisputed && (
                 <Badge variant="coral" size="sm">
                   Disputed
@@ -154,7 +174,11 @@ export function ExpenseRow({
 
         <div className="flex items-center gap-2 shrink-0">
           <div className="text-right whitespace-nowrap">
-            {isSettled ? (
+            {isInactive ? (
+              <span className="text-label-sm font-semibold text-light-on-surface-muted block">
+                {status === "pending" ? "Not counted yet" : "Not counted"}
+              </span>
+            ) : isSettled ? (
               <span className="text-label-sm font-semibold text-light-success block">
                 Settled
               </span>
@@ -187,6 +211,13 @@ export function ExpenseRow({
       >
         <div className="min-h-0 overflow-hidden" inert={!isExpanded}>
           <div className="px-3 sm:px-4 py-3 sm:py-4 border-t border-warm-stone flex flex-col gap-3">
+            <ExpenseConfirmationPanel
+              expense={expense}
+              people={people}
+              currentUserId={currentUserId}
+              canAct={hasWriteAccess && !isArchived && !isPendingSync}
+              isCreator={isCreator}
+            />
             {expense.notes && (
               <div className="bg-alabaster border border-warm-stone rounded-lg px-3 py-2 text-body-sm text-light-on-surface whitespace-pre-wrap break-words">
                 <span className="text-label-sm font-semibold text-light-on-surface-muted mr-1.5">

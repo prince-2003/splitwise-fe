@@ -5,6 +5,8 @@ import type {
   RegistrationResponseJSON,
 } from "@simplewebauthn/browser";
 import { signAccountRequest, signDeviceRequest } from "@/core/deviceAuth";
+import { API_BASE_URL, SEND_CORRELATION_HEADERS } from "@/core/env";
+import { logger } from "@/core/logger";
 import type {
   DeleteAccountResponse,
   ExpenseCategory,
@@ -19,7 +21,98 @@ import type {
   VapidKeyResponse,
 } from "@/core/types";
 
-const BASE = (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
+const BASE = API_BASE_URL;
+
+// ---------------------------------------------------------------------------
+// Central transport: every request in this module goes through `apiFetch`
+// (the module-local `fetch` binding below shadows the global), which adds
+// correlation headers, records request metadata for ApiError, and logs
+// failures via the redacting logger.
+// ---------------------------------------------------------------------------
+
+/** One trace id per page session, so a user's request chain can be followed. */
+const SESSION_TRACE_ID = newCorrelationId();
+
+function newCorrelationId(): string {
+  try {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+  } catch {
+    // Insecure context: fall through
+  }
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+}
+
+interface RequestMeta {
+  requestId: string;
+  traceId: string;
+  method: string;
+  path: string;
+}
+
+const responseMeta = new WeakMap<Response, RequestMeta>();
+
+function pathOf(input: RequestInfo | URL): string {
+  const raw =
+    typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  // Drop query strings: they can carry cursors/tokens.
+  const noQuery = raw.split("?")[0];
+  return BASE && noQuery.startsWith(BASE) ? noQuery.slice(BASE.length) || "/" : noQuery;
+}
+
+async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const requestId = newCorrelationId();
+  const method = (init.method || "GET").toUpperCase();
+  const path = pathOf(input);
+  let finalInit = init;
+  if (SEND_CORRELATION_HEADERS) {
+    const headers = new Headers(init.headers);
+    if (!headers.has("x-request-id")) headers.set("x-request-id", requestId);
+    if (!headers.has("x-trace-id")) headers.set("x-trace-id", SESSION_TRACE_ID);
+    finalInit = { ...init, headers };
+  }
+  let res: Response;
+  try {
+    res = await globalThis.fetch(input, finalInit);
+  } catch (err) {
+    const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+    (offline ? logger.info : logger.warn)("api network failure", {
+      method,
+      path,
+      requestId,
+      traceId: SESSION_TRACE_ID,
+      offline,
+      error: err,
+    });
+    if (err && typeof err === "object") {
+      try {
+        Object.assign(err, { requestId, traceId: SESSION_TRACE_ID });
+      } catch {
+        // Frozen error object
+      }
+    }
+    throw err;
+  }
+  const meta: RequestMeta = {
+    // Prefer server-echoed ids (exposed via CORS) when present.
+    requestId: res?.headers?.get?.("x-request-id") || requestId,
+    traceId: res?.headers?.get?.("x-trace-id") || SESSION_TRACE_ID,
+    method,
+    path,
+  };
+  if (res && typeof res === "object") responseMeta.set(res, meta);
+  if (res && !res.ok) {
+    (res.status >= 500 ? logger.error : logger.warn)("api request failed", {
+      ...meta,
+      status: res.status,
+    });
+  }
+  return res;
+}
+
+// Module-local shadow of the global: all API calls below route through apiFetch.
+const fetch = apiFetch;
 
 function buildHeaders(groupSecret?: string) {
   const h: Record<string, string> = { "Content-Type": "application/json" };
@@ -95,11 +188,21 @@ function buildSignedAccountHeaders(
 export class ApiError extends Error {
   status: number;
   data: Record<string, unknown>;
-  constructor(status: number, message: string, data: Record<string, unknown> = {}) {
+  /** Correlation ids for support/diagnostics (match backend logs). */
+  requestId?: string;
+  traceId?: string;
+  constructor(
+    status: number,
+    message: string,
+    data: Record<string, unknown> = {},
+    correlation: { requestId?: string; traceId?: string } = {}
+  ) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.data = data;
+    this.requestId = correlation.requestId;
+    this.traceId = correlation.traceId;
   }
 }
 
@@ -128,7 +231,11 @@ async function handleJson<T>(res: Response): Promise<T> {
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     const rawMsg = typeof err.message === "string" ? err.message : undefined;
-    throw new ApiError(res.status, sanitizeApiMessage(res.status, rawMsg), err);
+    const meta = responseMeta.get(res);
+    throw new ApiError(res.status, sanitizeApiMessage(res.status, rawMsg), err, {
+      requestId: meta?.requestId,
+      traceId: meta?.traceId,
+    });
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;
@@ -214,6 +321,10 @@ export interface RawExpense {
   group: string;
   version?: number;
   createdAt: string;
+  status?: "active" | "pending" | "rejected";
+  pendingPayerIds?: string[];
+  rejectedBy?: string | { _id: string; name?: string } | null;
+  rejectedReason?: string | null;
 }
 
 export interface RawPaymentNudge {
@@ -257,6 +368,22 @@ export interface RawSettlementHistoryItem {
   amount: number;
   note?: string;
   settledAt: string;
+  /** Absent on legacy rows (= confirmed). */
+  status?: "pending" | "confirmed" | "rejected" | "cancelled" | "voided";
+  recordedBy?: string | null;
+  confirmedAt?: string | null;
+  respondedBy?: string | null;
+  respondedAt?: string | null;
+  rejectionReason?: string | null;
+}
+
+/** POST /settlements, /confirm and /reject responses. */
+export interface RawSettlementRecord {
+  _id: string;
+  status?: RawSettlementHistoryItem["status"];
+  amount: number;
+  from: string;
+  to: string;
 }
 
 export interface RawPendingApproval {
@@ -292,13 +419,52 @@ export const api = {
         ...(deviceLabel ? { deviceLabel } : {}),
       }),
     });
-    return handleJson<{
-      _id: string;
-      name: string;
-      email: string;
-      upiId?: string | null;
-      keyRegistered?: boolean;
-    }>(res);
+    // For an EXISTING account (key not attached) the server returns only
+    // `{ keyRegistered: false }` — never the stored _id/name/email — so callers
+    // must continue with the device-approval flow to learn their personId.
+    return handleJson<
+      | {
+          _id: string;
+          name: string;
+          email: string;
+          upiId?: string | null;
+          keyRegistered: true;
+        }
+      | {
+          _id?: undefined;
+          name?: undefined;
+          email?: undefined;
+          upiId?: undefined;
+          keyRegistered: false;
+        }
+    >(res);
+  },
+
+  /**
+   * Authenticated email -> personId lookup for "Add friend" (find-or-create a
+   * placeholder). Echoes only the name/email we sent, never stored PII.
+   */
+  async resolveContact(
+    name: string,
+    email: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = "/users/me/contacts";
+    const bodyString = JSON.stringify({ name, email });
+    const headers = await buildSignedAccountHeaders(
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<{ _id: string; name: string; email: string }>(res);
   },
 
   async updateMyUpiId(
@@ -507,7 +673,10 @@ export const api = {
         _id: string;
         name: string;
         category: string;
-        members: { _id: string; name: string }[];
+        owner?: string;
+        members: { _id: string; name: string; upiId?: string | null }[];
+        /** false once a 1:1 ledger was converted into a group by this add. */
+        isDirect?: boolean;
       };
       claimToken: string | null;
     }>(res);
@@ -908,6 +1077,62 @@ export const api = {
     return handleJson<unknown>(res);
   },
 
+  /** A named payer confirms a pending expense (the last confirmation applies balances). */
+  async confirmExpense(
+    groupId: string,
+    expenseId: string,
+    personId: string,
+    nonce: string,
+    expectedVersion?: number
+  ) {
+    const apiPath = `/groups/${groupId}/expenses/${expenseId}/confirm`;
+    const bodyString = JSON.stringify(expectedVersion !== undefined ? { expectedVersion } : {});
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<unknown>(res);
+  },
+
+  /** A named payer rejects a pending expense; it never affects balances. */
+  async rejectExpense(
+    groupId: string,
+    expenseId: string,
+    personId: string,
+    nonce: string,
+    reason?: string,
+    expectedVersion?: number
+  ) {
+    const apiPath = `/groups/${groupId}/expenses/${expenseId}/reject`;
+    const payload: Record<string, unknown> = {};
+    if (reason && reason.trim()) payload.reason = reason.trim();
+    if (expectedVersion !== undefined) payload.expectedVersion = expectedVersion;
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<unknown>(res);
+  },
+
   async clearExpenseDispute(
     groupId: string,
     expenseId: string,
@@ -1004,9 +1229,13 @@ export const api = {
     return handleJson<void>(res);
   },
 
+  /**
+   * Debtor shape `{to, amount}` → pending until `to` confirms.
+   * Creditor shape `{from, to: <self>, amount}` → confirmed immediately.
+   */
   async recordSettlement(
     groupId: string,
-    payload: { to: string; amount: number; note?: string },
+    payload: { to: string; amount: number; note?: string; from?: string },
     personId: string,
     nonce: string
   ) {
@@ -1025,7 +1254,58 @@ export const api = {
       headers,
       body: bodyString,
     });
-    return handleJson<unknown>(res);
+    return handleJson<RawSettlementRecord>(res);
+  },
+
+  /** Receiver confirms a pending settlement (balances applied server-side). */
+  async confirmSettlement(
+    groupId: string,
+    settlementId: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/settlements/${settlementId}/confirm`;
+    const bodyString = "{}";
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawSettlementRecord>(res);
+  },
+
+  /** Receiver rejects a pending settlement (no balance change). */
+  async rejectSettlement(
+    groupId: string,
+    settlementId: string,
+    payload: { reason?: string },
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/settlements/${settlementId}/reject`;
+    const bodyString = JSON.stringify(payload);
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      bodyString,
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, {
+      method: "POST",
+      headers,
+      body: bodyString,
+    });
+    return handleJson<RawSettlementRecord>(res);
   },
 
   async pingHealth(): Promise<boolean> {
@@ -1052,6 +1332,8 @@ export const api = {
       requiresApproval: boolean;
       hasRegisteredDevices?: boolean;
       alreadyRegistered?: boolean;
+      /** Only present with `alreadyRegistered` (caller holds a registered key). */
+      personId?: string;
       requestId?: string;
       code?: string;
       pollToken?: string;
@@ -1068,6 +1350,8 @@ export const api = {
     return handleJson<{
       status: "pending" | "approved" | "denied" | "expired" | "completed";
       groups?: { groupId: string; groupSecret: string }[];
+      /** Sent with `approved`: the account id this device was just admitted to. */
+      personId?: string;
     }>(res);
   },
 

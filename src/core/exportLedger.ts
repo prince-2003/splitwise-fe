@@ -1,7 +1,7 @@
 import { api, unwrapPaginated, type PaginatedResponse, type RawExpense, type RawSettlementHistoryItem } from "@/core/apiClient";
 import { CATEGORY_META, inferCategory } from "@/core/categories";
 import { generateNonce } from "@/core/deviceAuth";
-import { formatINR } from "@/core/ledger";
+import { formatINR, isAppliedSettlement } from "@/core/ledger";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { useAppStore } from "@/core/store";
@@ -170,6 +170,8 @@ export function buildGroupCsvContent({
     });
 
   for (const s of groupSettlements) {
+    // Only confirmed settlements are part of the ledger (pending/rejected/voided never moved money).
+    if (!isAppliedSettlement(s)) continue;
     rows.push([
       "Settlement",
       (s.date || s.settledAt || "").slice(0, 10),
@@ -266,6 +268,7 @@ export async function exportGroupCsv({
             date: (st.settledAt || "").slice(0, 10),
             settledAt: st.settledAt,
             note: st.note,
+            status: st.status ?? "confirmed",
           };
         });
         for (const existing of settlements) {

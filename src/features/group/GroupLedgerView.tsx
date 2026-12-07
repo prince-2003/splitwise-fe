@@ -7,7 +7,9 @@ import {
   formatINR,
   formatShortDate,
   fromPaise,
+  isActiveExpense,
   isRecurringTemplateDue,
+  settlementStatusOf,
   toPaise,
 } from "@/core/ledger";
 import { readGuestSecret } from "@/core/storageConstants";
@@ -24,6 +26,10 @@ import type {
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
 import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
+import {
+  PendingSettlementActions,
+  SettlementStatusBadge,
+} from "@/features/settlements/PendingSettlements";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
@@ -245,14 +251,12 @@ export function GroupLedgerView({
     return computeKittyRemainingPaise(groupExpenses);
   }, [activeGroup?.kittyEnabled, groupExpenses]);
   const kittyRemaining = kittyRemainingPaise / 100;
-  const kittyHolderId = activeGroup
-    ? activeGroup.kittyHolder ||
-      activeGroup.owner ||
-      activeGroup.memberIds[0] ||
-      currentUserId
-    : "";
-  const kittyHolderName =
-    kittyHolderId === currentUserId
+  // The server only accepts kitty writes once an explicit holder is chosen (no owner fallback).
+  const kittyHolderId = activeGroup?.kittyHolder || "";
+  const isKittyHolder = Boolean(kittyHolderId) && kittyHolderId === currentUserId;
+  const kittyHolderName = !kittyHolderId
+    ? "no one yet"
+    : isKittyHolder
       ? "You"
       : personById(kittyHolderId)?.name.split(" ")[0] ?? "Member";
 
@@ -335,10 +339,13 @@ export function GroupLedgerView({
     }
   }, [activeGroup, groupExpenses]);
 
+  // Pending/rejected expenses don't count until every named payer confirms.
   const totalSpend = useMemo(
     () =>
       fromPaise(
-        groupExpenses.reduce((sum, e) => sum + toPaise(e.amount), 0)
+        groupExpenses
+          .filter(isActiveExpense)
+          .reduce((sum, e) => sum + toPaise(e.amount), 0)
       ),
     [groupExpenses]
   );
@@ -380,6 +387,8 @@ export function GroupLedgerView({
   const canVoidSettlement = useCallback(
     (s: Settlement) => {
       if (!currentUserId || s.id.startsWith("offline_")) return false;
+      // Only confirmed settlements are voided; pending ones are confirmed/rejected/cancelled.
+      if (settlementStatusOf(s) !== "confirmed") return false;
       if (!activeGroup || !hasWriteAccess || isArchived) return false;
       const ownerId = activeGroup.owner || activeGroup.memberIds[0];
       return (
@@ -858,47 +867,62 @@ export function GroupLedgerView({
               </div>
             </div>
 
-            {hasWriteAccess && !isArchived && onPrefillExpense && (
+            {hasWriteAccess && !isArchived && onPrefillExpense && !kittyHolderId && (
+              <p className="pt-2 border-t border-warm-stone text-body-sm text-light-on-surface-muted">
+                No kitty holder yet — the group owner can choose one in group settings before
+                anyone tops up or spends from the kitty.
+              </p>
+            )}
+
+            {hasWriteAccess && !isArchived && onPrefillExpense && kittyHolderId && (
               <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-warm-stone">
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() =>
-                    onPrefillExpense({
-                      key: `kitty-topup-${activeGroup.id}-${Date.now()}`,
-                      groupId: activeGroup.id,
-                      title: "Kitty Contribution",
-                      paidBy: currentUserId,
-                      category: "other",
-                      kind: "kitty_topup",
-                      split100ToPersonId: kittyHolderId,
-                    })
-                  }
-                  className="!min-h-[44px] md:!min-h-[36px] !px-3"
-                >
-                  Top up Kitty
-                </Button>
+                {!isKittyHolder ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() =>
+                      onPrefillExpense({
+                        key: `kitty-topup-${activeGroup.id}-${Date.now()}`,
+                        groupId: activeGroup.id,
+                        title: "Kitty Contribution",
+                        paidBy: currentUserId,
+                        category: "other",
+                        kind: "kitty_topup",
+                        split100ToPersonId: kittyHolderId,
+                      })
+                    }
+                    className="!min-h-[44px] md:!min-h-[36px] !px-3"
+                  >
+                    Top up Kitty
+                  </Button>
+                ) : (
+                  <p className="text-body-sm text-light-on-surface-muted basis-full sm:basis-auto">
+                    Members top up by sending you money; you pay and refund from the pool.
+                  </p>
+                )}
 
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() =>
-                    onPrefillExpense({
-                      key: `kitty-spend-${activeGroup.id}-${Date.now()}`,
-                      groupId: activeGroup.id,
-                      title: "",
-                      paidBy: kittyHolderId,
-                      source: "kitty",
-                    })
-                  }
-                  className="!min-h-[44px] md:!min-h-[36px] !px-3"
-                >
-                  Pay from Kitty
-                </Button>
+                {isKittyHolder && (
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() =>
+                      onPrefillExpense({
+                        key: `kitty-spend-${activeGroup.id}-${Date.now()}`,
+                        groupId: activeGroup.id,
+                        title: "",
+                        paidBy: kittyHolderId,
+                        source: "kitty",
+                      })
+                    }
+                    className="!min-h-[44px] md:!min-h-[36px] !px-3"
+                  >
+                    Pay from Kitty
+                  </Button>
+                )}
 
-                {kittyRemainingPaise > 0 && (
+                {isKittyHolder && kittyRemainingPaise > 0 && (
                   <Button
                     type="button"
                     variant="ghost"
@@ -1328,6 +1352,8 @@ export function GroupLedgerView({
                     : personById(s.to)?.name.split(" ")[0] ?? "?";
                 const isPending = s.id.startsWith("offline_");
                 const allowVoid = canVoidSettlement(s);
+                const stlStatus = settlementStatusOf(s);
+                const isApplied = stlStatus === "confirmed";
 
                 return (
                   <div
@@ -1347,9 +1373,10 @@ export function GroupLedgerView({
                         <div className="flex items-center gap-2 flex-wrap">
                           <p className="text-body-sm text-light-on-surface truncate">
                             <span className="font-semibold">{fromName}</span>{" "}
-                            settled with{" "}
+                            {isApplied ? "settled with" : "paid"}{" "}
                             <span className="font-semibold">{toName}</span>
                           </p>
+                          {!isPending && <SettlementStatusBadge settlement={s} />}
                           {isPending && (
                             <Badge variant="amber" dot size="sm">
                               Pending sync
@@ -1368,7 +1395,21 @@ export function GroupLedgerView({
                     <div className="flex items-center gap-2 shrink-0 ml-auto">
                       <CurrencyText
                         amount={s.amount}
-                        className="text-mono-md font-semibold text-light-success"
+                        className={`text-mono-md font-semibold ${
+                          isApplied
+                            ? "text-light-success"
+                            : stlStatus === "pending"
+                              ? "text-light-on-surface"
+                              : "text-light-on-surface-muted line-through"
+                        }`}
+                      />
+
+                      <PendingSettlementActions
+                        settlement={s}
+                        counterpartyName={
+                          s.to === currentUserId ? fromName : toName
+                        }
+                        archived={isArchived}
                       />
 
                       {allowVoid && (

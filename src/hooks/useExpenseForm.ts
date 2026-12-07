@@ -13,6 +13,7 @@ import {
   buildEvenExactMap,
   buildEvenPctMap,
   computeSplitPreview,
+  kittyExpenseError,
   type SplitPreviewResult,
 } from "@/core/ledger";
 import {
@@ -42,6 +43,9 @@ export function getTodayYmd(): string {
   const day = String(d.getDate()).padStart(2, "0");
   return `${y}-${m}-${day}`;
 }
+
+/** Trip-kitty mode pills in the expense form. */
+export type KittyMode = "personal" | "kitty_spend" | "kitty_topup" | "kitty_refund";
 
 export interface ExpenseDraft {
   userId: string;
@@ -138,6 +142,11 @@ export interface UseExpenseFormResult {
   setKind: (kind: ExpenseKind) => void;
   source: ExpenseSource;
   setSource: (source: ExpenseSource) => void;
+  /** Explicit trip-kitty holder of the selected group ("" when none / kitty off). */
+  kittyHolderId: string;
+  isKittyHolder: boolean;
+  /** Switches kitty mode and aligns payer/splits with the server's kitty rules. */
+  selectKittyMode: (mode: KittyMode) => void;
   repeatMonthly: boolean;
   setRepeatMonthly: (repeat: boolean) => void;
   cadence: TemplateCadence;
@@ -824,6 +833,43 @@ export function useExpenseForm({
     return Math.round((paid - myShare) * 100) / 100;
   }, [currentUserId, paidBy, amountNum, myShare]);
 
+  const kittyHolderId = selectedGroup?.kittyEnabled ? selectedGroup.kittyHolder || "" : "";
+  const isKittyHolder = Boolean(kittyHolderId) && kittyHolderId === currentUserId;
+
+  const selectKittyMode = (mode: KittyMode) => {
+    if (mode === "personal") {
+      setKind("standard");
+      setSource("personal");
+      return;
+    }
+    if (mode === "kitty_topup") {
+      setKind("kitty_topup");
+      setSource("personal");
+      setPaidBy(currentUserId);
+      if (kittyHolderId) {
+        // A top-up is your own money, credited 100% to the holder.
+        const mIds = selectedGroup?.memberIds ?? [];
+        const inc: Record<string, boolean> = {};
+        const pct: Record<string, string> = {};
+        for (const mId of mIds) {
+          inc[mId] = mId === kittyHolderId;
+          pct[mId] = mId === kittyHolderId ? "100" : "0";
+        }
+        exactCustomizedRef.current = false;
+        pctCustomizedRef.current = true;
+        shareCustomizedRef.current = false;
+        setSplitMethod("percentage");
+        setIncluded(inc);
+        setExactValues({});
+        setPctValues(pct);
+      }
+      return;
+    }
+    setKind(mode === "kitty_refund" ? "kitty_refund" : "standard");
+    setSource(mode === "kitty_refund" ? "personal" : "kitty");
+    if (kittyHolderId) setPaidBy(kittyHolderId);
+  };
+
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
     setError("");
@@ -847,6 +893,23 @@ export function useExpenseForm({
     if (notes.length > 500) {
       setError("Notes must be 500 characters or fewer.");
       return;
+    }
+
+    if (selectedGroup?.kittyEnabled) {
+      const kittyError = kittyExpenseError({
+        kind,
+        source,
+        paidBy,
+        requesterId: currentUserId,
+        kittyEnabled: selectedGroup.kittyEnabled,
+        kittyHolderId,
+        splits: splitPreview.splits,
+        amount: amountNum,
+      });
+      if (kittyError) {
+        setError(kittyError);
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -927,6 +990,9 @@ export function useExpenseForm({
     setKind,
     source,
     setSource,
+    kittyHolderId,
+    isKittyHolder,
+    selectKittyMode,
     repeatMonthly,
     setRepeatMonthly,
     cadence,

@@ -18,6 +18,13 @@ export const STORAGE_KEYS = {
   RQ_IDB_VERSION: 1,
   RQ_IDB_STORE: "snapshots",
   RQ_IDB_SNAPSHOT_KEY: "cache-v1",
+  /**
+   * Bump when the shape of cached server data changes incompatibly. Combined
+   * with the app version into the snapshot "buster": a mismatch discards the
+   * persisted QUERY CACHE only (the offline mutation queue lives in the zustand
+   * snapshot under ZUSTAND_STORE and is never touched by this).
+   */
+  RQ_CACHE_SCHEMA_VERSION: 1,
   /** Legacy localStorage RQ key cleaned up on hydration/reset */
   LEGACY_RQ_LOCALSTORAGE: "splitr-rq-cache-v1",
   /** Cache retention and debounce timings */

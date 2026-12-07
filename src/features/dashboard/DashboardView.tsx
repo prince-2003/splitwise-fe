@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
+import { isDirectLedger } from "@/core/directLedger";
 import {
   computeGroupBalances,
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
+  isActiveExpense,
 } from "@/core/ledger";
 import {
   getActiveVerifiedToken,
@@ -444,7 +446,9 @@ export function DashboardView({
                   const gSet = settlements.filter((s) => s.groupId === g.id);
                   const bal = computeGroupBalances(g.memberIds, gExp, gSet);
                   const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
-                  const totalSpend = gExp.reduce((sum, e) => sum + e.amount, 0);
+                  const totalSpend = gExp
+                    .filter(isActiveExpense)
+                    .reduce((sum, e) => sum + e.amount, 0);
                   const hasAccess = isTokenForUser(
                     tokens[g.id],
                     currentUserId,
@@ -480,8 +484,14 @@ export function DashboardView({
                           <p className="text-body-sm text-light-on-surface-muted truncate">
                             {hasAccess ? (
                               <>
-                                {g.memberIds.length}{" "}
-                                {g.memberIds.length === 1 ? "member" : "members"}{" "}
+                                {isDirectLedger(g) ? (
+                                  "1:1 ledger"
+                                ) : (
+                                  <>
+                                    {g.memberIds.length}{" "}
+                                    {g.memberIds.length === 1 ? "member" : "members"}
+                                  </>
+                                )}{" "}
                                 •{" "}
                                 <span className="tabular-mono">
                                   {formatINR(totalSpend)}
@@ -561,10 +571,9 @@ export function DashboardView({
                       const gSet = settlements.filter((s) => s.groupId === g.id);
                       const bal = computeGroupBalances(g.memberIds, gExp, gSet);
                       const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
-                      const totalSpend = gExp.reduce(
-                        (sum, e) => sum + e.amount,
-                        0
-                      );
+                      const totalSpend = gExp
+                        .filter(isActiveExpense)
+                        .reduce((sum, e) => sum + e.amount, 0);
 
                       return (
                         <button

@@ -4,9 +4,13 @@ import {
   computeDirectDebts,
   computeGroupBalances,
   computeSimplifiedDebts,
+  expenseStatusOf,
   formatINR,
   getUserImpactOnExpense,
+  isActiveExpense,
+  settlementStatusOf,
 } from "@/core/ledger";
+import { ExpenseStatusBadge } from "@/features/group/ExpenseConfirmation";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
   DebtEdge,
@@ -24,6 +28,10 @@ import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
 import { LIST_SPRING, staggerDelay } from "@/ui/motion";
+import {
+  PendingSettlementActions,
+  SettlementStatusBadge,
+} from "@/features/settlements/PendingSettlements";
 
 export interface ActivityViewProps {
   groups: Group[];
@@ -187,6 +195,8 @@ export function ActivityView({
       const group = groupById(s.groupId);
       return (
         !!currentUserId &&
+        // Only confirmed settlements can be voided; pending ones are cancelled/rejected instead.
+        settlementStatusOf(s) === "confirmed" &&
         !s.id.startsWith("offline_") &&
         isTokenForUser(tokens[s.groupId], currentUserId, true) &&
         (s.from === currentUserId ||
@@ -472,6 +482,16 @@ export function ActivityView({
                     const grp = groupById(s.groupId);
                     const isPendingSync = s.id.startsWith("offline_");
                     const allowVoid = canVoidSettlement(s);
+                    const stlStatus = settlementStatusOf(s);
+                    const isApplied = stlStatus === "confirmed";
+                    const isClosed =
+                      stlStatus === "rejected" ||
+                      stlStatus === "cancelled" ||
+                      stlStatus === "voided";
+                    const counterpartyId =
+                      s.to === currentUserId ? s.from : s.to;
+                    const counterpartyName =
+                      personById(counterpartyId)?.name.split(" ")[0] ?? undefined;
 
                     return (
                       <motion.div
@@ -490,19 +510,44 @@ export function ActivityView({
                           onClick={() => setActiveNav("group", s.groupId)}
                           className="flex items-start md:items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)] rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
-                          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
+                          <div
+                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center shrink-0 ${
+                              isApplied
+                                ? "bg-emerald-tint"
+                                : stlStatus === "pending"
+                                  ? "bg-amber-tint"
+                                  : "bg-light-surface-subtle"
+                            }`}
+                          >
                             <Icon
-                              name="check_circle"
+                              name={
+                                isApplied
+                                  ? "check_circle"
+                                  : stlStatus === "pending"
+                                    ? "payments"
+                                    : "close"
+                              }
                               size={20}
-                              filled
-                              className="text-on-emerald-tint"
+                              filled={isApplied}
+                              className={
+                                isApplied
+                                  ? "text-on-emerald-tint"
+                                  : stlStatus === "pending"
+                                    ? "text-on-amber-tint"
+                                    : "text-light-on-surface-muted"
+                              }
                             />
                           </div>
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="text-title-md font-semibold text-light-on-surface">
-                                {fromName} settled with {toName}
+                                {isApplied
+                                  ? `${fromName} settled with ${toName}`
+                                  : `${fromName} paid ${toName}`}
                               </p>
+                              {!isPendingSync && (
+                                <SettlementStatusBadge settlement={s} />
+                              )}
                               {s.note && (
                                 <Badge variant="emerald" size="sm">
                                   {s.note}
@@ -525,7 +570,19 @@ export function ActivityView({
                         <div className="flex items-center gap-2 shrink-0 ml-auto">
                           <CurrencyText
                             amount={s.amount}
-                            className="text-mono-md font-semibold text-light-success shrink-0"
+                            className={`text-mono-md font-semibold shrink-0 ${
+                              isApplied
+                                ? "text-light-success"
+                                : isClosed
+                                  ? "text-light-on-surface-muted line-through"
+                                  : "text-light-on-surface"
+                            }`}
+                          />
+
+                          <PendingSettlementActions
+                            settlement={s}
+                            counterpartyName={counterpartyName}
+                            archived={!!grp?.archivedAt}
                           />
 
                           {allowVoid && (
@@ -564,10 +621,12 @@ export function ActivityView({
                   const isPendingSync =
                     e.id.startsWith("offline_") ||
                     pendingExpenseIds.has(e.id);
+                  const expenseIsActive = isActiveExpense(e);
 
                   return (
                     <motion.button
                       key={`exp-${e.id}`}
+                      data-expense-status={expenseStatusOf(e)}
                       type="button"
                       initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                       animate={{ opacity: 1, y: 0 }}
@@ -606,6 +665,11 @@ export function ActivityView({
                                 Pending sync
                               </Badge>
                             )}
+                            <ExpenseStatusBadge
+                              expense={e}
+                              people={people}
+                              currentUserId={currentUserId}
+                            />
                           </div>
                           <p className="text-body-sm text-light-on-surface-muted">
                             Paid by {payerName}
@@ -614,7 +678,11 @@ export function ActivityView({
                       </div>
 
                       <div className="text-right shrink-0">
-                        {Math.abs(impact) < 0.01 ? (
+                        {!expenseIsActive ? (
+                          <span className="text-label-sm font-semibold text-light-on-surface-muted block">
+                            Not counted
+                          </span>
+                        ) : Math.abs(impact) < 0.01 ? (
                           <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
                             —
                           </span>

@@ -192,7 +192,7 @@ describe("Wave C deliverables", () => {
     fireEvent.click(screen.getByRole("button", { name: "Paid by" }));
     fireEvent.click(screen.getByRole("option", { name: "Bob" }));
     expect(
-      screen.getByText(/Added by You · Only you can edit or delete this entry/i)
+      screen.getByText(/wait for Bob to confirm before it affects balances\. Only you can edit or delete it/i)
     ).toBeInTheDocument();
 
     // Wait for debounced draft write

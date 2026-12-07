@@ -91,7 +91,16 @@ export interface Expense {
   source?: ExpenseSource;
   version?: number;
   createdAt: string;
+  /** Server lifecycle: pending/rejected expenses never affect balances. Missing = active. */
+  status?: ExpenseStatus;
+  /** Named payers who still have to confirm (pending only). */
+  pendingPayerIds?: string[];
+  rejectedBy?: string;
+  rejectedByName?: string;
+  rejectedReason?: string;
 }
+
+export type ExpenseStatus = "active" | "pending" | "rejected";
 
 export interface PaymentNudge {
   id: string;
@@ -169,6 +178,20 @@ export interface DeleteAccountResponse {
   message?: string;
 }
 
+/**
+ * Settlement lifecycle (server-authoritative):
+ * - pending:   recorded by the payer; balances unchanged until the receiver confirms.
+ * - confirmed: applied to balances (legacy rows without a status are confirmed).
+ * - rejected / cancelled: never applied.
+ * - voided:    was confirmed, then reversed.
+ */
+export type SettlementStatus =
+  | "pending"
+  | "confirmed"
+  | "rejected"
+  | "cancelled"
+  | "voided";
+
 export interface Settlement {
   id: string;
   groupId: string;
@@ -178,6 +201,12 @@ export interface Settlement {
   date: string;
   settledAt?: string;
   note?: string;
+  /** Missing on legacy rows → treat as "confirmed". */
+  status?: SettlementStatus;
+  recordedBy?: string;
+  confirmedAt?: string | null;
+  respondedBy?: string | null;
+  rejectionReason?: string | null;
 }
 
 export interface DebtEdge {
@@ -264,7 +293,8 @@ export type QueuedMutation =
       tempId: string;
       groupId: string;
       from?: string;
-      payload: { to: string; amount: number; note?: string };
+      /** `from` is only sent when the receiver records a payment they got (confirmed at once). */
+      payload: { to: string; amount: number; note?: string; from?: string };
       createdAt: string;
     };
 

@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { migratePersistedStore, STORE_PERSIST_VERSION } from "@/core/persistMigrations";
 import {
   api,
   ApiError,
@@ -192,6 +193,78 @@ function clearRemindersSettledBy(
   }
 }
 
+/**
+ * Confirm / reject / cancel a pending settlement. These change who-owes-whom, so they are
+ * online-only (never queued): offline attempts show an error toast instead.
+ */
+async function respondToSettlement(
+  groupId: string,
+  settlementId: string,
+  action: "confirm" | "reject" | "cancel",
+  reason?: string
+): Promise<boolean> {
+  const st = useAppStore.getState();
+  const verb =
+    action === "confirm" ? "confirm" : action === "reject" ? "reject" : "cancel";
+  if (!navigator.onLine) {
+    st.pushToast(`You're offline — reconnect to ${verb} this payment.`, "error");
+    return false;
+  }
+  const t = st.tokens[groupId];
+  const personId = t?.personId || st.currentUser?.id;
+  if (!t?.keyRegistered || !personId) {
+    st.pushToast("Please join the group first.", "error");
+    return false;
+  }
+  try {
+    const nonce = generateNonce();
+    if (action === "confirm") {
+      await api.confirmSettlement(groupId, settlementId, personId, nonce);
+    } else if (action === "reject") {
+      await api.rejectSettlement(
+        groupId,
+        settlementId,
+        reason?.trim() ? { reason: reason.trim() } : {},
+        personId,
+        nonce
+      );
+    } else {
+      // DELETE on a pending settlement cancels it server-side (no balance change).
+      await api.voidSettlement(groupId, settlementId, personId, nonce);
+    }
+    await invalidateGroupQueries(groupId);
+    useAppStore
+      .getState()
+      .pushToast(
+        action === "confirm"
+          ? "Payment confirmed"
+          : action === "reject"
+            ? "Payment rejected"
+            : "Payment cancelled",
+        action === "confirm" ? "success" : "info"
+      );
+    return true;
+  } catch (err) {
+    const message =
+      err instanceof ApiError && typeof err.data?.message === "string"
+        ? err.data.message
+        : err instanceof Error
+          ? err.message
+          : `Could not ${verb} this payment.`;
+    // 409 = balances moved / already resolved elsewhere: refresh so the UI shows the truth.
+    if (err instanceof ApiError && (err.status === 409 || err.status === 404)) {
+      void invalidateGroupQueries(groupId);
+    }
+    useAppStore.getState().pushToast(
+      isNetworkError(err)
+        ? `You're offline — reconnect to ${verb} this payment.`
+        : message,
+      "error"
+    );
+    return false;
+  }
+}
+
 const MAX_VISIBLE_TOASTS = 4;
 
 function isIdempotencyInProgress(err: ApiError): boolean {
@@ -373,16 +446,46 @@ export interface AppStore {
     reason: string
   ) => Promise<void>;
   clearExpenseDispute: (groupId: string, expenseId: string) => Promise<void>;
+  /** Named payer confirms a pending expense (last confirmation applies balances). Online only. */
+  confirmExpense: (
+    groupId: string,
+    expenseId: string,
+    expectedVersion?: number
+  ) => Promise<void>;
+  /** Named payer rejects a pending expense; it never affects balances. Online only. */
+  rejectExpense: (
+    groupId: string,
+    expenseId: string,
+    reason?: string,
+    expectedVersion?: number
+  ) => Promise<void>;
 
+  /**
+   * Payer-recorded (`from` = you) → "pending" until the receiver confirms.
+   * Receiver-recorded (`to` = you, "payment received") → "confirmed" at once.
+   * "queued" when saved offline for later sync.
+   */
   recordSettlement: (payload: {
     groupId: string;
     from: string;
     to: string;
     amount: number;
     note?: string;
-  }) => Promise<void>;
+    /** Display name of the counterparty, used in the success toast. */
+    counterpartyName?: string;
+  }) => Promise<"pending" | "confirmed" | "queued" | void>;
 
   voidSettlement: (groupId: string, settlementId: string) => Promise<void>;
+  /** Receiver confirms a pending settlement. Online only; resolves false on failure (toast shown). */
+  confirmSettlement: (groupId: string, settlementId: string) => Promise<boolean>;
+  /** Receiver rejects a pending settlement. Online only; resolves false on failure (toast shown). */
+  rejectSettlement: (
+    groupId: string,
+    settlementId: string,
+    reason?: string
+  ) => Promise<boolean>;
+  /** Payer withdraws their own pending settlement. Online only; resolves false on failure. */
+  cancelSettlement: (groupId: string, settlementId: string) => Promise<boolean>;
   transferOwnership: (groupId: string, newOwnerId: string) => Promise<void>;
   updateGroup: (
     groupId: string,
@@ -469,7 +572,8 @@ export interface AppStore {
   resendOutgoingApproval: () => Promise<void>;
   pollOutgoingApproval: () => Promise<void>;
   applyApprovedGroups: (
-    groups: { groupId: string; groupSecret: string }[]
+    groups: { groupId: string; groupSecret: string }[],
+    approvedPersonId?: string
   ) => Promise<void>;
   handleApprovalOutcome: (status: "denied" | "expired") => void;
   setIncomingApprovals: (list: IncomingApproval[], replay?: boolean) => void;
@@ -681,29 +785,58 @@ export const useAppStore = create<AppStore>()(
           pubJwk,
           label
         );
-        const switchedAccount = !!prevUserId && prevUserId !== u._id;
+        // POST /users only returns {_id,name,email} when this device's key was
+        // attached (new account). For an existing account it returns just
+        // `{ keyRegistered: false }`, so the personId is learned later from the
+        // approval response. Until then, reuse the id this browser already knew
+        // for the SAME email (never another account's), else leave it empty.
+        const prevSameEmail =
+          !!prevUser &&
+          prevUser.email.trim().toLowerCase() === normalizedEmail;
+        const resolvedId = u.keyRegistered
+          ? u._id
+          : prevSameEmail && prevUser
+            ? prevUser.id
+            : "";
+        const resolvedName = u.keyRegistered
+          ? u.name
+          : prevSameEmail && prevUser
+            ? prevUser.name
+            : name.trim();
+        const resolvedEmail = u.keyRegistered ? u.email : normalizedEmail;
+        const switchedAccount = !!prevUserId && prevUserId !== resolvedId;
         if (switchedAccount) {
           await clearPersistedQueryCache();
           clearPairingInFlight();
         }
-        const scopedTokens = purgeForeignSessionTokens(get().tokens, u._id);
-        const hasExistingTrustedToken = Object.values(scopedTokens).some(
-          (t) =>
-            t.personId === u._id &&
-            !!t.keyRegistered &&
-            t.trustedForAccount !== false
-        );
+        // Unknown id (pending approval): keep tokens as-is; foreign ones are
+        // purged in applyApprovedGroups once the real personId is known.
+        const scopedTokens = resolvedId
+          ? purgeForeignSessionTokens(get().tokens, resolvedId)
+          : get().tokens;
+        const hasExistingTrustedToken =
+          !!resolvedId &&
+          Object.values(scopedTokens).some(
+            (t) =>
+              t.personId === resolvedId &&
+              !!t.keyRegistered &&
+              t.trustedForAccount !== false
+          );
         set((s) => ({
           currentUser: {
-            id: u._id,
-            name: u.name,
-            email: u.email,
-            ...(u.upiId !== undefined ? { upiId: u.upiId } : {}),
+            id: resolvedId,
+            name: resolvedName,
+            email: resolvedEmail,
+            ...(u.keyRegistered && u.upiId !== undefined
+              ? { upiId: u.upiId }
+              : prevSameEmail && prevUser?.upiId !== undefined
+                ? { upiId: prevUser.upiId }
+                : {}),
           },
           accountKeyTrusted: !!u.keyRegistered || hasExistingTrustedToken,
-          accountKeyOwnerEmail: u.email.trim().toLowerCase(),
+          accountKeyOwnerEmail: resolvedEmail.trim().toLowerCase(),
           tokens: scopedTokens,
-          ...(s.accountPairingCache && s.accountPairingCache.userId !== u._id
+          ...(s.accountPairingCache && s.accountPairingCache.userId !== resolvedId
             ? { accountPairingCache: null }
             : {}),
           ...(switchedAccount
@@ -719,7 +852,7 @@ export const useAppStore = create<AppStore>()(
               }
             : {}),
         }));
-        get().pushToast(`Signed in as ${u.name}`, "success");
+        get().pushToast(`Signed in as ${resolvedName}`, "success");
 
         if (u.keyRegistered) {
           try {
@@ -738,7 +871,7 @@ export const useAppStore = create<AppStore>()(
         }
 
         try {
-          const res = await api.requestDeviceApproval(u.email, pubJwk, label);
+          const res = await api.requestDeviceApproval(resolvedEmail, pubJwk, label);
           if (res.requiresApproval && res.requestId && res.code) {
             set({
               accountKeyTrusted: false,
@@ -750,14 +883,24 @@ export const useAppStore = create<AppStore>()(
               approvalStatus: "waiting",
             });
           } else if (res.alreadyRegistered) {
-            set({
-            accountKeyTrusted: true,
-            accountKeyOwnerEmail: get().currentUser?.email?.trim().toLowerCase() ?? null,
-          });
-            await queryClient.fetchQuery({
-              queryKey: queryKeys.userGroups(u._id),
-              queryFn: () => api.getUserGroups(u._id, generateNonce()),
-            });
+            const knownId = res.personId || get().currentUser?.id || "";
+            set((s) => ({
+              accountKeyTrusted: true,
+              accountKeyOwnerEmail:
+                s.currentUser?.email?.trim().toLowerCase() ?? null,
+              ...(s.currentUser && knownId && s.currentUser.id !== knownId
+                ? {
+                    currentUser: { ...s.currentUser, id: knownId },
+                    tokens: purgeForeignSessionTokens(s.tokens, knownId),
+                  }
+                : {}),
+            }));
+            if (knownId) {
+              await queryClient.fetchQuery({
+                queryKey: queryKeys.userGroups(knownId),
+                queryFn: () => api.getUserGroups(knownId, generateNonce()),
+              });
+            }
           } else if (res.hasRegisteredDevices === false) {
             set({
               accountKeyTrusted: false,
@@ -1742,7 +1885,62 @@ export const useAppStore = create<AppStore>()(
         get().pushToast("Dispute cleared", "success");
       },
 
-      recordSettlement: async ({ groupId, from, to, amount, note }) => {
+      confirmExpense: async (groupId, expenseId, expectedVersion) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to confirm this expense.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        try {
+          await api.confirmExpense(
+            groupId,
+            expenseId,
+            personId,
+            generateNonce(),
+            expectedVersion
+          );
+        } finally {
+          // A 409 (already confirmed / changed) still means our copy is stale.
+          await invalidateGroupQueries(groupId);
+        }
+        get().pushToast("Expense confirmed", "success");
+      },
+
+      rejectExpense: async (groupId, expenseId, reason, expectedVersion) => {
+        if (!navigator.onLine) {
+          throw new Error("You are offline — reconnect to reject this expense.");
+        }
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Please join the group first.");
+        }
+        try {
+          await api.rejectExpense(
+            groupId,
+            expenseId,
+            personId,
+            generateNonce(),
+            reason,
+            expectedVersion
+          );
+        } finally {
+          await invalidateGroupQueries(groupId);
+        }
+        get().pushToast("Expense rejected", "info");
+      },
+
+      recordSettlement: async ({
+        groupId,
+        from,
+        to,
+        amount,
+        note,
+        counterpartyName,
+      }) => {
         const t = get().tokens[groupId];
         const personId = t?.personId || get().currentUser?.id;
         if (!t?.keyRegistered || !personId) {
@@ -1753,6 +1951,12 @@ export const useAppStore = create<AppStore>()(
           throw new Error("Please join the group first.");
         }
 
+        // Receiver recording a payment they got: send `from` so the server confirms it at once.
+        // Otherwise keep the legacy {to, amount} shape (payer = caller → pending).
+        const receiverRecorded = to === personId && from !== personId;
+        const payload = receiverRecorded
+          ? { to, amount, note, from }
+          : { to, amount, note };
         const nonce = generateNonce();
         const queueOffline = () => {
           const tempId = uid("offline_stl");
@@ -1766,41 +1970,60 @@ export const useAppStore = create<AppStore>()(
                 tempId,
                 groupId,
                 from,
-                payload: { to, amount, note },
+                payload,
                 createdAt: new Date().toISOString(),
               },
             ],
           }));
           get().pushToast(
-            "Settlement saved offline — will sync when online",
+            receiverRecorded
+              ? "Payment saved offline — will sync when online"
+              : "Payment saved offline — it will be sent for confirmation when you're back online",
             "info"
           );
-          clearRemindersSettledBy(get().currentUser?.id, groupId, to, (id) =>
-            get().markNudgeRead(id)
-          );
+          if (!receiverRecorded) {
+            clearRemindersSettledBy(get().currentUser?.id, groupId, to, (id) =>
+              get().markNudgeRead(id)
+            );
+          }
         };
 
         if (!navigator.onLine) {
           queueOffline();
-          return;
+          return "queued";
         }
 
         try {
-          await api.recordSettlement(
+          const created = await api.recordSettlement(
             groupId,
-            { to, amount, note },
+            payload,
             personId,
             nonce
           );
           await invalidateGroupQueries(groupId);
-          get().pushToast("Marked as settled", "success");
-          clearRemindersSettledBy(get().currentUser?.id, groupId, to, (id) =>
-            get().markNudgeRead(id)
+          const status =
+            created?.status === "confirmed" || receiverRecorded
+              ? "confirmed"
+              : "pending";
+          const who = counterpartyName?.trim() || (receiverRecorded ? "" : "them");
+          get().pushToast(
+            status === "confirmed"
+              ? who
+                ? `Payment from ${who} recorded`
+                : "Payment recorded"
+              : `Payment recorded — waiting for ${who} to confirm`,
+            "success"
           );
+          if (!receiverRecorded) {
+            clearRemindersSettledBy(get().currentUser?.id, groupId, to, (id) =>
+              get().markNudgeRead(id)
+            );
+          }
+          return status;
         } catch (err) {
           if (isNetworkError(err)) {
             queueOffline();
-            return;
+            return "queued";
           }
           if (err instanceof ApiError && err.status === 403) {
             get().setGroupTokens(groupId, { keyRegistered: false });
@@ -1828,6 +2051,15 @@ export const useAppStore = create<AppStore>()(
         await invalidateGroupQueries(groupId);
         get().pushToast("Settlement voided", "info");
       },
+
+      confirmSettlement: (groupId, settlementId) =>
+        respondToSettlement(groupId, settlementId, "confirm"),
+
+      rejectSettlement: (groupId, settlementId, reason) =>
+        respondToSettlement(groupId, settlementId, "reject", reason),
+
+      cancelSettlement: (groupId, settlementId) =>
+        respondToSettlement(groupId, settlementId, "cancel"),
 
       createGroup: async ({ name, category, members }) => {
         const user = get().currentUser;
@@ -1933,6 +2165,8 @@ export const useAppStore = create<AppStore>()(
         const isTwoMemberDirectMatch = (
           g: RawUserGroup | RawGroupDetail
         ): boolean => {
+          // A ledger converted into a group (someone was added) is never a 1:1 again.
+          if (g.isDirect === false) return false;
           if (!Array.isArray(g.members) || g.members.length !== 2) return false;
           if (!isTokenForUser(get().tokens[g._id], me.id, true)) return false;
           const ids = new Set(g.members.map((m) => m._id));
@@ -1941,6 +2175,9 @@ export const useAppStore = create<AppStore>()(
 
         const candidates = Array.from(candidateMap.values());
         const existing =
+          candidates.find(
+            (g) => isTwoMemberDirectMatch(g) && g.isDirect === true
+          ) ??
           candidates.find(
             (g) => isTwoMemberDirectMatch(g) && g.category === "default"
           ) ?? candidates.find((g) => isTwoMemberDirectMatch(g));
@@ -2051,7 +2288,15 @@ export const useAppStore = create<AppStore>()(
         if (!me) {
           throw new Error("Please sign in first.");
         }
-        const p = await api.createOrFindUser(name.trim(), email.trim());
+        if (!me.id || !get().accountKeyTrusted) {
+          throw new Error("Verify this device before adding friends.");
+        }
+        const p = await api.resolveContact(
+          name.trim(),
+          email.trim(),
+          me.id,
+          generateNonce()
+        );
         if (p._id === me.id) {
           throw new Error("You cannot add yourself as a friend.");
         }
@@ -2072,15 +2317,53 @@ export const useAppStore = create<AppStore>()(
           );
           throw new Error("Please join this group first.");
         }
+        const meId = get().currentUser?.id;
+        const cachedGroup =
+          (meId
+            ? getCachedUserGroups(meId).find((g) => g?._id === groupId)
+            : undefined) ??
+          queryClient.getQueryData<RawGroupDetail>(
+            queryKeys.groupDetail(groupId)
+          );
+        const wasDirect = Boolean(
+          cachedGroup &&
+            (cachedGroup.isDirect ??
+              (cachedGroup.category === "default" &&
+                cachedGroup.members?.length === 2))
+        );
         const res = await api.addMemberToGroup(
           groupId,
           { name: name.trim(), email: email.trim() },
           personId,
           generateNonce()
         );
+        if (wasDirect) {
+          // The server converted the 1:1 ledger into a normal group: move it out of the
+          // 1:1 lists immediately (the refetch below brings the authoritative shape).
+          const patch = (g: RawUserGroup | RawGroupDetail) => ({
+            ...g,
+            isDirect: false,
+            ...(res.group?.name ? { name: res.group.name } : {}),
+            ...(res.group?.owner ? { owner: res.group.owner } : {}),
+          });
+          if (meId) {
+            queryClient.setQueryData<RawUserGroup[]>(
+              queryKeys.userGroups(meId),
+              (prev) =>
+                Array.isArray(prev)
+                  ? prev.map((g) => (g._id === groupId ? patch(g) : g))
+                  : prev
+            );
+          }
+          queryClient.setQueryData<RawGroupDetail>(
+            queryKeys.groupDetail(groupId),
+            (prev) => (prev ? patch(prev) : prev)
+          );
+          set({ activeNav: "group", activeGroupId: groupId });
+        }
         await Promise.all([
           invalidateGroupQueries(groupId),
-          invalidateUserGroups(get().currentUser?.id),
+          invalidateUserGroups(meId),
         ]);
         if (res.claimToken) {
           let secret: string | undefined;
@@ -2106,7 +2389,12 @@ export const useAppStore = create<AppStore>()(
             return;
           }
         }
-        get().pushToast(`${name} added to group`, "success");
+        get().pushToast(
+          wasDirect
+            ? `${name} added — your 1:1 is now a group`
+            : `${name} added to group`,
+          "success"
+        );
       },
 
       resolveConflict: async (conflictId, action) => {
@@ -2189,12 +2477,19 @@ export const useAppStore = create<AppStore>()(
             conflict.mutationType === "RECORD_SETTLEMENT" &&
             conflict.settlementTo
           ) {
+            const conflictFrom = conflict.localPayload.paid_by;
             await api.recordSettlement(
               conflict.groupId,
               {
                 to: conflict.settlementTo,
                 amount: conflict.localPayload.amount,
                 note: conflict.settlementNote,
+                // Receiver-recorded payments carry the payer explicitly.
+                ...(conflictFrom &&
+                conflictFrom !== personId &&
+                conflict.settlementTo === personId
+                  ? { from: conflictFrom }
+                  : {}),
               },
               personId,
               nonce
@@ -2877,15 +3172,31 @@ export const useAppStore = create<AppStore>()(
         throw new Error("Link is missing invite or recovery parameters.");
       },
 
-      applyApprovedGroups: async (groups) => {
-        const user = get().currentUser;
-        if (!user || !get().pendingApprovalRequest) return;
-        set({
+      applyApprovedGroups: async (groups, approvedPersonId) => {
+        const prevUser = get().currentUser;
+        if (!prevUser || !get().pendingApprovalRequest) return;
+        // Sign-in of an existing account starts without a personId (POST /users
+        // no longer reveals it); the approval response is where we learn it.
+        const personId = approvedPersonId || prevUser.id;
+        if (!personId) {
+          // Approved but id unknown (legacy server/WS replay): fetch via poll.
+          set({ approvalStatus: "waiting" });
+          return;
+        }
+        const user =
+          prevUser.id === personId ? prevUser : { ...prevUser, id: personId };
+        set((s) => ({
+          ...(prevUser.id !== personId
+            ? {
+                currentUser: user,
+                tokens: purgeForeignSessionTokens(s.tokens, personId),
+              }
+            : {}),
           accountKeyTrusted: true,
           accountKeyOwnerEmail: user.email.trim().toLowerCase(),
           pendingApprovalRequest: null,
           approvalStatus: null,
-        });
+        }));
         for (const g of groups) {
           await bindAccountKeyToGroup(g.groupId);
           get().setGroupTokens(g.groupId, {
@@ -2944,7 +3255,7 @@ export const useAppStore = create<AppStore>()(
             req.pollToken
           );
           if (res.status === "approved" && res.groups) {
-            await get().applyApprovedGroups(res.groups);
+            await get().applyApprovedGroups(res.groups, res.personId);
           } else if (res.status === "denied" || res.status === "expired") {
             get().handleApprovalOutcome(res.status);
           }
@@ -3274,6 +3585,10 @@ export const useAppStore = create<AppStore>()(
     {
       name: STORAGE_KEYS.ZUSTAND_STORE,
       storage: createJSONStorage(() => localStorage),
+      // Holds the offline queue: migrations must be lossless (see persistMigrations.ts).
+      version: STORE_PERSIST_VERSION,
+      migrate: (persisted, version) =>
+        migratePersistedStore(persisted, version) as unknown as AppStore,
       partialize: (state) => ({
         currentUser: state.currentUser,
         accountKeyTrusted: state.accountKeyTrusted,

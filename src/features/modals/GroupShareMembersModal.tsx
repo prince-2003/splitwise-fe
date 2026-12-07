@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { copyToClipboard } from "@/core/clipboard";
+import {
+  directLedgerConversionMessage,
+  isDirectLedger,
+} from "@/core/directLedger";
 import { computeGroupBalances } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import { Badge } from "@/ui/Badge";
@@ -65,6 +69,7 @@ export function GroupShareMembersModal({
   const [rotating, setRotating] = useState(false);
   const [copied, setCopied] = useState(false);
   const [kickingId, setKickingId] = useState<string | null>(null);
+  const [confirmingConversion, setConfirmingConversion] = useState(false);
   const [transferringId, setTransferringId] = useState<string | null>(null);
   const [groupNameInput, setGroupNameInput] = useState("");
   const [groupCategoryInput, setGroupCategoryInput] = useState("trip");
@@ -77,6 +82,7 @@ export function GroupShareMembersModal({
   const group = groups.find((g) => g.id === groupId);
 
   useEffect(() => {
+    setConfirmingConversion(false);
     if (!groupId) return;
     setActiveTab(initialTab);
   }, [groupId, initialTab]);
@@ -152,11 +158,10 @@ export function GroupShareMembersModal({
     isTokenForUser(tokens[groupId], currentUserId, true)
   );
   const isOwner = !!(currentUserId && ownerId === currentUserId && hasWriteAccess);
-  const isDirectGroup = Boolean(
-    group &&
-      (group.isDirect ??
-        (group.category === "default" && group.memberIds.length === 2))
-  );
+  const isDirectGroup = isDirectLedger(group);
+  const directFriendName = isDirectGroup
+    ? memberRows.find((r) => r.id !== currentUserId)?.name ?? ""
+    : "";
   const showSettingsTab = Boolean(group && !isDirectGroup && hasWriteAccess);
   const myNet =
     memberRows.find((r) => r.id === currentUserId)?.net ?? 0;
@@ -658,15 +663,51 @@ export function GroupShareMembersModal({
                   size="sm"
                   variant="primary"
                   onClick={() => {
+                    if (isDirectGroup) {
+                      setConfirmingConversion(true);
+                      return;
+                    }
                     onClose();
                     onAddMember(groupId);
                   }}
                 >
                   <Icon name="person_add" size={14} />
-                  <span>Add member</span>
+                  <span>{isDirectGroup ? "Add people" : "Add member"}</span>
                 </Button>
               )}
             </div>
+
+            {isDirectGroup && confirmingConversion && hasWriteAccess && onAddMember && (
+              <div
+                role="alertdialog"
+                aria-label="Turn this 1:1 into a group"
+                className="bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3"
+              >
+                <p className="text-body-sm text-light-on-surface">
+                  {directLedgerConversionMessage(directFriendName)}
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setConfirmingConversion(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setConfirmingConversion(false);
+                      onClose();
+                      onAddMember(groupId);
+                    }}
+                  >
+                    Continue
+                  </Button>
+                </div>
+              </div>
+            )}
 
             <div className="bg-alabaster border border-warm-stone rounded-xl divide-y divide-warm-stone max-h-[380px] overflow-y-auto">
               {memberRows.map((m) => {
@@ -759,6 +800,7 @@ export function GroupShareMembersModal({
                           onConfirm={() => handleTransferOwnership(m.id)}
                         />
 
+                        {!isDirectGroup && (
                         <ConfirmAction
                           idleLabel={
                             <>
@@ -781,6 +823,7 @@ export function GroupShareMembersModal({
                           busyLabel="Removing..."
                           onConfirm={() => handleKick(m.id)}
                         />
+                        )}
                       </div>
                     )}
                   </div>

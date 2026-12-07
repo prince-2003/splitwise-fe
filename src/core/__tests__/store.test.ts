@@ -285,7 +285,7 @@ describe("useAppStore critical contracts", () => {
     const settleSpy = vi
       .spyOn(api, "recordSettlement")
       .mockRejectedValueOnce(error)
-      .mockResolvedValueOnce({});
+      .mockResolvedValueOnce({} as never);
 
     useAppStore.setState({
       pendingQueue: [

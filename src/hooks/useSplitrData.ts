@@ -100,7 +100,35 @@ function mapRawExpense(groupId: string, e: RawExpense): Expense {
     ...(disputes && disputes.length > 0 ? { disputes } : {}),
     ...(e.kind ? { kind: e.kind } : {}),
     ...(e.source ? { source: e.source } : {}),
+    ...mapExpenseConfirmation(e),
     createdAt: e.createdAt,
+  };
+}
+
+/** Mirrors the server: naming someone else as payer makes the expense wait for them. */
+function optimisticConfirmation(
+  paidBy: string | undefined,
+  requesterId: string | null | undefined
+): Pick<Expense, "status" | "pendingPayerIds"> {
+  if (paidBy && requesterId && paidBy !== requesterId) {
+    return { status: "pending", pendingPayerIds: [paidBy] };
+  }
+  return { status: "active", pendingPayerIds: undefined };
+}
+
+/** Payer-confirmation fields; legacy rows without a status are active. */
+function mapExpenseConfirmation(e: RawExpense): Partial<Expense> {
+  const status = e.status === "pending" || e.status === "rejected" ? e.status : "active";
+  const rejectedBy = e.rejectedBy ? extractId(e.rejectedBy) : undefined;
+  const rejectedByName = e.rejectedBy ? extractName(e.rejectedBy) : undefined;
+  return {
+    status,
+    ...(status === "pending"
+      ? { pendingPayerIds: (e.pendingPayerIds ?? []).map((id) => String(id)) }
+      : {}),
+    ...(status === "rejected" && rejectedBy ? { rejectedBy } : {}),
+    ...(status === "rejected" && rejectedByName ? { rejectedByName } : {}),
+    ...(status === "rejected" && e.rejectedReason ? { rejectedReason: e.rejectedReason } : {}),
   };
 }
 
@@ -166,6 +194,16 @@ function mapRawSettlement(
     date: (st.settledAt || new Date().toISOString()).slice(0, 10),
     settledAt: st.settledAt,
     note: st.note,
+    // Legacy rows have no status → confirmed (they already moved balances).
+    status: st.status ?? "confirmed",
+    ...(st.recordedBy ? { recordedBy: String(st.recordedBy) } : {}),
+    ...(st.confirmedAt !== undefined ? { confirmedAt: st.confirmedAt } : {}),
+    ...(st.respondedBy !== undefined
+      ? { respondedBy: st.respondedBy ? String(st.respondedBy) : null }
+      : {}),
+    ...(st.rejectionReason !== undefined
+      ? { rejectionReason: st.rejectionReason }
+      : {}),
   };
 }
 
@@ -891,6 +929,7 @@ export function useSplitrData() {
           ...(item.payload.notes ? { notes: item.payload.notes } : {}),
           ...(item.payload.kind ? { kind: item.payload.kind } : {}),
           ...(item.payload.source ? { source: item.payload.source } : {}),
+          ...optimisticConfirmation(item.payload.paid_by, userId),
           splits: item.payload.split_details.map((s) => ({
             personId: s.id,
             name: peopleMap.get(s.id)?.name,
@@ -920,6 +959,7 @@ export function useSplitrData() {
                 ...(item.payload.source !== undefined
                   ? { source: item.payload.source }
                   : {}),
+                ...optimisticConfirmation(item.payload.paid_by, userId),
                 splits: item.payload.split_details.map((s) => ({
                   personId: s.id,
                   name: peopleMap.get(s.id)?.name,
@@ -934,12 +974,16 @@ export function useSplitrData() {
         const optimisticStl: Settlement = {
           id: item.tempId,
           groupId: item.groupId,
-          from: item.from || userId,
+          from: item.payload.from || item.from || userId,
           to: item.payload.to,
           amount: item.payload.amount,
           date: item.createdAt.slice(0, 10),
           settledAt: item.createdAt,
           note: item.payload.note,
+          // Queued debtor payments replay as pending; a receiver-recorded one confirms on sync.
+          // Either way nothing moves balances until the server says so.
+          status: "pending",
+          recordedBy: userId,
         };
         settlements = [optimisticStl, ...settlements];
       }

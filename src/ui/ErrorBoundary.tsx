@@ -2,6 +2,8 @@ import { Component, type ErrorInfo, type ReactNode } from "react";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { copyToClipboard } from "@/core/clipboard";
+import { exportDiagnosticLogs, logger } from "@/core/logger";
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -12,6 +14,7 @@ interface ErrorBoundaryState {
   error: Error | null;
   componentStack: string | null;
   showDetails: boolean;
+  copyStatus: "idle" | "copied" | "failed";
 }
 
 /**
@@ -27,6 +30,7 @@ export class ErrorBoundary extends Component<
     error: null,
     componentStack: null,
     showDetails: false,
+    copyStatus: "idle",
   };
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -37,6 +41,10 @@ export class ErrorBoundary extends Component<
   }
 
   componentDidCatch(error: Error, info: ErrorInfo): void {
+    logger.error("Unhandled render error", {
+      error,
+      componentStack: info.componentStack ?? undefined,
+    });
     this.setState({
       error,
       componentStack: info.componentStack ?? null,
@@ -47,12 +55,17 @@ export class ErrorBoundary extends Component<
     window.location.reload();
   };
 
+  private handleCopyDiagnostics = async () => {
+    const ok = await copyToClipboard(exportDiagnosticLogs());
+    this.setState({ copyStatus: ok ? "copied" : "failed" });
+  };
+
   render(): ReactNode {
     if (!this.state.hasError) {
       return this.props.children;
     }
 
-    const { error, componentStack, showDetails } = this.state;
+    const { error, componentStack, showDetails, copyStatus } = this.state;
     const diagnosticText = [
       error ? `${error.name}: ${error.message}` : "Unknown error",
       error?.stack,
@@ -106,7 +119,24 @@ export class ErrorBoundary extends Component<
                 size={16}
               />
             </button>
+
+            <button
+              type="button"
+              onClick={() => void this.handleCopyDiagnostics()}
+              className="min-h-[44px] px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            >
+              <Icon name="content_copy" size={16} />
+              <span>Copy diagnostics</span>
+            </button>
           </div>
+
+          <p role="status" aria-live="polite" className="text-body-sm text-light-on-surface-muted empty:hidden">
+            {copyStatus === "copied"
+              ? "Diagnostics copied. Secrets and emails are redacted."
+              : copyStatus === "failed"
+                ? "Couldn't access the clipboard. Open the details below to copy manually."
+                : ""}
+          </p>
 
           {showDetails && (
             <pre className="p-3 rounded-lg bg-alabaster border border-warm-stone text-xs font-mono text-light-on-surface-muted overflow-auto max-h-48 whitespace-pre-wrap break-words">

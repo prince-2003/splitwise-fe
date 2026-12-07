@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
+import { isDirectLedger } from "@/core/directLedger";
 import { computeGroupBalances, formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
@@ -543,6 +544,14 @@ export function Sidebar({
                         className="text-light-on-surface-muted shrink-0"
                       />
                       <span className="truncate">{group.name}</span>
+                      {isDirectLedger(group) && (
+                        <span
+                          className="shrink-0 rounded-full border border-warm-stone px-1.5 text-[0.625rem] leading-4 font-semibold text-light-on-surface-muted"
+                          title="1:1 ledger"
+                        >
+                          1:1
+                        </span>
+                      )}
                     </span>
 
                     <span

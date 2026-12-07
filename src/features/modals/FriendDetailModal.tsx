@@ -1,9 +1,11 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CATEGORY_META } from "@/core/categories";
+import { directLedgerConversionMessage } from "@/core/directLedger";
 import {
   computeDirectDebts,
   formatShortDate,
   getUserImpactOnExpense,
+  pendingSettlementAmount,
 } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
@@ -17,6 +19,7 @@ import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
+import { PendingSettlementsList } from "@/features/settlements/PendingSettlements";
 
 function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
@@ -37,6 +40,8 @@ export interface FriendDetailModalProps {
   onOpenGroup: (groupId: string) => void;
   onInspectExpense: (expense: Expense) => void;
   onSplitWithFriend: (friend: Person) => void;
+  /** Opens "add people" for the 1:1 with this friend (converts it into a group). */
+  onAddPeople?: (friend: Person) => void;
 }
 
 export function FriendDetailModal({
@@ -50,7 +55,15 @@ export function FriendDetailModal({
   onOpenGroup,
   onInspectExpense,
   onSplitWithFriend,
+  onAddPeople,
 }: FriendDetailModalProps) {
+  const [confirmingAddPeople, setConfirmingAddPeople] = useState(false);
+  const [confirmFriendId, setConfirmFriendId] = useState<string | null>(null);
+  // Reset the confirmation whenever a different friend is shown (no effect needed).
+  if ((friend?.id ?? null) !== confirmFriendId) {
+    setConfirmFriendId(friend?.id ?? null);
+    setConfirmingAddPeople(false);
+  }
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
   const currentUserId = currentUser?.id ?? "";
@@ -84,7 +97,22 @@ export function FriendDetailModal({
       totalNet = Math.round((totalNet + net) * 100) / 100;
       const hasWrite =
         !g.archivedAt && isTokenForUser(tokens[g.id], currentUserId, true);
-      return { group: g, net, canSettle: net < -0.01 && hasWrite };
+      // Don't prompt to pay again what is already awaiting the friend's confirmation.
+      const pending = pendingSettlementAmount(
+        settlements,
+        g.id,
+        currentUserId,
+        friend.id
+      );
+      const settleAmount =
+        net < 0 ? Math.max(0, Math.round((Math.abs(net) - pending) * 100) / 100) : 0;
+      return {
+        group: g,
+        net,
+        pending,
+        settleAmount,
+        canSettle: net < -0.01 && settleAmount >= 0.01 && hasWrite,
+      };
     });
 
     const sharedExpenses = expenses
@@ -159,6 +187,14 @@ export function FriendDetailModal({
           </div>
 
           {/* Per-Group balance Breakdown */}
+          <PendingSettlementsList
+            settlements={settlements}
+            people={[friend]}
+            groups={groups}
+            groupIds={new Set(groupRows.map((r) => r.group.id))}
+            withPersonId={friend.id}
+          />
+
           <section aria-label="Balances by group" className="space-y-2">
             <h3 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
               Balances by group ({groupRows.length})
@@ -169,7 +205,7 @@ export function FriendDetailModal({
               </p>
             ) : (
               <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
-                {groupRows.map(({ group, net, canSettle }) => (
+                {groupRows.map(({ group, net, pending, settleAmount, canSettle }) => (
                   <div
                     key={group.id}
                     className="p-3 flex items-center justify-between gap-2"
@@ -190,6 +226,12 @@ export function FriendDetailModal({
                           className="text-mono-sm font-semibold"
                         />
                       )}
+                      {pending >= 0.01 && (
+                        <p className="text-caption text-on-amber-tint">
+                          <CurrencyText amount={pending} className="text-caption" />{" "}
+                          pending confirmation
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -203,7 +245,7 @@ export function FriendDetailModal({
                               {
                                 from: currentUserId,
                                 to: friend.id,
-                                amount: Math.abs(net),
+                                amount: settleAmount,
                               },
                               group.id
                             );
@@ -305,6 +347,48 @@ export function FriendDetailModal({
               <Icon name="add" size={17} />
               <span>Split expense</span>
             </Button>
+            {onAddPeople && !confirmingAddPeople && (
+              <Button
+                variant="secondary"
+                onClick={() => setConfirmingAddPeople(true)}
+                disabled={!!splittingFriendId}
+                className="w-full min-h-[48px] mt-2"
+              >
+                <Icon name="person_add" size={17} />
+                <span>Add people</span>
+              </Button>
+            )}
+            {onAddPeople && confirmingAddPeople && (
+              <div
+                role="alertdialog"
+                aria-label="Turn this 1:1 into a group"
+                className="mt-2 bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3"
+              >
+                <p className="text-body-sm text-light-on-surface">
+                  {directLedgerConversionMessage(friend.name)}
+                </p>
+                <div className="flex items-center justify-end gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setConfirmingAddPeople(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="primary"
+                    onClick={() => {
+                      setConfirmingAddPeople(false);
+                      onClose();
+                      onAddPeople(friend);
+                    }}
+                  >
+                    Continue
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       )}

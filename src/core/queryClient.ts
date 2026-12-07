@@ -2,6 +2,11 @@ import { QueryClient, onlineManager } from "@tanstack/react-query";
 import { ApiError } from "@/core/apiClient";
 import { queryKeys } from "@/core/queryKeys";
 import { STORAGE_KEYS } from "@/core/storageConstants";
+import { APP_VERSION } from "@/core/env";
+import { logger } from "@/core/logger";
+
+/** Snapshot buster: schema version + deployed app version. */
+export const QUERY_CACHE_BUSTER = `s${STORAGE_KEYS.RQ_CACHE_SCHEMA_VERSION}:${APP_VERSION}`;
 
 interface PersistedEntry {
   queryKey: readonly unknown[];
@@ -11,6 +16,8 @@ interface PersistedEntry {
 
 interface PersistedSnapshot {
   savedAt: number;
+  /** Absent on pre-buster snapshots, which are treated as incompatible. */
+  buster?: string;
   entries: PersistedEntry[];
 }
 
@@ -128,6 +135,15 @@ export async function hydratePersistedQueryCache(): Promise<void> {
   try {
     const parsed = await idbGetSnapshot();
     if (!parsed || !Array.isArray(parsed.entries)) return;
+    if (parsed.buster !== QUERY_CACHE_BUSTER) {
+      // Cached server data from an incompatible build: drop it and refetch.
+      logger.info("discarding persisted query cache from another build", {
+        found: parsed.buster ?? null,
+        expected: QUERY_CACHE_BUSTER,
+      });
+      await idbClearSnapshot();
+      return;
+    }
     const now = Date.now();
     for (const entry of parsed.entries) {
       if (
@@ -178,6 +194,7 @@ function schedulePersist(): void {
       }
       const snapshot: PersistedSnapshot = {
         savedAt: Date.now(),
+        buster: QUERY_CACHE_BUSTER,
         entries,
       };
       void idbPutSnapshot(snapshot).catch(() => {});

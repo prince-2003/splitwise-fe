@@ -4,10 +4,9 @@ import {
   signAccountRequest,
   signDeviceRequest,
 } from "@/core/deviceAuth";
+import { getWsUrl } from "@/core/env";
+import { useSecurityAlertsStore } from "@/core/securityAlerts";
 
-const HTTP_BASE =
-  (import.meta.env.VITE_API_URL as string) || "http://localhost:3000";
-const WS_URL = `${HTTP_BASE.replace(/^http/i, "ws").replace(/\/+$/, "")}/ws`;
 
 export type WsAuthErrorCode = string;
 
@@ -30,6 +29,25 @@ export interface WsProofCredentials {
 
 export type WsApprovalStatus = "approved" | "denied" | "expired" | "completed";
 
+/** Payload of the `group:member_recovery_issued` security alert. */
+export interface WsMemberRecoveryIssued {
+  groupId: string;
+  groupName?: string;
+  issuedByName?: string;
+}
+
+/** Every server -> client message type this socket understands. */
+export type WsServerMessageType =
+  | "auth_ok"
+  | "auth_error"
+  | "query:invalidate"
+  | "device_auth:pending"
+  | "device_auth:resolved"
+  | "device:revoked"
+  | "account:deleted"
+  | "group:kicked"
+  | "group:member_recovery_issued";
+
 export interface DeviceAuthWsCallbacks {
   personId: string;
   proof?: WsProofCredentials;
@@ -41,7 +59,9 @@ export interface DeviceAuthWsCallbacks {
   ) => void;
   onResolved: (
     status: WsApprovalStatus,
-    groups?: WsProofCredentials[]
+    groups?: WsProofCredentials[],
+    /** Sent with `approved`: the account this device was admitted to. */
+    personId?: string
   ) => void;
   onAuthOk?: (personId: string) => void;
   onQueryInvalidate?: (
@@ -51,6 +71,8 @@ export interface DeviceAuthWsCallbacks {
   onDeviceRevoked?: (kid: string) => void;
   onAccountDeleted?: () => void;
   onGroupKicked?: (groupId: string) => void;
+  /** A group owner created a device-recovery link for THIS account. */
+  onMemberRecoveryIssued?: (event: WsMemberRecoveryIssued) => void;
   onAuthError?: (message: string, code?: WsAuthErrorCode) => void;
   onStatusChange?: (connected: boolean) => void;
 }
@@ -68,7 +90,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
   const connect = () => {
     if (closed || !navigator.onLine) return;
     try {
-      ws = new WebSocket(WS_URL);
+      ws = new WebSocket(getWsUrl());
     } catch {
       scheduleReconnect();
       return;
@@ -167,7 +189,11 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
               })
             );
           }
-          cb.onResolved(msg.status, msg.groups);
+          cb.onResolved(
+            msg.status,
+            msg.groups,
+            typeof msg.personId === "string" ? msg.personId : undefined
+          );
         } else if (
           msg?.type === "account:deleted" ||
           (msg?.type === "device:revoked" && msg?.reason === "account_deleted")
@@ -202,6 +228,20 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           }, 50);
         } else if (msg?.type === "group:kicked" && typeof msg.groupId === "string") {
           cb.onGroupKicked?.(msg.groupId);
+        } else if (
+          msg?.type === "group:member_recovery_issued" &&
+          typeof msg.groupId === "string"
+        ) {
+          const event: WsMemberRecoveryIssued = {
+            groupId: msg.groupId,
+            ...(typeof msg.groupName === "string" ? { groupName: msg.groupName } : {}),
+            ...(typeof msg.issuedByName === "string"
+              ? { issuedByName: msg.issuedByName }
+              : {}),
+          };
+          // Persist the alert even if no UI callback is wired (survives reloads).
+          useSecurityAlertsStore.getState().addMemberRecoveryAlert(cb.personId, event);
+          cb.onMemberRecoveryIssued?.(event);
         } else if (msg?.type === "auth_error") {
           cb.onAuthError?.(
             typeof msg.message === "string" ? msg.message : "Device authentication failed",

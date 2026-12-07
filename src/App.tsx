@@ -48,6 +48,7 @@ import {
 } from "@/hooks/useSyncLifecycle";
 import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
 import { ConflictBanner } from "@/features/banners/ConflictBanner";
+import { SecurityAlertBanner } from "@/features/banners/SecurityAlertBanner";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { AppShell } from "@/features/shell/AppShell";
 import { ToastStack } from "@/ui/ToastStack";
@@ -677,6 +678,28 @@ export default function App() {
     }
   };
 
+  // "Add people" from a 1:1: open (or create) the 1:1 ledger, then add members to it. The server
+  // converts it into a normal group on the first add; history and balances are kept.
+  const handleAddPeopleWithFriend = async (friend: Person) => {
+    if (splittingFriendId) return;
+    setSplittingFriendId(friend.id);
+    try {
+      const groupId = await ensureDirectGroup(friend.id, friend);
+      if (groupId) {
+        setActiveNav("group", groupId);
+        setFriendTargetGroupId(groupId);
+        setFriendModalOpen(true);
+      }
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not open friend group.",
+        "error"
+      );
+    } finally {
+      setSplittingFriendId(null);
+    }
+  };
+
   const handleRecoverMember = async (
     groupId: string,
     targetPersonId: string,
@@ -857,6 +880,9 @@ export default function App() {
         onInspectExpense={(exp) => setInspectingExpense(exp)}
         onSplitWithFriend={(friend) => {
           void handleSplitWithFriend(friend);
+        }}
+        onAddPeople={(friend) => {
+          void handleAddPeopleWithFriend(friend);
         }}
       />
     </Suspense>
@@ -1079,6 +1105,9 @@ export default function App() {
               onSplitWithFriend={(friend) => {
                 void handleSplitWithFriend(friend);
               }}
+              onAddPeopleWithFriend={(friend) => {
+                void handleAddPeopleWithFriend(friend);
+              }}
               onSelectFriend={(friend) => {
                 if (isDesktop) {
                   setSelectedFriend(friend);
@@ -1210,6 +1239,7 @@ export default function App() {
         }}
         banners={
           <>
+            <SecurityAlertBanner />
             <ApprovalBanners
               groups={groups}
               hasTrustedAccountAccess={hasTrustedAccountAccess}

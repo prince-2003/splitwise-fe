@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import { CATEGORY_META } from "@/core/categories";
 import {
+  expenseStatusOf,
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
 } from "@/core/ledger";
+import {
+  ExpenseConfirmationPanel,
+  ExpenseStatusBadge,
+} from "@/features/group/ExpenseConfirmation";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense } from "@/core/types";
 import { useSplitrData } from "@/hooks/useSplitrData";
@@ -85,9 +90,13 @@ export function ExpenseDetailModal({
       hasWriteAccess &&
       !isArchived
   );
+  // Disputes are for confirmed (active) expenses; named payers reject pending ones instead.
+  const status = expense ? expenseStatusOf(expense) : "active";
+  const isInactive = status !== "active";
   const canFlagDispute = Boolean(
     expense &&
       currentUserId &&
+      !isInactive &&
       !canMutate &&
       hasWriteAccess &&
       !isArchived &&
@@ -209,6 +218,11 @@ export function ExpenseDetailModal({
                     Pending sync
                   </Badge>
                 )}
+                <ExpenseStatusBadge
+                  expense={expense}
+                  people={people}
+                  currentUserId={currentUserId}
+                />
                 {hasDisputes && (
                   <Badge variant="coral" size="sm">
                     Disputed
@@ -223,6 +237,17 @@ export function ExpenseDetailModal({
             </div>
           </div>
 
+          <ExpenseConfirmationPanel
+            expense={expense}
+            people={people}
+            currentUserId={currentUserId}
+            canAct={hasWriteAccess && !isArchived && !isPendingSync}
+            isCreator={
+              Boolean(currentUserId) &&
+              (expense.createdBy || expense.paidBy) === currentUserId
+            }
+          />
+
           {/* Net Impact & Payer */}
           <div className="grid grid-cols-2 gap-2">
             <div className="bg-alabaster border border-warm-stone rounded-xl px-3.5 py-3">
@@ -231,14 +256,20 @@ export function ExpenseDetailModal({
               </span>
               <span
                 className={`block mt-0.5 tabular-mono text-mono-md font-semibold ${
-                  isSettled
+                  isInactive || isSettled
                     ? "text-light-on-surface-muted"
                     : impact > 0
                       ? "text-light-success"
                       : "text-light-error"
                 }`}
               >
-                {isSettled ? "Settled" : formatINR(impact, true)}
+                {isInactive
+                  ? status === "pending"
+                    ? "Not counted yet"
+                    : "Not counted"
+                  : isSettled
+                    ? "Settled"
+                    : formatINR(impact, true)}
               </span>
             </div>
 

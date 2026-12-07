@@ -344,9 +344,9 @@ export function useSyncLifecycle({
       onPendingApprovals: (requests, replay) => {
         setIncomingApprovals(requests, replay);
       },
-      onResolved: (status, resolvedGroups) => {
+      onResolved: (status, resolvedGroups, approvedPersonId) => {
         if (status === "approved" && resolvedGroups) {
-          void applyApprovedGroups(resolvedGroups);
+          void applyApprovedGroups(resolvedGroups, approvedPersonId);
         } else if (status === "completed") {
           void pollOutgoingApproval();
         } else if (status === "denied" || status === "expired") {

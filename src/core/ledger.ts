@@ -1,9 +1,11 @@
 import type {
   DebtEdge,
   Expense,
+  ExpenseStatus,
   Person,
   RecurringTemplate,
   Settlement,
+  SettlementStatus,
   SplitMethod,
   TemplateCadence,
 } from "@/core/types";
@@ -227,6 +229,47 @@ export function fromPaise(paise: number): number {
   return Math.round(paise) / 100;
 }
 
+/** Legacy settlement rows (no status) were applied immediately → confirmed. */
+export function settlementStatusOf(st: Pick<Settlement, "status">): SettlementStatus {
+  return st.status ?? "confirmed";
+}
+
+/** Only confirmed settlements move balances; pending/rejected/cancelled/voided never do. */
+export function isAppliedSettlement(st: Pick<Settlement, "status">): boolean {
+  return settlementStatusOf(st) === "confirmed";
+}
+
+/** Sum (₹) of pending settlements from `from` to `to` in a group, awaiting `to`'s confirmation. */
+export function pendingSettlementAmount(
+  settlements: Settlement[],
+  groupId: string,
+  from: string,
+  to: string
+): number {
+  let paise = 0;
+  for (const st of settlements) {
+    if (
+      st.groupId === groupId &&
+      st.from === from &&
+      st.to === to &&
+      settlementStatusOf(st) === "pending"
+    ) {
+      paise += toPaise(st.amount);
+    }
+  }
+  return paise / 100;
+}
+
+/** Legacy expenses (no status) already count toward balances → active. */
+export function expenseStatusOf(exp: Pick<Expense, "status">): ExpenseStatus {
+  return exp.status === "pending" || exp.status === "rejected" ? exp.status : "active";
+}
+
+/** Only active expenses move balances, totals or the kitty; pending/rejected never do. */
+export function isActiveExpense(exp: Pick<Expense, "status">): boolean {
+  return expenseStatusOf(exp) === "active";
+}
+
 /**
  * Computes net balance for every member in a group using integer paise.
  * Positive = owed money; Negative = owes money.
@@ -240,6 +283,7 @@ export function computeGroupBalances(
   for (const id of memberIds) balancesPaise[id] = 0;
 
   for (const exp of expenses) {
+    if (!isActiveExpense(exp)) continue;
     balancesPaise[exp.paidBy] =
       (balancesPaise[exp.paidBy] ?? 0) + toPaise(exp.amount);
     for (const s of exp.splits) {
@@ -249,6 +293,7 @@ export function computeGroupBalances(
   }
 
   for (const st of settlements) {
+    if (!isAppliedSettlement(st)) continue;
     const amtPaise = toPaise(st.amount);
     balancesPaise[st.from] = (balancesPaise[st.from] ?? 0) + amtPaise;
     balancesPaise[st.to] = (balancesPaise[st.to] ?? 0) - amtPaise;
@@ -326,6 +371,7 @@ export function computeDirectDebts(
   };
 
   for (const exp of expenses) {
+    if (!isActiveExpense(exp)) continue;
     for (const s of exp.splits) {
       if (s.personId !== exp.paidBy) {
         addFlow(s.personId, exp.paidBy, toPaise(s.share));
@@ -334,6 +380,7 @@ export function computeDirectDebts(
   }
 
   for (const st of settlements) {
+    if (!isAppliedSettlement(st)) continue;
     // Settlement reduces debt from `st.from` -> `st.to`
     addFlow(st.to, st.from, toPaise(st.amount));
   }
@@ -373,10 +420,12 @@ export function buildUpiLink(
 /**
  * Computes remaining Trip Kitty Pool balance in integer paise:
  * kitty_topup adds to pool; kitty-funded expenses and kitty_refund subtract from pool.
+ * Pending/rejected expenses are skipped (same formula the server uses to cap refunds).
  */
 export function computeKittyRemainingPaise(expenses: Expense[]): number {
   let remainingPaise = 0;
   for (const exp of expenses) {
+    if (!isActiveExpense(exp)) continue;
     const amtPaise = toPaise(exp.amount);
     if (exp.kind === "kitty_topup") {
       remainingPaise += amtPaise;
@@ -387,6 +436,57 @@ export function computeKittyRemainingPaise(expenses: Expense[]): number {
     }
   }
   return remainingPaise;
+}
+
+export interface KittyExpenseCheckInput {
+  kind?: Expense["kind"];
+  source?: Expense["source"];
+  paidBy: string;
+  /** The person saving the expense. */
+  requesterId: string;
+  kittyEnabled?: boolean;
+  kittyHolderId?: string | null;
+  splits: { personId: string; share: number }[];
+  amount: number;
+}
+
+/**
+ * Client mirror of the server's trip-kitty rules (the server stays authoritative).
+ * Returns a user-facing message, or null when the expense is allowed.
+ */
+export function kittyExpenseError(input: KittyExpenseCheckInput): string | null {
+  const kind = input.kind ?? "standard";
+  const source = input.source ?? "personal";
+  if (kind === "standard" && source !== "kitty") return null;
+  const holder = input.kittyHolderId || "";
+  if (!input.kittyEnabled || !holder) {
+    return "The trip kitty isn't set up for this group. Ask the group owner to enable it and choose a holder.";
+  }
+  if (kind === "kitty_topup") {
+    if (source === "kitty") return "A kitty top-up can't be paid from the kitty itself.";
+    if (input.paidBy !== input.requesterId) {
+      return "You can only top up the kitty with your own money — you must be the payer.";
+    }
+    if (input.paidBy === holder) return "The kitty holder can't top up the kitty to themselves.";
+    const nonZero = input.splits.filter((s) => toPaise(s.share) !== 0);
+    if (
+      nonZero.length !== 1 ||
+      nonZero[0].personId !== holder ||
+      toPaise(nonZero[0].share) !== toPaise(input.amount)
+    ) {
+      return "A kitty top-up must be split 100% to the kitty holder.";
+    }
+    return null;
+  }
+  if (input.requesterId !== holder) {
+    return kind === "kitty_refund"
+      ? "Only the kitty holder can refund the kitty."
+      : "Only the kitty holder can pay from the kitty.";
+  }
+  if (input.paidBy !== holder) {
+    return "Kitty payments and refunds must be paid by the kitty holder.";
+  }
+  return null;
 }
 
 /**

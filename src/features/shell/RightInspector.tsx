@@ -5,6 +5,7 @@ import {
   computeGroupBalances,
   computeSimplifiedDebts,
   formatINR,
+  pendingSettlementAmount,
 } from "@/core/ledger";
 import { readGuestSecret } from "@/core/storageConstants";
 import { isTokenForUser, useAppStore } from "@/core/store";
@@ -21,6 +22,7 @@ import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
+import { PendingSettlementsList } from "@/features/settlements/PendingSettlements";
 
 const NUDGE_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 
@@ -253,6 +255,17 @@ export function NetPositionAndSettlementsPanel({
         </article>
       )}
 
+      {currentUser && (
+        <PendingSettlementsList
+          settlements={settlements}
+          people={people}
+          groups={groups}
+          groupIds={new Set(scopedGroups.map((g) => g.id))}
+          showGroupName={activeNav !== "group"}
+          className="mt-4"
+        />
+      )}
+
       <div
         className={`grid ${
           showList
@@ -331,7 +344,33 @@ export function NetPositionAndSettlementsPanel({
                         100
                       );
                     })();
-                    const canSettle = hasAccess && maxNetSettle >= 0.01;
+                    // Amounts already recorded by the payer and awaiting the receiver's
+                    // confirmation: don't prompt to pay them twice.
+                    const pendingAmt = pendingSettlementAmount(
+                      settlements,
+                      groupId,
+                      edge.from,
+                      edge.to
+                    );
+                    const remainingToSettle = Math.max(
+                      0,
+                      Math.round((maxNetSettle - pendingAmt) * 100) / 100
+                    );
+                    const canSettle = hasAccess && remainingToSettle >= 0.01;
+                    // Receiver can record a payment they got outside Splitr (confirmed at once).
+                    const canRecordReceived =
+                      toYou &&
+                      !groupBalancesById.get(groupId)?.["__archived__"] &&
+                      isTokenForUser(tokens[groupId], currentUserId, true);
+                    const maxReceivable = (() => {
+                      if (!canRecordReceived) return 0;
+                      if (simplifyDebts || !balances) return edge.amount;
+                      const payerDebt = Math.max(0, -(balances[edge.from] ?? 0));
+                      const myOwed = Math.max(0, balances[currentUserId] ?? 0);
+                      return (
+                        Math.round(Math.min(edge.amount, payerDebt, myOwed) * 100) / 100
+                      );
+                    })();
                     const canRemind =
                       toYou &&
                       Math.round(edge.amount * 100) >= 100 &&
@@ -380,26 +419,51 @@ export function NetPositionAndSettlementsPanel({
                           />
                         </div>
 
+                        {pendingAmt >= 0.01 && (
+                          <p className="text-caption text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-1.5">
+                            <span className="tabular-mono">{formatINR(pendingAmt)}</span>{" "}
+                            pending confirmation
+                            {toYou ? " — confirm it above" : ""}
+                          </p>
+                        )}
+
                         {canSettle && (
                           <button
                             type="button"
                             onClick={() =>
                               onSettleEdge(
-                                maxNetSettle < edge.amount
-                                  ? { ...edge, amount: maxNetSettle }
+                                remainingToSettle < edge.amount
+                                  ? { ...edge, amount: remainingToSettle }
                                   : edge,
                                 groupId
                               )
                             }
                             className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                           >
-                            {maxNetSettle < edge.amount
-                              ? `Settle up (${formatINR(maxNetSettle)})`
+                            {remainingToSettle < edge.amount
+                              ? `Settle up (${formatINR(remainingToSettle)})`
                               : "Settle up"}
                           </button>
                         )}
 
-                        {hasAccess && !canSettle && (
+                        {canRecordReceived && maxReceivable >= 0.01 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onSettleEdge(
+                                maxReceivable < edge.amount
+                                  ? { ...edge, amount: maxReceivable }
+                                  : edge,
+                                groupId
+                              )
+                            }
+                            className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          >
+                            Record payment received
+                          </button>
+                        )}
+
+                        {hasAccess && !canSettle && pendingAmt < 0.01 && (
                           <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-2">
                             Covered by group net balance — enable Simplified Debts to
                             settle net totals.

@@ -1,6 +1,13 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { formatINR, fromPaise, toPaise } from "@/core/ledger";
+import { directLedgerConversionMessage } from "@/core/directLedger";
+import {
+  formatINR,
+  fromPaise,
+  isAppliedSettlement,
+  settlementStatusOf,
+  toPaise,
+} from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
 import { Button } from "@/ui/Button";
@@ -22,6 +29,8 @@ export interface FriendsViewProps {
   onAddFriend: () => void;
   onSplitWithFriend: (friend: Person) => void;
   onSelectFriend?: (friend: Person) => void;
+  /** "Add people" from the 1:1 with this friend (converts the 1:1 into a group). */
+  onAddPeopleWithFriend?: (friend: Person) => void;
 }
 
 function getInitials(name?: string | null): string {
@@ -45,7 +54,9 @@ export function FriendsView({
   onAddFriend,
   onSplitWithFriend,
   onSelectFriend,
+  onAddPeopleWithFriend,
 }: FriendsViewProps) {
+  const [confirmAddForId, setConfirmAddForId] = useState<string | null>(null);
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
 
@@ -87,6 +98,8 @@ export function FriendsView({
 
     for (const st of settlements) {
       if (!accessibleGroupIds.has(st.groupId)) continue;
+      // Pending/rejected/cancelled/voided settlements never moved money.
+      if (!isAppliedSettlement(st)) continue;
       if (st.from === currentUserId) {
         balancesPaise[st.to] =
           (balancesPaise[st.to] ?? 0) + toPaise(st.amount);
@@ -102,6 +115,20 @@ export function FriendsView({
     }
     return balances;
   }, [people, expenses, settlements, accessibleGroupIds, currentUserId]);
+
+  /** Per friend: ₹ awaiting confirmation between you and them (either direction). */
+  const pendingByFriend = useMemo(() => {
+    const paise: Record<string, number> = {};
+    for (const st of settlements) {
+      if (!accessibleGroupIds.has(st.groupId)) continue;
+      if (settlementStatusOf(st) !== "pending") continue;
+      const other =
+        st.from === currentUserId ? st.to : st.to === currentUserId ? st.from : null;
+      if (!other) continue;
+      paise[other] = (paise[other] ?? 0) + toPaise(st.amount);
+    }
+    return paise;
+  }, [settlements, accessibleGroupIds, currentUserId]);
 
   const friends = useMemo(
     () => people.filter((p) => p.id !== currentUserId),
@@ -249,21 +276,78 @@ export function FriendsView({
                           </span>
                         )}
                       </p>
+                      {(pendingByFriend[friend.id] ?? 0) > 0 && (
+                        <p className="text-caption text-on-amber-tint mt-0.5">
+                          <span className="tabular-mono">
+                            {formatINR(fromPaise(pendingByFriend[friend.id]))}
+                          </span>{" "}
+                          pending confirmation
+                        </p>
+                      )}
                     </div>
                   </button>
 
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={!!splittingFriendId}
-                    loading={splittingFriendId === friend.id}
-                    loadingText="Opening..."
-                    onClick={() => onSplitWithFriend(friend)}
-                    className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster shrink-0"
-                  >
-                    Split
-                  </Button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {onAddPeopleWithFriend && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        aria-label={`Add people with ${friend.name}`}
+                        title="Add people"
+                        disabled={!!splittingFriendId}
+                        onClick={() =>
+                          setConfirmAddForId((cur) =>
+                            cur === friend.id ? null : friend.id
+                          )
+                        }
+                        className="min-h-[48px] md:min-h-[40px] px-3 bg-alabaster"
+                      >
+                        <Icon name="person_add" size={16} />
+                      </Button>
+                    )}
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!!splittingFriendId}
+                      loading={splittingFriendId === friend.id}
+                      loadingText="Opening..."
+                      onClick={() => onSplitWithFriend(friend)}
+                      className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster"
+                    >
+                      Split
+                    </Button>
+                  </div>
                 </article>
+                {onAddPeopleWithFriend && confirmAddForId === friend.id && (
+                  <div
+                    role="alertdialog"
+                    aria-label={`Turn your 1:1 with ${friend.name} into a group`}
+                    className="mt-2 bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3"
+                  >
+                    <p className="text-body-sm text-light-on-surface">
+                      {directLedgerConversionMessage(friend.name)}
+                    </p>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => setConfirmAddForId(null)}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => {
+                          setConfirmAddForId(null);
+                          onAddPeopleWithFriend(friend);
+                        }}
+                      >
+                        Continue
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </motion.div>
             );
           })}

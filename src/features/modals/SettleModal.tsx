@@ -52,6 +52,10 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
   const [customAmt, setCustomAmt] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [settledSuccess, setSettledSuccess] = useState(false);
+  /** Outcome of the last submit: payer-recorded payments wait for the receiver. */
+  const [resultStatus, setResultStatus] = useState<
+    "pending" | "confirmed" | "queued" | null
+  >(null);
   const [error, setError] = useState("");
   const [copiedField, setCopiedField] = useState<"upi" | "amount" | null>(null);
   const [mobileQrOpen, setMobileQrOpen] = useState(false);
@@ -93,6 +97,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     setError("");
     setSubmitting(false);
     setSettledSuccess(false);
+    setResultStatus(null);
     setCopiedField(null);
     setMobileQrOpen(false);
     setHydratedKey(sessionKey);
@@ -188,6 +193,13 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
       ? "You"
       : toPerson?.name.split(" ")[0] || "Member";
 
+  // The receiver recording money they got: confirmed immediately, nobody else to confirm.
+  const receiverMode =
+    !!edge && edge.to === currentUserId && edge.from !== currentUserId;
+  const counterpartyFirstName = receiverMode
+    ? fromPerson?.name.split(" ")[0] || "Member"
+    : toPerson?.name.split(" ")[0] || "Member";
+
   const amt = parseFloat(customAmt) || 0;
   const maxAmount = edge?.amount ?? 0;
   const recipientUpiId =
@@ -252,21 +264,33 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     }
     setSubmitting(true);
     try {
-      await recordSettlement({
+      const outcome = await recordSettlement({
         groupId: target.groupId,
         from: target.edge.from,
         to: target.edge.to,
         amount: Math.round(amt * 100) / 100,
         note: note.trim() || undefined,
+        counterpartyName: counterpartyFirstName,
       });
+      const status =
+        outcome === "confirmed" || outcome === "queued" || outcome === "pending"
+          ? outcome
+          : receiverMode
+            ? "confirmed"
+            : "pending";
       cancelAndClearDraft();
       setNote("");
       setCustomAmt("");
+      setResultStatus(status);
       setSettledSuccess(true);
-      closeTimerRef.current = window.setTimeout(() => {
-        closeTimerRef.current = null;
-        onClose();
-      }, 380);
+      // Give the payer a moment to read that the receiver still has to confirm.
+      closeTimerRef.current = window.setTimeout(
+        () => {
+          closeTimerRef.current = null;
+          onClose();
+        },
+        status === "confirmed" ? 380 : 1600
+      );
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not record settlement."
@@ -280,7 +304,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     <BottomSheet
       isOpen={!!target}
       onClose={handleClose}
-      title="Record settlement"
+      title={receiverMode ? "Record payment received" : "Record settlement"}
       maxWidthClass="md:max-w-[460px]"
     >
       {target && edge && (
@@ -501,6 +525,25 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           </div>
         </div>
 
+        {!settledSuccess && (
+          <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
+            {receiverMode
+              ? `Use this when ${counterpartyFirstName} paid you outside Splitr. It updates balances right away.`
+              : `${counterpartyFirstName} will be asked to confirm. Balances update once they do.`}
+          </p>
+        )}
+
+        {settledSuccess && resultStatus && resultStatus !== "confirmed" && (
+          <p
+            role="status"
+            className="text-body-sm text-on-amber-tint bg-amber-tint border border-amber/30 px-3.5 py-2.5 rounded-xl"
+          >
+            {resultStatus === "queued"
+              ? `Saved offline — it will be sent to ${counterpartyFirstName} for confirmation when you're back online.`
+              : `Payment recorded — waiting for ${counterpartyFirstName} to confirm.`}
+          </p>
+        )}
+
         {error && (
           <p
             role="alert"
@@ -539,12 +582,14 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                   transition={{ duration: 0.32, ease: EASE_TACTILE }}
                 />
               </motion.svg>
-              <span>Settled!</span>
+              <span>
+                {resultStatus === "confirmed" ? "Settled!" : "Sent for confirmation"}
+              </span>
             </>
           ) : (
             <>
               <Icon name="check_circle" size={20} filled className="text-light-success" />
-              <span>Mark as Settled</span>
+              <span>{receiverMode ? "Record payment received" : "Mark as Settled"}</span>
             </>
           )}
         </Button>
