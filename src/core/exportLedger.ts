@@ -15,7 +15,9 @@ function escapeCsvCell(value: string | number | undefined | null): string {
     (/^[\t\r ]*[=+\-@]/.test(str) || /^[\t\r]/.test(str))
       ? `'${str}`
       : str;
-  if (/[",\n\r]/.test(neutralized)) {
+  // Also quote on ";" and tab: semicolon-separator locales (common Excel
+  // setups) would otherwise split "x;=1+1" into a second, formula cell.
+  if (/[",;\t\n\r]/.test(neutralized)) {
     return `"${neutralized.replace(/"/g, '""')}"`;
   }
   return neutralized;

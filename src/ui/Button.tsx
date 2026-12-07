@@ -73,8 +73,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   secondary:
     "bg-light-surface-card text-light-on-surface border border-warm-stone hover:bg-light-surface-subtle",
   ghost: "bg-transparent text-light-on-surface hover:bg-light-surface-subtle",
-  danger: "bg-coral text-white hover:bg-light-error",
-  emerald: "bg-emerald text-white hover:bg-light-success",
+  // Darker success/error fills: white text on emerald/coral fails WCAG AA
+  danger: "bg-light-error text-on-obsidian hover:opacity-90",
+  emerald: "bg-light-success text-on-obsidian hover:opacity-90",
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {

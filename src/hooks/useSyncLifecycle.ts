@@ -107,9 +107,14 @@ export function useSyncLifecycle({
       );
     }
 
+    // Account sign-in links grant full account access, so they always need an
+    // explicit confirmation — even when nobody is signed in — otherwise a
+    // link sent by someone else silently signs this browser into their
+    // account (login CSRF).
     if (
-      st.currentUser &&
-      (accountLinkToken || (inviteGroupId && (inviteClaim || inviteLink))) &&
+      ((st.currentUser &&
+        (accountLinkToken || (inviteGroupId && (inviteClaim || inviteLink)))) ||
+        (!st.currentUser && accountLinkToken)) &&
       onConfirmExternalInviteRef.current
     ) {
       onConfirmExternalInviteRef.current({
@@ -431,8 +436,17 @@ export function useSyncLifecycle({
         return;
       }
 
+      // Never fire the quick-add shortcut while any sheet/dialog is open:
+      // with focus on a button inside e.g. the edit form, "N" would reset the
+      // form to a blank expense and silently discard the edits.
+      const dialogOpen =
+        !!target?.closest?.('[role="dialog"]') ||
+        !!document.querySelector('[role="dialog"][aria-modal="true"]');
+
       if (
         !isTyping &&
+        !dialogOpen &&
+        !e.defaultPrevented &&
         (e.key === "n" || e.key === "N") &&
         !e.metaKey &&
         !e.ctrlKey &&

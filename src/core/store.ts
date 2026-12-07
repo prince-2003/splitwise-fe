@@ -7,6 +7,7 @@ import {
   type PaginatedResponse,
   type RawExpense,
   type RawGroupDetail,
+  type RawPaymentNudge,
   type RawUserGroup,
 } from "@/core/apiClient";
 import { inferCategory } from "@/core/categories";
@@ -32,6 +33,7 @@ import {
 } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import {
+  clearDraft,
   clearGuestSecret,
   readGuestSecret,
   STORAGE_KEYS,
@@ -157,6 +159,47 @@ function getCachedUserGroups(userId: string): RawUserGroup[] {
   );
 }
 
+/**
+ * After the current user pays `creditorId` in `groupId`, mark that person's
+ * unread payment reminders for the group as read. Reminders are cleared only
+ * once a settlement is recorded (or queued), never just for opening the sheet.
+ */
+function clearRemindersSettledBy(
+  userId: string | undefined,
+  groupId: string,
+  creditorId: string,
+  markRead: (nudgeId: string) => Promise<void>
+): void {
+  if (!userId) return;
+  const cached = queryClient.getQueryData<unknown>(queryKeys.userNudges(userId));
+  if (!Array.isArray(cached)) return;
+  const idOf = (v: unknown): string =>
+    typeof v === "string"
+      ? v
+      : v && typeof v === "object" && typeof (v as { _id?: unknown })._id === "string"
+        ? (v as { _id: string })._id
+        : "";
+  for (const n of cached as RawPaymentNudge[]) {
+    if (
+      n &&
+      !n.readAt &&
+      idOf(n.group) === groupId &&
+      idOf(n.from) === creditorId &&
+      idOf(n.to) === userId
+    ) {
+      void markRead(n._id);
+    }
+  }
+}
+
+const MAX_VISIBLE_TOASTS = 4;
+
+function isIdempotencyInProgress(err: ApiError): boolean {
+  const msg =
+    typeof err.data?.message === "string" ? err.data.message : err.message;
+  return /already in progress/i.test(msg ?? "");
+}
+
 function buildSyncConflictFromMutation(
   item: QueuedMutation,
   reason: SyncConflict["reason"],
@@ -183,6 +226,7 @@ function buildSyncConflictFromMutation(
         paid_by: item.from || personId || "",
         split_details: [{ id: item.payload.to, share: item.payload.amount }],
       },
+      originalNonce: item.nonce,
       createdAt,
     };
   }
@@ -228,9 +272,19 @@ function buildSyncConflictFromMutation(
       split_details: item.payload.split_details,
     },
     currentVersion,
+    ...(item.type === "ADD_EXPENSE" ? { originalNonce: item.nonce } : {}),
     createdAt,
   };
 }
+
+export type SignOutOptions =
+  | {
+      mode: "full";
+      /** Human-readable ways back in, e.g. ["a passkey", "a backup code"]. */
+      waysBackIn: string[];
+    }
+  | { mode: "no_recovery" }
+  | { mode: "unavailable"; reason: "offline" | "limited" | "error" };
 
 export interface AppStore {
   currentUser: Person | null;
@@ -269,6 +323,8 @@ export interface AppStore {
   pruneRemovedGroupTokens: (serverGroupIds: string[]) => void;
 
   flushQueue: () => Promise<void>;
+  /** Internal: flush body, run while holding the cross-tab queue lock. */
+  _flushQueueLocked: () => Promise<void>;
   openInviteGroup: (
     groupId: string,
     groupSecret?: string,
@@ -420,12 +476,22 @@ export interface AppStore {
   checkIncomingApprovals: () => Promise<void>;
   respondIncomingApproval: (
     requestId: string,
-    action: "approve" | "deny"
+    action: "approve" | "deny",
+    code?: string
   ) => Promise<void>;
   handleDeviceRevoked: (revokedKid?: string, force?: boolean) => Promise<void>;
   handleAccountDeleted: () => Promise<void>;
   handleGroupKicked: (groupId: string) => void;
   generateAccountLinkUrl: () => Promise<string>;
+  /**
+   * Decides whether this device can be fully signed out: only when the user has
+   * another way back in (another trusted device, a passkey, or backup codes).
+   */
+  getSignOutOptions: () => Promise<SignOutOptions>;
+  /** Fully signs this device out: revokes its key server-side and wipes it locally. */
+  signOutDevice: () => Promise<void>;
+  /** Kills the live pairing link on the server (best effort) and locally. */
+  cancelAccountPairingLink: () => Promise<void>;
   fetchAccountPairingLink: (
     forceRefresh?: boolean
   ) => Promise<{ url: string; expiresAt: number }>;
@@ -444,6 +510,9 @@ const uid = (prefix: string) =>
   `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 export const PAIRING_LINK_TTL_MS = 5 * 60 * 1000;
+
+export const RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE =
+  "Verify this device to change your name.";
 
 const directGroupInFlight = new Map<string, Promise<string>>();
 let pairingInFlight: {
@@ -711,9 +780,22 @@ export const useAppStore = create<AppStore>()(
           category: g.category || "trip",
           memberIds: g.members.map((m) => m._id),
         }));
+        // Person.name is account-wide, so the backend requires an account-trusted key
+        // (group-only claim/recovery keys get 403). Never sign the rename with one.
+        const tokens = get().tokens;
+        if (
+          !hasTrustedAccountToken(tokens, user.id, true, get().accountKeyTrusted)
+        ) {
+          get().pushToast(RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE, "error");
+          return;
+        }
+        const trustedTokens: Record<string, GroupTokens> = {};
+        for (const [gid, tok] of Object.entries(tokens)) {
+          if (tok && tok.trustedForAccount !== false) trustedTokens[gid] = tok;
+        }
         const entry = getActiveVerifiedToken(
           mappedGroups,
-          get().tokens,
+          trustedTokens,
           user.id
         );
         if (!entry) {
@@ -775,6 +857,85 @@ export const useAppStore = create<AppStore>()(
         get().pushToast("Signed out", "info");
       },
 
+      getSignOutOptions: async () => {
+        const user = get().currentUser;
+        if (!user) return { mode: "unavailable", reason: "error" };
+        if (!navigator.onLine) return { mode: "unavailable", reason: "offline" };
+        const keyReady = await hasAccountKey();
+        if (
+          !hasTrustedAccountToken(
+            get().tokens,
+            user.id,
+            keyReady,
+            get().accountKeyTrusted
+          )
+        ) {
+          return { mode: "unavailable", reason: "limited" };
+        }
+        try {
+          const [devices, passkeys, codes, myKid] = await Promise.all([
+            api.listAccountDevices(user.id, generateNonce()),
+            api.listPasskeys(user.id, generateNonce()),
+            api.getRecoveryCodesStatus(user.id, generateNonce()),
+            getAccountKeyKid(),
+          ]);
+          const waysBackIn: string[] = [];
+          if (devices.some((d) => d.kid !== myKid)) {
+            waysBackIn.push("another signed-in device");
+          }
+          if ((passkeys.count ?? passkeys.passkeys?.length ?? 0) > 0) {
+            waysBackIn.push("a passkey");
+          }
+          if (codes.hasCodes && (codes.remainingCount ?? 0) > 0) {
+            waysBackIn.push("a backup code");
+          }
+          return waysBackIn.length > 0
+            ? { mode: "full", waysBackIn }
+            : { mode: "no_recovery" };
+        } catch {
+          return { mode: "unavailable", reason: "error" };
+        }
+      },
+
+      signOutDevice: async () => {
+        const user = get().currentUser;
+        if (!user) return;
+        if (!navigator.onLine) {
+          throw new Error("You're offline — reconnect to sign out of this device.");
+        }
+        const kid = await getAccountKeyKid();
+        if (!kid) {
+          throw new Error("Could not find this device's key. Try again.");
+        }
+        // Kill any live pairing link while this key can still sign requests.
+        await get().cancelAccountPairingLink();
+        // Remove this browser's push subscription (the server prunes its copy
+        // when the key is revoked).
+        try {
+          const reg = await Promise.race([
+            navigator.serviceWorker?.getRegistration?.(),
+            new Promise<undefined>((r) => setTimeout(() => r(undefined), 2000)),
+          ]);
+          const sub = await reg?.pushManager?.getSubscription?.();
+          await sub?.unsubscribe();
+        } catch {
+          // Best effort
+        }
+        // Revoke this device's key on the server, so the stored key can never
+        // be used to sign back in from this browser.
+        await api.revokeAccountDevice(kid, user.id, generateNonce());
+        clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
+        clearDraft(STORAGE_KEYS.DRAFT_SETTLE);
+        clearDraft(STORAGE_KEYS.DRAFT_GROUP);
+        try {
+          sessionStorage.removeItem(STORAGE_KEYS.GUEST_SECRETS);
+        } catch {
+          // Ignore storage errors
+        }
+        await get().switchAccountCleanly();
+        get().pushToast("Signed out of this device", "info");
+      },
+
       switchAccountCleanly: async () => {
         clearPairingInFlight();
         set({
@@ -796,6 +957,26 @@ export const useAppStore = create<AppStore>()(
       },
 
       flushQueue: async () => {
+        if (get().isSyncingQueue || !navigator.onLine) return;
+        if (get().pendingQueue.length === 0) return;
+        // Serialize flushes across tabs: two tabs replaying the same persisted
+        // queue concurrently race on the server's idempotency lock.
+        const locks =
+          typeof navigator !== "undefined" ? navigator.locks : undefined;
+        if (locks?.request) {
+          await locks.request(
+            "splitr-flush-queue",
+            { ifAvailable: true },
+            async (lock) => {
+              if (lock) await get()._flushQueueLocked();
+            }
+          );
+          return;
+        }
+        await get()._flushQueueLocked();
+      },
+
+      _flushQueueLocked: async () => {
         if (get().isSyncingQueue || !navigator.onLine) return;
         const queue = [...get().pendingQueue];
         if (queue.length === 0) return;
@@ -891,6 +1072,32 @@ export const useAppStore = create<AppStore>()(
               syncedCount++;
             } catch (err) {
               if (isNetworkError(err)) {
+                break;
+              }
+              // Transient/auth-recoverable failures: keep the item (and every
+              // item after it, preserving FIFO order) and retry on the next
+              // flush with the SAME nonce, so nothing is lost or duplicated.
+              //  - 429: rate limited
+              //  - 401: e.g. clock skew outside the signature window
+              //  - 409 "already in progress": another tab/request holds the
+              //    idempotency lock for this nonce
+              if (
+                err instanceof ApiError &&
+                (err.status === 429 ||
+                  err.status === 401 ||
+                  (err.status === 409 && isIdempotencyInProgress(err)))
+              ) {
+                if (err.status === 401) {
+                  get().pushToast(
+                    "Sync paused: request was rejected. Check your device clock — changes are kept and will retry.",
+                    "error"
+                  );
+                } else if (err.status === 429) {
+                  get().pushToast(
+                    "Sync paused: too many requests. Changes are kept and will retry shortly.",
+                    "info"
+                  );
+                }
                 break;
               }
               if (
@@ -1453,7 +1660,12 @@ export const useAppStore = create<AppStore>()(
               ],
             };
           });
-          get().pushToast("Deleted offline — will sync when online", "info");
+          get().pushToast(
+            expenseId.startsWith("offline_")
+              ? "Unsynced expense removed"
+              : "Delete saved offline — it will sync when you're back online",
+            "info"
+          );
         };
 
         if (!navigator.onLine || expenseId.startsWith("offline_")) {
@@ -1563,6 +1775,9 @@ export const useAppStore = create<AppStore>()(
             "Settlement saved offline — will sync when online",
             "info"
           );
+          clearRemindersSettledBy(get().currentUser?.id, groupId, to, (id) =>
+            get().markNudgeRead(id)
+          );
         };
 
         if (!navigator.onLine) {
@@ -1579,6 +1794,9 @@ export const useAppStore = create<AppStore>()(
           );
           await invalidateGroupQueries(groupId);
           get().pushToast("Marked as settled", "success");
+          clearRemindersSettledBy(get().currentUser?.id, groupId, to, (id) =>
+            get().markNudgeRead(id)
+          );
         } catch (err) {
           if (isNetworkError(err)) {
             queueOffline();
@@ -1957,7 +2175,16 @@ export const useAppStore = create<AppStore>()(
               "Group device key is not verified yet. Re-open the invite link before retrying."
             );
           }
-          const nonce = generateNonce();
+          // Creates reuse the original queued nonce: if the first attempt
+          // actually landed, the server replays it instead of duplicating.
+          const isCreate =
+            conflict.mutationType === "RECORD_SETTLEMENT" ||
+            conflict.mutationType === "ADD_EXPENSE" ||
+            !conflict.expenseId;
+          const nonce =
+            isCreate && conflict.originalNonce
+              ? conflict.originalNonce
+              : generateNonce();
           if (
             conflict.mutationType === "RECORD_SETTLEMENT" &&
             conflict.settlementTo
@@ -2574,7 +2801,7 @@ export const useAppStore = create<AppStore>()(
               approvalStatus: "waiting",
             });
             get().pushToast(
-              `Approval code ${res.code} sent to your other device`,
+              `Enter code ${res.code} on your other device to approve`,
               "success"
             );
           } else if (res.hasRegisteredDevices === false) {
@@ -2839,7 +3066,7 @@ export const useAppStore = create<AppStore>()(
         get().pushToast("You were removed from this group", "info");
       },
 
-      respondIncomingApproval: async (requestId, action) => {
+      respondIncomingApproval: async (requestId, action, code) => {
         if (!navigator.onLine) {
           get().pushToast(
             "You are offline — reconnect to approve or deny this sign-in.",
@@ -2853,7 +3080,8 @@ export const useAppStore = create<AppStore>()(
           requestId,
           action,
           user.id,
-          generateNonce()
+          generateNonce(),
+          code
         );
         queryClient.setQueryData<IncomingApproval[]>(
           queryKeys.accountApprovals(user.id),
@@ -2880,6 +3108,18 @@ export const useAppStore = create<AppStore>()(
         }
         const res = await api.createAccountLink(user.id, generateNonce());
         return `${window.location.origin}/?accountLink=${res.accountLinkToken}`;
+      },
+
+      cancelAccountPairingLink: async () => {
+        const user = get().currentUser;
+        clearPairingInFlight();
+        set({ accountPairingCache: null });
+        if (!user || !navigator.onLine) return;
+        try {
+          await api.cancelAccountLinks(user.id, generateNonce());
+        } catch {
+          // Best effort: the link still expires server-side after 5 minutes.
+        }
       },
 
       fetchAccountPairingLink: async (forceRefresh = false) => {
@@ -3009,10 +3249,23 @@ export const useAppStore = create<AppStore>()(
 
       pushToast: (message, type = "success") => {
         const id = uid("toast");
-        set((s) => ({ toasts: [...s.toasts, { id, message, type }] }));
-        setTimeout(() => {
-          get().dismissToast(id);
-        }, 3200);
+        set((s) => {
+          // A repeat of a toast that's still showing replaces it (fresh id =
+          // fresh timer + re-announcement) instead of stacking copies.
+          const rest = s.toasts.filter(
+            (t) => !(t.message === message && t.type === type)
+          );
+          // Keep the stack short; drop the oldest non-error first so an error
+          // isn't pushed off screen by later confirmations.
+          const next = [...rest, { id, message, type }];
+          while (next.length > MAX_VISIBLE_TOASTS) {
+            const dropAt = next.findIndex((t) => t.type !== "error");
+            next.splice(dropAt === -1 || dropAt === next.length - 1 ? 0 : dropAt, 1);
+          }
+          return { toasts: next };
+        });
+        // Auto-dismiss timing lives in <ToastStack> so it can pause while the
+        // toast is hovered or focused.
       },
 
       dismissToast: (id) =>

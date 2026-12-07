@@ -13,7 +13,7 @@ export type WsAuthErrorCode = string;
 
 export interface WsPendingApprovalItem {
   _id: string;
-  code: string;
+  code?: string;
   deviceLabel: string;
   createdAt: string;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { hasTrustedAccountToken, isTokenForUser, useAppStore } from "@/core/store";
 import type {
@@ -34,6 +34,8 @@ export interface AppShellProps {
   hasTrustedAccountAccess?: boolean;
   pairingRefreshKey?: number;
   isFetching?: boolean;
+  /** Last refresh failed (data on screen may be stale). */
+  syncError?: string | null;
   unreadNudgesCount?: number;
   selectedFriend?: Person | null;
   splittingFriendId?: string | null;
@@ -63,6 +65,7 @@ export function AppShell({
   hasTrustedAccountAccess,
   pairingRefreshKey = 0,
   isFetching = false,
+  syncError = null,
   unreadNudgesCount = 0,
   selectedFriend = null,
   splittingFriendId = null,
@@ -84,6 +87,7 @@ export function AppShell({
     tokens,
     pendingQueue,
     activeNav,
+    activeGroupId,
     isSyncingQueue,
     isOnline,
     setActiveNav,
@@ -122,6 +126,48 @@ export function AppShell({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [toggleSidebar]);
 
+  // Page changes: start the new page at the top, move focus to its heading so
+  // screen-reader and keyboard users land on the new content, and keep the
+  // tab title in sync. Skipped on first mount (initial load keeps its focus).
+  const mainRef = useRef<HTMLElement>(null);
+  const pageKey = `${activeNav}:${activeNav === "group" ? (activeGroupId ?? "") : ""}`;
+  const lastPageKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    const isFirst = lastPageKeyRef.current === null;
+    lastPageKeyRef.current = pageKey;
+    let raf = 0;
+    let tries = 0;
+    const settle = () => {
+      // First h1 actually rendered at this breakpoint (pages may carry a
+      // mobile-only and a desktop-only heading).
+      const headings = Array.from(
+        mainRef.current?.querySelectorAll<HTMLElement>("h1") ?? []
+      );
+      const heading =
+        headings.find((h) => h.getClientRects().length > 0) ?? headings[0];
+      // Lazy pages render after a Suspense fallback; wait briefly for them.
+      if (!heading && tries++ < 30) {
+        raf = window.requestAnimationFrame(settle);
+        return;
+      }
+      const label = heading?.textContent?.trim();
+      document.title = label ? `${label} · Splitr` : "Splitr — Expense Ledger";
+      if (isFirst || !heading) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+    };
+    if (!isFirst) {
+      try {
+        window.scrollTo(0, 0);
+      } catch {
+        // Not available in some test environments
+      }
+    }
+    raf = window.requestAnimationFrame(settle);
+    return () => window.cancelAnimationFrame(raf);
+  }, [pageKey]);
+
   const currentUserId = currentUser?.id ?? "";
   const trustedAccess =
     hasTrustedAccountAccess ??
@@ -155,7 +201,7 @@ export function AppShell({
         <span className="min-h-[48px] min-w-0 inline-flex items-center">
           <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span
-              className="w-2 h-2 rounded-full bg-amber animate-pulse shrink-0"
+              className="w-2 h-2 rounded-full bg-amber motion-safe:animate-pulse shrink-0"
               aria-hidden="true"
             />
             <span className="truncate">Syncing</span>
@@ -179,15 +225,40 @@ export function AppShell({
       );
     }
 
+    if (syncError && !isFetching) {
+      // Don't claim "Synced" when the last refresh failed: data may be stale.
+      return (
+        <button
+          type="button"
+          onClick={() => (onRefresh ? void onRefresh() : undefined)}
+          aria-label="Couldn't refresh. Tap to retry"
+          title={syncError}
+          className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+        >
+          <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
+            <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
+            <span className="truncate">Not refreshed</span>
+          </span>
+        </button>
+      );
+    }
+
     return (
       <button
         type="button"
         onClick={() => (onRefresh ? void onRefresh() : undefined)}
-        className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+        disabled={isFetching}
+        aria-label={isFetching ? "Refreshing" : "Synced. Tap to refresh"}
+        className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer disabled:cursor-default focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
         <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted text-label-sm font-semibold">
-          <span className="w-2 h-2 rounded-full bg-emerald shrink-0" aria-hidden="true" />
-          <span className="truncate">Synced</span>
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              isFetching ? "bg-light-outline-strong motion-safe:animate-pulse" : "bg-emerald"
+            }`}
+            aria-hidden="true"
+          />
+          <span className="truncate">{isFetching ? "Refreshing" : "Synced"}</span>
         </span>
       </button>
     );
@@ -202,7 +273,7 @@ export function AppShell({
       }`}
     >
       {/* Mobile Sticky Top Header (< 768px) */}
-      <header className="md:hidden sticky top-0 z-30 h-14 bg-alabaster border-b border-warm-stone px-[clamp(0.75rem,3.5vw,1rem)] flex items-center justify-between gap-2">
+      <header className="md:hidden sticky top-0 z-30 h-[calc(3.5rem+env(safe-area-inset-top,0px))] pt-[env(safe-area-inset-top,0px)] bg-alabaster border-b border-warm-stone pl-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-right,0px))] flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <BrandLogo size={28} />
           <span className="font-semibold text-title-md tracking-tight text-light-on-surface truncate">
@@ -249,7 +320,8 @@ export function AppShell({
 
       {/* Center Main Feed */}
       <main
-        className={`min-w-0 w-full max-w-[480px] mx-auto px-[clamp(0.75rem,3.5vw,1rem)] pt-4 pb-[calc(7.75rem+env(safe-area-inset-bottom,0px))] md:max-w-[920px] md:pt-5 md:pb-5 ${
+        ref={mainRef}
+        className={`min-w-0 w-full max-w-[480px] mx-auto pl-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-right,0px))] pt-4 pb-[calc(7.75rem+env(safe-area-inset-bottom,0px))] md:max-w-[920px] md:pt-5 md:pb-5 ${
           sidebarCollapsed
             ? "md:pl-12 md:pr-4 lg:pl-14 lg:pr-6"
             : "md:px-4 lg:px-6"
@@ -259,7 +331,7 @@ export function AppShell({
         {children}
       </main>
 
-      {/* Desktop Right Context Inspector (>= 768px) */}
+      {/* Desktop Right Context inspector (>= 768px) */}
       <RightInspector
         groups={groups}
         people={people}
@@ -276,7 +348,7 @@ export function AppShell({
 
       {/* Mobile Fixed 5-Slot Bottom Navigation Dock with Concentric Cradled FAB (< 768px) */}
       <nav
-        aria-label="Primary Navigation"
+        aria-label="Primary navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none"
       >
         <div className="relative max-w-[480px] mx-auto pointer-events-auto">
@@ -313,16 +385,16 @@ export function AppShell({
           <motion.button
             type="button"
             onClick={onNewExpense}
-            disabled={!canCreateExpense}
-            aria-label="New Expense"
+            aria-disabled={!canCreateExpense || undefined}
+            aria-label="New expense"
             whileTap={canCreateExpense ? { scale: 0.92 } : undefined}
             transition={SNAPPY_SPRING}
-            className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-md ring-1 ring-obsidian/10 disabled:bg-light-outline-strong disabled:text-light-on-surface-muted disabled:shadow-none disabled:ring-0 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-md ring-1 ring-obsidian/10 aria-disabled:bg-light-outline-strong aria-disabled:text-light-on-surface-muted aria-disabled:shadow-none aria-disabled:ring-0 aria-disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <Icon name="add" size={24} />
           </motion.button>
 
-          <div className="relative z-10 grid grid-cols-5 items-end px-1 sm:px-2 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="relative z-10 grid grid-cols-5 items-end pl-[max(0.25rem,env(safe-area-inset-left,0px))] pr-[max(0.25rem,env(safe-area-inset-right,0px))] sm:pl-[max(0.5rem,env(safe-area-inset-left,0px))] sm:pr-[max(0.5rem,env(safe-area-inset-right,0px))] pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             {/* Slot 1: Dashboard */}
             <button
               type="button"

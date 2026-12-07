@@ -16,9 +16,9 @@ export function CurrencyText({
 }: CurrencyTextProps) {
   const semanticClass = semantic
     ? amount > 0.005
-      ? "text-emerald"
+      ? "text-light-success"
       : amount < -0.005
-        ? "text-coral"
+        ? "text-light-error"
         : "text-light-on-surface-muted"
     : "";
 

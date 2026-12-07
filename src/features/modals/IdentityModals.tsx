@@ -69,7 +69,7 @@ export function IdentityModal({
             className="block text-label-sm text-light-on-surface-muted"
           >
             Name
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -82,7 +82,7 @@ export function IdentityModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Prince"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -92,7 +92,7 @@ export function IdentityModal({
             className="block text-label-sm text-light-on-surface-muted"
           >
             Email
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -104,7 +104,7 @@ export function IdentityModal({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="prince@example.com"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -219,7 +219,7 @@ export function JoinGroupModal({
             className="block text-label-sm text-light-on-surface-muted"
           >
             Your Name
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -232,7 +232,7 @@ export function JoinGroupModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Rahul Sharma"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -242,7 +242,7 @@ export function JoinGroupModal({
             className="block text-label-sm text-light-on-surface-muted"
           >
             Email
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -258,7 +258,7 @@ export function JoinGroupModal({
               if (!currentUser) setEmail(e.target.value);
             }}
             placeholder="rahul@example.com"
-            className={`min-h-[48px] w-full px-3.5 rounded-lg border border-warm-stone text-base md:text-body-md placeholder:text-light-on-surface-muted focus:outline-none ${
+            className={`min-h-[48px] w-full px-3.5 rounded-lg border border-light-outline-input text-base md:text-body-md placeholder:text-light-on-surface-muted focus:outline-none ${
               currentUser
                 ? "bg-light-surface-subtle text-light-on-surface-muted cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 : "bg-alabaster text-light-on-surface focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
@@ -383,6 +383,52 @@ export function ExternalInviteGuardModal({
       setBusyMode(null);
     }
   };
+
+  if (!currentUser) {
+    return (
+      <BottomSheet
+        isOpen={!!pendingInvite}
+        onClose={onClose}
+        title="Sign in with this link?"
+        maxWidthClass="md:max-w-[480px]"
+      >
+        {pendingInvite && (
+          <div className="p-4 sm:p-5 space-y-4">
+            <div className="rounded-xl bg-amber-tint/40 border border-amber/30 px-3.5 py-3 text-body-sm text-light-on-surface">
+              This {linkKindLabel} will sign this browser in to the Splitr
+              account that created it. Only continue if you made this link
+              yourself on your own phone or laptop — if someone else sent it to
+              you, cancel.
+            </div>
+
+            {error && (
+              <p
+                role="alert"
+                className="text-body-sm text-on-coral-tint bg-coral-tint border border-coral/25 px-3.5 py-2.5 rounded-xl"
+              >
+                {error}
+              </p>
+            )}
+
+            <div className="flex flex-col gap-2 pt-2 border-t border-warm-stone">
+              <Button
+                variant="primary"
+                loading={busyMode === "same"}
+                loadingText="Signing in..."
+                disabled={!!busyMode}
+                onClick={() => void executeLink("same")}
+              >
+                I made this link — sign in
+              </Button>
+              <Button variant="ghost" disabled={!!busyMode} onClick={onClose}>
+                Cancel (don&apos;t use link)
+              </Button>
+            </div>
+          </div>
+        )}
+      </BottomSheet>
+    );
+  }
 
   return (
     <BottomSheet

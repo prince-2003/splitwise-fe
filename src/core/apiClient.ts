@@ -261,7 +261,7 @@ export interface RawSettlementHistoryItem {
 
 export interface RawPendingApproval {
   _id: string;
-  code: string;
+  code?: string;
   deviceLabel: string;
   createdAt: string;
 }
@@ -344,13 +344,8 @@ export const api = {
       headers,
       body: bodyString,
     });
-    return handleJson<{
-      _id: string;
-      name: string;
-      email: string;
-      upiId?: string | null;
-      keyRegistered?: boolean;
-    }>(res);
+    // Minimal projection: the server never returns account fields from this group-scoped route.
+    return handleJson<{ _id: string; name: string }>(res);
   },
 
   // Groups
@@ -1093,10 +1088,14 @@ export const api = {
     requestId: string,
     action: "approve" | "deny",
     personId: string,
-    nonce: string
+    nonce: string,
+    code?: string
   ) {
     const apiPath = `/users/device-auth/${requestId}/respond`;
-    const bodyString = JSON.stringify({ action });
+    // Approve requires the 6-digit code shown on the requesting device (server-verified)
+    const bodyString = JSON.stringify(
+      action === "approve" ? { action, code } : { action }
+    );
     const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,
@@ -1140,6 +1139,20 @@ export const api = {
     );
     const res = await fetch(`${BASE}${apiPath}`, { method: "DELETE", headers });
     return handleJson<void>(res);
+  },
+
+  /** Cancels every still-usable account pairing link for this account. */
+  async cancelAccountLinks(personId: string, nonce: string) {
+    const apiPath = "/users/device-auth/account-link";
+    const headers = await buildSignedAccountHeaders(
+      "DELETE",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "DELETE", headers });
+    return handleJson<{ cancelled: number }>(res);
   },
 
   async createAccountLink(personId: string, nonce: string) {

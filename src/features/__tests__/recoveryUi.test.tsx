@@ -160,17 +160,11 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     });
   });
 
-  it("shows deferred Dashboard protection nudge only when user has >=1 group, 0 passkeys, and 0 backup codes", async () => {
+  it("shows the Dashboard protection nudge from the first visit (even with 0 groups) when there are 0 passkeys and 0 backup codes", async () => {
     await exportAccountPublicKeyJwk();
 
-    const groups: Group[] = [
-      {
-        id: "g1",
-        name: "Goa Trip",
-        category: "trip",
-        memberIds: ["u1"],
-      },
-    ];
+    // Brand-new account straight out of onboarding: no groups yet
+    const groups: Group[] = [];
 
     vi.spyOn(api, "listPasskeys").mockResolvedValue({
       count: 0,
@@ -205,9 +199,10 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(
       screen.queryByText("Protect your account")
     ).not.toBeInTheDocument();
-    expect(localStorage.getItem("splitr_recovery_nudge_dismissed_u1")).toBe(
-      "1"
-    );
+    // "Later" snoozes (timestamp), it doesn't hide the reminder forever
+    expect(
+      Number(localStorage.getItem("splitr_recovery_nudge_dismissed_u1"))
+    ).toBeGreaterThan(1);
   });
 
   it("supports Passkey & Backup Recovery Code self-service triggers on WelcomeEntryView and DeviceVerifyView", async () => {

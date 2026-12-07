@@ -57,7 +57,7 @@ export function AddFriendModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={targetGroupId ? "Add Member to Group" : "Add Friend"}
+      title={targetGroupId ? "Add member to Group" : "Add friend"}
       subtitle={
         targetGroupId
           ? "They will be added to this group and receive a personal invite link."
@@ -75,7 +75,7 @@ export function AddFriendModal({
             className="block text-label-sm text-light-on-surface-muted"
           >
             Name
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -88,7 +88,7 @@ export function AddFriendModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Kabir Mehta"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -98,7 +98,7 @@ export function AddFriendModal({
             className="block text-label-sm text-light-on-surface-muted"
           >
             Email
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -110,7 +110,7 @@ export function AddFriendModal({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="kabir@example.com"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -133,7 +133,7 @@ export function AddFriendModal({
             loading={submitting}
             loadingText="Adding..."
           >
-            {targetGroupId ? "Add Member" : "Add Friend"}
+            {targetGroupId ? "Add member" : "Add friend"}
           </Button>
         </div>
       </form>

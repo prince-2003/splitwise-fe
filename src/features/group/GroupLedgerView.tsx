@@ -94,6 +94,7 @@ export function GroupLedgerView({
   onLoadOlderExpenses,
   onLoadOlderSettlements,
   onEditExpense,
+  onNewExpense,
   onNewGroup,
   onShareGroup,
   onGroupSettings,
@@ -266,7 +267,12 @@ export function GroupLedgerView({
       const escapedId = focusedExpenseId.replace(/"/g, '\\"');
       const el = document.querySelector(`[data-expense-id="${escapedId}"]`);
       if (el && typeof el.scrollIntoView === "function") {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        const reduceMotion =
+          window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+        el.scrollIntoView({
+          behavior: reduceMotion ? "auto" : "smooth",
+          block: "center",
+        });
       }
       onClearFocusedExpense?.();
     });
@@ -550,12 +556,12 @@ export function GroupLedgerView({
               onClick={() => setActiveNav("dashboard", null)}
             >
               <Icon name="arrow_back" size={16} />
-              <span>All Groups</span>
+              <span>All groups</span>
             </Button>
           )}
           <Button variant="primary" size="sm" onClick={onNewGroup}>
             <Icon name="add" size={16} />
-            <span>Create Group</span>
+            <span>Create group</span>
           </Button>
         </div>
       </Card>
@@ -576,10 +582,10 @@ export function GroupLedgerView({
             <button
               type="button"
               onClick={() => setActiveNav("dashboard", null)}
-              className="inline-flex items-center gap-1.5 rounded-md px-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer min-h-[36px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="inline-flex items-center gap-1.5 rounded-md px-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer min-h-[44px] md:min-h-[36px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="arrow_back" size={16} />
-              <span>All Groups</span>
+              <span>All groups</span>
             </button>
           )}
 
@@ -640,7 +646,7 @@ export function GroupLedgerView({
             <span
               aria-hidden="true"
               className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center justify-start ${
-                simplifyDebts ? "bg-obsidian" : "bg-warm-stone"
+                simplifyDebts ? "bg-obsidian" : "bg-light-on-surface-muted"
               }`}
             >
               <motion.span
@@ -759,16 +765,16 @@ export function GroupLedgerView({
         </Card>
       )}
 
-      {/* Mobile Segmented Tabs (Expenses vs Balances & Settle) */}
+      {/* Mobile Segmented Tabs (Expenses vs Balances & settle) */}
       <div
-        role="tablist"
+        role="group"
         aria-label="Group view sections"
         className="md:hidden grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-subtle border border-warm-stone"
       >
         {(
           [
             { id: "expenses", label: "Expenses" },
-            { id: "balances", label: "Balances & Settle" },
+            { id: "balances", label: "Balances & settle" },
           ] as const
         ).map((tab) => {
           const active = mobileTab === tab.id;
@@ -776,8 +782,7 @@ export function GroupLedgerView({
             <button
               key={tab.id}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               onClick={() => setMobileTab(tab.id)}
               className={`min-h-[48px] rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 active
@@ -791,7 +796,7 @@ export function GroupLedgerView({
         })}
       </div>
 
-      {/* Mobile Balances & Settle Panel */}
+      {/* Mobile Balances & settle Panel */}
       {mobileTab === "balances" && (
         <div className="md:hidden">
           <NetPositionAndSettlementsPanel
@@ -870,7 +875,7 @@ export function GroupLedgerView({
                       split100ToPersonId: kittyHolderId,
                     })
                   }
-                  className="!min-h-[36px] !px-3"
+                  className="!min-h-[44px] md:!min-h-[36px] !px-3"
                 >
                   Top up Kitty
                 </Button>
@@ -888,7 +893,7 @@ export function GroupLedgerView({
                       source: "kitty",
                     })
                   }
-                  className="!min-h-[36px] !px-3"
+                  className="!min-h-[44px] md:!min-h-[36px] !px-3"
                 >
                   Pay from Kitty
                 </Button>
@@ -909,7 +914,7 @@ export function GroupLedgerView({
                         kind: "kitty_refund",
                       })
                     }
-                    className="!min-h-[36px] !px-3 ml-auto"
+                    className="!min-h-[44px] md:!min-h-[36px] !px-3 ml-auto"
                   >
                     Refund Kitty ({formatINR(kittyRemaining)})
                   </Button>
@@ -966,7 +971,7 @@ export function GroupLedgerView({
                       loading={postingTemplateId === tpl.id}
                       loadingText="Posting..."
                       onClick={() => void handlePostTemplate(tpl)}
-                      className="!min-h-[34px] !px-3"
+                      className="!min-h-[44px] md:!min-h-[34px] !px-3"
                     >
                       Post {formatINR(tpl.amount)}
                     </Button>
@@ -990,7 +995,7 @@ export function GroupLedgerView({
                             templateIdToAdvance: tpl.id,
                           })
                         }
-                        className="!min-h-[34px] !px-3"
+                        className="!min-h-[44px] md:!min-h-[34px] !px-3"
                       >
                         Edit &amp; Post
                       </Button>
@@ -1003,7 +1008,7 @@ export function GroupLedgerView({
                       loading={skippingTemplateId === tpl.id}
                       loadingText="Skipping..."
                       onClick={() => void handleSkipTemplate(tpl)}
-                      className="!min-h-[34px] !px-2.5"
+                      className="!min-h-[44px] md:!min-h-[34px] !px-2.5"
                     >
                       Skip
                     </Button>
@@ -1084,7 +1089,7 @@ export function GroupLedgerView({
                             loading={togglingTemplateId === tpl.id}
                             loadingText="Updating..."
                             onClick={() => void handleTogglePauseTemplate(tpl)}
-                            className="!min-h-[32px] !px-2.5"
+                            className="!min-h-[44px] md:!min-h-[32px] !px-2.5"
                           >
                             {tpl.paused ? "Resume" : "Pause"}
                           </Button>
@@ -1124,7 +1129,7 @@ export function GroupLedgerView({
                 onChange={(e) => setSearch(e.target.value)}
                 aria-label={`Search expenses in ${activeGroup.name}`}
                 placeholder={`Search expenses in ${activeGroup.name}...`}
-                className="min-h-[48px] md:min-h-[40px] w-full rounded-full bg-light-surface-card border border-warm-stone pl-10 pr-4 text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                className="min-h-[48px] md:min-h-[40px] w-full rounded-full bg-light-surface-card border border-light-outline-input pl-10 pr-4 text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
               />
             </div>
 
@@ -1192,7 +1197,7 @@ export function GroupLedgerView({
         </div>
 
         {/* Expenses List */}
-        <section aria-label="Group Expenses" className="space-y-3">
+        <section aria-label="Group expenses" className="space-y-3">
           {isLoading && filteredExpenses.length === 0 ? (
             <LedgerSkeletonRows count={4} />
           ) : filteredExpenses.length === 0 ? (
@@ -1205,7 +1210,7 @@ export function GroupLedgerView({
                 <Icon name="receipt_long" size={20} />
               </div>
               <p className="text-title-md font-semibold text-light-on-surface">
-                No expenses found
+                {hasActiveFilters ? "No matching expenses" : "No expenses yet"}
               </p>
               <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
                 {hasActiveFilters
@@ -1226,6 +1231,14 @@ export function GroupLedgerView({
                     }}
                   >
                     Clear filters
+                  </Button>
+                </div>
+              )}
+              {!hasActiveFilters && canAddExpenseInActiveGroup && (
+                <div className="pt-1">
+                  <Button variant="primary" size="sm" onClick={onNewExpense}>
+                    <Icon name="add" size={16} />
+                    <span>Add expense</span>
                   </Button>
                 </div>
               )}
@@ -1274,12 +1287,12 @@ export function GroupLedgerView({
           )}
         </section>
 
-        {/* Recorded Settlements Section */}
+        {/* Recorded settlements Section */}
         {allGroupSettlements.length > 0 && (
-          <section aria-label="Recorded Settlements" className="space-y-3">
+          <section aria-label="Recorded settlements" className="space-y-3">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h2 className="text-title-md font-semibold text-light-on-surface">
-                Recorded Settlements
+                Recorded settlements
               </h2>
               <div className="flex items-center gap-2">
                 <span className="text-mono-sm text-light-on-surface-muted tabular-mono">
@@ -1326,7 +1339,7 @@ export function GroupLedgerView({
                         <Icon
                           name="check_circle"
                           size={18}
-                          className="text-emerald"
+                          className="text-light-success"
                         />
                       </div>
 
@@ -1366,7 +1379,7 @@ export function GroupLedgerView({
                               <span>Void</span>
                             </>
                           }
-                          confirmLabel="Confirm Void"
+                          confirmLabel="Confirm void"
                           cancelLabel="Cancel"
                           variant="danger"
                           busy={voidingId === s.id}

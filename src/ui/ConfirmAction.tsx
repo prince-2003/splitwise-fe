@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { LoadingDots } from "@/ui/Button";
 import { EASE_TACTILE, MICRO_PRESS } from "@/ui/motion";
@@ -39,6 +39,23 @@ export function ConfirmAction({
 }: ConfirmActionProps) {
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const idleRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  // Only move focus after a user-driven toggle, never on first mount.
+  const focusOnToggleRef = useRef(false);
+
+  useEffect(() => {
+    if (!focusOnToggleRef.current) return;
+    focusOnToggleRef.current = false;
+    // Swapping the idle button for Confirm/Cancel would otherwise drop focus
+    // to <body>, letting the next Tab escape the surrounding sheet.
+    (confirming ? confirmRef : idleRef).current?.focus({ preventScroll: true });
+  }, [confirming]);
+
+  const cancelConfirm = () => {
+    focusOnToggleRef.current = true;
+    setConfirming(false);
+  };
 
   useEffect(() => {
     if (disabled) {
@@ -53,6 +70,7 @@ export function ConfirmAction({
       onDisabledClick?.();
       return;
     }
+    focusOnToggleRef.current = true;
     setConfirming(true);
   };
 
@@ -61,7 +79,7 @@ export function ConfirmAction({
     setSubmitting(true);
     try {
       await onConfirm();
-      setConfirming(false);
+      cancelConfirm();
     } finally {
       setSubmitting(false);
     }
@@ -69,7 +87,7 @@ export function ConfirmAction({
 
   const confirmClasses =
     variant === "danger"
-      ? "bg-coral text-on-obsidian hover:bg-light-error"
+      ? "bg-light-error text-on-obsidian hover:opacity-90"
       : "bg-obsidian text-on-obsidian hover:opacity-90";
 
   const idleVariantClasses =
@@ -79,7 +97,7 @@ export function ConfirmAction({
 
   const useAriaDisabled = disabled && !!onDisabledClick;
   const buttonSizeClasses = compact
-    ? "min-h-[36px] px-2.5"
+    ? "min-h-[44px] md:min-h-[36px] px-2.5"
     : "min-h-[48px] md:min-h-[36px] px-3";
 
   if (confirming) {
@@ -90,8 +108,17 @@ export function ConfirmAction({
         initial={{ opacity: 0, scale: 0.96 }}
         animate={{ opacity: 1, scale: 1 }}
         className={`inline-flex items-center ${compact ? "gap-1.5" : "gap-2"} shrink-0 ${className}`}
+        onKeyDown={(e) => {
+          // Escape backs out of the confirm step only — not the whole sheet.
+          if (e.key === "Escape" && !isBusy) {
+            e.preventDefault();
+            e.stopPropagation();
+            cancelConfirm();
+          }
+        }}
       >
         <motion.button
+          ref={confirmRef}
           type="button"
           whileTap={isBusy ? undefined : MICRO_PRESS}
           transition={{ duration: 0.12, ease: EASE_TACTILE }}
@@ -119,7 +146,7 @@ export function ConfirmAction({
           type="button"
           whileTap={isBusy ? undefined : MICRO_PRESS}
           transition={{ duration: 0.12, ease: EASE_TACTILE }}
-          onClick={() => setConfirming(false)}
+          onClick={cancelConfirm}
           disabled={isBusy}
           className={`${buttonSizeClasses} rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle touch-manipulation transition-colors disabled:opacity-50 cursor-pointer`}
         >
@@ -132,6 +159,7 @@ export function ConfirmAction({
   return (
     <motion.button
       key="idle"
+      ref={idleRef}
       type="button"
       whileTap={disabled ? undefined : MICRO_PRESS}
       transition={{ duration: 0.12, ease: EASE_TACTILE }}

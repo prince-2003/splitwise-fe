@@ -315,7 +315,7 @@ export function ExpenseDetailModal({
                     loading={clearingDispute}
                     loadingText="Clearing..."
                     onClick={() => void handleClearDispute()}
-                    className="!min-h-[32px] !px-2.5"
+                    className="!min-h-[44px] md:!min-h-[32px] !px-2.5"
                   >
                     Resolve
                   </Button>
@@ -359,7 +359,7 @@ export function ExpenseDetailModal({
                 value={disputeReason}
                 onChange={(e) => setDisputeReason(e.target.value)}
                 placeholder="e.g. Wrong amount or split"
-                className="min-h-[40px] w-full px-3 rounded-lg bg-light-surface-card border border-warm-stone text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
+                className="min-h-[40px] w-full px-3 rounded-lg bg-light-surface-card border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
               />
               <div className="flex items-center justify-end gap-2">
                 <Button
@@ -407,7 +407,7 @@ export function ExpenseDetailModal({
                       <span>Delete</span>
                     </>
                   }
-                  confirmLabel="Confirm Delete"
+                  confirmLabel="Confirm delete"
                   cancelLabel="Cancel"
                   variant="danger"
                   busy={deleting}
@@ -423,7 +423,7 @@ export function ExpenseDetailModal({
                 onClick={() => setDisputeOpen((prev) => !prev)}
               >
                 <Icon name="flag" size={14} />
-                <span>{disputeOpen ? "Hide Flag" : "Flag / Dispute"}</span>
+                <span>{disputeOpen ? "Hide flag" : "Flag / Dispute"}</span>
               </Button>
             ) : (
               <div />

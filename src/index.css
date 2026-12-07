@@ -50,6 +50,8 @@
   --color-light-on-surface-muted: oklch(48.33% 0.0064 118.1);
   --color-light-outline: oklch(91.82% 0.0109 95.2);
   --color-light-outline-strong: oklch(82.82% 0.0069 106.5);
+  /* Text-field and control boundaries: >= 3:1 against alabaster/white (WCAG 1.4.11). */
+  --color-light-outline-input: oklch(60% 0.008 106.5);
   --color-light-success: oklch(47.03% 0.1135 156.3);
   --color-light-on-success: oklch(100% 0 0);
   --color-light-error: oklch(50.48% 0.1777 28.9);
@@ -268,6 +270,23 @@
   }
 }
 
+/*
+ * iOS Safari zooms the page when a focused field's font-size is < 16px and
+ * never zooms back out. On touch devices, force text fields to 16px.
+ * Intentionally unlayered so it wins over Tailwind utility classes
+ * (text-[13px], text-body-sm, …) without !important. Fields that already use
+ * a large type scale (hero amount inputs) are left alone.
+ */
+@media (hover: none) and (pointer: coarse) {
+  :is(
+      input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+      textarea,
+      select
+    ):not([class*="text-mono-xl"], [class*="text-mono-lg"], [class*="text-display"], [class*="text-headline"]) {
+    font-size: 16px;
+  }
+}
+
 @media print {
   @page {
     margin: 14mm;
@@ -298,4 +317,10 @@
   section {
     break-inside: avoid;
   }
+}
+
+/* Page headings receive focus programmatically on navigation (AppShell);
+   they aren't interactive, so no focus ring. */
+h1[tabindex="-1"]:focus {
+  outline: none;
 }

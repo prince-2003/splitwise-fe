@@ -31,7 +31,7 @@ function getInviteCategoryIcon(category?: string): IconName {
 
 export function InviteLandingView({
   groupId,
-  groupName = "Shared Group",
+  groupName = "Shared group",
   groupCategory = "trip",
   memberCount,
   inviterName,
@@ -158,7 +158,7 @@ export function InviteLandingView({
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Kabir Mehta"
                       required
-                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                     />
                   </div>
 
@@ -178,7 +178,7 @@ export function InviteLandingView({
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="kabir@example.in"
                       required
-                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                     />
                   </div>
 

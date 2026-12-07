@@ -295,7 +295,7 @@ export function GroupShareMembersModal({
         <div className="p-4 sm:p-5 space-y-5">
           {/* Mobile (< 768px) Segmented Control */}
           <div
-            role="tablist"
+            role="group"
             aria-label="Share, manage members, or group settings"
             className={`md:hidden grid ${
               showSettingsTab ? "grid-cols-3" : "grid-cols-2"
@@ -303,8 +303,7 @@ export function GroupShareMembersModal({
           >
             <button
               type="button"
-              role="tab"
-              aria-selected={activeTab === "share"}
+              aria-pressed={activeTab === "share"}
               onClick={() => setActiveTab("share")}
               className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                 activeTab === "share"
@@ -312,12 +311,11 @@ export function GroupShareMembersModal({
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
-              Share Link
+              Share link
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={activeTab === "members"}
+              aria-pressed={activeTab === "members"}
               onClick={() => setActiveTab("members")}
               className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                 activeTab === "members"
@@ -330,8 +328,7 @@ export function GroupShareMembersModal({
             {showSettingsTab && (
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeTab === "settings"}
+                aria-pressed={activeTab === "settings"}
                 onClick={() => setActiveTab("settings")}
                 className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                   activeTab === "settings"
@@ -344,32 +341,30 @@ export function GroupShareMembersModal({
             )}
           </div>
 
-          {/* Desktop (>= 768px) Invite & Members vs Settings Switcher */}
+          {/* Desktop (>= 768px) Invite & members vs Settings Switcher */}
           {showSettingsTab && (
             <div
-              role="tablist"
+              role="group"
               aria-label="Group modal sections"
               className="hidden md:inline-grid grid-cols-2 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
             >
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeTab !== "settings"}
+                aria-pressed={activeTab !== "settings"}
                 onClick={() => setActiveTab("share")}
-                className={`min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[44px] md:min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
                   activeTab !== "settings"
                     ? "bg-obsidian text-on-obsidian"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
                 }`}
               >
-                Invite &amp; Members
+                Invite &amp; members
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={activeTab === "settings"}
+                aria-pressed={activeTab === "settings"}
                 onClick={() => setActiveTab("settings")}
-                className={`min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                className={`min-h-[44px] md:min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
                   activeTab === "settings"
                     ? "bg-obsidian text-on-obsidian"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -459,7 +454,7 @@ export function GroupShareMembersModal({
                         className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer disabled:opacity-60 ${
                           kittyEnabledInput
                             ? "bg-obsidian justify-end"
-                            : "bg-warm-stone justify-start"
+                            : "bg-light-on-surface-muted justify-start"
                         }`}
                       >
                         <span className="w-5 h-5 rounded-full bg-on-obsidian shadow-sm" />
@@ -521,10 +516,10 @@ export function GroupShareMembersModal({
                     idleLabel={
                       <>
                         <Icon name="archive" size={14} />
-                        <span>{isArchived ? "Unarchive Group" : "Archive Group"}</span>
+                        <span>{isArchived ? "Unarchive group" : "Archive group"}</span>
                       </>
                     }
-                    confirmLabel={isArchived ? "Confirm Restore" : "Confirm Archive"}
+                    confirmLabel={isArchived ? "Confirm restore" : "Confirm archive"}
                     cancelLabel="Cancel"
                     variant={isArchived ? "neutral" : "danger"}
                     busy={archiving}
@@ -550,10 +545,10 @@ export function GroupShareMembersModal({
                   idleLabel={
                     <>
                       {!isMyBalanceSettled && <Icon name="lock" size={13} />}
-                      <span>Leave Group</span>
+                      <span>Leave group</span>
                     </>
                   }
-                  confirmLabel="Confirm Leave"
+                  confirmLabel="Confirm leave"
                   cancelLabel="Cancel"
                   variant="danger"
                   disabled={!isMyBalanceSettled}
@@ -574,7 +569,7 @@ export function GroupShareMembersModal({
         ) : (
         /* Desktop 12-Col Grid / Mobile Tab Panels */
         <div className="md:grid md:grid-cols-12 md:gap-5">
-          {/* Left Column (5 cols on md+): Share QR + Invite URL + Reset Link */}
+          {/* Left Column (5 cols on md+): Share QR + Invite URL + Reset link */}
           <div
             className={`${
               activeTab === "share" ? "flex" : "hidden md:flex"
@@ -624,14 +619,14 @@ export function GroupShareMembersModal({
               </Button>
             </div>
 
-            {/* Write-Access-Gated Reset Link */}
+            {/* Write-Access-Gated Reset link */}
             {hasWriteAccess && (
               <div className="w-full pt-3 border-t border-warm-stone flex flex-col items-center gap-2 text-center">
                 <ConfirmAction
                   idleLabel={
                     <>
                       <Icon name="refresh" size={14} />
-                      <span>Reset Link</span>
+                      <span>Reset link</span>
                     </>
                   }
                   confirmLabel="Confirm"
@@ -754,8 +749,8 @@ export function GroupShareMembersModal({
                         )}
 
                         <ConfirmAction
-                          idleLabel="Make Owner"
-                          confirmLabel="Confirm Owner"
+                          idleLabel="Make owner"
+                          confirmLabel="Confirm owner"
                           cancelLabel="Cancel"
                           variant="neutral"
                           disabled={kickingId === m.id}

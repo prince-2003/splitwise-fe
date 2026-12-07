@@ -16,6 +16,17 @@ function formatCode(code: string): string {
   return code;
 }
 
+function normalizeCode(code: string): string {
+  return code.replace(/\D+/g, "");
+}
+
+function formatRequestedAt(createdAt: string): string {
+  const ts = Date.parse(createdAt);
+  if (!Number.isFinite(ts)) return "";
+  const mins = Math.max(0, Math.round((Date.now() - ts) / 60_000));
+  return mins < 1 ? " just now" : ` ${mins} min ago`;
+}
+
 export interface ApprovalBannersProps {
   groups: Group[];
   hasTrustedAccountAccess: boolean;
@@ -51,6 +62,8 @@ export function ApprovalBanners({
   } = useAppStore();
 
   const [resending, setResending] = useState(false);
+  const [typedCodes, setTypedCodes] = useState<Record<string, string>>({});
+  const [codeErrors, setCodeErrors] = useState<Record<string, string>>({});
   const [respondingAction, setRespondingAction] = useState<{
     id: string;
     action: "approve" | "deny";
@@ -98,16 +111,33 @@ export function ApprovalBanners({
     action: "approve" | "deny"
   ) => {
     if (respondingAction) return;
+    // Approval grants full account access: the code shown on the requesting
+    // device must be typed here and is verified by the server, so a blind tap
+    // on an attacker's request (they only need the victim's email) can't
+    // approve it. The server never sends the code to this device.
+    const typed = normalizeCode(typedCodes[requestId] ?? "");
+    if (action === "approve" && typed.length !== 6) return;
     setRespondingAction({ id: requestId, action });
+    setCodeErrors((cur) => {
+      if (!(requestId in cur)) return cur;
+      const next = { ...cur };
+      delete next[requestId];
+      return next;
+    });
     try {
-      await respondIncomingApproval(requestId, action);
-    } catch (err) {
-      pushToast(
-        err instanceof Error
-          ? err.message
-          : "Could not process sign-in request",
-        "error"
+      await respondIncomingApproval(
+        requestId,
+        action,
+        action === "approve" ? typed : undefined
       );
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Could not process sign-in request";
+      if (action === "approve") {
+        setCodeErrors((cur) => ({ ...cur, [requestId]: message }));
+      } else {
+        pushToast(message, "error");
+      }
     } finally {
       setRespondingAction((cur) => (cur?.id === requestId ? null : cur));
     }
@@ -148,7 +178,7 @@ export function ApprovalBanners({
                   ) : pendingApprovalRequest ? (
                     <>
                       <span>
-                        Confirm this device on your phone or laptop · Code:{" "}
+                        Enter this code on your other device:{" "}
                       </span>
                       <span className="tabular-mono font-semibold tracking-wider text-obsidian">
                         {formatCode(pendingApprovalRequest.code)}
@@ -226,6 +256,9 @@ export function ApprovalBanners({
           const isBusy = respondingAction?.id === req._id;
           const isDenying = isBusy && respondingAction?.action === "deny";
           const isApproving = isBusy && respondingAction?.action === "approve";
+          const typed = normalizeCode(typedCodes[req._id] ?? "");
+          const codeTyped = typed.length === 6;
+          const codeError = codeErrors[req._id];
           return (
             <motion.div
               key={req._id}
@@ -250,16 +283,54 @@ export function ApprovalBanners({
                   </div>
                   <div className="min-w-0">
                     <p className="text-body-sm text-on-obsidian">
-                      Let{" "}
+                      A device calling itself{" "}
                       <strong className="font-semibold">{req.deviceLabel}</strong>{" "}
-                      sign in to your Splitr?
+                      wants to sign in to your Splitr
+                      {formatRequestedAt(req.createdAt)}.
                     </p>
                     <p className="text-body-sm text-warm-stone mt-0.5">
-                      Code:{" "}
-                      <span className="tabular-mono font-semibold tracking-wider text-on-obsidian">
-                        {formatCode(req.code)}
-                      </span>
+                      Only approve if you started this yourself. Type the code
+                      shown on that device:
                     </p>
+                    <label
+                      htmlFor={`approval-code-${req._id}`}
+                      className="sr-only"
+                    >
+                      6-digit code shown on the new device
+                    </label>
+                    <input
+                      id={`approval-code-${req._id}`}
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      placeholder="123456"
+                      value={typedCodes[req._id] ?? ""}
+                      onChange={(e) => {
+                        const next = normalizeCode(e.target.value).slice(0, 6);
+                        setTypedCodes((cur) => ({ ...cur, [req._id]: next }));
+                        setCodeErrors((cur) => {
+                          if (!(req._id in cur)) return cur;
+                          const rest = { ...cur };
+                          delete rest[req._id];
+                          return rest;
+                        });
+                      }}
+                      disabled={isBusy}
+                      aria-invalid={Boolean(codeError)}
+                      aria-describedby={
+                        codeError ? `approval-code-err-${req._id}` : undefined
+                      }
+                      className="mt-2 w-36 min-h-[44px] rounded-lg bg-light-secondary border border-warm-stone/40 px-3 text-[16px] tabular-mono tracking-wider text-on-obsidian placeholder:text-warm-stone/60 focus:outline-none focus:ring-2 focus:ring-emerald"
+                    />
+                    {codeError && (
+                      <p
+                        id={`approval-code-err-${req._id}`}
+                        aria-live="polite"
+                        className="text-body-sm text-coral-tint mt-1"
+                      >
+                        {codeError} If you didn&apos;t request this, tap Deny.
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -281,7 +352,7 @@ export function ApprovalBanners({
                     size="sm"
                     loading={isApproving}
                     loadingText="Approving..."
-                    disabled={isBusy}
+                    disabled={isBusy || !codeTyped}
                     onClick={() => void handleRespond(req._id, "approve")}
                   >
                     <Icon name="check" size={15} />

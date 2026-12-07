@@ -158,7 +158,7 @@ export function FriendDetailModal({
             </div>
           </div>
 
-          {/* Per-Group Balance Breakdown */}
+          {/* Per-Group balance Breakdown */}
           <section aria-label="Balances by group" className="space-y-2">
             <h3 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
               Balances by group ({groupRows.length})
@@ -208,7 +208,7 @@ export function FriendDetailModal({
                               group.id
                             );
                           }}
-                          className="!min-h-[36px] !px-3"
+                          className="!min-h-[44px] md:!min-h-[36px] !px-3"
                         >
                           Settle
                         </Button>
@@ -220,7 +220,7 @@ export function FriendDetailModal({
                           onClose();
                           onOpenGroup(group.id);
                         }}
-                        className="!min-h-[36px] !px-3"
+                        className="!min-h-[44px] md:!min-h-[36px] !px-3"
                       >
                         Open
                       </Button>
@@ -289,7 +289,7 @@ export function FriendDetailModal({
             </section>
           )}
 
-          {/* Primary Split Expense CTA */}
+          {/* Primary Split expense CTA */}
           <div className="pt-2 border-t border-warm-stone">
             <Button
               variant="primary"
@@ -303,7 +303,7 @@ export function FriendDetailModal({
               className="w-full min-h-[48px]"
             >
               <Icon name="add" size={17} />
-              <span>Split Expense</span>
+              <span>Split expense</span>
             </Button>
           </div>
         </div>

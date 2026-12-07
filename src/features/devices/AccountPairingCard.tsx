@@ -84,7 +84,13 @@ export function AccountPairingCard({
     (s) => s.fetchAccountPairingLink
   );
   const pushToast = useAppStore((s) => s.pushToast);
+  const cancelAccountPairingLink = useAppStore(
+    (s) => s.cancelAccountPairingLink
+  );
 
+  // The QR grants full account access to whoever scans it, so it is never
+  // minted or shown until the user explicitly asks for it.
+  const [shown, setShown] = useState(false);
   const [url, setUrl] = useState("");
   const [expiresAt, setExpiresAt] = useState<number | null>(null);
   const [linkLoading, setLinkLoading] = useState(false);
@@ -97,10 +103,19 @@ export function AccountPairingCard({
   const requestIdRef = useRef(0);
   const prevRefreshTriggerRef = useRef(refreshTrigger);
 
+  // Is a usable link currently on screen? (read on unmount to cancel it)
+  const liveLinkRef = useRef(false);
+  liveLinkRef.current = shown && !!url && !!expiresAt && expiresAt > Date.now();
+  const cancelRef = useRef(cancelAccountPairingLink);
+  cancelRef.current = cancelAccountPairingLink;
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      // Leaving the pairing screen kills the live link instead of leaving it
+      // usable for the rest of its 5 minutes.
+      if (liveLinkRef.current) void cancelRef.current();
     };
   }, []);
 
@@ -108,29 +123,12 @@ export function AccountPairingCard({
     async (forceRefresh = false, showToastOnError = forceRefresh) => {
       if (!currentUser) return;
       const reqId = ++requestIdRef.current;
-      const cache = useAppStore.getState().accountPairingCache;
-      const hasValidCache =
-        !forceRefresh &&
-        !!cache &&
-        cache.userId === currentUser.id &&
-        cache.expiresAt - Date.now() > 1000;
-
-      if (hasValidCache) {
-        setUrl(cache.url);
-        setExpiresAt(cache.expiresAt);
-        setSecondsLeft(
-          Math.max(0, Math.ceil((cache.expiresAt - Date.now()) / 1000))
-        );
-        setLinkError("");
-        setLinkLoading(false);
-      } else {
-        setLinkLoading(true);
-        setLinkError("");
-        setUrl("");
-        setExpiresAt(null);
-        setCopied(false);
-        setSecondsLeft(300);
-      }
+      setLinkLoading(true);
+      setLinkError("");
+      setUrl("");
+      setExpiresAt(null);
+      setCopied(false);
+      setSecondsLeft(300);
 
       try {
         const res = await fetchAccountPairingLink(forceRefresh);
@@ -159,18 +157,29 @@ export function AccountPairingCard({
     [currentUser, fetchAccountPairingLink, pushToast]
   );
 
-  useEffect(() => {
-    if (!currentUser?.id) return;
-    void loadAccountLink(false, false);
-  }, [currentUser?.id, loadAccountLink]);
+  const handleShow = () => {
+    setShown(true);
+    void loadAccountLink(true);
+  };
+
+  const handleHide = () => {
+    requestIdRef.current += 1; // drop any in-flight response
+    setShown(false);
+    setUrl("");
+    setExpiresAt(null);
+    setLinkError("");
+    setLinkLoading(false);
+    setCopied(false);
+    void cancelAccountPairingLink();
+  };
 
   useEffect(() => {
     const prev = prevRefreshTriggerRef.current;
     prevRefreshTriggerRef.current = refreshTrigger;
-    if (refreshTrigger > 0 && refreshTrigger !== prev) {
+    if (shown && refreshTrigger > 0 && refreshTrigger !== prev) {
       void loadAccountLink(true, false);
     }
-  }, [refreshTrigger, loadAccountLink]);
+  }, [refreshTrigger, loadAccountLink, shown]);
 
   useEffect(() => {
     if (!currentUser || !expiresAt) return;
@@ -179,15 +188,15 @@ export function AccountPairingCard({
       const remaining = Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000));
       setSecondsLeft(remaining);
       if (expiresAt <= Date.now()) {
+        // Expired links are not silently re-minted: the user taps again.
         window.clearInterval(countdown);
-        void loadAccountLink(true, false);
       }
     }, 1000);
 
     return () => {
       window.clearInterval(countdown);
     };
-  }, [currentUser, expiresAt, loadAccountLink]);
+  }, [currentUser, expiresAt]);
 
   const handleCopy = async () => {
     if (!url) return;
@@ -223,6 +232,7 @@ export function AccountPairingCard({
               tone="dark"
             />
           </div>
+          {shown && (
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono">
               {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
@@ -233,22 +243,52 @@ export function AccountPairingCard({
               disabled={linkLoading}
               aria-label="Regenerate pairing link"
               title="Regenerate pairing link"
-              className="min-h-[36px] min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               <Icon
                 name="refresh"
                 size={14}
-                className={linkLoading ? "animate-spin" : ""}
+                className={linkLoading ? "motion-safe:animate-spin" : ""}
               />
             </button>
+            <button
+              type="button"
+              onClick={handleHide}
+              aria-label="Hide QR and cancel link"
+              title="Hide QR and cancel link"
+              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+            >
+              <Icon name="close" size={14} />
+            </button>
           </div>
+          )}
         </div>
         <InfoDisclosure open={infoOpen} tone="dark">
           Scan this QR on your phone or tablet for instant sign-in — no
-          password needed.
+          password needed. Anyone who scans it gets full access to your
+          account, so only show it when you&apos;re pairing your own device.
+          The link works once, for 5 minutes, and is cancelled when you hide
+          it or leave this screen.
         </InfoDisclosure>
       </header>
 
+      {!shown ? (
+        <div className="flex flex-col items-center gap-3 py-2 text-center">
+          <p className="text-body-sm text-warm-stone max-w-[34ch]">
+            Show a one-time QR to sign in on your phone or another laptop.
+            Don&apos;t show it on a screen share.
+          </p>
+          <button
+            type="button"
+            onClick={handleShow}
+            className="min-h-[48px] px-5 rounded-full bg-on-obsidian text-obsidian text-label-lg font-semibold inline-flex items-center gap-2 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+          >
+            <Icon name="qr_code_2" size={18} />
+            <span>Show QR code</span>
+          </button>
+        </div>
+      ) : (
+      <>
       <div className="flex justify-center py-1">
         {linkLoading ? (
           <div className="w-[clamp(132px,42vw,152px)] aspect-square rounded-lg bg-light-secondary flex items-center justify-center text-body-sm text-warm-stone">
@@ -321,6 +361,8 @@ export function AccountPairingCard({
           </div>
         ) : null}
       </div>
+      </>
+      )}
     </Card>
   );
 }

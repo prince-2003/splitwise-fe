@@ -237,6 +237,10 @@ describe("Wave D deliverables", () => {
       { from: "u1", to: "u2", amount: 450 },
       "g1"
     );
+    // Opening the settle sheet must not clear the reminder; it's cleared
+    // only once a settlement is actually recorded (or on Dismiss).
+    expect(markNudgeRead).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
     expect(markNudgeRead).toHaveBeenCalledWith("n1");
   });
 
@@ -268,7 +272,7 @@ describe("Wave D deliverables", () => {
 
     await act(async () => {
       fireEvent.submit(
-        screen.getByRole("button", { name: "Add Expense" }).closest("form")!
+        screen.getByRole("button", { name: "Add expense" }).closest("form")!
       );
     });
 
@@ -473,7 +477,7 @@ describe("Wave D deliverables", () => {
     fireEvent.click(kittyPayButtons[kittyPayButtons.length - 1]);
     await act(async () => {
       fireEvent.submit(
-        screen.getByRole("button", { name: "Add Expense" }).closest("form")!
+        screen.getByRole("button", { name: "Add expense" }).closest("form")!
       );
     });
     expect(addExpense).toHaveBeenCalledWith(
@@ -500,7 +504,7 @@ describe("Wave D deliverables", () => {
       screen.getByText(/Add Splitr to Home Screen to enable push reminders/i)
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Enable Push Reminders" })
+      screen.queryByRole("button", { name: "Enable push reminders" })
     ).not.toBeInTheDocument();
     unmount();
     uaSpy.mockRestore();
@@ -557,7 +561,7 @@ describe("Wave D deliverables", () => {
     );
 
     const enableBtn = screen.getByRole("button", {
-      name: "Enable Push Reminders",
+      name: "Enable push reminders",
     });
     await act(async () => {
       fireEvent.click(enableBtn);

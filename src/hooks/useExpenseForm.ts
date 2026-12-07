@@ -8,6 +8,7 @@ import {
   type FormEvent,
 } from "react";
 import { inferCategory } from "@/core/categories";
+import { setCloseGuard } from "@/core/closeGuard";
 import {
   buildEvenExactMap,
   buildEvenPctMap,
@@ -159,6 +160,9 @@ export interface UseExpenseFormResult {
   error: string;
   setError: (error: string) => void;
   submitting: boolean;
+  confirmDiscard: boolean;
+  keepEditing: () => void;
+  discardAndClose: () => void;
   handleSubmit: (e?: FormEvent) => Promise<void>;
   handleClose: () => void;
 }
@@ -638,10 +642,71 @@ export function useExpenseForm({
     clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
   }, []);
 
-  const handleClose = useCallback(() => {
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+
+  // Has the user entered anything that closing would throw away?
+  const isDirty = (() => {
+    if (!isOpen) return false;
+    if (editingExpense) {
+      const e = editingExpense;
+      if (title.trim() !== e.title.trim()) return true;
+      if (Math.abs((parseFloat(amountStr) || 0) - e.amount) > 0.001) return true;
+      if (notes.trim() !== (e.notes ?? "").trim()) return true;
+      if (paidBy !== e.paidBy) return true;
+      if (splitMethod !== "exact") return true;
+      if (
+        e.splits.some(
+          (sp) =>
+            !included[sp.personId] ||
+            Math.abs((parseFloat(exactValues[sp.personId] ?? "") || 0) - sp.share) >
+              0.001
+        )
+      ) {
+        return true;
+      }
+      return false;
+    }
+    return (
+      title.trim() !== "" || amountStr.trim() !== "" || notes.trim() !== ""
+    );
+  })();
+
+  const discardAndClose = useCallback(() => {
+    setConfirmDiscard(false);
     cancelAndClearDraft();
     onClose();
   }, [cancelAndClearDraft, onClose]);
+
+  const handleClose = useCallback(() => {
+    // Never close mid-save: a later error would land on a hidden form.
+    if (submitting) return;
+    if (isDirty) {
+      setConfirmDiscard(true);
+      return;
+    }
+    discardAndClose();
+  }, [submitting, isDirty, discardAndClose]);
+
+  const keepEditing = useCallback(() => setConfirmDiscard(false), []);
+
+  // Let Back / global close requests ask before discarding input.
+  const handleCloseRef = useRef(handleClose);
+  handleCloseRef.current = handleClose;
+  const isDirtyRef = useRef(isDirty);
+  isDirtyRef.current = isDirty;
+  const submittingRef = useRef(submitting);
+  submittingRef.current = submitting;
+  useEffect(() => {
+    if (!isOpen) {
+      setConfirmDiscard(false);
+      return;
+    }
+    return setCloseGuard(() => {
+      if (!isDirtyRef.current && !submittingRef.current) return false;
+      handleCloseRef.current();
+      return true;
+    });
+  }, [isOpen]);
 
   const amountNum = parseFloat(amountStr) || 0;
   const activeMembers = useMemo(
@@ -886,5 +951,8 @@ export function useExpenseForm({
     submitting,
     handleSubmit,
     handleClose,
+    confirmDiscard,
+    keepEditing,
+    discardAndClose,
   };
 }

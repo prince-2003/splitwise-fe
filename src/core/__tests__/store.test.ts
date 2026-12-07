@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk, hasAccountKey } from "@/core/deviceAuth";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
@@ -270,6 +270,84 @@ describe("useAppStore critical contracts", () => {
     expect(st.conflicts[0].reason).toBe("version_mismatch");
     expect(st.conflicts[0].currentVersion).toBe(4);
     expect(st.conflicts[0].expenseId).toBe("exp_42");
+  });
+
+  it.each([
+    ["429 rate limit", new ApiError(429, "Too many requests")],
+    ["401 timestamp skew", new ApiError(401, "Request timestamp expired or outside replay window.")],
+    [
+      "409 idempotency in progress",
+      new ApiError(409, "Please retry shortly", {
+        message: "A request with this x-nonce is already in progress. Please retry shortly.",
+      }),
+    ],
+  ])("keeps queued money records (FIFO, same nonce) on transient %s instead of dropping them", async (_label, error) => {
+    const settleSpy = vi
+      .spyOn(api, "recordSettlement")
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({});
+
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q_stl",
+          nonce: "n_stl",
+          type: "RECORD_SETTLEMENT",
+          tempId: "offline_stl_1",
+          groupId: "g1",
+          from: "u1",
+          payload: { to: "u2", amount: 500 },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    await useAppStore.getState().flushQueue();
+    let st = useAppStore.getState();
+    expect(st.pendingQueue).toHaveLength(1);
+    expect(st.conflicts).toHaveLength(0);
+
+    // Next flush retries with the SAME nonce so the server can dedupe
+    await useAppStore.getState().flushQueue();
+    st = useAppStore.getState();
+    expect(st.pendingQueue).toHaveLength(0);
+    expect(settleSpy).toHaveBeenCalledTimes(2);
+    expect(settleSpy.mock.calls[0]?.[3]).toBe("n_stl");
+    expect(settleSpy.mock.calls[1]?.[3]).toBe("n_stl");
+  });
+
+  it("reuses the original nonce when retrying a rejected offline ADD_EXPENSE conflict", async () => {
+    const addSpy = vi
+      .spyOn(api, "addExpense")
+      .mockRejectedValueOnce(new ApiError(400, "Validation failed"))
+      .mockResolvedValueOnce({ _id: "srv_1" });
+
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q_add",
+          nonce: "n_add_original",
+          type: "ADD_EXPENSE",
+          tempId: "offline_exp_9",
+          groupId: "g1",
+          payload: {
+            description: "Snacks",
+            amount: 120,
+            paid_by: "u1",
+            split_details: [{ id: "u1", share: 120 }],
+          },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    await useAppStore.getState().flushQueue();
+    const [conflict] = useAppStore.getState().conflicts;
+    expect(conflict?.originalNonce).toBe("n_add_original");
+
+    await useAppStore.getState().resolveConflict(conflict!.id, "overwrite");
+    expect(addSpy).toHaveBeenCalledTimes(2);
+    expect(addSpy.mock.calls[1]?.[3]).toBe("n_add_original");
   });
 
   it("preserves expenseId on 400 validation_rejected for UPDATE_EXPENSE and overwrites via updateExpense", async () => {
@@ -822,5 +900,81 @@ describe("useAppStore critical contracts", () => {
     expect(afterDelete.currentUser).toBeNull();
     expect(afterDelete.tokens).toEqual({});
     expect(await hasAccountKey()).toBe(false);
+  });
+  it("only offers a full sign-out when there is another way back in", async () => {
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+    const myKid = await getAccountKeyKid();
+
+    const devicesSpy = vi
+      .spyOn(api, "listAccountDevices")
+      .mockResolvedValue([{ kid: myKid!, label: "This laptop", addedAt: null }] as never);
+    const passkeysSpy = vi
+      .spyOn(api, "listPasskeys")
+      .mockResolvedValue({ count: 0, max: 10, passkeys: [] });
+    const codesSpy = vi.spyOn(api, "getRecoveryCodesStatus").mockResolvedValue({
+      hasCodes: false,
+      remainingCount: 0,
+      totalCount: 8,
+      generatedAt: null,
+    });
+
+    // Only this device -> must not fully sign out
+    expect(await useAppStore.getState().getSignOutOptions()).toEqual({
+      mode: "no_recovery",
+    });
+
+    // A passkey or another device makes a full sign-out safe
+    passkeysSpy.mockResolvedValue({ count: 1, max: 10, passkeys: [] as never });
+    devicesSpy.mockResolvedValue([
+      { kid: myKid!, label: "This laptop", addedAt: null },
+      { kid: "other", label: "Phone", addedAt: null },
+    ] as never);
+    expect(await useAppStore.getState().getSignOutOptions()).toEqual({
+      mode: "full",
+      waysBackIn: ["another signed-in device", "a passkey"],
+    });
+
+    // Offline -> can't verify, so no full sign-out
+    const onLine = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    expect(await useAppStore.getState().getSignOutOptions()).toEqual({
+      mode: "unavailable",
+      reason: "offline",
+    });
+    onLine.mockRestore();
+    expect(codesSpy).toHaveBeenCalled();
+  });
+
+  it("signOutDevice revokes this device's key on the server, cancels pairing links and wipes it locally", async () => {
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+    const myKid = await getAccountKeyKid();
+    const revokeSpy = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
+    const cancelSpy = vi
+      .spyOn(api, "cancelAccountLinks")
+      .mockResolvedValue({ cancelled: 0 });
+
+    await useAppStore.getState().signOutDevice();
+
+    expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(revokeSpy).toHaveBeenCalledWith(myKid, "u1", expect.any(String));
+    const st = useAppStore.getState();
+    expect(st.currentUser).toBeNull();
+    expect(st.tokens).toEqual({});
+    expect(st.accountKeyOwnerEmail).toBeNull();
+    expect(await hasAccountKey()).toBe(false);
+  });
+
+  it("signOutDevice keeps the device signed in if the server revoke fails", async () => {
+    await clearAllDeviceKeys();
+    await exportAccountPublicKeyJwk();
+    vi.spyOn(api, "cancelAccountLinks").mockResolvedValue({ cancelled: 0 });
+    vi.spyOn(api, "revokeAccountDevice").mockRejectedValue(
+      new ApiError(500, "Server error")
+    );
+
+    await expect(useAppStore.getState().signOutDevice()).rejects.toThrow();
+    expect(useAppStore.getState().currentUser?.id).toBe("u1");
+    expect(await hasAccountKey()).toBe(true);
   });
 });

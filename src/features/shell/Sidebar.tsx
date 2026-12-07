@@ -15,6 +15,7 @@ import { BrandLogo } from "@/ui/BrandLogo";
 import { Button } from "@/ui/Button";
 import { Icon, type IconName } from "@/ui/Icon";
 import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
+import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
 
 function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
@@ -71,7 +72,6 @@ export function Sidebar({
     currentUser,
     tokens,
     pendingQueue,
-    conflicts,
     activeNav,
     activeGroupId,
     isSyncingQueue,
@@ -79,16 +79,13 @@ export function Sidebar({
     setActiveNav,
     flushQueue,
     renameCurrentUser,
-    logoutUser,
     pushToast,
   } = useAppStore();
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
-  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
   const [archivedOpen, setArchivedOpen] = useState(false);
-  const unsyncedCount = pendingQueue.length + conflicts.length;
 
   const currentUserId = currentUser?.id ?? "";
   const visibleGroups = groups.filter((g) =>
@@ -107,7 +104,7 @@ export function Sidebar({
     { id: "activity", label: "Activity", icon: "receipt_long" },
     { id: "friends", label: "Friends", icon: "group" },
     ...(hasTrustedAccountAccess
-      ? [{ id: "devices" as const, label: "Trusted Devices", icon: "devices" as const }]
+      ? [{ id: "devices" as const, label: "Trusted devices", icon: "devices" as const }]
       : []),
   ];
 
@@ -145,7 +142,7 @@ export function Sidebar({
       return (
         <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap">
           <span
-            className="w-1.5 h-1.5 rounded-full bg-amber animate-pulse shrink-0"
+            className="w-1.5 h-1.5 rounded-full bg-amber motion-safe:animate-pulse shrink-0"
             aria-hidden="true"
           />
           <span>Syncing...</span>
@@ -186,7 +183,7 @@ export function Sidebar({
       >
         <span
           className={`w-1.5 h-1.5 rounded-full bg-emerald shrink-0 ${
-            isFetching ? "animate-pulse" : ""
+            isFetching ? "motion-safe:animate-pulse" : ""
           }`}
           aria-hidden="true"
         />
@@ -196,8 +193,8 @@ export function Sidebar({
   };
 
   const syncDotClass = !isOnline || isSyncingQueue || pendingQueue.length > 0
-    ? `bg-amber ${isSyncingQueue ? "animate-pulse" : ""}`
-    : `bg-emerald ${isFetching ? "animate-pulse" : ""}`;
+    ? `bg-amber ${isSyncingQueue ? "motion-safe:animate-pulse" : ""}`
+    : `bg-emerald ${isFetching ? "motion-safe:animate-pulse" : ""}`;
 
   const syncTitle = !isOnline
     ? "Offline"
@@ -209,7 +206,7 @@ export function Sidebar({
 
   return (
     <aside
-      aria-label="Workspace Sidebar"
+      aria-label="Workspace sidebar"
       data-collapsible={collapsed ? "icon" : "expanded"}
       className="relative hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-warm-stone bg-alabaster justify-between select-none"
     >
@@ -281,18 +278,18 @@ export function Sidebar({
           )}
         </motion.div>
 
-        {/* Primary CTA: + New Expense */}
+        {/* Primary CTA: + New expense */}
         {collapsed ? (
           <div className="flex justify-center">
             <motion.button
               type="button"
               onClick={onNewExpense}
-              disabled={!canCreateExpense}
-              aria-label="New Expense"
-              title="New Expense (N)"
+              aria-disabled={!canCreateExpense || undefined}
+              aria-label="New expense"
+              title="New expense (N)"
               whileTap={canCreateExpense ? { scale: 0.96 } : undefined}
               transition={SNAPPY_SPRING}
-              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center hover:opacity-90 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="add" size={18} />
             </motion.button>
@@ -301,14 +298,14 @@ export function Sidebar({
           <motion.button
             type="button"
             onClick={onNewExpense}
-            disabled={!canCreateExpense}
+            aria-disabled={!canCreateExpense || undefined}
             whileTap={canCreateExpense ? { scale: 0.96 } : undefined}
             transition={SNAPPY_SPRING}
-            className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold flex items-center justify-between hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold flex items-center justify-between hover:opacity-90 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <span className="inline-flex items-center gap-2">
               <Icon name="add" size={16} />
-              <span>New Expense</span>
+              <span>New expense</span>
             </span>
             <kbd className="px-2 py-0.5 rounded-sm bg-light-secondary text-on-obsidian font-mono text-[0.6875rem] leading-4 font-medium">
               N
@@ -316,8 +313,8 @@ export function Sidebar({
           </motion.button>
         )}
 
-        {/* Primary Navigation */}
-        <nav aria-label="Workspace Navigation" className="space-y-1">
+        {/* Primary navigation */}
+        <nav aria-label="Workspace navigation" className="space-y-1">
           {!collapsed && (
             <motion.div
               initial={{ opacity: 0 }}
@@ -440,8 +437,8 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={onNewGroup}
-                  aria-label="New Group"
-                  title="New Group"
+                  aria-label="New group"
+                  title="New group"
                   className="w-9 h-9 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="add" size={16} />
@@ -455,8 +452,8 @@ export function Sidebar({
                 <button
                   type="button"
                   onClick={onNewGroup}
-                  aria-label="New Group"
-                  title="New Group"
+                  aria-label="New group"
+                  title="New group"
                   className="w-7 h-7 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="add" size={14} />
@@ -569,7 +566,7 @@ export function Sidebar({
                     type="button"
                     aria-expanded={archivedOpen}
                     onClick={() => setArchivedOpen((prev) => !prev)}
-                    className="w-full min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
                   >
                     <span>Archived ({archivedVisibleGroups.length})</span>
                     <Icon
@@ -591,7 +588,7 @@ export function Sidebar({
                             type="button"
                             aria-current={isSelected ? "page" : undefined}
                             onClick={() => setActiveNav("group", group.id)}
-                            className={`w-full min-h-[38px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer opacity-80 hover:opacity-100 ${
+                            className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer opacity-80 hover:opacity-100 ${
                               isSelected
                                 ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
                                 : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -683,11 +680,14 @@ export function Sidebar({
                           onChange={(e) => setNameInput(e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "Escape" && !savingName) {
+                              // Close only the editor, not the sheet/popover around it.
+                              e.preventDefault();
+                              e.stopPropagation();
                               setEditingName(false);
                             }
                           }}
                           aria-label="Display name"
-                          className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-warm-stone text-label-sm text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
+                          className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-light-outline-input text-label-sm text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
                         />
                         <button
                           type="submit"
@@ -699,7 +699,7 @@ export function Sidebar({
                           <Icon
                             name="check"
                             size={13}
-                            className={savingName ? "animate-pulse" : undefined}
+                            className={savingName ? "motion-safe:animate-pulse" : undefined}
                           />
                         </button>
                       </form>
@@ -731,52 +731,7 @@ export function Sidebar({
                 </div>
 
                 <div className="pt-2 border-t border-warm-stone">
-                  {confirmingSwitch && unsyncedCount > 0 ? (
-                    <div className="space-y-2">
-                      <p
-                        role="alert"
-                        className="text-label-sm text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-2 leading-snug"
-                      >
-                        {unsyncedCount} unsynced{" "}
-                        {unsyncedCount === 1 ? "item" : "items"} will be
-                        discarded. Switch anyway?
-                      </p>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setConfirmingSwitch(false);
-                            void logoutUser();
-                          }}
-                          className="flex-1 min-h-[34px] px-2.5 rounded-full bg-coral text-on-obsidian text-label-sm font-semibold hover:bg-light-error transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                        >
-                          Switch anyway
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmingSwitch(false)}
-                          className="min-h-[34px] px-2.5 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (unsyncedCount > 0) {
-                          setConfirmingSwitch(true);
-                          return;
-                        }
-                        void logoutUser();
-                      }}
-                      className="w-full flex items-center gap-2 px-1.5 py-1 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                    >
-                      <Icon name="swap_horiz" size={14} />
-                      <span>Switch account</span>
-                    </button>
-                  )}
+                  <SwitchAccountControl variant="compact" />
                 </div>
               </div>
             )
@@ -832,20 +787,16 @@ export function MobileAccountSheet({
     isOnline,
     isSyncingQueue,
     pendingQueue,
-    conflicts,
     pendingApprovalRequest,
     approvalStatus,
     flushQueue,
     renameCurrentUser,
-    logoutUser,
     pushToast,
   } = useAppStore();
 
   const [editingName, setEditingName] = useState(false);
   const [nameInput, setNameInput] = useState("");
   const [savingName, setSavingName] = useState(false);
-  const [confirmingSwitch, setConfirmingSwitch] = useState(false);
-  const unsyncedCount = pendingQueue.length + conflicts.length;
 
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -869,7 +820,6 @@ export function MobileAccountSheet({
       isOpen={isOpen}
       onClose={() => {
         setEditingName(false);
-        setConfirmingSwitch(false);
         onClose();
       }}
       title={currentUser ? currentUser.name : "Account"}
@@ -882,11 +832,11 @@ export function MobileAccountSheet({
             <span
               className={`w-2.5 h-2.5 rounded-full shrink-0 ${
                 isSyncingQueue
-                  ? "bg-amber animate-pulse"
+                  ? "bg-amber motion-safe:animate-pulse"
                   : !isOnline || pendingQueue.length > 0
                   ? "bg-amber"
                   : isFetching
-                  ? "bg-emerald animate-pulse"
+                  ? "bg-emerald motion-safe:animate-pulse"
                   : "bg-emerald"
               }`}
               aria-hidden="true"
@@ -907,7 +857,7 @@ export function MobileAccountSheet({
               <button
                 type="button"
                 onClick={() => void flushQueue()}
-                className="min-h-[36px] px-3 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="min-h-[44px] md:min-h-[36px] px-3 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 Sync now
               </button>
@@ -917,7 +867,7 @@ export function MobileAccountSheet({
                 type="button"
                 onClick={() => void onRefresh()}
                 disabled={isFetching}
-                className="min-h-[36px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="min-h-[44px] md:min-h-[36px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 {isFetching ? "Refreshing..." : "Refresh"}
               </button>
@@ -940,11 +890,14 @@ export function MobileAccountSheet({
                   onChange={(e) => setNameInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === "Escape" && !savingName) {
+                      // Close only the editor, not the sheet/popover around it.
+                      e.preventDefault();
+                      e.stopPropagation();
                       setEditingName(false);
                     }
                   }}
                   aria-label="Edit display name"
-                  className="min-h-[44px] flex-1 min-w-0 px-4 rounded-full bg-alabaster border border-warm-stone text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
+                  className="min-h-[44px] flex-1 min-w-0 px-4 rounded-full bg-alabaster border border-light-outline-input text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
                 />
                 <Button
                   type="submit"
@@ -992,57 +945,11 @@ export function MobileAccountSheet({
                   }}
                   className="w-full min-h-[48px] px-4 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center gap-2 text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
-                  <span>Link Another Device</span>
+                  <span>Link another device</span>
                 </button>
               )}
 
-            {confirmingSwitch && unsyncedCount > 0 ? (
-              <div className="rounded-xl bg-amber-tint border border-amber/30 p-3.5 space-y-3">
-                <p
-                  role="alert"
-                  className="text-body-sm font-medium text-on-amber-tint"
-                >
-                  {unsyncedCount} unsynced{" "}
-                  {unsyncedCount === 1 ? "item" : "items"} will be discarded.
-                  Switch anyway?
-                </p>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setConfirmingSwitch(false);
-                      void logoutUser();
-                      onClose();
-                    }}
-                    className="flex-1 min-h-[44px] px-4 rounded-full bg-coral text-on-obsidian text-label-sm font-semibold hover:bg-light-error transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                  >
-                    Switch anyway
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmingSwitch(false)}
-                    className="min-h-[44px] px-4 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  if (unsyncedCount > 0) {
-                    setConfirmingSwitch(true);
-                    return;
-                  }
-                  void logoutUser();
-                  onClose();
-                }}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-              >
-                Switch account
-              </button>
-            )}
+            <SwitchAccountControl variant="sheet" onDone={onClose} />
           </div>
         ) : (
           <button

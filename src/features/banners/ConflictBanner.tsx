@@ -5,6 +5,7 @@ import { useAppStore } from "@/core/store";
 import type { Group, SyncConflict } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
 import { LIST_SPRING, SHEET_SPRING } from "@/ui/motion";
 
@@ -58,8 +59,8 @@ export function ConflictBanner({
             <div className="flex items-center gap-2 text-on-amber-tint">
               <Icon name="warning" size={18} className="text-amber shrink-0" />
               <h2 className="text-title-md font-semibold">
-                {conflicts.length} Offline Sync{" "}
-                {conflicts.length === 1 ? "Conflict" : "Conflicts"}
+                {conflicts.length} offline sync{" "}
+                {conflicts.length === 1 ? "conflict" : "conflicts"}
               </h2>
             </div>
 
@@ -110,13 +111,17 @@ export function ConflictBanner({
                             disabled={isBusy}
                             onClick={() => onInspectConflict(c)}
                           >
-                            Inspect diff
+                            Compare
                           </Button>
                         )}
 
                         {c.reason === "version_mismatch" ? (
                           <Button
-                            variant="primary"
+                            variant={
+                              c.mutationType === "DELETE_EXPENSE"
+                                ? "danger"
+                                : "primary"
+                            }
                             size="sm"
                             loading={isApplying}
                             loadingText="Applying..."
@@ -124,8 +129,8 @@ export function ConflictBanner({
                             onClick={() => void handleResolve(c.id, "overwrite")}
                           >
                             {c.mutationType === "DELETE_EXPENSE"
-                              ? "Force Delete"
-                              : "Keep Mine"}
+                              ? "Delete anyway"
+                              : "Keep mine"}
                           </Button>
                         ) : c.reason === "validation_rejected" ? (
                           <Button
@@ -147,21 +152,20 @@ export function ConflictBanner({
                             disabled={isBusy}
                             onClick={() => void handleResolve(c.id, "recreate")}
                           >
-                            Re-create as New
+                            Re-create as new
                           </Button>
                         )}
 
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          loading={isDiscarding}
-                          loadingText="Discarding..."
-                          disabled={isBusy}
-                          onClick={() => void handleResolve(c.id, "discard")}
-                          className="bg-coral-tint text-on-coral-tint border-transparent hover:bg-coral/15"
-                        >
-                          Discard
-                        </Button>
+                        <ConfirmAction
+                          compact
+                          idleLabel="Discard"
+                          confirmLabel="Discard change"
+                          busyLabel="Discarding…"
+                          ariaLabel={`Discard offline change to ${c.localPayload.description}`}
+                          busy={isDiscarding}
+                          disabled={isBusy && !isDiscarding}
+                          onConfirm={() => handleResolve(c.id, "discard")}
+                        />
                       </div>
                     </motion.div>
                   );

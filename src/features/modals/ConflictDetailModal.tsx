@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CATEGORY_META } from "@/core/categories";
-import { formatShortDate } from "@/core/ledger";
+import { formatINR, formatShortDate } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import type { SyncConflict } from "@/core/types";
 import { useSplitrData } from "@/hooks/useSplitrData";
@@ -8,7 +8,7 @@ import { Badge } from "@/ui/Badge";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
-import { CurrencyText } from "@/ui/CurrencyText";
+import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
 
 export interface ConflictDetailModalProps {
@@ -23,12 +23,42 @@ const REASON_LABELS: Record<SyncConflict["reason"], string> = {
   validation_rejected: "Rejected by server",
 };
 
+interface CompareRowProps {
+  label: string;
+  server: string;
+  local: string;
+  mono?: boolean;
+  same?: boolean;
+}
+
+function CompareRow({ label, server, local, mono, same }: CompareRowProps) {
+  const valueCls = `text-body-sm break-words ${mono ? "tabular-mono" : ""}`;
+  return (
+    <div className="grid grid-cols-[minmax(0,5.5rem)_1fr_1fr] gap-x-3 py-1.5 items-start">
+      <span className="text-label-sm text-light-on-surface-muted pt-0.5">
+        {label}
+      </span>
+      <span className={`${valueCls} text-light-on-surface-muted`}>{server}</span>
+      <span
+        className={`${valueCls} ${
+          same
+            ? "text-light-on-surface"
+            : "font-semibold text-light-on-surface bg-amber-tint rounded px-1 -mx-1"
+        }`}
+      >
+        {local}
+        {!same && <span className="sr-only"> (changed)</span>}
+      </span>
+    </div>
+  );
+}
+
 export function ConflictDetailModal({
   conflict,
   onClose,
 }: ConflictDetailModalProps) {
   const { currentUser, resolveConflict } = useAppStore();
-  const { groups, people } = useSplitrData();
+  const { groups, people, expenses } = useSplitrData();
 
   const [resolvingAction, setResolvingAction] = useState<
     "overwrite" | "recreate" | "discard" | null
@@ -56,12 +86,12 @@ export function ConflictDetailModal({
           action: "overwrite",
           label:
             conflict.mutationType === "DELETE_EXPENSE"
-              ? "Force Delete"
-              : "Keep Mine",
+              ? "Delete anyway"
+              : "Keep mine",
         }
       : conflict?.reason === "validation_rejected"
         ? { action: "overwrite", label: "Retry" }
-        : { action: "recreate", label: "Re-create as New" };
+        : { action: "recreate", label: "Re-create as new" };
 
   const handleResolve = async (
     action: "overwrite" | "recreate" | "discard"
@@ -82,6 +112,77 @@ export function ConflictDetailModal({
   };
 
   const busy = resolvingAction !== null;
+
+  const serverExpense =
+    conflict?.expenseId && conflict.reason === "version_mismatch"
+      ? expenses.find((e) => e.id === conflict.expenseId)
+      : undefined;
+  const isDelete = conflict?.mutationType === "DELETE_EXPENSE";
+  const splitsText = (splits: { id: string; share: number }[]) =>
+    splits.length === 0
+      ? "—"
+      : splits
+          .map((sp) => `${resolvePersonName(sp.id)} ${formatINR(sp.share)}`)
+          .join(", ");
+  const categoryText = (c?: string) =>
+    c ? (CATEGORY_META[c as keyof typeof CATEGORY_META]?.label ?? c) : "—";
+  const dateText = (d?: string) => (d ? formatShortDate(d) : "—");
+
+  const compareRows: CompareRowProps[] = conflict
+    ? [
+        {
+          label: "Description",
+          server: serverExpense?.title ?? "—",
+          local: conflict.localPayload.description,
+        },
+        {
+          label: "Amount",
+          server: serverExpense ? formatINR(serverExpense.amount) : "—",
+          local: formatINR(conflict.localPayload.amount),
+          mono: true,
+        },
+        {
+          label: "Paid by",
+          server: serverExpense ? resolvePersonName(serverExpense.paidBy) : "—",
+          local: resolvePersonName(conflict.localPayload.paid_by),
+        },
+        {
+          label: "Date",
+          server: dateText(serverExpense?.date),
+          local: dateText(conflict.localPayload.expenseDate),
+        },
+        {
+          label: "Category",
+          server: categoryText(serverExpense?.category),
+          local: categoryText(conflict.localPayload.category),
+        },
+        {
+          label: "Split",
+          server: serverExpense
+            ? splitsText(
+                serverExpense.splits.map((sp) => ({
+                  id: sp.personId,
+                  share: sp.share,
+                }))
+              )
+            : "—",
+          local: splitsText(conflict.localPayload.split_details),
+        },
+        ...(conflict.localPayload.notes || serverExpense?.notes
+          ? [
+              {
+                label: "Note",
+                server: serverExpense?.notes || "—",
+                local: conflict.localPayload.notes || "—",
+              },
+            ]
+          : []),
+      ].map((row) => ({
+        ...row,
+        // Without a server copy there's nothing to compare against.
+        same: !serverExpense || row.server === row.local,
+      }))
+    : [];
 
   return (
     <BottomSheet
@@ -109,90 +210,29 @@ export function ConflictDetailModal({
           <p className="text-body-sm text-on-amber-tint">{conflict.message}</p>
         </Card>
 
-        {/* Local Payload Inspection */}
-        <Card variant="subtle" padding="md" className="space-y-3">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <span className="block text-label-sm text-light-on-surface-muted">
-                Description
-              </span>
-              <p className="text-title-md text-light-on-surface break-words mt-0.5">
-                {conflict.localPayload.description}
-              </p>
-            </div>
-            <div className="text-right shrink-0">
-              <span className="block text-label-sm text-light-on-surface-muted">
-                Amount
-              </span>
-              <CurrencyText
-                amount={conflict.localPayload.amount}
-                className="text-mono-lg text-light-on-surface block mt-0.5"
-              />
-            </div>
+        {/* Server version vs. your change */}
+        <Card variant="subtle" padding="md" className="space-y-2">
+          <div className="grid grid-cols-[minmax(0,5.5rem)_1fr_1fr] gap-x-3 text-label-sm text-light-on-surface-muted pb-1.5 border-b border-warm-stone">
+            <span />
+            <span>{serverExpense ? "On server now" : "On server"}</span>
+            <span>Your change</span>
           </div>
-
-          <div className="pt-2.5 border-t border-warm-stone flex items-center justify-between gap-2 text-body-sm">
-            <span className="text-light-on-surface-muted">Paid by</span>
-            <span className="font-semibold text-light-on-surface">
-              {resolvePersonName(conflict.localPayload.paid_by)}
-            </span>
-          </div>
-
-          {(conflict.localPayload.category || conflict.localPayload.expenseDate) && (
-            <div className="pt-2.5 border-t border-warm-stone flex flex-wrap items-center justify-between gap-2 text-body-sm">
-              {conflict.localPayload.category && (
-                <span className="text-light-on-surface-muted">
-                  Category:{" "}
-                  <strong className="font-semibold text-light-on-surface">
-                    {CATEGORY_META[conflict.localPayload.category]?.label ??
-                      conflict.localPayload.category}
-                  </strong>
-                </span>
-              )}
-              {conflict.localPayload.expenseDate && (
-                <span className="text-light-on-surface-muted">
-                  Date:{" "}
-                  <strong className="font-semibold text-light-on-surface tabular-mono">
-                    {formatShortDate(conflict.localPayload.expenseDate)}
-                  </strong>
-                </span>
-              )}
-            </div>
-          )}
-
-          {conflict.localPayload.notes && (
-            <div className="pt-2.5 border-t border-warm-stone text-body-sm">
-              <span className="block text-label-sm text-light-on-surface-muted">
-                Note
-              </span>
-              <p className="text-light-on-surface mt-0.5 whitespace-pre-wrap break-words">
-                {conflict.localPayload.notes}
+          {isDelete ? (
+            <>
+              {compareRows.map((row) => (
+                <CompareRow key={row.label} {...row} local={row.server} same />
+              ))}
+              <p className="pt-2 text-body-sm font-semibold text-light-error">
+                Your change: delete this expense.
               </p>
-            </div>
+            </>
+          ) : (
+            compareRows.map((row) => <CompareRow key={row.label} {...row} />)
           )}
-
-          {conflict.localPayload.split_details.length > 0 && (
-            <div className="pt-2.5 border-t border-warm-stone space-y-1.5">
-              <span className="block text-label-sm text-light-on-surface-muted">
-                Split details
-              </span>
-              <div className="bg-light-surface-card border border-warm-stone rounded-lg divide-y divide-warm-stone">
-                {conflict.localPayload.split_details.map((s) => (
-                  <div
-                    key={s.id}
-                    className="px-3 py-2 flex items-center justify-between gap-2 text-body-sm"
-                  >
-                    <span className="text-light-on-surface truncate">
-                      {resolvePersonName(s.id)}
-                    </span>
-                    <CurrencyText
-                      amount={s.share}
-                      className="text-mono-sm font-semibold text-light-on-surface"
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
+          {!serverExpense && conflict.reason === "version_mismatch" && (
+            <p className="pt-1 text-body-sm text-light-on-surface-muted">
+              The latest server version isn&rsquo;t loaded on this device yet.
+            </p>
           )}
         </Card>
 
@@ -207,15 +247,14 @@ export function ConflictDetailModal({
 
         {/* Resolution Buttons */}
         <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button
-            variant="secondary"
-            loading={resolvingAction === "discard"}
-            loadingText="Discarding..."
-            disabled={busy}
-            onClick={() => void handleResolve("discard")}
-          >
-            Discard
-          </Button>
+          <ConfirmAction
+            idleLabel="Discard my change"
+            confirmLabel="Discard"
+            busyLabel="Discarding…"
+            busy={resolvingAction === "discard"}
+            disabled={busy && resolvingAction !== "discard"}
+            onConfirm={() => handleResolve("discard")}
+          />
           <Button
             variant={
               conflict.mutationType === "DELETE_EXPENSE" ? "danger" : "primary"

@@ -175,7 +175,7 @@ describe("UI safety invariants", () => {
 
     const toggle = screen.getByRole("switch");
     expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByText("Simplified Settlements").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Simplified settlements").length).toBeGreaterThan(0);
     expect(screen.getAllByText("1 transfer").length).toBeGreaterThan(0);
 
     await act(async () => {
@@ -183,7 +183,7 @@ describe("UI safety invariants", () => {
     });
 
     expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(screen.getAllByText("Direct Balances").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Direct balances").length).toBeGreaterThan(0);
     expect(screen.getAllByText("2 transfers").length).toBeGreaterThan(0);
   });
 
@@ -263,17 +263,17 @@ describe("UI safety invariants", () => {
       />
     );
 
-    expect(screen.getByText("Net Balance")).toBeInTheDocument();
+    expect(screen.getByText("Net balance")).toBeInTheDocument();
     expect(screen.getByText("Owed to you")).toBeInTheDocument();
     expect(screen.getByText("In your favour")).toBeInTheDocument();
     expect(screen.queryByText("Net Owed")).not.toBeInTheDocument();
 
-    // Only one "Simplified Settlements" heading/toggle label (no duplicate h2 inside drawer)
-    expect(screen.getAllByText("Simplified Settlements")).toHaveLength(1);
+    // Only one "Simplified settlements" heading/toggle label (no duplicate h2 inside drawer)
+    expect(screen.getAllByText("Simplified settlements")).toHaveLength(1);
     expect(screen.getAllByText("1 transfer")).toHaveLength(1);
 
     const toggleBtn = screen.getByRole("button", {
-      name: /Simplified Settlements/i,
+      name: /Simplified settlements/i,
     });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
 

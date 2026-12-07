@@ -183,7 +183,7 @@ export function DevicesVaultView({
       <div className="space-y-4">
         <header>
           <h1 className="text-headline-lg font-bold text-light-on-surface">
-            Trusted Devices
+            Trusted devices
           </h1>
         </header>
         <Card variant="elevated" padding="lg" className="py-10 px-5 text-center space-y-3">
@@ -377,7 +377,7 @@ export function DevicesVaultView({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 min-w-0">
             <h1 className="text-headline-lg font-bold text-light-on-surface min-w-0 truncate">
-              Trusted Devices (
+              Trusted devices (
               <span className="tabular-mono">{devices.length}/5</span>)
             </h1>
             <InfoToggleButton
@@ -395,12 +395,12 @@ export function DevicesVaultView({
               loadingText="Refreshing..."
               onClick={() => void handleRefresh()}
               disabled={isRefreshing}
-              className="shrink-0 !min-h-[36px] !px-3"
+              className="shrink-0 !min-h-[44px] md:!min-h-[36px] !px-3"
             >
               <Icon
                 name="refresh"
                 size={15}
-                className={isRefreshing ? "animate-spin" : ""}
+                className={isRefreshing ? "motion-safe:animate-spin" : ""}
               />
               <span>Refresh</span>
             </Button>
@@ -411,7 +411,7 @@ export function DevicesVaultView({
         </InfoDisclosure>
       </header>
 
-      {/* Mobile-only Obsidian "Link Another Device" Card (< 768px); desktop lives in RightInspector */}
+      {/* Mobile-only Obsidian "Link another device" Card (< 768px); desktop lives in RightInspector */}
       <div className="md:hidden">
         <AccountPairingCard refreshTrigger={pairingRefreshKey} />
       </div>
@@ -442,7 +442,7 @@ export function DevicesVaultView({
               value={upiInput}
               onChange={(e) => setUpiInput(e.target.value)}
               placeholder="e.g. ananya@okaxis"
-              className="min-h-[44px] flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-warm-stone font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+              className="min-h-[44px] flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-light-outline-input font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
             />
             <div className="flex items-center gap-2 shrink-0">
               <Button
@@ -494,8 +494,8 @@ export function DevicesVaultView({
         </Card>
       </section>
 
-      {/* Linked Devices List */}
-      <section aria-label="Linked Devices List" className="space-y-3">
+      {/* Linked devices list */}
+      <section aria-label="Linked devices list" className="space-y-3">
 
         {loading && devices.length === 0 ? (
           <LedgerSkeletonRows count={2} />
@@ -660,7 +660,7 @@ export function DevicesVaultView({
                 onClick={() => void handleTogglePush()}
                 className="shrink-0 !min-h-[40px] !px-4"
               >
-                {pushSubscribed ? "Disable Push" : "Enable Push Reminders"}
+                {pushSubscribed ? "Disable push" : "Enable push reminders"}
               </Button>
             )}
           </div>

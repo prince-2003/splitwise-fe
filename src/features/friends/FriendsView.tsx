@@ -128,7 +128,7 @@ export function FriendsView({
           className="md:min-h-[42px] px-3.5 sm:px-5 shrink-0"
         >
           <Icon name="add" size={18} />
-          <span>Add Friend</span>
+          <span>Add friend</span>
         </Button>
       </header>
 
@@ -176,7 +176,7 @@ export function FriendsView({
           <div>
             <Button variant="primary" size="sm" onClick={onAddFriend}>
               <Icon name="person_add" size={16} />
-              <span>Add Friend</span>
+              <span>Add friend</span>
             </Button>
           </div>
         </Card>

@@ -201,7 +201,8 @@ export interface ToastMessage {
 
 export interface IncomingApprovalRequest {
   _id: string;
-  code: string;
+  /** No longer sent by the server: the approver must type the code shown on the new device. */
+  code?: string;
   deviceLabel: string;
   createdAt: string;
 }
@@ -288,5 +289,8 @@ export interface SyncConflict {
     split_details: { id: string; share: number }[];
   };
   currentVersion?: number;
+  /** x-nonce of the original queued mutation; reused on Retry so a create that
+   * actually landed server-side is replayed instead of duplicated. */
+  originalNonce?: string;
   createdAt: string;
 }

@@ -31,7 +31,7 @@ export interface ExpenseRowProps {
 
 /**
  * Expandable Stitch ledger row for a single group expense, with per-member
- * split breakdown chips and owner-gated Edit / 2-step Confirm Delete actions.
+ * split breakdown chips and owner-gated Edit / 2-step Confirm delete actions.
  */
 export function ExpenseRow({
   expense,
@@ -114,7 +114,7 @@ export function ExpenseRow({
         onClick={onToggle}
         className="w-full text-left p-3 sm:p-4 rounded-xl flex items-center justify-between gap-2 sm:gap-3 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
-        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="flex flex-1 basis-0 items-center gap-2 sm:gap-3 min-w-0">
           <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
             <CategoryGlyph
               category={expense.category}
@@ -123,9 +123,9 @@ export function ExpenseRow({
             />
           </div>
 
-          <div className="min-w-0 max-w-full">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-              <h3 className="text-title-md font-semibold text-light-on-surface truncate min-w-0 max-w-full">
+              <h3 className="text-title-md font-semibold text-light-on-surface line-clamp-2 break-words min-w-0 max-w-full">
                 {expense.title}
               </h3>
               {isPendingSync && (
@@ -153,7 +153,7 @@ export function ExpenseRow({
         </div>
 
         <div className="flex items-center gap-2 shrink-0">
-          <div className="text-right">
+          <div className="text-right whitespace-nowrap">
             {isSettled ? (
               <span className="text-label-sm font-semibold text-light-success block">
                 Settled
@@ -243,7 +243,7 @@ export function ExpenseRow({
                         <span>Delete</span>
                       </>
                     }
-                    confirmLabel="Confirm Delete"
+                    confirmLabel="Confirm delete"
                     cancelLabel="Cancel"
                     variant="danger"
                     busy={deleting}

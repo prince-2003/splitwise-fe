@@ -67,7 +67,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
               setSplitMode("equal");
               onInteract?.();
             }}
-            className={`min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
+            className={`min-h-[44px] md:min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
               splitMode === "equal"
                 ? "bg-obsidian text-on-obsidian"
                 : "text-light-on-surface-muted hover:text-obsidian"
@@ -82,7 +82,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
               setSplitMode("shares");
               onInteract?.();
             }}
-            className={`min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
+            className={`min-h-[44px] md:min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
               splitMode === "shares"
                 ? "bg-obsidian text-on-obsidian"
                 : "text-light-on-surface-muted hover:text-obsidian"
@@ -222,7 +222,7 @@ function SlideOfflineVault() {
               filled
               className="text-emerald shrink-0"
             />
-            <span>Device Vault</span>
+            <span>Device vault</span>
           </span>
           <span className="text-caption font-mono text-light-on-surface-muted tabular-mono">
             Local-first
@@ -290,7 +290,7 @@ function SlideOfflineVault() {
           </span>
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon name="shield" size={12} className="text-obsidian shrink-0" />
-            <span>8 Backup Codes</span>
+            <span>8 Backup codes</span>
           </span>
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon

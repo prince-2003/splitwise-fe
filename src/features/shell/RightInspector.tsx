@@ -45,7 +45,7 @@ export interface NetPositionAndSettlementsPanelProps {
 
 /**
  * Shared Net Position & Actionable Settlements panel rendered in the desktop
- * RightInspector as well as the mobile Group Ledger "Balances & Settle" segment.
+ * RightInspector as well as the mobile Group Ledger "Balances & settle" segment.
  */
 export function NetPositionAndSettlementsPanel({
   groups,
@@ -151,7 +151,7 @@ export function NetPositionAndSettlementsPanel({
           <div className="min-w-0">
             <div className="flex items-center justify-between gap-2 min-w-0">
               <h2 className="text-label-sm font-semibold text-light-on-surface-muted truncate">
-                {activeNav === "group" ? "Group Balance" : "Net Balance"}
+                {activeNav === "group" ? "Group balance" : "Net balance"}
               </h2>
               {netTotal > 0.01 ? (
                 <Badge variant="emerald" size="sm" className="shrink-0">
@@ -236,7 +236,7 @@ export function NetPositionAndSettlementsPanel({
               className="w-full min-h-[44px] pt-3 border-t border-warm-stone flex items-center justify-between gap-2 text-left rounded-lg cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <span className="text-label-sm font-semibold text-light-on-surface">
-                {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
+                {simplifyDebts ? "Simplified settlements" : "Direct balances"}
               </span>
               <span className="inline-flex items-center gap-1.5 text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
                 <span>
@@ -262,7 +262,7 @@ export function NetPositionAndSettlementsPanel({
       >
         <div className="min-h-0 overflow-hidden" inert={!showList}>
           <section
-            aria-label="Actionable Transfers"
+            aria-label="Actionable transfers"
             aria-hidden={!showList}
             className="space-y-3"
           >
@@ -276,7 +276,7 @@ export function NetPositionAndSettlementsPanel({
               <div className="flex items-start justify-between gap-2 px-0.5">
                 <div>
                   <h2 className="text-label-lg font-semibold text-light-on-surface">
-                    {simplifyDebts ? "Simplified Settlements" : "Direct Balances"}
+                    {simplifyDebts ? "Simplified settlements" : "Direct balances"}
                   </h2>
                   <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted mt-0.5">
                     {simplifyDebts
@@ -293,7 +293,7 @@ export function NetPositionAndSettlementsPanel({
 
             {actionableDebts.length === 0 ? (
               <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-2">
-                <Icon name="check_circle" size={22} className="mx-auto text-emerald" />
+                <Icon name="check_circle" size={22} className="mx-auto text-light-success" />
                 <p className="text-label-lg font-semibold text-light-on-surface">
                   All settled up
                 </p>
@@ -394,8 +394,8 @@ export function NetPositionAndSettlementsPanel({
                             className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                           >
                             {maxNetSettle < edge.amount
-                              ? `Settle Up (${formatINR(maxNetSettle)})`
-                              : "Settle Up"}
+                              ? `Settle up (${formatINR(maxNetSettle)})`
+                              : "Settle up"}
                           </button>
                         )}
 
@@ -421,7 +421,7 @@ export function NetPositionAndSettlementsPanel({
                                   );
                                 }
                               }}
-                              className="min-h-[32px] px-3 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/40 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                              className="min-h-[44px] md:min-h-[32px] px-3 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/40 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                             >
                               <Icon name="notifications" size={14} />
                               <span>
@@ -630,7 +630,7 @@ export function RightInspector({
                 loadingText="Opening..."
                 className="w-full min-h-[44px]"
               >
-                Split Expense
+                Split expense
               </Button>
             )}
           </article>
@@ -708,7 +708,7 @@ export function RightInspector({
                                 );
                               }
                             }}
-                            className="!min-h-[32px] !px-2.5 text-caption"
+                            className="!min-h-[44px] md:!min-h-[32px] !px-2.5 text-caption"
                           >
                             {friendReminded ? "Reminded (24h)" : "Remind"}
                           </Button>
@@ -727,7 +727,7 @@ export function RightInspector({
                                 group.id
                               )
                             }
-                            className="!min-h-[32px] !px-2.5 text-caption"
+                            className="!min-h-[44px] md:!min-h-[32px] !px-2.5 text-caption"
                           >
                             Settle
                           </Button>
@@ -736,7 +736,7 @@ export function RightInspector({
                           variant="secondary"
                           size="sm"
                           onClick={openGroup}
-                          className="!min-h-[32px] !px-2.5 text-caption"
+                          className="!min-h-[44px] md:!min-h-[32px] !px-2.5 text-caption"
                         >
                           Open
                         </Button>
@@ -757,7 +757,7 @@ export function RightInspector({
       ) : (
         <article className="bg-obsidian text-on-obsidian border border-white/12 rounded-xl p-5 space-y-2">
           <h2 className="text-title-md font-semibold text-on-obsidian">
-            Link Another Device
+            Link another device
           </h2>
           <p className="text-body-sm text-warm-stone">
             Verify this device first before linking additional browsers.
@@ -781,7 +781,7 @@ export function RightInspector({
 
   return (
     <aside
-      aria-label="Context Inspector"
+      aria-label="Context inspector"
       className="hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen md:overflow-y-auto border-l border-warm-stone bg-alabaster p-4 lg:p-5"
     >
       {renderContent()}

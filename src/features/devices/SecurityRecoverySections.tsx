@@ -247,13 +247,13 @@ export function SecurityRecoverySections({
                     ? `Maximum of ${passkeyMax} passkeys reached`
                     : undefined
                 }
-                className="shrink-0 !min-h-[36px] !px-3"
+                className="shrink-0 !min-h-[44px] md:!min-h-[36px] !px-3"
               >
                 <Icon name="key" size={15} />
                 <span>
                   {passkeyLimitReached
                     ? `Limit (${passkeyMax}/${passkeyMax})`
-                    : "Add Passkey"}
+                    : "Add passkey"}
                 </span>
               </Button>
             )}
@@ -389,13 +389,13 @@ export function SecurityRecoverySections({
         )}
       </section>
 
-      {/* Section B — One-Time Backup Codes */}
-      <section aria-label="Backup Codes" className="space-y-3">
+      {/* Section B — One-Time Backup codes */}
+      <section aria-label="Backup codes" className="space-y-3">
         <header className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <h2 className="text-headline-md font-semibold text-light-on-surface min-w-0 truncate">
-                Backup Codes
+                Backup codes
               </h2>
               <InfoToggleButton
                 open={backupCodesInfoOpen}
@@ -496,7 +496,7 @@ export function SecurityRecoverySections({
                   loadingText="Generating..."
                   onClick={() => void handleGenerateCodes()}
                   disabled={generatingCodes}
-                  className="shrink-0 !min-h-[36px] !px-3"
+                  className="shrink-0 !min-h-[44px] md:!min-h-[36px] !px-3"
                 >
                   <Icon name="shield" size={15} />
                   <span>Generate 8 codes</span>
@@ -550,7 +550,7 @@ export function SecurityRecoverySections({
               className="flex-1 min-h-[48px]"
             >
               <Icon name={copiedCodes ? "check" : "content_copy"} size={16} />
-              <span>{copiedCodes ? "Copied All" : "Copy All"}</span>
+              <span>{copiedCodes ? "Copied all" : "Copy all"}</span>
             </Button>
             <Button
               variant="secondary"

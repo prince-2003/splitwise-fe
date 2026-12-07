@@ -146,7 +146,22 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
     expect((screen.getByLabelText(/Amount \(INR\)/i) as HTMLInputElement).value).toBe("420");
     expect((screen.getByLabelText(/Description/i) as HTMLInputElement).value).toBe("Late night cab");
 
+    // Cancel on a form with input asks before discarding — nothing is lost yet
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect(
+      screen.getByText(/Discard this expense\? What you've entered will be lost/i)
+    ).toBeInTheDocument();
+    expect(readDraft(STORAGE_KEYS.DRAFT_EXPENSE, "u1")).not.toBeNull();
+
+    // "Keep editing" returns to the form with input intact
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(onClose).not.toHaveBeenCalled();
+    expect((screen.getByLabelText(/Description/i) as HTMLInputElement).value).toBe("Late night cab");
+
+    // Explicit Discard closes and clears the draft
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(readDraft(STORAGE_KEYS.DRAFT_EXPENSE, "u1")).toBeNull();
   });
@@ -170,7 +185,7 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
     expect(readDraft(STORAGE_KEYS.DRAFT_EXPENSE, "u1")).not.toBeNull();
 
     await act(async () => {
-      fireEvent.submit(screen.getByRole("button", { name: "Add Expense" }).closest("form")!);
+      fireEvent.submit(screen.getByRole("button", { name: "Add expense" }).closest("form")!);
     });
 
     expect(addExpense).toHaveBeenCalledTimes(1);
@@ -268,8 +283,11 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
 
     renderWithQuery(<App />);
 
+    // The form sheet is lazy-loaded; allow for a slow module load
     const descInput = (await screen.findByLabelText(
-      /Description/i
+      /Description/i,
+      {},
+      { timeout: 15_000 }
     )) as HTMLInputElement;
 
     expect(
@@ -282,36 +300,50 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
 
     vi.useFakeTimers();
 
-    // Register SW update while modal is open -> blocked, banner visible with Snooze/Update now
+    // Register SW update while modal is open -> blocked; banner stays hidden so
+    // it never covers the sheet's actions
     act(() => {
       registerPendingSwUpdate(trigger);
     });
-    expect(
-      screen.getByText("Update ready — applying automatically when you're done")
-    ).toBeInTheDocument();
     expect(trigger).not.toHaveBeenCalled();
+    expect(screen.queryByText("Update ready")).not.toBeInTheDocument();
 
-    // Snooze hides banner without clearing pendingUpdateAvailable
-    fireEvent.click(screen.getByRole("button", { name: "Later" }));
-    expect(hasPendingSwUpdate()).toBe(true);
-    expect(isSwUpdateBannerSnoozed()).toBe(true);
-    expect(
-      screen.queryByText("Update ready — applying automatically when you're done")
-    ).not.toBeInTheDocument();
-
-    // Snooze expires -> banner reappears while modal is still open
-    act(() => {
-      vi.advanceTimersByTime(120_000);
-    });
-    expect(
-      screen.getByText("Update ready — applying automatically when you're done")
-    ).toBeInTheDocument();
-
-    // Closing the modal unblocks updates and auto-applies immediately
+    // Close the modal (restored draft differs from the saved expense -> confirm)
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     });
+    expect(isUpdateBlocked()).toBe(true);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    });
     expect(isUpdateBlocked()).toBe(false);
+
+    // No surprise reload in the user's face: the banner offers it instead
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+    expect(trigger).not.toHaveBeenCalled();
+    expect(screen.getByText("Update ready")).toBeInTheDocument();
+
+    // "Later" is honoured for the session (no reload after 2 minutes)
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    expect(hasPendingSwUpdate()).toBe(true);
+    expect(isSwUpdateBannerSnoozed()).toBe(true);
+    expect(screen.queryByText("Update ready")).not.toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(10 * 60_000);
+    });
+    expect(trigger).not.toHaveBeenCalled();
+    expect(screen.queryByText("Update ready")).not.toBeInTheDocument();
+
+    // Leaving the app installs it in the background
+    const visibility = vi
+      .spyOn(document, "visibilityState", "get")
+      .mockReturnValue("hidden");
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    visibility.mockRestore();
     expect(trigger).toHaveBeenCalledWith(true);
   });
 });

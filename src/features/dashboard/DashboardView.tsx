@@ -28,6 +28,8 @@ import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
 import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
 import { SkeletonCard } from "@/ui/Skeleton";
 
+
+const RECOVERY_NUDGE_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
 export interface DashboardViewProps {
   groups: Group[];
   people: Person[];
@@ -79,7 +81,6 @@ export function DashboardView({
   const setActiveNav = useAppStore((s) => s.setActiveNav);
   const toggleSimplifyDebts = useAppStore((s) => s.toggleSimplifyDebts);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
-  const pushToast = useAppStore((s) => s.pushToast);
 
   const [pastedLink, setPastedLink] = useState("");
   const [unlockingLink, setUnlockingLink] = useState(false);
@@ -105,21 +106,27 @@ export function DashboardView({
       return;
     }
     try {
+      // "Later" snoozes the reminder; it comes back after a few days because a
+      // passkey or backup codes are what make a full sign-out safe.
+      const raw = localStorage.getItem(
+        `splitr_recovery_nudge_dismissed_${currentUserId}`
+      );
+      const snoozedAt = raw ? Number(raw) : NaN;
       setNudgeDismissed(
-        localStorage.getItem(
-          `splitr_recovery_nudge_dismissed_${currentUserId}`
-        ) === "1"
+        Number.isFinite(snoozedAt) &&
+          snoozedAt > 1 &&
+          Date.now() - snoozedAt < RECOVERY_NUDGE_SNOOZE_MS
       );
     } catch {
       setNudgeDismissed(false);
     }
   }, [currentUserId]);
 
+  // Shown from the very first visit (right after onboarding), not only once
+  // the user has a group: without a passkey or backup codes, this device is
+  // the only way into the account.
   const shouldCheckRecoveryNudge =
-    isTrustedAccount &&
-    !!currentUserId &&
-    groups.length >= 1 &&
-    !nudgeDismissed;
+    isTrustedAccount && !!currentUserId && !nudgeDismissed;
 
   const passkeysQuery = useAccountPasskeysQuery(shouldCheckRecoveryNudge);
   const recoveryStatusQuery = useAccountRecoveryCodesStatusQuery(
@@ -138,7 +145,7 @@ export function DashboardView({
       try {
         localStorage.setItem(
           `splitr_recovery_nudge_dismissed_${currentUserId}`,
-          "1"
+          String(Date.now())
         );
       } catch {
         // Ignore storage unavailability
@@ -226,8 +233,9 @@ export function DashboardView({
         err instanceof Error
           ? err.message
           : "Could not unlock with that link.";
+      // Shown inline (role="alert") next to the field; a toast too would
+      // announce the same error twice.
       setLinkError(msg);
-      pushToast(msg, "error");
     } finally {
       setUnlockingLink(false);
     }
@@ -235,8 +243,25 @@ export function DashboardView({
 
   return (
     <div className="flex flex-col gap-6">
+      {/* Mobile page title for assistive tech; the desktop h1 is in the header. */}
+      <h1 className="sr-only md:hidden">Dashboard</h1>
+
+      {/* Mobile Net Position Hero (< 768px) — compact to keep Your groups visible above the fold */}
+      <div className="md:hidden">
+        <NetPositionAndSettlementsPanel
+          groups={groups}
+          people={people}
+          expenses={expenses}
+          settlements={settlements}
+          onSettleEdge={onSettleEdge ?? (() => {})}
+          onJoinGroup={onJoinGroup}
+          showSettlementsList={false}
+          compactTransfersToggle
+        />
+      </div>
+
       {/* Desktop Workspace Header (>= 768px) + Shared Responsive Controls */}
-      <header className="flex flex-wrap items-center justify-between gap-3 md:gap-4 order-2 md:order-1">
+      <header className="flex flex-wrap items-center justify-between gap-3 md:gap-4">
         <div className="hidden md:block">
           <h1 className="text-headline-lg font-bold text-light-on-surface">
             Dashboard
@@ -247,7 +272,7 @@ export function DashboardView({
         </div>
 
         <h2 className="md:hidden text-headline-md font-semibold text-light-on-surface">
-          Your Groups ({activeDisplayGroups.length})
+          Your groups ({activeDisplayGroups.length})
         </h2>
 
         <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 md:gap-2.5">
@@ -269,7 +294,7 @@ export function DashboardView({
             <span
               aria-hidden="true"
               className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center justify-start ${
-                simplifyDebts ? "bg-obsidian" : "bg-warm-stone"
+                simplifyDebts ? "bg-obsidian" : "bg-light-on-surface-muted"
               }`}
             >
               <motion.span
@@ -288,81 +313,19 @@ export function DashboardView({
             className="min-h-[48px] md:min-h-[40px] px-3 sm:px-3.5"
           >
             <Icon name="add" size={16} />
-            <span>New Group</span>
+            <span>New group</span>
           </Button>
         </div>
       </header>
 
-      {/* Mobile Net Position Hero (< 768px) — compact to keep Your Groups visible above the fold */}
-      <div className="md:hidden order-1">
-        <NetPositionAndSettlementsPanel
-          groups={groups}
-          people={people}
-          expenses={expenses}
-          settlements={settlements}
-          onSettleEdge={onSettleEdge ?? (() => {})}
-          onJoinGroup={onJoinGroup}
-          showSettlementsList={false}
-          compactTransfersToggle
-        />
-      </div>
-
-      {/* Deferred Post-Value Account Protection Nudge */}
-      {showRecoveryNudge && (
-        <section
-          aria-label="Account backup reminder"
-          className="order-4"
-        >
-          <Card
-            variant="elevated"
-            padding="md"
-            className="p-4 flex flex-wrap items-center justify-between gap-3 border-warm-stone"
-          >
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-lg bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
-                <Icon name="verified_user" size={19} />
-              </div>
-              <div className="min-w-0 space-y-0.5">
-                <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Protect your account
-                </h2>
-                <p className="text-body-sm text-light-on-surface-muted">
-                  Add Face ID / Touch ID (passkey) or save 8 backup codes so you
-                  never lose access if you switch phones or clear browser data.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0 ml-auto">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleDismissRecoveryNudge}
-                className="min-h-[44px] md:min-h-[40px]"
-              >
-                Later
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => setActiveNav("devices")}
-                className="min-h-[44px] md:min-h-[40px]"
-              >
-                Set up
-              </Button>
-            </div>
-          </Card>
-        </section>
-      )}
-
       {/* Groups Hub Section */}
       <section
-        aria-label="Your Groups"
-        className="space-y-3 order-3 md:order-2 -mt-3 md:mt-0"
+        aria-label="Your groups"
+        className="space-y-3 -mt-3 md:mt-0"
       >
         <div className="hidden md:flex items-center justify-between gap-2">
           <h2 className="text-headline-md font-semibold text-light-on-surface">
-            Your Groups ({activeDisplayGroups.length})
+            Your groups ({activeDisplayGroups.length})
           </h2>
         </div>
 
@@ -420,8 +383,10 @@ export function DashboardView({
                 type="text"
                 value={pastedLink}
                 onChange={(e) => setPastedLink(e.target.value)}
+                aria-invalid={linkError ? true : undefined}
+                aria-describedby={linkError ? "dashboard-unlock-error" : undefined}
                 placeholder="Paste your Splitr invite or device link"
-                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-warm-stone bg-alabaster font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-light-outline-input bg-alabaster font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
               />
               <Button
                 type="submit"
@@ -436,7 +401,11 @@ export function DashboardView({
             </form>
 
             {linkError && (
-              <p role="alert" className="text-body-sm text-light-error">
+              <p
+                id="dashboard-unlock-error"
+                role="alert"
+                className="text-body-sm text-light-error"
+              >
                 {linkError}
               </p>
             )}
@@ -444,7 +413,7 @@ export function DashboardView({
             <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
               <Button variant="secondary" size="sm" onClick={onNewGroup}>
                 <Icon name="add" size={15} />
-                <span>Create Group</span>
+                <span>Create group</span>
               </Button>
             </div>
           </Card>
@@ -462,7 +431,7 @@ export function DashboardView({
             <div>
               <Button variant="primary" size="sm" onClick={onNewGroup}>
                 <Icon name="add" size={16} />
-                <span>Create Group</span>
+                <span>Create group</span>
               </Button>
             </div>
           </Card>
@@ -661,12 +630,61 @@ export function DashboardView({
         )}
       </section>
 
-      {/* Recent Expenses Preview (Top 5 across accessible groups) */}
+      {/* Deferred Post-Value Account Protection Nudge */}
+      {showRecoveryNudge && (
+        <section
+          aria-label="Account backup reminder"
+        >
+          <Card
+            variant="elevated"
+            padding="md"
+            className="p-4 flex flex-wrap items-center justify-between gap-3 border-warm-stone"
+          >
+            <div className="flex items-start gap-3 min-w-0 flex-1">
+              <div className="w-10 h-10 rounded-lg bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
+                <Icon name="verified_user" size={19} />
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <h2 className="text-title-md font-semibold text-light-on-surface">
+                  Protect your account
+                </h2>
+                <p className="text-body-sm text-light-on-surface-muted">
+                  Right now this device is your only way in. Add Face ID / Touch
+                  ID (passkey) or save backup codes so you can sign out safely
+                  and never lose access if you switch phones or clear browser
+                  data.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0 ml-auto">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleDismissRecoveryNudge}
+                className="min-h-[44px] md:min-h-[40px]"
+              >
+                Later
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => setActiveNav("devices")}
+                className="min-h-[44px] md:min-h-[40px]"
+              >
+                Set up
+              </Button>
+            </div>
+          </Card>
+        </section>
+      )}
+
+      {/* Recent expenses Preview (Top 5 across accessible groups) */}
       {recentExpenses.length > 0 && (
-        <section aria-label="Recent Expenses" className="space-y-3 order-5 md:order-3">
+        <section aria-label="Recent expenses" className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-headline-md font-semibold text-light-on-surface">
-              Recent Expenses
+              Recent expenses
             </h2>
             <button
               type="button"

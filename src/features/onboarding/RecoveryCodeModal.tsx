@@ -93,7 +93,7 @@ export function RecoveryCodeModal({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ananya@example.in"
             required
-            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-[16px] md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-[16px] md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -116,7 +116,7 @@ export function RecoveryCodeModal({
             onChange={(e) => setCode(formatRecoveryCodeInput(e.target.value))}
             placeholder="XXXX-XXXX-XXXX"
             required
-            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 font-mono text-[16px] md:text-mono-sm tabular-mono uppercase tracking-wider text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 font-mono text-[16px] md:text-mono-sm tabular-mono uppercase tracking-wider text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
           <span className="text-body-sm text-light-on-surface-muted">
             Each code can only be used once.

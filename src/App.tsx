@@ -1,11 +1,12 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { copyToClipboard } from "@/core/clipboard";
+import { runCloseGuard } from "@/core/closeGuard";
 import {
   applyPendingSwUpdate,
   hasPendingSwUpdate,
   isSwUpdateBannerSnoozed,
   setUpdateBlocked,
-  snoozeSwUpdateBanner,
+  deferSwUpdateForSession,
   SW_UPDATE_EVENT,
 } from "@/core/swUpdate";
 import { MotionConfig } from "motion/react";
@@ -209,6 +210,58 @@ export default function App() {
     refreshAll,
   } = useSplitrData();
 
+  // Balances, "you owe / owed", settle-up amounts and totals are all computed
+  // client-side from the ledger. A group whose history spans more than one
+  // page (50 items) must therefore be fully loaded, or every one of those
+  // figures is silently wrong. Keep such groups fully hydrated.
+  const partialLedgerGroupIds = Array.from(
+    new Set([
+      ...Object.keys(hasMoreExpensesByGroup).filter(
+        (gid) => hasMoreExpensesByGroup[gid]
+      ),
+      ...Object.keys(hasMoreSettlementsByGroup ?? {}).filter(
+        (gid) => hasMoreSettlementsByGroup?.[gid]
+      ),
+    ])
+  )
+    .sort()
+    .join(",");
+  const incompleteLedgerGroupIds = useMemo(
+    () => new Set(partialLedgerGroupIds.split(",").filter(Boolean)),
+    [partialLedgerGroupIds]
+  );
+  const fullLedgerLoadRef = useRef<{
+    inFlight: Set<string>;
+    failedAt: Map<string, number>;
+  }>({ inFlight: new Set(), failedAt: new Map() });
+  const [fullLedgerRetryTick, setFullLedgerRetryTick] = useState(0);
+  useEffect(() => {
+    if (!partialLedgerGroupIds || !navigator.onLine) return;
+    const { inFlight, failedAt } = fullLedgerLoadRef.current;
+    const now = Date.now();
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    for (const gid of partialLedgerGroupIds.split(",")) {
+      if (inFlight.has(gid)) continue;
+      const lastFail = failedAt.get(gid);
+      if (lastFail !== undefined && now - lastFail < 30_000) {
+        retryTimer ??= setTimeout(
+          () => setFullLedgerRetryTick((n) => n + 1),
+          30_000 - (now - lastFail)
+        );
+        continue;
+      }
+      inFlight.add(gid);
+      void import("@/core/exportLedger")
+        .then((m) => m.ensureFullGroupLedgerLoaded(gid))
+        .then(() => failedAt.delete(gid))
+        .catch(() => failedAt.set(gid, Date.now()))
+        .finally(() => inFlight.delete(gid));
+    }
+    return () => {
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [partialLedgerGroupIds, fullLedgerRetryTick]);
+
   const unreadNudgesCount = nudges.filter(
     (n) => !n.readAt && (!currentUser?.id || n.to === currentUser.id)
   ).length;
@@ -334,7 +387,9 @@ export default function App() {
     setOnboarded(true);
   }, []);
 
-  const closeAllOverlays = useCallback(() => {
+  const closeAllOverlays = useCallback((): boolean => {
+    // An open form with unsaved input asks before being discarded.
+    if (runCloseGuard()) return false;
     clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
     clearDraft(STORAGE_KEYS.DRAFT_SETTLE);
     clearDraft(STORAGE_KEYS.DRAFT_GROUP);
@@ -354,6 +409,7 @@ export default function App() {
     setInspectingConflict(null);
     setPendingExternalInvite(null);
     setMobileFriendDetail(null);
+    return true;
   }, []);
 
   const anyOverlayOpen =
@@ -373,21 +429,27 @@ export default function App() {
     !!mobileFriendDetail;
 
   const updateBlocked = anyOverlayOpen || pendingQueue.length > 0;
-  const wasUpdateBlockedRef = useRef(false);
+  // Was the user busy (sheet open / unsynced changes) at any point since this
+  // update became ready? Then never reload under them in the foreground: wait
+  // for "Update now" or for the app to be backgrounded.
+  const blockedSinceUpdateReadyRef = useRef(false);
 
   useEffect(() => {
     setUpdateBlocked(updateBlocked);
-    if (updateBlocked) {
-      wasUpdateBlockedRef.current = true;
+    if (!swUpdateReady) {
+      blockedSinceUpdateReadyRef.current = false;
+    } else if (updateBlocked) {
+      blockedSinceUpdateReadyRef.current = true;
     }
-  }, [updateBlocked]);
+  }, [updateBlocked, swUpdateReady]);
 
   useEffect(() => {
     if (!swUpdateReady || updateBlocked || swBannerSnoozed) return;
-    if (wasUpdateBlockedRef.current || document.hidden) {
+    if (document.hidden) {
       void applyPendingSwUpdate();
       return;
     }
+    if (blockedSinceUpdateReadyRef.current) return;
     const timer = window.setTimeout(() => {
       if (!updateBlocked && !isSwUpdateBannerSnoozed()) {
         void applyPendingSwUpdate();
@@ -400,12 +462,13 @@ export default function App() {
 
   useEffect(() => {
     const onVisibilityChange = () => {
+      // Install while the app is in the background, so it never reloads in
+      // the user's face. Open forms flush their drafts on SW_APPLYING_EVENT and
+      // are restored after the reload; only an in-flight offline sync waits.
       if (
-        document.visibilityState === "visible" &&
+        document.visibilityState === "hidden" &&
         hasPendingSwUpdate() &&
-        !anyOverlayOpen &&
-        pendingQueue.length === 0 &&
-        !isSwUpdateBannerSnoozed()
+        pendingQueue.length === 0
       ) {
         void applyPendingSwUpdate();
       }
@@ -414,7 +477,7 @@ export default function App() {
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [anyOverlayOpen, pendingQueue.length]);
+  }, [pendingQueue.length]);
 
   const draftRestoredRef = useRef(false);
 
@@ -488,11 +551,23 @@ export default function App() {
   }, [currentUser, groups, expenses, isLoading, pushToast]);
 
   const handleOpenNewExpense = useCallback(() => {
-    if (!canAddExpense) return;
+    if (!canAddExpense) {
+      // Never fail silently: say why an expense can't be added here.
+      const st = useAppStore.getState();
+      const reason = !st.currentUser
+        ? "Sign in to add expenses."
+        : !verifiedGroupId
+          ? "Confirm this device or join a group to add expenses."
+          : activeGroupObj?.archivedAt
+            ? "This group is archived — expenses can't be added to it."
+            : "You're only viewing this group — join it to add expenses.";
+      st.pushToast(reason, "info");
+      return;
+    }
     setEditingExpense(null);
     setExpensePrefill(null);
     setExpenseModalOpen(true);
-  }, [canAddExpense]);
+  }, [canAddExpense, verifiedGroupId, activeGroupObj?.archivedAt]);
 
   const handleOpenJoinModal = useCallback(
     (gid: string) => {
@@ -642,6 +717,29 @@ export default function App() {
     ? expenses.find((e) => e.id === inspectingExpense.id) ?? inspectingExpense
     : null;
 
+  // If the expense being viewed disappears from the live ledger after we've
+  // seen it there (deleted on another device, or a temp id replaced on sync),
+  // close the sheet instead of showing a stale copy that can still be edited.
+  const inspectingSeenLiveRef = useRef<string | null>(null);
+  const inspectingIsLive =
+    !!inspectingExpense && expenses.some((e) => e.id === inspectingExpense.id);
+  useEffect(() => {
+    if (!inspectingExpense) {
+      inspectingSeenLiveRef.current = null;
+      return;
+    }
+    if (inspectingIsLive) {
+      inspectingSeenLiveRef.current = inspectingExpense.id;
+      return;
+    }
+    if (inspectingSeenLiveRef.current !== inspectingExpense.id) return;
+    inspectingSeenLiveRef.current = null;
+    setInspectingExpense(null);
+    if (!inspectingExpense.id.startsWith("offline_")) {
+      pushToast("That expense was deleted", "info");
+    }
+  }, [inspectingExpense, inspectingIsLive, pushToast]);
+
   const modals = (
     <Suspense fallback={null}>
       <ExpenseDetailModal
@@ -726,7 +824,10 @@ export default function App() {
         }}
         onRecoverMember={(personId, name) => {
           if (!shareMembersState?.groupId) return;
-          void handleRecoverMember(shareMembersState.groupId, personId, name);
+          const gid = shareMembersState.groupId;
+          // Hand off to the Recover sheet instead of stacking two sheets.
+          setShareMembersState(null);
+          void handleRecoverMember(gid, personId, name);
         }}
       />
 
@@ -762,7 +863,9 @@ export default function App() {
   );
 
   const swUpdateBanner =
-    swUpdateReady && !swBannerSnoozed ? (
+    // Hidden while a sheet is open so it never covers the sheet's actions
+    // (and sits outside its focus trap); it reappears once the sheet closes.
+    swUpdateReady && !swBannerSnoozed && !anyOverlayOpen ? (
       <div
         role="status"
         aria-live="polite"
@@ -775,23 +878,27 @@ export default function App() {
               aria-hidden="true"
             />
             <span className="text-label-sm font-semibold">
-              Update ready — applying automatically when you&apos;re done
+              Update ready
             </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0 ml-auto">
             <button
               type="button"
               onClick={() => void applyPendingSwUpdate()}
-              className="min-h-[32px] px-3 rounded-full bg-alabaster text-obsidian text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] md:min-h-[32px] px-3 rounded-full bg-alabaster text-obsidian text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               Update now
             </button>
             <button
               type="button"
               onClick={() => {
-                snoozeSwUpdateBanner(120_000);
+                deferSwUpdateForSession();
+                pushToast(
+                  "The update will install next time you leave Splitr",
+                  "info"
+                );
               }}
-              className="min-h-[32px] px-2.5 rounded-full text-warm-stone hover:text-on-obsidian text-label-sm font-medium transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] md:min-h-[32px] px-2.5 rounded-full text-warm-stone hover:text-on-obsidian text-label-sm font-medium transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
             >
               Later
             </button>
@@ -948,6 +1055,7 @@ export default function App() {
               isLoading={isLoading}
               onInspectExpense={(exp) => setInspectingExpense(exp)}
               onSettleEdge={(edge, gid) => setSettleTarget({ edge, groupId: gid })}
+              incompleteGroupIds={incompleteLedgerGroupIds}
             />
           </Suspense>
         );
@@ -1085,6 +1193,7 @@ export default function App() {
         hasTrustedAccountAccess={hasTrustedAccountAccess}
         pairingRefreshKey={pairingRefreshKey}
         isFetching={isFetching}
+        syncError={dataError ? String(dataError) : null}
         unreadNudgesCount={unreadNudgesCount}
         selectedFriend={selectedFriend}
         splittingFriendId={splittingFriendId}

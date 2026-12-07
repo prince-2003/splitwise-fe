@@ -231,7 +231,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
       return;
     }
     setCopiedField("amount");
-    pushToast(`Copied ₹${formattedCopyAmount}`, "success");
+    pushToast(`Copied ${formatINR(amt)}`, "success");
     window.setTimeout(
       () => setCopiedField((c) => (c === "amount" ? null : c)),
       2000
@@ -325,11 +325,11 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             className="block text-label-sm text-light-on-surface-muted"
           >
             Amount (INR)
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
-          <div className="flex items-center bg-alabaster border border-warm-stone rounded-xl px-4 py-3 focus-within:border-obsidian focus-within:ring-1 focus-within:ring-obsidian">
+          <div className="flex items-center bg-alabaster border border-light-outline-input rounded-xl px-4 py-3 focus-within:border-obsidian focus-within:ring-1 focus-within:ring-obsidian">
             <span
               aria-hidden="true"
               className="tabular-mono text-mono-xl text-light-on-surface-muted mr-2 select-none"
@@ -409,8 +409,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                 />
                 <span>
                   {copiedField === "amount"
-                    ? "Amount Copied"
-                    : `Copy ₹${formattedCopyAmount || "0"}`}
+                    ? "Amount copied"
+                    : `Copy ${formatINR(amt > 0 ? amt : 0)}`}
                 </span>
               </Button>
             </div>
@@ -478,7 +478,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Add UTR / UPI ref or note..."
-            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-warm-stone px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
           <div className="flex flex-wrap items-center gap-1.5">
             {NOTE_CHIPS.map((chip) => {
@@ -543,7 +543,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             </>
           ) : (
             <>
-              <Icon name="check_circle" size={20} filled className="text-emerald" />
+              <Icon name="check_circle" size={20} filled className="text-light-success" />
               <span>Mark as Settled</span>
             </>
           )}

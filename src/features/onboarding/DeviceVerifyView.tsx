@@ -250,8 +250,8 @@ export function DeviceVerifyView({
                 Confirm it&apos;s you
               </h1>
               <p className="text-body-md text-light-on-surface-muted text-pretty">
-                Match this 6-digit code on your other signed-in device to load
-                your groups and balances.
+                Enter this code on your other signed-in device to load your
+                groups and balances.
               </p>
               {currentUser?.email && (
                 <p className="text-body-sm text-light-on-surface-muted font-mono tabular-mono mt-0.5">

@@ -206,7 +206,7 @@ describe("Wave C deliverables", () => {
 
     await act(async () => {
       fireEvent.submit(
-        screen.getByRole("button", { name: "Add Expense" }).closest("form")!
+        screen.getByRole("button", { name: "Add expense" }).closest("form")!
       );
     });
 
@@ -380,7 +380,7 @@ describe("Wave C deliverables", () => {
         onClose={vi.fn()}
       />
     );
-    const leaveBtn = screen.getByRole("button", { name: "Leave Group" });
+    const leaveBtn = screen.getByRole("button", { name: "Leave group" });
     expect(leaveBtn).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -511,6 +511,33 @@ describe("Wave C deliverables", () => {
     expect(injectedCsv).toContain("'=HYPERLINK");
     expect(injectedCsv).toContain("'+cmd|");
     expect(injectedCsv).toContain("'@SUM(1+1)");
+
+    // Semicolon-separator locales: "x;=1+1" must be quoted so Excel can't split
+    // it into a second, formula cell.
+    const semicolonCsv = buildGroupCsvContent({
+      group: archivedGroup,
+      people: [alice, bob],
+      expenses: [
+        {
+          id: "e-semi",
+          groupId: "g1",
+          title: "Cab;=1+1",
+          amount: 100,
+          paidBy: "u1",
+          date: "2026-11-12",
+          category: "transport",
+          splitMethod: "equal",
+          splits: [
+            { personId: "u1", share: 50 },
+            { personId: "u2", share: 50 },
+          ],
+          createdAt: "2026-11-12T10:00:00Z",
+        },
+      ],
+      settlements: [],
+      currentUserId: "u1",
+    });
+    expect(semicolonCsv).toContain('"Cab;=1+1"');
   });
 
   it("supports FriendDetailModal on mobile and Settle/Open parity in RightInspector", () => {

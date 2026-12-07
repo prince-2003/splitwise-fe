@@ -1,6 +1,12 @@
 import { useCallback, useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { formatINR, getUserImpactOnExpense } from "@/core/ledger";
+import {
+  computeDirectDebts,
+  computeGroupBalances,
+  computeSimplifiedDebts,
+  formatINR,
+  getUserImpactOnExpense,
+} from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
   DebtEdge,
@@ -28,6 +34,8 @@ export interface ActivityViewProps {
   isLoading?: boolean;
   onInspectExpense?: (expense: Expense) => void;
   onSettleEdge?: (edge: DebtEdge, groupId: string) => void;
+  /** Groups whose ledger is still only partly loaded (balances not final). */
+  incompleteGroupIds?: ReadonlySet<string>;
 }
 
 type ActivityFilter = "all" | "expenses" | "settlements";
@@ -71,6 +79,7 @@ export function ActivityView({
   isLoading = false,
   onInspectExpense,
   onSettleEdge,
+  incompleteGroupIds,
 }: ActivityViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
@@ -79,6 +88,7 @@ export function ActivityView({
   const voidSettlement = useAppStore((s) => s.voidSettlement);
   const markNudgeRead = useAppStore((s) => s.markNudgeRead);
   const pushToast = useAppStore((s) => s.pushToast);
+  const simplifyDebts = useAppStore((s) => s.simplifyDebts);
 
   const [filter, setFilter] = useState<ActivityFilter>("all");
   const [voidingId, setVoidingId] = useState<string | null>(null);
@@ -120,6 +130,57 @@ export function ActivityView({
         ),
     [nudges, currentUserId]
   );
+
+  // What the current user owes each reminder's sender *now*, using the same
+  // debt view as the group screen. A reminder's own amount is a snapshot from
+  // when it was sent and can be stale after other expenses or settlements.
+  // `null` means the ledger isn't fully loaded, so fall back to the snapshot.
+  const currentDebtByNudge = useMemo(() => {
+    const out = new Map<string, number | null>();
+    if (!currentUserId || incomingReminders.length === 0) return out;
+    const edgesByGroup = new Map<string, DebtEdge[]>();
+    for (const nudge of incomingReminders) {
+      const group = groupById(nudge.groupId);
+      const groupExpenses = expenses.filter((e) => e.groupId === nudge.groupId);
+      // No group, no access, a partly loaded ledger, or nothing loaded at all:
+      // we can't tell what's owed, so trust the reminder's own amount.
+      if (
+        !group ||
+        !accessibleGroupIds.has(nudge.groupId) ||
+        incompleteGroupIds?.has(nudge.groupId) ||
+        groupExpenses.length === 0
+      ) {
+        out.set(nudge.id, null);
+        continue;
+      }
+      let edges = edgesByGroup.get(nudge.groupId);
+      if (!edges) {
+        const groupSettlements = settlements.filter(
+          (s) => s.groupId === nudge.groupId
+        );
+        edges = simplifyDebts
+          ? computeSimplifiedDebts(
+              computeGroupBalances(group.memberIds, groupExpenses, groupSettlements)
+            )
+          : computeDirectDebts(groupExpenses, groupSettlements);
+        edgesByGroup.set(nudge.groupId, edges);
+      }
+      const edge = edges.find(
+        (e) => e.from === currentUserId && e.to === nudge.from
+      );
+      out.set(nudge.id, edge ? edge.amount : 0);
+    }
+    return out;
+  }, [
+    currentUserId,
+    incomingReminders,
+    groupById,
+    accessibleGroupIds,
+    incompleteGroupIds,
+    expenses,
+    settlements,
+    simplifyDebts,
+  ]);
 
   const canVoidSettlement = useCallback(
     (s: Settlement) => {
@@ -232,7 +293,7 @@ export function ActivityView({
         </div>
 
         <div
-          role="tablist"
+          role="group"
           aria-label="Filter activity"
           className="min-w-0 max-w-full flex items-center gap-1.5 overflow-x-auto no-scrollbar"
         >
@@ -242,8 +303,7 @@ export function ActivityView({
               <button
                 key={opt.id}
                 type="button"
-                role="tab"
-                aria-selected={active}
+                aria-pressed={active}
                 onClick={() => setFilter(opt.id)}
                 className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   active
@@ -276,6 +336,9 @@ export function ActivityView({
                 nudge.groupName ||
                 groupById(nudge.groupId)?.name ||
                 "your group";
+              const currentDebt = currentDebtByNudge.get(nudge.id) ?? null;
+              const settleAmount = currentDebt ?? nudge.amount;
+              const alreadySettled = currentDebt === 0;
 
               return (
                 <Card
@@ -293,6 +356,18 @@ export function ActivityView({
                         {senderName} reminded you to settle{" "}
                         {formatINR(nudge.amount)} in {groupName}
                       </p>
+                      {alreadySettled ? (
+                        <p className="text-body-sm text-on-amber-tint/90">
+                          You don&rsquo;t owe {senderName} anything now.
+                        </p>
+                      ) : (
+                        currentDebt !== null &&
+                        currentDebt !== nudge.amount && (
+                          <p className="text-body-sm text-on-amber-tint/90">
+                            You owe {formatINR(currentDebt)} now.
+                          </p>
+                        )
+                      )}
                       {nudge.message && (
                         <p className="text-body-sm text-on-amber-tint/90">
                           &ldquo;{nudge.message}&rdquo;
@@ -302,22 +377,23 @@ export function ActivityView({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 ml-auto">
-                    {onSettleEdge && currentUserId && (
+                    {onSettleEdge && currentUserId && !alreadySettled && (
                       <Button
                         variant="primary"
                         size="sm"
-                        onClick={() => {
+                        onClick={() =>
+                          // The reminder is cleared once the settlement is
+                          // actually recorded, not when the sheet opens.
                           onSettleEdge(
                             {
                               from: currentUserId,
                               to: nudge.from,
-                              amount: nudge.amount,
+                              amount: settleAmount,
                             },
                             nudge.groupId
-                          );
-                          void markNudgeRead(nudge.id);
-                        }}
-                        className="!min-h-[36px] !px-3.5"
+                          )
+                        }
+                        className="!min-h-[44px] md:!min-h-[36px] !px-3.5"
                       >
                         Settle
                       </Button>
@@ -326,7 +402,7 @@ export function ActivityView({
                       variant="secondary"
                       size="sm"
                       onClick={() => void markNudgeRead(nudge.id)}
-                      className="!min-h-[36px] !px-3"
+                      className="!min-h-[44px] md:!min-h-[36px] !px-3"
                     >
                       Dismiss
                     </Button>
@@ -460,7 +536,7 @@ export function ActivityView({
                                   <span>Void</span>
                                 </>
                               }
-                              confirmLabel="Confirm Void"
+                              confirmLabel="Confirm void"
                               cancelLabel="Cancel"
                               variant="danger"
                               busy={voidingId === s.id}

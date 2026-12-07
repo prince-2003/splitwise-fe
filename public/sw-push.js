@@ -1,3 +1,16 @@
+// Only ever open same-origin URLs. A plain startsWith("/") check is not
+// enough: "/\evil.com" is resolved by browsers as "//evil.com".
+function toSafeSameOriginPath(raw) {
+  if (typeof raw !== "string" || !raw.startsWith("/")) return "/";
+  try {
+    const u = new URL(raw, self.location.origin);
+    if (u.origin !== self.location.origin) return "/";
+    return `${u.pathname}${u.search}${u.hash}`;
+  } catch {
+    return "/";
+  }
+}
+
 self.addEventListener("push", (event) => {
   let payload = {};
   if (event.data) {
@@ -20,12 +33,7 @@ self.addEventListener("push", (event) => {
     rawBody && !/[₹$€£]\s*\d/.test(rawBody)
       ? rawBody
       : "You have a new payment reminder on Splitr.";
-  const targetUrl =
-    typeof payload.url === "string" &&
-    payload.url.startsWith("/") &&
-    !payload.url.startsWith("//")
-      ? payload.url
-      : "/";
+  const targetUrl = toSafeSameOriginPath(payload.url);
   const groupId =
     typeof payload.groupId === "string" ? payload.groupId : null;
   const type =
@@ -53,12 +61,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const rawUrl = event.notification?.data?.url;
-  const targetUrl =
-    typeof rawUrl === "string" &&
-    rawUrl.startsWith("/") &&
-    !rawUrl.startsWith("//")
-      ? rawUrl
-      : "/";
+  const targetUrl = toSafeSameOriginPath(rawUrl);
 
   event.waitUntil(
     self.clients

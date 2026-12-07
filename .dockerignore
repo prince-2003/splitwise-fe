@@ -1,0 +1,15 @@
+node_modules
+dist
+coverage
+.git
+.github
+.vercel
+.env
+.env.*
+!.env.example
+*.log
+docs
+splitr_design_system
+BUILD_PLAN.md
+Dockerfile
+.dockerignore

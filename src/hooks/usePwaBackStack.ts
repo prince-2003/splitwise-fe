@@ -5,7 +5,8 @@ export interface UsePwaBackStackOptions {
   activeNav: NavSection;
   activeGroupId: string | null;
   anyOverlayOpen: boolean;
-  onCloseAllOverlays: () => void;
+  /** Returns false if an open form blocked the close (e.g. unsaved input). */
+  onCloseAllOverlays: () => void | boolean;
   onRestoreNav: (nav: NavSection, groupId: string | null) => void;
 }
 
@@ -84,11 +85,25 @@ export function usePwaBackStack({
       lastNavRef.current.groupId !== activeGroupId
     ) {
       lastNavRef.current = { nav: activeNav, groupId: activeGroupId };
-      window.history.pushState(
-        { splitrNav: activeNav, splitrGroupId: activeGroupId },
-        "",
-        buildNavUrl(activeNav, activeGroupId)
-      );
+      const pageState = { splitrNav: activeNav, splitrGroupId: activeGroupId };
+      const pageUrl = buildNavUrl(activeNav, activeGroupId);
+      if (window.history.state?.splitrModal) {
+        // Navigating from inside a sheet (e.g. create group, "Open in Group").
+        // Pushing here would bury the sheet's history entry under the new
+        // page: back would then land on a stale entry and the next back press
+        // would do nothing. Replace the sheet entry with the page instead, and
+        // re-add a sheet entry on top if a sheet is still open.
+        window.history.replaceState(pageState, "", pageUrl);
+        if (anyOverlayOpenRef.current) {
+          window.history.pushState(
+            { splitrModal: true, ...pageState },
+            "",
+            pageUrl
+          );
+        }
+      } else {
+        window.history.pushState(pageState, "", pageUrl);
+      }
     }
   }, [activeNav, activeGroupId]);
 
@@ -118,7 +133,20 @@ export function usePwaBackStack({
       }
 
       if (anyOverlayOpenRef.current) {
-        onCloseAllOverlaysRef.current();
+        const closed = onCloseAllOverlaysRef.current();
+        if (closed === false) {
+          // The sheet stays open (it's asking "Discard changes?"): restore
+          // the sheet's history entry that this Back press just consumed.
+          window.history.pushState(
+            {
+              splitrModal: true,
+              splitrNav: lastNavRef.current.nav,
+              splitrGroupId: lastNavRef.current.groupId,
+            },
+            "",
+            window.location.href
+          );
+        }
         return;
       }
 
@@ -128,7 +156,12 @@ export function usePwaBackStack({
           ? (rawNav as NavSection)
           : "dashboard";
       const targetGroupId = (e.state?.splitrGroupId as string | null) ?? null;
-      isPoppingRef.current = true;
+      const unchanged =
+        lastNavRef.current.nav === targetNav &&
+        lastNavRef.current.groupId === targetGroupId;
+      // If the page doesn't change, the nav effect won't run to clear the
+      // flag — leaving it set would swallow the user's next navigation.
+      isPoppingRef.current = !unchanged;
       lastNavRef.current = { nav: targetNav, groupId: targetGroupId };
       onRestoreNavRef.current(targetNav, targetGroupId);
     };

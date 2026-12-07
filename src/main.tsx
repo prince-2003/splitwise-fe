@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
+import { MotionConfig } from "motion/react";
 import { registerSW } from "virtual:pwa-register";
 import { queryClient } from "@/core/queryClient";
 import {
@@ -66,7 +67,11 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
-        <App />
+        {/* Honour prefers-reduced-motion everywhere, including onboarding,
+            welcome, verify and invite screens that render outside the shell. */}
+        <MotionConfig reducedMotion="user">
+          <App />
+        </MotionConfig>
       </QueryClientProvider>
     </ErrorBoundary>
   </StrictMode>

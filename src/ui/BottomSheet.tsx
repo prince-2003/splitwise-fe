@@ -125,6 +125,8 @@ export function BottomSheet({
             drag={isDesktop ? false : "y"}
             dragControls={dragControls}
             dragListener={false}
+            // Spring back if the close is declined (e.g. "Discard changes?").
+            dragSnapToOrigin
             dragConstraints={{ top: 0 }}
             dragElastic={{ top: 0.04, bottom: 0.35 }}
             onDragEnd={(_, info) => {

@@ -164,7 +164,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
     <BottomSheet
       isOpen={isOpen}
       onClose={handleClose}
-      title="Create Group"
+      title="Create group"
       maxWidthClass="md:max-w-[460px]"
     >
       <form
@@ -177,7 +177,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
             className="block text-label-sm text-light-on-surface-muted"
           >
             Group Name
-            <span className="text-coral ml-0.5" aria-hidden="true">
+            <span className="text-light-error ml-0.5" aria-hidden="true">
               *
             </span>
           </label>
@@ -190,7 +190,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Goa Trip"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -245,7 +245,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
             loading={submitting}
             loadingText="Creating..."
           >
-            Create Group
+            Create group
           </Button>
         </div>
       </form>

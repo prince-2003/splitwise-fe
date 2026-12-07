@@ -69,6 +69,20 @@ export function snoozeSwUpdateBanner(ms = 120_000): void {
 }
 
 /**
+ * "Later": hides the banner and stops any automatic foreground reload for the
+ * rest of this session. The update then installs the next time the app is
+ * backgrounded/closed (or when the user taps "Update now").
+ */
+export function deferSwUpdateForSession(): void {
+  bannerSnoozedUntil = Number.POSITIVE_INFINITY;
+  if (snoozeTimer !== null && typeof window !== "undefined") {
+    window.clearTimeout(snoozeTimer);
+    snoozeTimer = null;
+  }
+  dispatchSwUpdateEvent();
+}
+
+/**
  * Acquires the single-reload guard and synchronously notifies listeners to
  * flush unsaved drafts before the service worker replaces the page.
  */
