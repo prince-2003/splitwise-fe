@@ -13,6 +13,7 @@ import {
 } from "@/core/apiClient";
 import { inferCategory } from "@/core/categories";
 import { copyToClipboard } from "@/core/clipboard";
+import { formatLinkExpiry } from "@/core/inviteExpiry";
 import { resolveTemplateInrSplits } from "@/core/ledger";
 import {
   bindAccountKeyToGroup,
@@ -148,6 +149,9 @@ export function getActiveVerifiedToken(
       activeIds.has(gid) && !!t.keyRegistered && t.personId === personId
   );
 }
+
+let nudgeReadFlush: Promise<void> | null = null;
+let nudgeReadFlushAgain = false;
 
 function isNetworkError(err: unknown): boolean {
   if (!navigator.onLine) return true;
@@ -365,6 +369,12 @@ export interface AppStore {
   accountKeyOwnerEmail: string | null;
   tokens: Record<string, GroupTokens>;
   pendingQueue: QueuedMutation[];
+  /**
+   * Reminder ids marked read locally but not yet confirmed by the server
+   * (offline, or the request failed on the network). Persisted so a reload or
+   * refetch doesn't resurrect a reminder the user already settled/dismissed.
+   */
+  pendingNudgeReads: string[];
   conflicts: SyncConflict[];
 
   activeNav: NavSection;
@@ -505,6 +515,7 @@ export interface AppStore {
     payload: { to: string; message?: string }
   ) => Promise<boolean>;
   markNudgeRead: (nudgeId: string) => Promise<void>;
+  flushNudgeReads: () => Promise<void>;
 
   createGroupTemplate: (
     groupId: string,
@@ -556,6 +567,14 @@ export interface AppStore {
     action: "recreate" | "overwrite" | "discard"
   ) => Promise<void>;
   fetchInviteLink: (groupId: string) => Promise<string>;
+  /** Expiry (ISO) of the cached group invite link, when the server reported one. */
+  getInviteExpiry: (groupId: string) => string | null;
+  /** Issues + copies a fresh personal claim link for an unclaimed member. Returns its expiry. */
+  sendMemberInvite: (
+    groupId: string,
+    targetPersonId: string,
+    targetName: string
+  ) => Promise<{ copied: boolean; expiresAt: string | null; issued: boolean }>;
   rotateInviteLink: (groupId: string) => Promise<string>;
   generateDeviceLinkUrl: (groupId: string) => Promise<string>;
   fetchMyDevices: (groupId: string) => Promise<LinkedDevice[]>;
@@ -639,6 +658,7 @@ export const useAppStore = create<AppStore>()(
       accountKeyOwnerEmail: null,
       tokens: {},
       pendingQueue: [],
+      pendingNudgeReads: [],
       conflicts: [],
 
       activeNav: "dashboard",
@@ -842,6 +862,7 @@ export const useAppStore = create<AppStore>()(
           ...(switchedAccount
             ? {
                 pendingQueue: [],
+                pendingNudgeReads: [],
                 conflicts: [],
                 pendingApprovalRequest: null,
                 approvalStatus: null,
@@ -987,6 +1008,7 @@ export const useAppStore = create<AppStore>()(
             accountKeyOwnerEmail: preservedOwnerEmail,
             tokens: retainedTokens,
             pendingQueue: [],
+            pendingNudgeReads: [],
             conflicts: [],
             pendingApprovalRequest: null,
             approvalStatus: null,
@@ -1087,6 +1109,7 @@ export const useAppStore = create<AppStore>()(
           accountKeyOwnerEmail: null,
           tokens: {},
           pendingQueue: [],
+          pendingNudgeReads: [],
           conflicts: [],
           pendingApprovalRequest: null,
           approvalStatus: null,
@@ -1100,7 +1123,9 @@ export const useAppStore = create<AppStore>()(
       },
 
       flushQueue: async () => {
-        if (get().isSyncingQueue || !navigator.onLine) return;
+        if (!navigator.onLine) return;
+        if (get().pendingNudgeReads.length > 0) void get().flushNudgeReads();
+        if (get().isSyncingQueue) return;
         if (get().pendingQueue.length === 0) return;
         // Serialize flushes across tabs: two tabs replaying the same persisted
         // queue concurrently race on the server's idempotency lock.
@@ -1368,6 +1393,7 @@ export const useAppStore = create<AppStore>()(
                   ? {
                       tokens: purgeForeignSessionTokens(s.tokens, linked.person._id),
                       pendingQueue: [],
+                      pendingNudgeReads: [],
                       conflicts: [],
                       pendingApprovalRequest: null,
                       approvalStatus: null,
@@ -1430,6 +1456,7 @@ export const useAppStore = create<AppStore>()(
                     ? {
                         tokens: purgeForeignSessionTokens(s.tokens, claimedPerson._id),
                         pendingQueue: [],
+                        pendingNudgeReads: [],
                         conflicts: [],
                         pendingApprovalRequest: null,
                         approvalStatus: null,
@@ -1441,6 +1468,7 @@ export const useAppStore = create<AppStore>()(
                 set((s) => ({
                   tokens: purgeForeignSessionTokens(s.tokens, claimed.personId),
                   pendingQueue: [],
+                  pendingNudgeReads: [],
                   conflicts: [],
                   pendingApprovalRequest: null,
                   approvalStatus: null,
@@ -1576,6 +1604,7 @@ export const useAppStore = create<AppStore>()(
             ? {
                 tokens: purgeForeignSessionTokens(s.tokens, personId),
                 pendingQueue: [],
+                pendingNudgeReads: [],
                 conflicts: [],
                 pendingApprovalRequest: null,
                 approvalStatus: null,
@@ -2262,8 +2291,11 @@ export const useAppStore = create<AppStore>()(
           if (res.created && res.claimToken && res.groupSecret) {
             const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}&claim=${res.claimToken}`;
             const copied = await copyToClipboard(personalUrl);
+            const expiry = formatLinkExpiry(res.claimTokenExpiresAt);
             get().pushToast(
-              copied ? "Personal invite link copied" : `Opened ${res.group.name}`,
+              copied
+                ? `Personal invite link copied${expiry ? ` — ${expiry}` : ""}`
+                : `Opened ${res.group.name}`,
               copied ? "success" : "info"
             );
           } else {
@@ -2380,9 +2412,10 @@ export const useAppStore = create<AppStore>()(
           if (secret) {
             const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${secret}&claim=${res.claimToken}`;
             const copied = await copyToClipboard(personalUrl);
+            const expiry = formatLinkExpiry(res.claimTokenExpiresAt);
             get().pushToast(
               copied
-                ? `${name} added — personal invite link copied`
+                ? `${name} added — personal invite link copied${expiry ? ` (${expiry.toLowerCase()})` : ""}`
                 : `${name} added to group`,
               "success"
             );
@@ -2556,6 +2589,52 @@ export const useAppStore = create<AppStore>()(
           return `${window.location.origin}/?group=${groupId}&secret=${cached}`;
         }
         return `${window.location.origin}/?group=${groupId}`;
+      },
+
+      getInviteExpiry: (groupId) =>
+        queryClient.getQueryData<{ expiresAt?: string | null }>(
+          queryKeys.groupInvite(groupId)
+        )?.expiresAt ?? null,
+
+      sendMemberInvite: async (groupId, targetPersonId, targetName) => {
+        const t = get().tokens[groupId];
+        const personId = t?.personId || get().currentUser?.id;
+        if (!t?.keyRegistered || !personId) {
+          throw new Error("Only verified group members can send invite links.");
+        }
+        if (!navigator.onLine) {
+          throw new Error("Reconnect to send a new invite link");
+        }
+        const res = await api.inviteMember(
+          groupId,
+          targetPersonId,
+          personId,
+          generateNonce()
+        );
+        if (!res.claimToken) {
+          get().pushToast(
+            res.message ||
+              `${targetName} can unlock this group from their own device.`,
+            "info"
+          );
+          return { copied: false, expiresAt: null, issued: false };
+        }
+        const inv = await queryClient.fetchQuery({
+          queryKey: queryKeys.groupInvite(groupId),
+          queryFn: () =>
+            api.getInviteSecret(groupId, personId, generateNonce()),
+          staleTime: 0,
+        });
+        const url = `${window.location.origin}/?group=${groupId}&secret=${inv.groupSecret}&claim=${res.claimToken}`;
+        const copied = await copyToClipboard(url);
+        const expiry = formatLinkExpiry(res.expiresAt);
+        get().pushToast(
+          copied
+            ? `New invite link for ${targetName} copied${expiry ? ` — ${expiry.toLowerCase()}` : ""}`
+            : "Could not copy the invite link automatically",
+          copied ? "success" : "error"
+        );
+        return { copied, expiresAt: res.expiresAt, issued: true };
       },
 
       rotateInviteLink: async (groupId) => {
@@ -2853,16 +2932,59 @@ export const useAppStore = create<AppStore>()(
             );
           }
         );
+        set((s) =>
+          s.pendingNudgeReads.includes(nudgeId)
+            ? s
+            : { pendingNudgeReads: [...s.pendingNudgeReads, nudgeId] }
+        );
         if (!navigator.onLine) return;
-        try {
-          await api.markNudgeRead(nudgeId, user.id, generateNonce());
-          await queryClient.invalidateQueries({
-            queryKey: queryKeys.userNudges(user.id),
-            exact: true,
-          });
-        } catch {
-          // Keep optimistic dismissal if transient error occurs
+        await get().flushNudgeReads();
+      },
+
+      flushNudgeReads: async () => {
+        // One flush at a time; a request that arrives mid-flush is picked up
+        // by the running loop instead of sending the same ids twice.
+        if (nudgeReadFlush) {
+          nudgeReadFlushAgain = true;
+          return nudgeReadFlush;
         }
+        const flushOnce = async () => {
+          const user = get().currentUser;
+          if (!user || !navigator.onLine) return;
+          const ids = [...get().pendingNudgeReads];
+          if (ids.length === 0) return;
+          let changed = false;
+          for (const id of ids) {
+            try {
+              await api.markNudgeRead(id, user.id, generateNonce());
+            } catch (err) {
+              // Network trouble: keep it queued for the next reconnect. Any
+              // other error (reminder deleted, not ours) won't succeed on retry.
+              if (isNetworkError(err)) continue;
+            }
+            changed = true;
+            set((s) => ({
+              pendingNudgeReads: s.pendingNudgeReads.filter((x) => x !== id),
+            }));
+          }
+          if (changed && get().currentUser?.id === user.id) {
+            await queryClient.invalidateQueries({
+              queryKey: queryKeys.userNudges(user.id),
+              exact: true,
+            });
+          }
+        };
+        nudgeReadFlush = (async () => {
+          try {
+            do {
+              nudgeReadFlushAgain = false;
+              await flushOnce();
+            } while (nudgeReadFlushAgain);
+          } finally {
+            nudgeReadFlush = null;
+          }
+        })();
+        return nudgeReadFlush;
       },
 
       createGroupTemplate: async (
@@ -3332,6 +3454,7 @@ export const useAppStore = create<AppStore>()(
             accountKeyOwnerEmail: null,
             tokens: nextTokens,
             pendingQueue: [],
+            pendingNudgeReads: [],
             conflicts: [],
             pendingApprovalRequest: null,
             approvalStatus: null,
@@ -3533,6 +3656,7 @@ export const useAppStore = create<AppStore>()(
           ...(switchedAccount
             ? {
                 pendingQueue: [],
+                pendingNudgeReads: [],
                 conflicts: [],
                 accountPairingCache: null,
                 sentNudgeCooldowns: {},
@@ -3595,6 +3719,7 @@ export const useAppStore = create<AppStore>()(
         accountKeyOwnerEmail: state.accountKeyOwnerEmail,
         tokens: sanitizeTokensForPersist(state.tokens),
         pendingQueue: state.pendingQueue,
+        pendingNudgeReads: state.pendingNudgeReads,
         conflicts: state.conflicts,
         simplifyDebts: state.simplifyDebts,
       }),

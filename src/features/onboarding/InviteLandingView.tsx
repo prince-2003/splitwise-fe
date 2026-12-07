@@ -122,7 +122,7 @@ export function InviteLandingView({
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
+                  <span className="text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
                     Ledger Invitation Pass
                   </span>
                   <h1 className="text-headline-md font-bold text-light-on-surface text-balance truncate">

@@ -5,6 +5,7 @@ import { copyToClipboard } from "@/core/clipboard";
 import { useAppStore } from "@/core/store";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { QR_BG, QR_FG } from "@/ui/qrColors";
 
 export function InfoToggleButton({
   open,
@@ -328,8 +329,8 @@ export function AccountPairingCard({
               value={url}
               size={152}
               className="w-full h-auto block"
-              fgColor="#121316"
-              bgColor="#FFFFFF"
+              fgColor={QR_FG}
+              bgColor={QR_BG}
             />
           </div>
         )}

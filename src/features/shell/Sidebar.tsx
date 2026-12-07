@@ -129,7 +129,7 @@ export function Sidebar({
   const renderSyncPill = () => {
     if (!isOnline) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-caption leading-4 font-semibold shrink-0 whitespace-nowrap">
           <span
             className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
             aria-hidden="true"
@@ -141,7 +141,7 @@ export function Sidebar({
 
     if (isSyncingQueue) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap">
+        <span className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-caption leading-4 font-semibold shrink-0 whitespace-nowrap">
           <span
             className="w-1.5 h-1.5 rounded-full bg-amber motion-safe:animate-pulse shrink-0"
             aria-hidden="true"
@@ -158,7 +158,7 @@ export function Sidebar({
           onClick={() => void flushQueue()}
           aria-label="Sync pending changes"
           title="Sync pending changes"
-          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-amber-tint text-on-amber-tint text-caption leading-4 font-semibold shrink-0 whitespace-nowrap cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <span
             className="w-1.5 h-1.5 rounded-full bg-amber shrink-0"
@@ -180,7 +180,7 @@ export function Sidebar({
         disabled={!currentUser || !onRefresh || isFetching}
         aria-label="Sync from server"
         title="Sync from server"
-        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle text-[0.6875rem] leading-4 font-semibold shrink-0 whitespace-nowrap disabled:opacity-60 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+        className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle text-caption leading-4 font-semibold shrink-0 whitespace-nowrap disabled:opacity-60 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
         <span
           className={`w-1.5 h-1.5 rounded-full bg-emerald shrink-0 ${
@@ -257,7 +257,7 @@ export function Sidebar({
                 <span className="font-semibold text-title-md tracking-tight text-light-on-surface whitespace-nowrap">
                   Splitr
                 </span>
-                <span className="hidden xl:inline-flex text-[0.6875rem] leading-4 font-mono font-medium px-1.5 py-0.5 rounded bg-light-surface-card border border-warm-stone text-light-on-surface-muted shrink-0">
+                <span className="hidden xl:inline-flex text-caption leading-4 font-mono font-medium px-1.5 py-0.5 rounded bg-light-surface-card border border-warm-stone text-light-on-surface-muted shrink-0">
                   INR
                 </span>
               </div>
@@ -308,7 +308,7 @@ export function Sidebar({
               <Icon name="add" size={16} />
               <span>New expense</span>
             </span>
-            <kbd className="px-2 py-0.5 rounded-sm bg-light-secondary text-on-obsidian font-mono text-[0.6875rem] leading-4 font-medium">
+            <kbd className="px-2 py-0.5 rounded-sm bg-light-secondary text-on-obsidian font-mono text-caption leading-4 font-medium">
               N
             </kbd>
           </motion.button>
@@ -322,7 +322,7 @@ export function Sidebar({
               animate={{ opacity: 1 }}
               transition={FADE_TRANSITION}
             >
-              <p className="px-2.5 pb-1 text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
+              <p className="px-2.5 pb-1 text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
                 Workspace
               </p>
             </motion.div>
@@ -447,7 +447,7 @@ export function Sidebar({
               </div>
             ) : (
               <div className="flex items-center justify-between px-2.5">
-                <p className="text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
+                <p className="text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
                   Groups
                 </p>
                 <button
@@ -555,7 +555,7 @@ export function Sidebar({
                     </span>
 
                     <span
-                      className={`text-[0.6875rem] leading-4 font-mono tabular-mono font-medium shrink-0 ${
+                      className={`text-caption leading-4 font-mono tabular-mono font-medium shrink-0 ${
                         net > 0.01
                           ? "text-light-success"
                           : net < -0.01
@@ -575,7 +575,7 @@ export function Sidebar({
                     type="button"
                     aria-expanded={archivedOpen}
                     onClick={() => setArchivedOpen((prev) => !prev)}
-                    className="w-full min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                    className="w-full min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
                   >
                     <span>Archived ({archivedVisibleGroups.length})</span>
                     <Icon
@@ -672,7 +672,7 @@ export function Sidebar({
             ) : (
               <div className="bg-light-surface-card border border-warm-stone rounded-xl p-3 space-y-2">
                 <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-[0.6875rem] leading-4 font-semibold shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-caption leading-4 font-semibold shrink-0">
                     {getInitials(currentUser.name)}
                   </div>
                   <div className="min-w-0 flex-1">
@@ -731,7 +731,7 @@ export function Sidebar({
                         </button>
                       </div>
                     )}
-                    <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted truncate">
+                    <p className="text-caption leading-4 text-light-on-surface-muted truncate">
                       {hasTrustedAccountAccess
                         ? "Trusted device"
                         : "Limited access"}

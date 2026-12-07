@@ -237,7 +237,7 @@ export function SelectDropdown({
                   <span className="truncate">
                     {opt.label}
                     {opt.hint ? (
-                      <span className="text-[11px] text-light-on-surface-muted ml-1">
+                      <span className="text-caption text-light-on-surface-muted ml-1">
                         {opt.hint}
                       </span>
                     ) : null}

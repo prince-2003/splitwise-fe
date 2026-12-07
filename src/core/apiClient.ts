@@ -6,6 +6,7 @@ import type {
 } from "@simplewebauthn/browser";
 import { signAccountRequest, signDeviceRequest } from "@/core/deviceAuth";
 import { API_BASE_URL, SEND_CORRELATION_HEADERS } from "@/core/env";
+import { EXPIRED_INVITE_MESSAGE } from "@/core/inviteExpiry";
 import { logger } from "@/core/logger";
 import type {
   DeleteAccountResponse,
@@ -216,6 +217,9 @@ export function sanitizeApiMessage(status: number, rawMessage?: string): string 
   if (status === 429) return "Too many requests. Please wait a moment and try again.";
   if (status >= 500) return "Something went wrong on our end. Please try again.";
   if (status === 404) return "That item could not be found.";
+  if (status === 403 && /invite link has expired/i.test(msg)) {
+    return EXPIRED_INVITE_MESSAGE;
+  }
 
   if (isTechnical) {
     if (status === 401 || status === 403) {
@@ -589,7 +593,9 @@ export const api = {
         createdAt: string;
       };
       groupSecret: string;
+      groupSecretExpiresAt?: string | null;
       claimTokens?: Record<string, string>;
+      claimTokenExpiresAt?: string | null;
     }>(res);
   },
 
@@ -620,6 +626,7 @@ export const api = {
       group: RawUserGroup;
       groupSecret: string;
       claimToken?: string | null;
+      claimTokenExpiresAt?: string | null;
       created: boolean;
     }>(res);
   },
@@ -679,6 +686,31 @@ export const api = {
         isDirect?: boolean;
       };
       claimToken: string | null;
+      claimTokenExpiresAt?: string | null;
+    }>(res);
+  },
+
+  /** Issues a fresh one-time claim link token for a teammate who has not claimed their seat yet. */
+  async inviteMember(
+    groupId: string,
+    targetPersonId: string,
+    personId: string,
+    nonce: string
+  ) {
+    const apiPath = `/groups/${groupId}/members/${targetPersonId}/invite`;
+    const headers = await buildSignedGroupHeaders(
+      groupId,
+      "POST",
+      apiPath,
+      "",
+      personId,
+      nonce
+    );
+    const res = await fetch(`${BASE}${apiPath}`, { method: "POST", headers });
+    return handleJson<{
+      claimToken: string | null;
+      expiresAt: string | null;
+      message?: string;
     }>(res);
   },
 
@@ -712,7 +744,7 @@ export const api = {
       nonce
     );
     const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
-    return handleJson<{ groupSecret: string }>(res);
+    return handleJson<{ groupSecret: string; expiresAt?: string | null }>(res);
   },
 
   async rotateInviteSecret(groupId: string, personId: string, nonce: string) {
@@ -726,7 +758,7 @@ export const api = {
       nonce
     );
     const res = await fetch(`${BASE}${apiPath}`, { method: "POST", headers });
-    return handleJson<{ groupSecret: string }>(res);
+    return handleJson<{ groupSecret: string; expiresAt?: string | null }>(res);
   },
 
   async createDeviceLink(groupId: string, personId: string, nonce: string) {

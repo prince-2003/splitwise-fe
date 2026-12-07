@@ -62,8 +62,10 @@ describe("payment reminders", () => {
       pendingQueue: [],
       toasts: [],
       isOnline: true,
+      pendingNudgeReads: [],
       markNudgeRead: realMarkNudgeRead,
     });
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
   });
 
   it("settles the amount owed now, not the stale reminder amount, and keeps the reminder until paid", () => {
@@ -137,5 +139,45 @@ describe("payment reminders", () => {
     await waitFor(() => expect(markSpy).toHaveBeenCalledTimes(2));
     const ids = markSpy.mock.calls.map((c) => c[0]).sort();
     expect(ids).toEqual(["n1", "n2"]);
+  });
+
+  it("keeps a reminder read through an offline period and syncs it on reconnect", async () => {
+    queryClient.setQueryData(queryKeys.userNudges("u1"), [
+      { _id: "n1", group: "g1", from: "u2", to: "u1", amount: 450, readAt: null, createdAt: "x" },
+    ]);
+    const markSpy = vi.spyOn(api, "markNudgeRead");
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+
+    await act(async () => {
+      await useAppStore.getState().markNudgeRead("n1");
+    });
+    expect(markSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().pendingNudgeReads).toEqual(["n1"]);
+
+    // First reconnect attempt hits a network failure: stays queued.
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+    markSpy.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(async () => {
+      await useAppStore.getState().flushNudgeReads();
+    });
+    expect(useAppStore.getState().pendingNudgeReads).toEqual(["n1"]);
+
+    // Next reconnect succeeds: sent once, then forgotten.
+    markSpy.mockResolvedValueOnce({} as never);
+    vi.spyOn(api, "getNudges").mockResolvedValue([] as never);
+    await act(async () => {
+      await useAppStore.getState().flushNudgeReads();
+    });
+    expect(markSpy).toHaveBeenLastCalledWith("n1", "u1", expect.any(String));
+    expect(useAppStore.getState().pendingNudgeReads).toEqual([]);
+  });
+
+  it("drops a queued read the server rejects for good", async () => {
+    useAppStore.setState({ pendingNudgeReads: ["gone"] });
+    vi.spyOn(api, "markNudgeRead").mockRejectedValue(new Error("Not found"));
+    await act(async () => {
+      await useAppStore.getState().flushNudgeReads();
+    });
+    expect(useAppStore.getState().pendingNudgeReads).toEqual([]);
   });
 });

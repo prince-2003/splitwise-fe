@@ -291,7 +291,7 @@ export function NetPositionAndSettlementsPanel({
                   <h2 className="text-label-lg font-semibold text-light-on-surface">
                     {simplifyDebts ? "Simplified settlements" : "Direct balances"}
                   </h2>
-                  <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted mt-0.5">
+                  <p className="text-caption leading-4 text-light-on-surface-muted mt-0.5">
                     {simplifyDebts
                       ? "Fewest payments to settle everyone up"
                       : "Individual balances from each expense"}
@@ -464,7 +464,7 @@ export function NetPositionAndSettlementsPanel({
                         )}
 
                         {hasAccess && !canSettle && pendingAmt < 0.01 && (
-                          <p className="text-[0.6875rem] leading-4 text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-2">
+                          <p className="text-caption leading-4 text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-2">
                             Covered by group net balance — enable Simplified Debts to
                             settle net totals.
                           </p>

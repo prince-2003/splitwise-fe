@@ -6,6 +6,7 @@ import { Badge } from "@/ui/Badge";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
+import { QR_BG, QR_FG } from "@/ui/qrColors";
 
 export interface RecoverMemberModalProps {
   isOpen: boolean;
@@ -83,8 +84,8 @@ export function RecoverMemberModal({
               <QRCodeSVG
                 value={url}
                 size={152}
-                fgColor="#121316"
-                bgColor="#FFFFFF"
+                fgColor={QR_FG}
+                bgColor={QR_BG}
               />
             ) : (
               <div className="w-[152px] h-[152px] flex items-center justify-center text-body-sm text-light-on-surface-muted text-center">

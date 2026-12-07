@@ -193,7 +193,7 @@ export function WelcomeEntryView({
             >
               <div className="px-4 py-3 border-b border-warm-stone bg-alabaster/70 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="text-[0.6875rem] leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
+                  <span className="text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
                     Ledger Specimen
                   </span>
                   <p className="text-title-md font-semibold text-light-on-surface truncate">

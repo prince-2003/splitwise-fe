@@ -93,5 +93,11 @@ export function migratePersistedStore(
   if ("simplifyDebts" in state && typeof state.simplifyDebts !== "boolean") {
     delete state.simplifyDebts; // fall back to the store default
   }
+  if ("pendingNudgeReads" in state) {
+    const list = state.pendingNudgeReads;
+    state.pendingNudgeReads = Array.isArray(list)
+      ? list.filter((x): x is string => typeof x === "string").slice(-500)
+      : [];
+  }
   return state;
 }

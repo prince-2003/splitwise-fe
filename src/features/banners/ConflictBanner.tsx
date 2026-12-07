@@ -98,7 +98,7 @@ export function ConflictBanner({
                             </span>
                           ) : null}
                         </p>
-                        <p className="text-[12px] text-on-amber-tint/85">
+                        <p className="text-label-sm text-on-amber-tint/85">
                           {c.message}
                         </p>
                       </div>

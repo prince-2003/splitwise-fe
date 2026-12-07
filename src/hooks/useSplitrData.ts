@@ -357,10 +357,25 @@ export function useUserNudgesQuery() {
     accountKeyTrusted
   );
 
+  const pendingNudgeReads = useAppStore((s) => s.pendingNudgeReads);
+  const select = useCallback(
+    (data: RawPaymentNudge[]) => {
+      if (pendingNudgeReads.length === 0) return data;
+      const pending = new Set(pendingNudgeReads);
+      return data.map((n) =>
+        n && !n.readAt && pending.has(n._id)
+          ? { ...n, readAt: new Date(0).toISOString() }
+          : n
+      );
+    },
+    [pendingNudgeReads]
+  );
+
   return useQuery<RawPaymentNudge[]>({
     queryKey: queryKeys.userNudges(userId || "__anon__"),
     enabled: !!userId && accountKeyReady && isTrusted,
     queryFn: () => api.getNudges(userId, generateNonce()),
+    select,
   });
 }
 

@@ -5,6 +5,7 @@ import {
   directLedgerConversionMessage,
   isDirectLedger,
 } from "@/core/directLedger";
+import { formatLinkExpiry } from "@/core/inviteExpiry";
 import { computeGroupBalances } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import { Badge } from "@/ui/Badge";
@@ -51,6 +52,8 @@ export function GroupShareMembersModal({
     currentUser,
     tokens,
     fetchInviteLink,
+    getInviteExpiry,
+    sendMemberInvite,
     rotateInviteLink,
     kickMember,
     transferOwnership,
@@ -65,6 +68,8 @@ export function GroupShareMembersModal({
     initialTab
   );
   const [link, setLink] = useState("");
+  const [linkExpiresAt, setLinkExpiresAt] = useState<string | null>(null);
+  const [invitingId, setInvitingId] = useState<string | null>(null);
   const [loadingLink, setLoadingLink] = useState(false);
   const [rotating, setRotating] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -100,6 +105,7 @@ export function GroupShareMembersModal({
   useEffect(() => {
     if (!groupId) {
       setLink("");
+      setLinkExpiresAt(null);
       setCopied(false);
       return;
     }
@@ -108,7 +114,9 @@ export function GroupShareMembersModal({
     setLoadingLink(true);
     fetchInviteLink(groupId)
       .then((url) => {
-        if (active) setLink(url);
+        if (!active) return;
+        setLink(url);
+        setLinkExpiresAt(getInviteExpiry(groupId));
       })
       .catch(() => {
         if (active) setLink(`${window.location.origin}/?group=${groupId}`);
@@ -120,7 +128,7 @@ export function GroupShareMembersModal({
     return () => {
       active = false;
     };
-  }, [groupId, fetchInviteLink]);
+  }, [groupId, fetchInviteLink, getInviteExpiry]);
 
   useEffect(() => {
     setKickingId(null);
@@ -248,6 +256,7 @@ export function GroupShareMembersModal({
     try {
       const nextUrl = await rotateInviteLink(groupId);
       setLink(nextUrl);
+      setLinkExpiresAt(getInviteExpiry(groupId));
     } catch (err) {
       pushToast(
         err instanceof Error ? err.message : "Failed to reset link",
@@ -255,6 +264,26 @@ export function GroupShareMembersModal({
       );
     } finally {
       setRotating(false);
+    }
+  };
+
+  const handleSendInvite = async (targetPersonId: string, targetName: string) => {
+    if (!groupId) return;
+    setInvitingId(targetPersonId);
+    try {
+      await sendMemberInvite(groupId, targetPersonId, targetName);
+    } catch (err) {
+      const status = (err as { status?: number } | null)?.status;
+      pushToast(
+        status === 409
+          ? `${targetName} has already joined — no invite link needed.`
+          : err instanceof Error
+            ? err.message
+            : "Failed to send invite link",
+        "error"
+      );
+    } finally {
+      setInvitingId(null);
     }
   };
 
@@ -624,6 +653,15 @@ export function GroupShareMembersModal({
               </Button>
             </div>
 
+            {linkExpiresAt && formatLinkExpiry(linkExpiresAt) && (
+              <p
+                data-testid="invite-link-expiry"
+                className="text-body-sm text-light-on-surface-muted text-center"
+              >
+                {formatLinkExpiry(linkExpiresAt)}
+              </p>
+            )}
+
             {/* Write-Access-Gated Reset link */}
             {hasWriteAccess && (
               <div className="w-full pt-3 border-t border-warm-stone flex flex-col items-center gap-2 text-center">
@@ -774,6 +812,18 @@ export function GroupShareMembersModal({
                         </p>
                       </div>
                     </div>
+
+                    {hasWriteAccess && !isSelf && (
+                      <button
+                        type="button"
+                        disabled={invitingId === m.id}
+                        aria-label={`Send new invite link to ${m.name}`}
+                        onClick={() => void handleSendInvite(m.id, m.name)}
+                        className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-[12px] font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+                      >
+                        {invitingId === m.id ? "Sending..." : "Send new invite link"}
+                      </button>
+                    )}
 
                     {isOwner && !m.isOwner && !isSelf && (
                       <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">

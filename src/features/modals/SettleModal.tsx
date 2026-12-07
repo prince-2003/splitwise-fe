@@ -17,6 +17,7 @@ import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
 import { EASE_TACTILE } from "@/ui/motion";
+import { QR_BG, QR_FG } from "@/ui/qrColors";
 
 export interface SettleDraft {
   userId: string;
@@ -446,8 +447,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                     <QRCodeSVG
                       value={upiQrPayload}
                       size={128}
-                      fgColor="#121316"
-                      bgColor="#FFFFFF"
+                      fgColor={QR_FG}
+                      bgColor={QR_BG}
                     />
                   </div>
                   <p className="text-caption text-light-on-surface-muted text-center">
@@ -472,8 +473,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                         <QRCodeSVG
                           value={upiQrPayload}
                           size={128}
-                          fgColor="#121316"
-                          bgColor="#FFFFFF"
+                          fgColor={QR_FG}
+                          bgColor={QR_BG}
                         />
                       </div>
                       <p className="text-caption text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-1.5 text-center">
