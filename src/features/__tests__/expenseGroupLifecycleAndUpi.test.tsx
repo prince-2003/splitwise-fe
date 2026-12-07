@@ -79,7 +79,7 @@ const bob: Person = {
   upiId: "bob@okicici",
 };
 
-describe("Wave C deliverables", () => {
+describe("Expense form, group lifecycle, settlements and UPI", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();

@@ -82,7 +82,7 @@ const charlie: Person = {
   email: "charlie@example.com",
 };
 
-describe("Wave D deliverables", () => {
+describe("Nudges, recurring templates, trip kitty, push and account export", () => {
   beforeEach(() => {
     localStorage.clear();
     sessionStorage.clear();

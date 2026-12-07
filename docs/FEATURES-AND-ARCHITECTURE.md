@@ -13,6 +13,8 @@ This document explains **why each feature in Splitr was created**, **what it is 
 5. [Zero-Loss Offline Sync, PWA Updates & Integer Paise Math (Wave B)](#5-zero-loss-offline-sync-pwa-updates--integer-paise-math-wave-b)
 6. [Multi-Payer Ledger, Disputes, Group Lifecycle, UPI & Exports (Wave C)](#6-multi-payer-ledger-disputes-group-lifecycle-upi--exports-wave-c)
 7. [Engagement, Recurring Bills, Trip Kitty & GDPR Privacy (Wave D)](#7-engagement-recurring-bills-trip-kitty--gdpr-privacy-wave-d)
+8. [Confirmations, Expiring Links & Group Evolution](#8-confirmations-expiring-links--group-evolution)
+9. [Source Layout, Shared Contract & Operations](#9-source-layout-shared-contract--operations)
 
 ---
 
@@ -48,7 +50,7 @@ flowchart TD
 ## 2. Device Pairing & Trusted Vault (`AccountPairingCard`)
 
 **Primary files:**
-- Frontend: [`src/features/devices/AccountPairingCard.tsx`](../src/features/devices/AccountPairingCard.tsx), [`src/features/devices/DevicesVaultView.tsx`](../src/features/devices/DevicesVaultView.tsx), [`src/features/shell/RightInspector.tsx`](../src/features/shell/RightInspector.tsx), [`src/core/store.ts`](../src/core/store.ts)
+- Frontend: [`src/features/devices/AccountPairingCard.tsx`](../src/features/devices/AccountPairingCard.tsx), [`src/features/devices/DevicesVaultView.tsx`](../src/features/devices/DevicesVaultView.tsx), [`src/features/shell/RightInspector.tsx`](../src/features/shell/RightInspector.tsx), [`src/core/store/pairing.ts`](../src/core/store/pairing.ts), [`src/core/store/devicesSlice.ts`](../src/core/store/devicesSlice.ts)
 - Backend: `D:\Projects\DevDynamics\src\services\deviceAuth\accountLinks.ts`, `D:\Projects\DevDynamics\src\services\deviceAuth\devices.ts`, `D:\Projects\DevDynamics\src\services\deviceAuth\shared.ts`
 
 ### Why It Was Created
@@ -73,7 +75,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 
 2. **5-Minute Cache, Auto-Refresh & Stale-Response Protection**
    - `PAIRING_LINK_TTL_MS = 5 * 60 * 1000` (`300s`) is enforced on both backend (`DeviceAuthRequest` with `kind: "account_link"`, storing `sha256Hex(token)`) and frontend `accountPairingCache` (`{ userId, url, expiresAt }`).
-   - `fetchAccountPairingLink(forceRefresh)` in `store.ts` returns the cached URL if the logged-in `userId` matches and more than `1000ms` remains before `expiresAt`, preventing spurious regenerations during navigation.
+   - `fetchAccountPairingLink(forceRefresh)` in the store (`store/devicesSlice.ts`, cache helpers in `store/pairing.ts`) returns the cached URL if the logged-in `userId` matches and more than `1000ms` remains before `expiresAt`, preventing spurious regenerations during navigation.
    - Concurrent requests for the same user are deduplicated via `pairingInFlight`; `clearPairingInFlight()` increments `pairingRequestSeq` on account switch, logout, or revocation so late responses cannot poison cache state.
    - Inside `AccountPairingCard`, a `1000ms` `setInterval` ticks `secondsLeft`. When `expiresAt <= Date.now()`, it stops the interval and silently triggers `loadAccountLink(true, false)`. A monotonic `requestIdRef` and `mountedRef` guard against StrictMode / unmount races.
    - External vault refreshes pass an incrementing `refreshTrigger` (`pairingRefreshKey`) so refreshing Devices & Security also rotates the pairing QR cleanly.
@@ -106,7 +108,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 - **What It Does:**
   - `createPerson` (`POST /users`) only attaches a device key on an existing email if that `Person` record has zero prior keys, passkeys, recovery codes, balances, groups, or auth requests; otherwise it sets `keyRegistered: false` and keeps stored identity intact.
   - The frontend immediately triggers `POST /users/device-auth/request` and transitions to `DeviceVerifyView` (unauthenticated bypass options like `"Create New Group"` are intentionally excluded here).
-  - **6-Digit OTP Approval:** Generates a 5-minute 6-digit confirmation code (`100000–999999`), capped at `MAX_PENDING_APPROVALS = 5`, `OTP_RESEND_COOLDOWN_MS = 30s`, and `MAX_OTP_REQUESTS_PER_EMAIL = 10` per `15 min` window. Existing trusted devices receive WS `device_auth:pending` and approve/deny atomically (`POST /users/device-auth/:requestId/respond`).
+  - **6-Digit OTP Approval:** Generates a 5-minute 6-digit confirmation code (`100000–999999`), capped at `MAX_PENDING_APPROVALS = 5`, `OTP_RESEND_COOLDOWN_MS = 30s`, and `MAX_OTP_REQUESTS_PER_EMAIL = 10` per `15 min` window. Existing trusted devices receive WS `device_auth:pending`; to **approve**, the user must type the 6-digit code shown on the new device (approving without it is rejected), or deny, atomically (`POST /users/device-auth/:requestId/respond`).
   - **Anti-Enumeration:** Unknown emails or zero-device accounts return indistinguishable `createSyntheticApprovalResponse()` payloads cached in a bounded TTL map (`MAX_SYNTHETIC_APPROVALS = 10_000`). Both REST polling (`GET /users/device-auth/:requestId/status`) and WS (`watch_request`) validate `x-poll-token` via constant-time `safeStringEqual(sha256Hex(token), pollTokenHash)`.
 
 ### 3.3 WebAuthn Passkeys
@@ -119,7 +121,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 ### 3.4 Backup Recovery Codes & Member-Only Recovery
 - **Why It Was Created:** Passkey sync isn't always enabled across platforms (e.g., cross-OS migrations or strict privacy browsers).
 - **What It Does:**
-  - Trusted devices can generate a fresh set of `RECOVERY_CODE_COUNT = 8` single-use 12-character Crockford Base32 codes (`XXXX-XXXX-XXXX`, stored only as `sha256Hex` hashes with `select: false`).
+  - Trusted devices can generate a fresh set of `RECOVERY_CODE_COUNT = 8` single-use 12-character Crockford Base32 codes (`XXXX-XXXX-XXXX`, stored only as HMAC-SHA256 hashes keyed by the server-side `RECOVERY_CODE_PEPPER`, with `select: false`).
   - Plaintext codes are shown **once** in `SecurityRecoverySections` via an animated `BottomSheet` with Copy All and Download `.txt` (`splitr-recovery-codes.txt`).
   - Recovering via `POST /users/recovery-codes/recover` (`recoveryAttemptLimiter`: 10/15m IP + 8/15m email) verifies `publicKeyJwk` *before* burning one unused `codeHash` (with transactional rollback if recovery fails).
   - Separately, a group owner can issue a 5-minute **group-only recovery link** (`POST /groups/:groupId/members/:personId/recover`, blocked for deleted `@deleted.local` accounts), granting strictly `trustedForAccount: false` access for that single group.
@@ -130,15 +132,16 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 
 ### Request Signing, Read Replay & Mutation Idempotency
 - **Canonical Format:** Every signed HTTP request sends `x-person-id`, `x-nonce`, `x-timestamp` (±5 min window), and `x-signature` (IEEE P-1363 ECDSA P-256 SHA-256 signature over `${METHOD}:${apiPath}:${timestamp}:${nonce}:${sha256Hex(rawBody)}`).
-- **Read Replay Defense:** `GET` and `HEAD` requests consume `http-read:${personId}:${nonce}` for 5 minutes via `CoordinationAdapter.consumeNonce`.
-- **Mutation Idempotency:** `enforceIdempotency` locks `{ key: x-nonce, group, person }` in MongoDB (`7-day` TTL) with an atomic `statusCode: 0` lock (`STALE_IDEMPOTENCY_LOCK_MS = 30_000`), detects body/method/path mismatches (`409`), replays completed responses identically on retry, and releases locks on errors (`>= 400`).
+- **Read Replay Defense:** `GET` and `HEAD` requests consume `http-read:${personId}:${nonce}` for 5 minutes via `CoordinationAdapter.consumeNonce` (Redis-backed when `REDIS_URL` is set; **fail-closed**: a Redis error rejects the request rather than skipping the check).
+- **Shared Signing Code:** the canonical string, header names and `±5 min` window come from the shared `src/contract/signing.ts` (see section 9), so client and server cannot drift.
+- **Mutation Idempotency:** `enforceIdempotency` locks `{ key: x-nonce, group, person }` in MongoDB (`7-day` TTL) with an atomic `statusCode: 0` lock (`STALE_IDEMPOTENCY_LOCK_MS = 30_000`), detects body/method/path mismatches (`409`), replays completed responses identically on retry, and releases locks on errors (`>= 400`). Responses containing secrets or tokens (`groupSecret`, claim tokens, recovery codes, ...) are **redacted** before being cached, so a replay of such a request returns a redacted marker rather than live credentials.
 
 ### WebSocket Security & Live Cache Invalidation
 - **Auth & Limits:** WS connections at `/ws` check `isOriginAllowed`, cap payload at `64 KB` and connections at `50` per IP, require signed `auth_device` within `10s`, consume a 10-minute WS replay nonce (`WS:/ws:...`), run a `25s` heartbeat, cap watch timers at `10 min + 15s`, and rate-limit messages with a token bucket (`20` max, `5/sec` refill, closing `4029` after 3 violations).
 - **Strict Room Isolation:** Account sockets join `userSockets`; group-only sockets join `${groupId}:${personId}` in `groupUserSockets` and **never** receive `trustedOnly` notifications, `device_auth:pending`, or cross-group invalidations. Supports Redis Pub/Sub via `WS_BROADCAST_CHANNEL = "splitr:ws:broadcast"`.
 
 ### Secret Hygiene, Logging & Infrastructure
-- **`groupSecret` Protection:** `sanitizeTokensForPersist` (`store.ts`) strips `groupSecret` from `localStorage`, routes pre-claim guest secrets strictly into `sessionStorage`, deletes guest secrets upon claim/auth, and scrubs sensitive query params (`?accountLink`, `?secret`, `?claim`, `?link`) immediately via `window.history.replaceState`.
+- **`groupSecret` Protection:** `sanitizeTokensForPersist` (`store/helpers.ts`) strips `groupSecret` from `localStorage`, routes pre-claim guest secrets strictly into `sessionStorage`, deletes guest secrets upon claim/auth, and scrubs sensitive query params (`?accountLink`, `?secret`, `?claim`, `?link`) immediately via `window.history.replaceState`.
 - **Privacy & Audit Logs:** `D:\Projects\DevDynamics\src\utils\logger.ts` recursively replaces keys matching secrets, tokens, codes, signatures, private JWK `d`, and `email` with `"[REDACTED]"` (and strips URL query strings). Client IPs (using the rightmost trusted `x-forwarded-for` entry) are logged via `hashIp(ip)`.
 - **Security Headers & Docker:** [`vercel.json`](../vercel.json) enforces strict CSP (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), HSTS, `nosniff`, and restrictive `Permissions-Policy`. `docker-compose.yml` configures MongoDB 7 with `--replSet rs0 --auth --keyFile` and a least-privilege `readWrite` app user on an isolated `splitr-internal` bridge network.
 
@@ -159,7 +162,7 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
    - Expense (including `kind` and `source` for Trip Kitty), Settlement, and New Group forms debounce snapshots (`150ms`) to `sessionStorage` (`DRAFT_EXPENSE`, `DRAFT_SETTLE`, `DRAFT_GROUP`, `24h` TTL) and flush synchronously on `pagehide` and `SW_APPLYING_EVENT`.
    - After reload or PWA update, `App.tsx` automatically reopens the interrupted modal with its unsaved inputs and toasts `"App updated — unsaved draft restored"`.
 
-3. **FIFO Offline Queue & Sync Conflict Resolution (`store.ts`, `ConflictDetailModal.tsx`, `useSyncLifecycle.ts`)**
+3. **FIFO Offline Queue & Sync Conflict Resolution (`store/queueSlice.ts`, `ConflictDetailModal.tsx`, `useSyncLifecycle.ts`)**
    - Offline `ADD_EXPENSE`, `UPDATE_EXPENSE`, `DELETE_EXPENSE`, and `RECORD_SETTLEMENT` calls queue in FIFO order with optimistic overlays and temporary IDs (`offline_exp_...`, `offline_stl_...`).
    - On reconnect (triggered by `online` event, focus/visibility sync, or `4s` `/health` polling paused when `document.hidden`), `flushQueue()` replays mutations sequentially while resolving `tempIdMap`. During active sync, `useSyncLifecycle` suppresses redundant WS invalidations for `syncingGroupIds`.
    - If the server rejects a stale edit/delete (`409 ConflictError` with `reason: "version_mismatch" | "deleted"`) or validation/not-found error (`400`/`404`), `flushQueue` preserves cleared fields (including `notes: ""` and `kind`/`source`) in a `SyncConflict` card so the user can choose **Keep Mine / Force Delete** (sending `currentVersion`), **Re-create as New**, **Retry**, or **Discard** in `ConflictDetailModal`.
@@ -225,7 +228,8 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **What It Does:**
   - Group owners can enable **Trip Kitty Pool** and assign a `kittyHolder` in `GroupShareMembersModal` Settings (`PATCH /groups/:groupId`).
   - Expenses carry optional `kind` (`'standard' | 'kitty_topup' | 'kitty_refund'`) and `source` (`'personal' | 'kitty'`) metadata preserved across drafts and offline conflicts.
-  - `GroupLedgerView` displays a **Trip Kitty Pool** card computing remaining integer-paise pool balance (`computeKittyRemainingPaise`: top-ups minus kitty-sourced expenses and refunds) with quick **Top up Kitty**, **Pay from Kitty**, and **Refund Kitty** actions.
+  - `GroupLedgerView` displays a **Trip Kitty Pool** card computing remaining integer-paise pool balance (`computeKittyRemainingPaise` in `core/ledger.ts`: top-ups minus kitty-sourced expenses and refunds) with quick **Top up Kitty**, **Pay from Kitty**, and **Refund Kitty** actions.
+  - **Server-enforced rules:** the backend rejects (`400`) top-ups not paid by the contributor or not split 100% to the holder, holder self-top-ups, and kitty spends/refunds not recorded and paid by the holder; refunds above the remaining pool return `409`. The UI mirrors these rules but the server is authoritative.
 
 ### 7.5 GDPR Data Export & Two-Step Account Deletion
 - **Why It Was Created:** Users must be able to take a portable copy of their financial data and erase personal identity from the platform without falsifying friends' active group balances.
@@ -234,5 +238,29 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
   - **Two-Step Account Deletion (`DELETE /users/me`, lazy [`DeleteAccountModal.tsx`](../src/features/modals/DeleteAccountModal.tsx)):**
     1. Requires exact case-insensitive email match (`confirmEmail`).
     2. If any group has an unsettled balance (`>= 1` paisa), returns `409 UNSETTLED_BALANCES` listing every unsettled group and amount, requiring explicit checkbox confirmation (`confirmUnsettled: true`).
-    3. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the user from settled groups; and **transfers `group.owner`, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
-    4. Disconnects all active WebSockets for the user with close code `4001` (`"Account deleted"`), wiping IndexedDB keys, Zustand store, and Query cache cleanly across all open devices via `handleAccountDeleted()`.
+    3. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the user from settled groups; and **transfers `group.owner` to the longest-standing remaining member, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
+    4. Closes the departing user's pending ledger items (pending settlements `cancelled`, pending expenses involving them `rejected`).
+    5. Disconnects all active WebSockets for the user with close code `4001` (`"Account deleted"`), wiping IndexedDB keys, Zustand store, and Query cache cleanly across all open devices via `handleAccountDeleted()`.
+
+---
+
+## 8. Confirmations, Expiring Links & Group Evolution
+
+**Primary files:** [`src/features/group/ExpenseConfirmation.tsx`](../src/features/group/ExpenseConfirmation.tsx), [`src/features/settlements/PendingSettlements.tsx`](../src/features/settlements/PendingSettlements.tsx), [`src/core/inviteExpiry.ts`](../src/core/inviteExpiry.ts), [`src/features/modals/GroupShareMembersModal.tsx`](../src/features/modals/GroupShareMembersModal.tsx). Backend: `src/services/ledger/{settlements,expenseConfirmation}.ts`, `src/utils/inviteExpiry.ts`.
+
+- **Creditor-confirmed settlements:** a settlement recorded by the debtor is `pending` (balances untouched) until the creditor confirms or rejects it in `PendingSettlements`; the debtor can cancel. A settlement recorded by the creditor is confirmed immediately. Confirmed settlements can be voided. Statuses: `pending | confirmed | rejected | cancelled | voided`.
+- **Payer-confirmed expenses:** an expense that names someone other than its creator as payer is `pending` until that payer confirms or rejects it (`ExpenseConfirmation`); only `active` expenses affect balances. Status labels come from `expenseConfirmationLabels.ts`.
+- **Departure:** when a member leaves, is removed, or deletes their account, their pending settlements are cancelled and pending expenses involving them are rejected server-side.
+- **Expiring links:** per-member claim links expire (backend `CLAIM_TOKEN_TTL_DAYS`, default 14) and the group invite secret expires (`GROUP_INVITE_TTL_DAYS`, default 30; fetching an expired invite auto-rotates it). The UI shows "Link expires in N days", an expired-link message (`EXPIRED_INVITE_MESSAGE`), and a **Send new invite link** action (`POST /groups/:groupId/members/:personId/invite`) shown for members whose server-provided `claimed` flag is not true. Account and device pairing links stay at 5 minutes.
+- **1:1 to group conversion:** adding someone to a direct ledger makes the server convert it into a normal group; the client (`membersSlice`) moves it out of the Friends/direct list accordingly.
+- **Persisted state versioning:** the Zustand persisted store carries `STORE_PERSIST_VERSION` with migrations in `core/persistMigrations.ts`.
+
+---
+
+## 9. Source Layout, Shared Contract & Operations
+
+- **Barrels over modules:** `src/core/store.ts` re-exports `src/core/store/*` (one Zustand slice per concern: `session`, `ui`, `devices`, `queue`, `nudges`, `ledger`, `groups`, `members`, plus `pairing.ts`, `helpers.ts`, `types.ts`). `src/core/apiClient.ts` composes `src/core/api/*` (`users`, `groups`, `members`, `expenses`, `settlements`, `devices`, `auth`, `nudges`, `templates`, `account`, `http`, `types`) into the `api` object. Imports of `@/core/store` and `@/core/apiClient` keep working.
+- **Other `src/` areas:** `core/` (deviceAuth, deviceAuthWs, ledger, queryClient, logger, storageConstants), `hooks/`, `features/`, `ui/`, `utils/`.
+- **Shared contract:** `src/contract/*` is a generated copy of the backend's top-level `contract/` (signing canonical string, money rules, WS event names, error messages, `vectors.json`, `CONTRACT_HASH`). Do not edit it here: change `../DevDynamics/contract`, then run `npm run contract:sync` there (`contract:check` verifies both sides; `src/contract/__tests__/contract.test.ts` checks the shared vectors).
+- **Scripts and CI:** `npm run dev | build (tsc -b && vite build) | lint | test (vitest)`. CI (`.github/workflows/ci.yml`) runs `tsc -b`, ESLint, vitest, `vite build`, `npm audit --omit=dev --audit-level=high`, and a Docker image build. The image serves the PWA with nginx and proxies `/api` and `/api/ws` to the backend.
+- **Deploy order:** deploy the backend before or with the frontend (the client relies on newer endpoints and on the contract version).
