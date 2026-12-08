@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { NavSection } from "@/core/types";
+import { buildNavUrl } from "@/app/navUrl";
 
 export interface UsePwaBackStackOptions {
   activeNav: NavSection;
@@ -17,12 +18,6 @@ const VALID_NAV_SECTIONS: ReadonlySet<string> = new Set<NavSection>([
   "group",
   "devices",
 ]);
-
-function buildNavUrl(nav: NavSection, groupId: string | null): string {
-  return nav === "group" && groupId
-    ? `${window.location.pathname}?group=${groupId}`
-    : window.location.pathname;
-}
 
 export function usePwaBackStack({
   activeNav,

@@ -6,13 +6,13 @@ import { registerSW } from "virtual:pwa-register";
 import { queryClient } from "@/core/queryClient";
 import {
   applyPendingSwUpdate,
-  isSwUpdateBannerSnoozed,
   isUpdateBlocked,
   markSwApplying,
   registerPendingSwUpdate,
 } from "@/core/swUpdate";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { initTheme } from "@/core/theme";
+import { restoreNavFromUrl } from "@/app/navUrl";
 import App from "@/App";
 import "./index.css";
 
@@ -26,26 +26,16 @@ if (typeof navigator !== "undefined") {
   }
 }
 
-let autoApplyTimer: number | null = null;
-
 const updateSW = registerSW({
   immediate: true,
   onNeedRefresh() {
     registerPendingSwUpdate(updateSW);
-    if (!isUpdateBlocked()) {
-      if (document.hidden) {
-        void applyPendingSwUpdate();
-      } else {
-        if (autoApplyTimer !== null) {
-          window.clearTimeout(autoApplyTimer);
-        }
-        autoApplyTimer = window.setTimeout(() => {
-          autoApplyTimer = null;
-          if (!isUpdateBlocked() && !isSwUpdateBannerSnoozed()) {
-            void applyPendingSwUpdate();
-          }
-        }, 1500);
-      }
+    // While the app is on screen, never reload under the user: the "Update
+    // ready" prompt waits for "Update now", or the update installs once the
+    // app is backgrounded (see useSwUpdate). Only apply right away if the
+    // update was found while already in the background.
+    if (document.hidden && !isUpdateBlocked()) {
+      void applyPendingSwUpdate();
     }
   },
   onOfflineReady() {},
@@ -65,6 +55,8 @@ const updateSW = registerSW({
 });
 
 initTheme();
+// Reopen the page the user was on before a reload (pull-to-refresh, update).
+restoreNavFromUrl();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

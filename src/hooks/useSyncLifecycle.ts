@@ -11,6 +11,7 @@ import {
   useAppStore,
 } from "@/core/store";
 import type { Group } from "@/core/types";
+import { isRestoredGroupUrl } from "@/app/navUrl";
 import { useAccountKeyReady } from "@/hooks/useSplitrData";
 
 const REVOCATION_AUTH_ERROR_CODES = new Set([
@@ -126,7 +127,7 @@ export function useSyncLifecycle({
       });
     } else if (accountLinkToken) {
       void st.completeAccountLink(accountLinkToken).catch(() => {});
-    } else if (inviteGroupId) {
+    } else if (inviteGroupId && !isRestoredGroupUrl(inviteGroupId)) {
       void st
         .openInviteGroup(inviteGroupId, inviteSecret, inviteClaim, inviteLink)
         .then(() => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   applyPendingSwUpdate,
   hasPendingSwUpdate,
@@ -8,8 +8,9 @@ import {
 } from "@/core/swUpdate";
 
 /**
- * Service-worker update lifecycle: tracks readiness/snooze and installs the
- * update only when the user is not busy (no sheet open, nothing unsynced).
+ * Service-worker update lifecycle: tracks readiness/snooze. While the app is on
+ * screen the update only installs when the user taps "Update now"; otherwise it
+ * installs once the app is backgrounded and the user isn't busy.
  */
 export function useSwUpdate(updateBlocked: boolean, pendingQueueLength: number) {
   const [swUpdateReady, setSwUpdateReady] = useState<boolean>(() =>
@@ -30,36 +31,16 @@ export function useSwUpdate(updateBlocked: boolean, pendingQueueLength: number) 
     };
   }, []);
 
-  // Was the user busy (sheet open / unsynced changes) at any point since this
-  // update became ready? Then never reload under them in the foreground: wait
-  // for "Update now" or for the app to be backgrounded.
-  const blockedSinceUpdateReadyRef = useRef(false);
-
   useEffect(() => {
     setUpdateBlocked(updateBlocked);
-    if (!swUpdateReady) {
-      blockedSinceUpdateReadyRef.current = false;
-    } else if (updateBlocked) {
-      blockedSinceUpdateReadyRef.current = true;
-    }
-  }, [updateBlocked, swUpdateReady]);
+  }, [updateBlocked]);
 
+  // Never auto-reload while the app is on screen; only catch the case where
+  // the update became installable while already in the background.
   useEffect(() => {
-    if (!swUpdateReady || updateBlocked || swBannerSnoozed) return;
-    if (document.hidden) {
-      void applyPendingSwUpdate();
-      return;
-    }
-    if (blockedSinceUpdateReadyRef.current) return;
-    const timer = window.setTimeout(() => {
-      if (!updateBlocked && !isSwUpdateBannerSnoozed()) {
-        void applyPendingSwUpdate();
-      }
-    }, 1500);
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [swUpdateReady, updateBlocked, swBannerSnoozed]);
+    if (!swUpdateReady || updateBlocked) return;
+    if (document.hidden) void applyPendingSwUpdate();
+  }, [swUpdateReady, updateBlocked]);
 
   useEffect(() => {
     const onVisibilityChange = () => {

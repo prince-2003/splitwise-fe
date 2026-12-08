@@ -11,6 +11,7 @@ import type {
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Icon } from "@/ui/Icon";
 import { SNAPPY_SPRING } from "@/ui/motion";
+import { PullToRefresh } from "@/ui/PullToRefresh";
 import { ToastStack } from "@/ui/ToastStack";
 import {
   MobileAccountSheet,
@@ -568,6 +569,9 @@ export function AppShell({
         onOpenIdentity={onOpenIdentity}
         onOpenAccountLink={onOpenAccountLink}
       />
+
+      {/* Touch pull-to-refresh (window scroller); replaces the native reload gesture */}
+      {onRefresh && <PullToRefresh onRefresh={onRefresh} disabled={profileSheetOpen} />}
 
       {/* Floating Toasts */}
       <ToastStack />
