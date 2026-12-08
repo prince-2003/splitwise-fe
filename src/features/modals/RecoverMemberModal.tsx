@@ -75,7 +75,10 @@ export function RecoverMemberModal({
         </p>
 
         <div className="bg-alabaster border border-warm-stone rounded-xl p-5 flex flex-col items-center gap-4">
-          <div className="bg-light-surface-card border border-warm-stone rounded-lg p-4 flex items-center justify-center">
+          <div
+            className="border border-warm-stone rounded-lg p-4 flex items-center justify-center"
+            style={{ backgroundColor: QR_BG }}
+          >
             {loading ? (
               <div className="w-[152px] h-[152px] flex items-center justify-center text-body-sm text-light-on-surface-muted">
                 Generating QR...

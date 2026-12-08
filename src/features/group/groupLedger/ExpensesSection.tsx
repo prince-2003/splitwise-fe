@@ -1,10 +1,12 @@
 import { useCallback, useMemo } from "react";
+import { AnimatePresence } from "motion/react";
 import { useAppStore } from "@/core/store";
 import type { Expense, Person } from "@/core/types";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { MAX_LAYOUT_ROWS, useListReady } from "@/ui/motion";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
 
 interface ExpensesSectionProps {
@@ -64,6 +66,9 @@ export function ExpensesSection({
     [deleteExpense, setExpandedId]
   );
 
+  const listReady = useListReady(filteredExpenses.length > 0);
+  const animateLayout = filteredExpenses.length < MAX_LAYOUT_ROWS;
+
   return (
     <section aria-label="Group expenses" className="space-y-3">
       {isLoading && filteredExpenses.length === 0 ? (
@@ -109,10 +114,13 @@ export function ExpensesSection({
         </Card>
       ) : (
         <div className="space-y-3">
+          <AnimatePresence>
           {filteredExpenses.map((expense, idx) => (
             <ExpenseRow
               key={expense.id}
               index={idx}
+              listReady={listReady}
+              animateLayout={animateLayout}
               expense={expense}
               people={people}
               currentUserId={currentUserId}
@@ -133,6 +141,7 @@ export function ExpensesSection({
               onDelete={handleDeleteExpense}
             />
           ))}
+          </AnimatePresence>
         </div>
       )}
 

@@ -166,8 +166,8 @@ function SlideObsidianSettlement() {
         transition={{ duration: 0.2, delay: 0.08, ease: EASE_TACTILE }}
         className="flex items-center px-4 py-1.5 bg-obsidian"
       >
-        <div className="flex-1 border-t border-white/12" aria-hidden="true" />
-        <span className="mx-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-obsidian-inset border border-white/12 text-caption font-mono text-on-obsidian/75 shrink-0">
+        <div className="flex-1 border-t border-on-obsidian/12" aria-hidden="true" />
+        <span className="mx-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-obsidian-inset border border-on-obsidian/12 text-caption font-mono text-on-obsidian/75 shrink-0">
           <Icon
             name="arrow_downward"
             size={12}
@@ -175,7 +175,7 @@ function SlideObsidianSettlement() {
           />
           <span>3 group bills collapsed</span>
         </span>
-        <div className="flex-1 border-t border-white/12" aria-hidden="true" />
+        <div className="flex-1 border-t border-on-obsidian/12" aria-hidden="true" />
       </motion.div>
 
       <motion.div

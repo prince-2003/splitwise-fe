@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { formatINR } from "@/core/ledger";
+import { AnimatedAmount } from "@/ui/AnimatedAmount";
 import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
 import { Button } from "@/ui/Button";
@@ -65,7 +65,7 @@ export function GroupHeader({
               <span className="whitespace-nowrap">
                 Total spend{" "}
                 <span className="tabular-mono font-semibold text-light-on-surface">
-                  {formatINR(totalSpend)}
+                  <AnimatedAmount amount={totalSpend} />
                 </span>
               </span>
             </p>

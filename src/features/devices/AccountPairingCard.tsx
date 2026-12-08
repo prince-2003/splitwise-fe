@@ -62,7 +62,7 @@ export function InfoDisclosure({
           transition={{ duration: 0.15 }}
           className={`rounded-lg px-3 py-2 text-body-sm border ${
             tone === "dark"
-              ? "bg-light-secondary/70 border-white/10 text-warm-stone"
+              ? "bg-light-secondary/70 border-on-obsidian/10 text-warm-stone"
               : "bg-light-surface-subtle border-warm-stone text-light-on-surface-muted"
           }`}
         >
@@ -324,7 +324,10 @@ export function AccountPairingCard({
             </button>
           </div>
         ) : (
-          <div className="bg-on-obsidian rounded-lg p-3 w-[clamp(132px,42vw,152px)]">
+          <div
+            className="rounded-lg p-3 w-[clamp(132px,42vw,152px)]"
+            style={{ backgroundColor: QR_BG }}
+          >
             <QRCodeSVG
               value={url}
               size={152}

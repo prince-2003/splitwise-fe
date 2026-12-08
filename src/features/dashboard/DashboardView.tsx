@@ -4,7 +4,6 @@ import { CATEGORY_META } from "@/core/categories";
 import { isDirectLedger } from "@/core/directLedger";
 import {
   computeGroupBalances,
-  formatINR,
   formatShortDate,
   getUserImpactOnExpense,
   isActiveExpense,
@@ -25,6 +24,7 @@ import { useAccountKeyReady } from "@/hooks/useSplitrData";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { AnimatedAmount } from "@/ui/AnimatedAmount";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
 import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
@@ -494,7 +494,7 @@ export function DashboardView({
                                 )}{" "}
                                 •{" "}
                                 <span className="tabular-mono">
-                                  {formatINR(totalSpend)}
+                                  <AnimatedAmount amount={totalSpend} />
                                 </span>{" "}
                                 • {gExp.length}{" "}
                                 {gExp.length === 1 ? "expense" : "expenses"}
@@ -528,7 +528,7 @@ export function DashboardView({
                                 variant={net > 0 ? "emerald" : "coral"}
                                 size="sm"
                               >
-                                <CurrencyText amount={net} showSign />
+                                <AnimatedAmount amount={net} showSign />
                               </Badge>
                               <span className="hidden md:block text-label-sm text-light-on-surface-muted mt-1">
                                 {net > 0 ? "Owed to you" : "You owe"}
@@ -603,7 +603,7 @@ export function DashboardView({
                                 {g.memberIds.length === 1 ? "member" : "members"}{" "}
                                 •{" "}
                                 <span className="tabular-mono">
-                                  {formatINR(totalSpend)}
+                                  <AnimatedAmount amount={totalSpend} />
                                 </span>
                               </p>
                             </div>
@@ -619,7 +619,7 @@ export function DashboardView({
                                 variant={net > 0 ? "emerald" : "coral"}
                                 size="sm"
                               >
-                                <CurrencyText amount={net} showSign />
+                                <AnimatedAmount amount={net} showSign />
                               </Badge>
                             )}
                             <Icon

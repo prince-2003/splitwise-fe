@@ -6,6 +6,7 @@ import type { StateCreator } from "zustand";
 import { purgeForeignSessionTokens, isTokenForUser, PAIRING_LINK_TTL_MS } from "@/core/store/helpers";
 import { pairing, clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, IncomingApproval, DevicesSlice } from "@/core/store/types";
+import { dropPushSubscription } from "@/core/store/push";
 
 export const createDevicesSlice: StateCreator<
   AppStore,
@@ -371,6 +372,7 @@ export const createDevicesSlice: StateCreator<
         currentUser: null,
         accountKeyTrusted: false,
         accountKeyOwnerEmail: null,
+        accountKeyOwnerId: null,
         tokens: nextTokens,
         pendingQueue: [],
         pendingNudgeReads: [],
@@ -385,6 +387,8 @@ export const createDevicesSlice: StateCreator<
     });
     await clearAllDeviceKeys();
     await clearPersistedQueryCache();
+    // The server already dropped this key's push subscription; drop ours too.
+    await dropPushSubscription(null);
     get().pushToast(
       "This device was revoked from another device. You have been signed out.",
       "error"

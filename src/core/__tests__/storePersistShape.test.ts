@@ -15,6 +15,7 @@ describe("store persist config", () => {
     expect(Object.keys(raw.state).sort()).toEqual(
       [
         "accountKeyOwnerEmail",
+        "accountKeyOwnerId",
         "accountKeyTrusted",
         "conflicts",
         "currentUser",

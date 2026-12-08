@@ -12,6 +12,7 @@ import {
   registerPendingSwUpdate,
 } from "@/core/swUpdate";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
+import { initTheme } from "@/core/theme";
 import App from "@/App";
 import "./index.css";
 
@@ -62,6 +63,8 @@ const updateSW = registerSW({
     }, 30 * 60 * 1000);
   },
 });
+
+initTheme();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

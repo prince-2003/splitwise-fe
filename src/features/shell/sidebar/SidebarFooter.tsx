@@ -1,6 +1,7 @@
 import { motion } from "motion/react";
 import { useAppStore } from "@/core/store";
 import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
+import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION } from "@/ui/motion";
 import { getInitials } from "./sidebarUtils";
@@ -161,6 +162,9 @@ export function SidebarFooter({
 
               <div className="pt-2 border-t border-warm-stone">
                 <SwitchAccountControl variant="compact" />
+              </div>
+              <div className="pt-2 border-t border-warm-stone">
+                <ThemeSwitch variant="compact" />
               </div>
             </div>
           )

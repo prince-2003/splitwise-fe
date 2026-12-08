@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { formatShortDate, settlementStatusOf } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import type { Group, Person, Settlement } from "@/core/types";
@@ -12,6 +13,7 @@ import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/ui/motion";
 
 interface SettlementsSectionProps {
   activeGroup: Group;
@@ -93,6 +95,9 @@ export function SettlementsSection({
     [voidSettlement, pushToast]
   );
 
+  const listReady = useListReady(groupSettlements.length > 0);
+  const animateLayout = groupSettlements.length < MAX_LAYOUT_ROWS;
+
   if (allGroupSettlements.length === 0) return null;
 
   return (
@@ -124,7 +129,8 @@ export function SettlementsSection({
         padding="none"
         className="divide-y divide-warm-stone overflow-hidden"
       >
-        {groupSettlements.map((s) => {
+        <AnimatePresence>
+        {groupSettlements.map((s, idx) => {
           const fromName =
             s.from === currentUserId
               ? "You"
@@ -139,8 +145,9 @@ export function SettlementsSection({
           const isApplied = stlStatus === "confirmed";
 
           return (
-            <div
+            <motion.div
               key={s.id}
+              {...rowMotionProps(idx, listReady, animateLayout)}
               className="p-4 flex flex-wrap items-center justify-between gap-3"
             >
               <div className="flex items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)]">
@@ -215,9 +222,10 @@ export function SettlementsSection({
                   />
                 )}
               </div>
-            </div>
+            </motion.div>
           );
         })}
+        </AnimatePresence>
       </Card>
 
       {hasMore && onLoadOlder && (

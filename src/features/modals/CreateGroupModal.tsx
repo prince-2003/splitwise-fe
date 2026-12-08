@@ -9,6 +9,7 @@ import { useAppStore } from "@/core/store";
 import { SW_APPLYING_EVENT } from "@/core/swUpdate";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
+import { haptic } from "@/ui/haptics";
 import { Icon, type IconName } from "@/ui/Icon";
 
 export interface GroupDraft {
@@ -134,10 +135,12 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
     setError("");
     if (!currentUser) {
       setError("Please sign in with your name and email first.");
+      haptic("error");
       return;
     }
     if (!name.trim()) {
       setError("Group name is required.");
+      haptic("error");
       return;
     }
 
@@ -150,11 +153,13 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
       });
       cancelAndClearDraft();
       setName("");
+      haptic("success");
       onClose();
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Failed to create group."
       );
+      haptic("error");
     } finally {
       setSubmitting(false);
     }

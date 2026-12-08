@@ -1,3 +1,4 @@
+import { MotionGlobalConfig } from "motion/react";
 import "@testing-library/jest-dom/vitest";
 import "fake-indexeddb/auto";
 
@@ -39,3 +40,6 @@ if (
     });
   }
 }
+
+// Skip motion tweens in jsdom so AnimatePresence exits resolve immediately.
+MotionGlobalConfig.skipAnimations = true;

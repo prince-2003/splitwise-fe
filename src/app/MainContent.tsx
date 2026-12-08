@@ -1,5 +1,8 @@
 import { Suspense } from "react";
+import { motion } from "motion/react";
 import type { NavSection } from "@/core/types";
+import { useAppStore } from "@/core/store";
+import { VIEW_ENTER } from "@/ui/motion";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import type {
   useAccountDevicesQuery,
@@ -33,7 +36,24 @@ interface MainContentProps {
 }
 
 /** Routes the active nav section to its (lazily loaded) workspace view. */
-export function MainContent({
+export function MainContent(props: MainContentProps) {
+  const activeGroupId = useAppStore((s) => s.activeGroupId);
+  // Keyed by section (+ group) so only real navigation animates, never refetches.
+  const viewKey =
+    props.activeNav === "group" ? `group:${activeGroupId ?? ""}` : props.activeNav;
+  return (
+    <motion.div
+      key={viewKey}
+      initial={VIEW_ENTER.initial}
+      animate={VIEW_ENTER.animate}
+      transition={VIEW_ENTER.transition}
+    >
+      <SectionView {...props} />
+    </motion.div>
+  );
+}
+
+function SectionView({
   activeNav,
   data,
   overlays,

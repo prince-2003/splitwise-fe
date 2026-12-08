@@ -1,5 +1,6 @@
 import { useAppStore } from "@/core/store";
 import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
+import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { useDisplayNameEditor } from "./useDisplayNameEditor";
@@ -104,6 +105,8 @@ export function MobileAccountSheet({
             )}
           </div>
         </div>
+
+        <ThemeSwitch variant="sheet" />
 
         {currentUser ? (
           <div className="space-y-3">

@@ -20,7 +20,7 @@ const VARIANT_CLASSES: Record<CardVariant, string> = {
   subtle:
     "bg-light-surface-subtle border border-warm-stone text-light-on-surface rounded-xl",
   obsidian:
-    "bg-obsidian text-on-obsidian border border-white/12 rounded-xl",
+    "bg-obsidian text-on-obsidian border border-on-obsidian/12 rounded-xl",
   amber:
     "bg-amber-tint border border-amber text-on-amber-tint rounded-xl",
   coral:

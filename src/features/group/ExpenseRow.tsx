@@ -16,7 +16,7 @@ import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
-import { LIST_SPRING, staggerDelay } from "@/ui/motion";
+import { rowMotionProps } from "@/ui/motion";
 
 export interface ExpenseRowProps {
   expense: Expense;
@@ -27,6 +27,10 @@ export interface ExpenseRowProps {
   isPendingSync: boolean;
   isRecentlySynced?: boolean;
   index?: number;
+  /** True once the list has painted, so later additions fade in unstaggered. */
+  listReady?: boolean;
+  /** Animate position changes (skipped for very long lists). */
+  animateLayout?: boolean;
   hasWriteAccess: boolean;
   isArchived?: boolean;
   groupName?: string;
@@ -47,6 +51,8 @@ export function ExpenseRow({
   isPendingSync,
   isRecentlySynced = false,
   index = 0,
+  listReady = false,
+  animateLayout = false,
   hasWriteAccess,
   isArchived = false,
   groupName,
@@ -103,13 +109,7 @@ export function ExpenseRow({
   return (
     <motion.article
       data-expense-id={expense.id}
-      initial={index < 6 ? { opacity: 0, y: 8 } : false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={
-        index < 6
-          ? { ...LIST_SPRING, delay: staggerDelay(index) }
-          : { duration: 0 }
-      }
+      {...rowMotionProps(index, listReady, animateLayout)}
       data-expense-status={status}
       className={`rounded-xl border transition-colors duration-300 ${
         isRecentlySynced

@@ -819,7 +819,7 @@ export function RightInspector({
       return hasTrustedAccountAccess ? (
         <AccountPairingCard refreshTrigger={pairingRefreshKey} />
       ) : (
-        <article className="bg-obsidian text-on-obsidian border border-white/12 rounded-xl p-5 space-y-2">
+        <article className="bg-obsidian text-on-obsidian border border-on-obsidian/12 rounded-xl p-5 space-y-2">
           <h2 className="text-title-md font-semibold text-on-obsidian">
             Link another device
           </h2>

@@ -143,6 +143,77 @@
   --ease-sheet-exit: cubic-bezier(0.3, 0, 1, 1);
 }
 
+/*
+ * Dark theme: same token names, warm-charcoal values. `public/theme-init.js`
+ * sets data-theme on <html> before first paint (System / Light / Dark).
+ * "obsidian" is the inverse/primary surface, so it flips to off-white here.
+ */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --scrim: oklch(18.70% 0.0063 271.1 / 0.45);
+  --scrollbar-thumb: oklch(87.29% 0.0126 91.5);
+  --shimmer-a: rgba(255, 255, 255, 0.45);
+  --shimmer-b: rgba(255, 255, 255, 0.72);
+}
+
+/* Screen only: printing always uses the light palette. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --scrim: oklch(0% 0 0 / 0.6);
+    --scrollbar-thumb: oklch(36% 0.007 85);
+    --shimmer-a: rgba(255, 255, 255, 0.05);
+    --shimmer-b: rgba(255, 255, 255, 0.09);
+
+    --color-alabaster: oklch(17.20% 0.0055 85);
+    --color-obsidian: oklch(94.50% 0.0070 95);
+    --color-on-obsidian: oklch(18.50% 0.0055 85);
+    --color-warm-stone: oklch(30.50% 0.0075 85);
+
+    --color-ink: oklch(94.50% 0.0070 95);
+    --color-ink-secondary: oklch(82.00% 0.0060 100);
+    --color-ink-tertiary: oklch(75.00% 0.0060 100);
+    --color-ink-muted: oklch(68.50% 0.0070 100);
+
+    --color-paper-0: oklch(17.20% 0.0055 85);
+    --color-paper-1: oklch(21.20% 0.0060 85);
+    --color-paper-2: oklch(25.00% 0.0070 85);
+    --color-obsidian-inset: oklch(86.50% 0.0070 95);
+    --shadow-overlay: 0 12px 32px oklch(0% 0 0 / 0.5), 0 2px 8px oklch(0% 0 0 / 0.35);
+
+    --color-emerald: oklch(72.00% 0.1450 156);
+    --color-emerald-tint: oklch(26.50% 0.0380 160);
+    --color-on-emerald-tint: oklch(86.00% 0.0950 156);
+    --color-coral: oklch(70.00% 0.1600 28.9);
+    --color-coral-tint: oklch(26.50% 0.0450 28.9);
+    --color-on-coral-tint: oklch(86.00% 0.0700 28.9);
+    --color-amber: oklch(78.00% 0.1350 65);
+    --color-amber-tint: oklch(27.50% 0.0400 70);
+    --color-on-amber-tint: oklch(88.00% 0.0850 75);
+
+    --color-light-primary: oklch(94.50% 0.0070 95);
+    --color-light-on-primary: oklch(18.50% 0.0055 85);
+    --color-light-secondary: oklch(82.00% 0.0060 100);
+    --color-light-on-secondary: oklch(18.50% 0.0055 85);
+    --color-light-surface: oklch(17.20% 0.0055 85);
+    --color-light-surface-card: oklch(21.20% 0.0060 85);
+    --color-light-surface-subtle: oklch(25.00% 0.0070 85);
+    --color-light-on-surface: oklch(94.50% 0.0070 95);
+    --color-light-on-surface-muted: oklch(75.00% 0.0060 100);
+    --color-light-outline: oklch(30.50% 0.0075 85);
+    --color-light-outline-strong: oklch(40.00% 0.0075 90);
+    --color-light-outline-input: oklch(58.00% 0.0080 100);
+    --color-light-success: oklch(74.00% 0.1400 156);
+    --color-light-on-success: oklch(18.50% 0.0055 85);
+    --color-light-error: oklch(71.00% 0.1550 28.9);
+    --color-light-on-error: oklch(18.50% 0.0055 85);
+    --color-light-warning: oklch(79.00% 0.1300 65);
+    --color-light-on-warning: oklch(18.50% 0.0055 85);
+  }
+}
+
 @layer base {
   html,
   body {
@@ -171,7 +242,7 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: oklch(87.29% 0.0126 91.5);
+    background: var(--scrollbar-thumb);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
@@ -243,9 +314,9 @@
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.45) 45%,
-    rgba(255, 255, 255, 0.72) 50%,
-    rgba(255, 255, 255, 0.45) 55%,
+    var(--shimmer-a) 45%,
+    var(--shimmer-b) 50%,
+    var(--shimmer-a) 55%,
     transparent 100%
   );
   animation: splitr-shimmer 1.45s var(--ease-sheet-enter) infinite;

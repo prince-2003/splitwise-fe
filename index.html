@@ -7,9 +7,11 @@
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <!-- Light-only palette: stop browsers (e.g. Samsung Internet) force-inverting it -->
-    <meta name="color-scheme" content="only light" />
+    <!-- Both palettes are supported, so browsers must not force-invert the page -->
+    <meta name="color-scheme" content="light dark" />
     <meta name="theme-color" content="#121316" />
+    <!-- Applies the saved/System theme before first paint (external: CSP blocks inline) -->
+    <script src="/theme-init.js"></script>
     <meta
       name="description"
       content="Splitr is an offline-first, zero-password expense-splitting PWA for trips, flatmates, and shared bills in INR."

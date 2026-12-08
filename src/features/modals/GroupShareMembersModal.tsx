@@ -617,7 +617,10 @@ export function GroupShareMembersModal({
                 <strong className="text-light-on-surface">{group.name}</strong>.
               </p>
 
-              <div className="bg-light-surface-card border border-warm-stone rounded-lg p-4 flex items-center justify-center">
+              <div
+                className="border border-warm-stone rounded-lg p-4 flex items-center justify-center"
+                style={{ backgroundColor: QR_BG }}
+              >
                 {loadingLink || !link ? (
                   <div className="w-[152px] h-[152px] flex items-center justify-center text-body-sm text-light-on-surface-muted">
                     Loading QR...

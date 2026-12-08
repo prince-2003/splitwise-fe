@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { LoadingDots } from "@/ui/Button";
+import { haptic } from "@/ui/haptics";
 import { EASE_TACTILE, MICRO_PRESS } from "@/ui/motion";
 
 export interface ConfirmActionProps {
@@ -76,6 +77,7 @@ export function ConfirmAction({
 
   const handleConfirm = async () => {
     if (isBusy || disabled) return;
+    if (variant === "danger") haptic("warning");
     setSubmitting(true);
     try {
       await onConfirm();

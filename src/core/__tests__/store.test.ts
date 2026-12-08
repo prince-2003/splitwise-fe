@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
@@ -436,6 +436,7 @@ describe("useAppStore critical contracts", () => {
   });
 
   it("isolates queryKeys, drops unowned/foreign tokens, and clears keys on switchAccountCleanly", async () => {
+    vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
     expect(queryKeys.accountDevices("u1")).toEqual(["account", "u1", "devices"]);
     expect(queryKeys.accountDevices("u2")).toEqual(["account", "u2", "devices"]);
     expect(queryKeys.accountApprovals("u1")).toEqual(["account", "u1", "approvals"]);
@@ -957,6 +958,7 @@ describe("useAppStore critical contracts", () => {
     await useAppStore.getState().signOutDevice();
 
     expect(cancelSpy).toHaveBeenCalledTimes(1);
+    expect(revokeSpy).toHaveBeenCalledTimes(1);
     expect(revokeSpy).toHaveBeenCalledWith(myKid, "u1", expect.any(String));
     const st = useAppStore.getState();
     expect(st.currentUser).toBeNull();
@@ -976,5 +978,82 @@ describe("useAppStore critical contracts", () => {
     await expect(useAppStore.getState().signOutDevice()).rejects.toThrow();
     expect(useAppStore.getState().currentUser?.id).toBe("u1");
     expect(await hasAccountKey()).toBe(true);
+  });
+
+  describe("push subscription and stale keys", () => {
+    const endpoint = "https://push.example/sub-1";
+    let unsubscribe: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      unsubscribe = vi.fn(async () => true);
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: {
+          getRegistration: async () => ({
+            pushManager: { getSubscription: async () => ({ endpoint, unsubscribe }) },
+          }),
+        },
+      });
+    });
+
+    afterEach(() => {
+      delete (navigator as { serviceWorker?: unknown }).serviceWorker;
+    });
+
+    it("remembered sign-out keeps the key but stops push notifications", async () => {
+      await clearAllDeviceKeys();
+      await exportAccountPublicKeyJwk();
+      const unsubSpy = vi.spyOn(api, "unsubscribePush").mockResolvedValue({});
+      const revokeSpy = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
+
+      await useAppStore.getState().logoutUser();
+
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+      expect(unsubSpy).toHaveBeenCalledWith(endpoint, "u1", expect.any(String));
+      expect(revokeSpy).not.toHaveBeenCalled();
+      const st = useAppStore.getState();
+      expect(st.currentUser).toBeNull();
+      expect(st.accountKeyOwnerId).toBe("u1");
+      expect(await hasAccountKey()).toBe(true);
+    });
+
+    it("revokes the remembered account's key before another account takes over this browser", async () => {
+      await clearAllDeviceKeys();
+      await exportAccountPublicKeyJwk();
+      const myKid = await getAccountKeyKid();
+      vi.spyOn(api, "unsubscribePush").mockResolvedValue({});
+      const revokeSpy = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
+
+      await useAppStore.getState().logoutUser();
+      useAppStore.setState({ tokens: {} });
+      await useAppStore.getState().switchAccountCleanly();
+
+      expect(revokeSpy).toHaveBeenCalledWith(myKid, "u1", expect.any(String));
+      expect(useAppStore.getState().accountKeyOwnerId).toBeNull();
+      expect(await hasAccountKey()).toBe(false);
+    });
+
+    it("still wipes locally when the stale-key revoke fails, and skips it when already revoked", async () => {
+      await clearAllDeviceKeys();
+      await exportAccountPublicKeyJwk();
+      vi.spyOn(api, "unsubscribePush").mockResolvedValue({});
+      const revokeSpy = vi
+        .spyOn(api, "revokeAccountDevice")
+        .mockRejectedValue(new ApiError(401, "Unauthorized"));
+
+      await useAppStore.getState().switchAccountCleanly();
+      expect(revokeSpy).toHaveBeenCalledTimes(1);
+      expect(useAppStore.getState().currentUser).toBeNull();
+      expect(await hasAccountKey()).toBe(false);
+
+      revokeSpy.mockClear();
+      useAppStore.setState({
+        currentUser: { id: "u1", name: "Ananya", email: "ananya@example.com" },
+      });
+      await exportAccountPublicKeyJwk();
+      await useAppStore.getState().switchAccountCleanly({ keyRevoked: true });
+      expect(revokeSpy).not.toHaveBeenCalled();
+      expect(await hasAccountKey()).toBe(false);
+    });
   });
 });

@@ -8,6 +8,7 @@ import type { StateCreator } from "zustand";
 import { getCachedUserGroups, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken, getActiveVerifiedToken, RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE } from "@/core/store/helpers";
 import { clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, SessionSlice } from "@/core/store/types";
+import { dropPushSubscription, settleWithin } from "@/core/store/push";
 
 export const createSessionSlice: StateCreator<
   AppStore,
@@ -18,6 +19,7 @@ export const createSessionSlice: StateCreator<
   currentUser: null,
   accountKeyTrusted: false,
   accountKeyOwnerEmail: null,
+  accountKeyOwnerId: null,
   tokens: {},
   setGroupTokens: (groupId, patch) =>
     set((s) => {
@@ -316,6 +318,9 @@ export const createSessionSlice: StateCreator<
 
   logoutUser: async () => {
     clearPairingInFlight();
+    const signedOutId = get().currentUser?.id || null;
+    // The key stays (remembered device), but notifications must stop.
+    await dropPushSubscription(signedOutId);
     set((s) => {
       const retainedTokens: Record<string, GroupTokens> = {};
       for (const [gid, tok] of Object.entries(s.tokens)) {
@@ -331,6 +336,7 @@ export const createSessionSlice: StateCreator<
         currentUser: null,
         accountKeyTrusted: false,
         accountKeyOwnerEmail: preservedOwnerEmail,
+        accountKeyOwnerId: signedOutId ?? s.accountKeyOwnerId,
         tokens: retainedTokens,
         pendingQueue: [],
         pendingNudgeReads: [],
@@ -399,18 +405,7 @@ export const createSessionSlice: StateCreator<
     }
     // Kill any live pairing link while this key can still sign requests.
     await get().cancelAccountPairingLink();
-    // Remove this browser's push subscription (the server prunes its copy
-    // when the key is revoked).
-    try {
-      const reg = await Promise.race([
-        navigator.serviceWorker?.getRegistration?.(),
-        new Promise<undefined>((r) => setTimeout(() => r(undefined), 2000)),
-      ]);
-      const sub = await reg?.pushManager?.getSubscription?.();
-      await sub?.unsubscribe();
-    } catch {
-      // Best effort
-    }
+    await dropPushSubscription(user.id);
     // Revoke this device's key on the server, so the stored key can never
     // be used to sign back in from this browser.
     await api.revokeAccountDevice(kid, user.id, generateNonce());
@@ -422,16 +417,38 @@ export const createSessionSlice: StateCreator<
     } catch {
       // Ignore storage errors
     }
-    await get().switchAccountCleanly();
+    await get().switchAccountCleanly({ keyRevoked: true });
     get().pushToast("Signed out of this device", "info");
   },
 
-  switchAccountCleanly: async () => {
+  switchAccountCleanly: async (opts) => {
     clearPairingInFlight();
+    if (!opts?.keyRevoked) {
+      // The key is about to be deleted from this browser. Revoke it first
+      // (while it can still sign) so the old account doesn't keep a dead device.
+      const st = get();
+      const ownerId =
+        st.currentUser?.id ||
+        st.accountKeyOwnerId ||
+        Object.values(st.tokens).find((t) => t?.keyRegistered && t.personId)
+          ?.personId ||
+        null;
+      await dropPushSubscription(ownerId);
+      if (ownerId && navigator.onLine) {
+        const kid = await settleWithin(getAccountKeyKid(), 2000);
+        if (kid) {
+          await settleWithin(
+            api.revokeAccountDevice(kid, ownerId, generateNonce()),
+            5000
+          );
+        }
+      }
+    }
     set({
       currentUser: null,
       accountKeyTrusted: false,
       accountKeyOwnerEmail: null,
+      accountKeyOwnerId: null,
       tokens: {},
       pendingQueue: [],
       pendingNudgeReads: [],
@@ -517,7 +534,7 @@ export const createSessionSlice: StateCreator<
       user.id,
       generateNonce()
     );
-    await get().switchAccountCleanly();
+    await get().switchAccountCleanly({ keyRevoked: true });
     get().pushToast("Account permanently deleted", "info");
   },
 
@@ -525,7 +542,7 @@ export const createSessionSlice: StateCreator<
     const hadSession =
       Boolean(get().currentUser) || Object.keys(get().tokens).length > 0;
     if (!hadSession) return;
-    await get().switchAccountCleanly();
+    await get().switchAccountCleanly({ keyRevoked: true });
     get().pushToast("Your account has been permanently deleted.", "info");
   },
 

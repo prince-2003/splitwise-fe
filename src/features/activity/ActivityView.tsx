@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
   computeGroupBalances,
@@ -27,7 +27,7 @@ import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { LIST_SPRING, staggerDelay } from "@/ui/motion";
+import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/ui/motion";
 import {
   PendingSettlementActions,
   SettlementStatusBadge,
@@ -278,6 +278,10 @@ export function ActivityView({
     return buckets;
   }, [expenses, settlements, accessibleGroupIds, filter]);
 
+  const listReady = useListReady(groupedItems.length > 0);
+  const animateLayout =
+    groupedItems.reduce((n, g) => n + g.items.length, 0) < MAX_LAYOUT_ROWS;
+
   const filterOptions: { id: ActivityFilter; label: string }[] = [
     { id: "all", label: "All" },
     { id: "expenses", label: "Expenses" },
@@ -467,6 +471,7 @@ export function ActivityView({
                 padding="none"
                 className="divide-y divide-warm-stone overflow-hidden"
               >
+                <AnimatePresence>
                 {group.items.map((item) => {
                   const idx = rowIndex++;
                   if (item.kind === "settlement") {
@@ -496,13 +501,7 @@ export function ActivityView({
                     return (
                       <motion.div
                         key={`stl-${s.id}`}
-                        initial={idx < 6 ? { opacity: 0, y: 8 } : false}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={
-                          idx < 6
-                            ? { ...LIST_SPRING, delay: staggerDelay(idx) }
-                            : { duration: 0 }
-                        }
+                        {...rowMotionProps(idx, listReady, animateLayout)}
                         className="p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors"
                       >
                         <button
@@ -628,13 +627,7 @@ export function ActivityView({
                       key={`exp-${e.id}`}
                       data-expense-status={expenseStatusOf(e)}
                       type="button"
-                      initial={idx < 6 ? { opacity: 0, y: 8 } : false}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={
-                        idx < 6
-                          ? { ...LIST_SPRING, delay: staggerDelay(idx) }
-                          : { duration: 0 }
-                      }
+                      {...rowMotionProps(idx, listReady, animateLayout)}
                       onClick={() =>
                         onInspectExpense
                           ? onInspectExpense(e)
@@ -701,6 +694,7 @@ export function ActivityView({
                     </motion.button>
                   );
                 })}
+                </AnimatePresence>
               </Card>
             </section>
             ));

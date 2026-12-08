@@ -24,6 +24,7 @@ import {
 } from "@/core/storageConstants";
 import { isTokenForUser } from "@/core/store";
 import { SW_APPLYING_EVENT } from "@/core/swUpdate";
+import { haptic } from "@/ui/haptics";
 import type {
   Expense,
   ExpenseCategory,
@@ -873,25 +874,29 @@ export function useExpenseForm({
   const handleSubmit = async (e?: FormEvent) => {
     e?.preventDefault();
     setError("");
+    const fail = (message: string) => {
+      setError(message);
+      haptic("error");
+    };
     if (!groupId) {
-      setError("Please select a group.");
+      fail("Please select a group.");
       return;
     }
     if (!title.trim()) {
-      setError("Please enter a description.");
+      fail("Please enter a description.");
       return;
     }
     if (amountNum <= 0) {
-      setError("Amount must be greater than ₹0.");
+      fail("Amount must be greater than ₹0.");
       return;
     }
     if (!splitPreview.isValid) {
-      setError(`Fix split allocation: ${splitPreview.statusLabel}`);
+      fail(`Fix split allocation: ${splitPreview.statusLabel}`);
       return;
     }
 
     if (notes.length > 500) {
-      setError("Notes must be 500 characters or fewer.");
+      fail("Notes must be 500 characters or fewer.");
       return;
     }
 
@@ -907,7 +912,7 @@ export function useExpenseForm({
         amount: amountNum,
       });
       if (kittyError) {
-        setError(kittyError);
+        fail(kittyError);
         return;
       }
     }
@@ -958,9 +963,10 @@ export function useExpenseForm({
         ...(editingExpense ? { editingExpenseId: editingExpense.id } : {}),
       });
       cancelAndClearDraft();
+      haptic("success");
       onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save expense.");
+      fail(err instanceof Error ? err.message : "Failed to save expense.");
     } finally {
       setSubmitting(false);
     }

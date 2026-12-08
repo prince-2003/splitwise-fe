@@ -98,7 +98,7 @@ export function BottomSheet({
             exit={{ opacity: 0 }}
             transition={FADE_TRANSITION}
             onClick={onClose}
-            className="fixed inset-0 bg-obsidian/45 touch-none"
+            className="fixed inset-0 bg-[var(--scrim)] touch-none"
           />
           <motion.div
             ref={sheetRef}

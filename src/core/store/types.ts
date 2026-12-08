@@ -37,11 +37,22 @@ export interface SessionSlice {
   currentUser: Person | null;
   accountKeyTrusted: boolean;
   accountKeyOwnerEmail: string | null;
+  /**
+   * Person id of the account whose key is still in this browser after a
+   * "remembered" sign-out, so the key can be revoked if another account signs
+   * in here later.
+   */
+  accountKeyOwnerId: string | null;
   tokens: Record<string, GroupTokens>;
   loginUser: (name: string, email: string) => Promise<void>;
   renameCurrentUser: (name: string) => Promise<void>;
   logoutUser: () => Promise<void>;
-  switchAccountCleanly: () => Promise<void>;
+  /**
+   * Wipes this browser's session and keys. Unless `keyRevoked` is set, it first
+   * (best effort) drops the push subscription and revokes the key server-side,
+   * so the old account isn't left with a dead device entry.
+   */
+  switchAccountCleanly: (opts?: { keyRevoked?: boolean }) => Promise<void>;
   setGroupTokens: (groupId: string, tokens: Partial<GroupTokens>) => void;
   pruneRemovedGroupTokens: (serverGroupIds: string[]) => void;
 

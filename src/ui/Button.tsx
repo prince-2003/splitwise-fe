@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { motion, type HTMLMotionProps } from "motion/react";
+import { haptic } from "@/ui/haptics";
 import { MICRO_PRESS, STATUS_SWAP_TRANSITION } from "@/ui/motion";
 
 export type ButtonVariant =
@@ -78,6 +79,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   emerald: "bg-light-success text-on-obsidian hover:opacity-90",
 };
 
+/** Only the high-emphasis variants buzz; haptics on every button get annoying. */
+const HAPTIC_VARIANTS: ReadonlySet<ButtonVariant> = new Set(["primary", "danger"]);
+
 const SIZE_CLASSES: Record<ButtonSize, string> = {
   md: "min-h-[48px] px-5 text-label-lg",
   sm: "min-h-[48px] md:min-h-[40px] px-3.5 text-label-sm",
@@ -94,6 +98,7 @@ export function Button({
   loadingText,
   whileTap = MICRO_PRESS,
   children,
+  onClick,
   ...rest
 }: ButtonProps) {
   const isDisabled = Boolean(disabled || loading);
@@ -105,6 +110,10 @@ export function Button({
       disabled={isDisabled}
       aria-busy={ariaBusy}
       whileTap={isDisabled ? undefined : whileTap}
+      onClick={(e) => {
+        if (!isDisabled && HAPTIC_VARIANTS.has(variant)) haptic("tap");
+        onClick?.(e);
+      }}
       className={`inline-flex items-center justify-center gap-2 rounded-full font-semibold cursor-pointer select-none touch-manipulation transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`.trim()}
       {...rest}
     >

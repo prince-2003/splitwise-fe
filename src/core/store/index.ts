@@ -48,6 +48,7 @@ export const useAppStore = create<AppStore>()(
         currentUser: state.currentUser,
         accountKeyTrusted: state.accountKeyTrusted,
         accountKeyOwnerEmail: state.accountKeyOwnerEmail,
+        accountKeyOwnerId: state.accountKeyOwnerId,
         tokens: sanitizeTokensForPersist(state.tokens),
         pendingQueue: state.pendingQueue,
         pendingNudgeReads: state.pendingNudgeReads,

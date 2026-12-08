@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { copyToClipboard } from "@/core/clipboard";
 import { formatINR } from "@/core/ledger";
+import { haptic } from "@/ui/haptics";
 import {
   clearDraft,
   readDraft,
@@ -257,10 +258,12 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     setError("");
     if (amt <= 0) {
       setError("Amount must be greater than ₹0.");
+      haptic("error");
       return;
     }
     if (maxAmount > 0 && Math.round(amt * 100) > Math.round(maxAmount * 100)) {
       setError(`Amount cannot exceed ${formatINR(maxAmount)}.`);
+      haptic("error");
       return;
     }
     setSubmitting(true);
@@ -284,6 +287,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
       setCustomAmt("");
       setResultStatus(status);
       setSettledSuccess(true);
+      haptic("success");
       // Give the payer a moment to read that the receiver still has to confirm.
       closeTimerRef.current = window.setTimeout(
         () => {
@@ -296,6 +300,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
       setError(
         err instanceof Error ? err.message : "Could not record settlement."
       );
+      haptic("error");
     } finally {
       setSubmitting(false);
     }
@@ -443,7 +448,10 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             {upiQrPayload && (
               <>
                 <div className="hidden md:flex flex-col items-center gap-2 pt-2 border-t border-warm-stone">
-                  <div className="bg-light-surface-card border border-warm-stone rounded-lg p-2.5">
+                  <div
+                    className="border border-warm-stone rounded-lg p-2.5"
+                    style={{ backgroundColor: QR_BG }}
+                  >
                     <QRCodeSVG
                       value={upiQrPayload}
                       size={128}
@@ -469,7 +477,10 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
 
                   {mobileQrOpen && (
                     <div className="mt-2.5 flex flex-col items-center gap-2 pt-2.5 border-t border-warm-stone">
-                      <div className="bg-light-surface-card border border-warm-stone rounded-lg p-2.5">
+                      <div
+                        className="border border-warm-stone rounded-lg p-2.5"
+                        style={{ backgroundColor: QR_BG }}
+                      >
                         <QRCodeSVG
                           value={upiQrPayload}
                           size={128}
