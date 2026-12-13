@@ -403,6 +403,28 @@ export function WelcomeEntryView({
                     </Button>
                   </form>
 
+                  <p className="text-center text-label-sm leading-snug text-light-on-surface-muted">
+                    By continuing you agree to the{" "}
+                    <a
+                      href="/terms"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
+                    >
+                      Terms
+                    </a>{" "}
+                    and{" "}
+                    <a
+                      href="/privacy"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
+                    >
+                      Privacy Policy
+                    </a>
+                    .
+                  </p>
+
                   <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] pt-2 border-t border-warm-stone">
                     {passkeySupported && (
                       <Button
@@ -489,7 +511,25 @@ export function WelcomeEntryView({
           <span className="text-body-sm">
             Works offline • Syncs securely across your devices
           </span>
-          <span className="font-mono text-mono-sm tabular-mono">v1.0.0</span>
+          <span className="flex items-center gap-3">
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-body-sm font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
+            >
+              Privacy
+            </a>
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-body-sm font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
+            >
+              Terms
+            </a>
+            <span className="font-mono text-mono-sm tabular-mono">v1.0.0</span>
+          </span>
         </footer>
       </div>
     </div>

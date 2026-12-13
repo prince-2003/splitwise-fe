@@ -4,6 +4,8 @@ import tailwindcss from "@tailwindcss/vite";
 import { VitePWA } from "vite-plugin-pwa";
 import path from "path";
 import { readFileSync } from "fs";
+import { execSync } from "child_process";
+import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { fileURLToPath } from "url";
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -12,6 +14,27 @@ const APP_VERSION = (
     version?: string;
   }
 ).version ?? "0.0.0";
+
+function computeSentryRelease(): string {
+  const fromEnv = process.env.SENTRY_RELEASE?.trim();
+  const fromVercel = process.env.VERCEL_GIT_COMMIT_SHA?.trim().slice(0, 12);
+  let fromGit = "";
+  if (!fromEnv && !fromVercel) {
+    try {
+      // Vercel remote CLI builds have no .git.
+      fromGit = execSync("git rev-parse --short=12 HEAD", {
+        cwd: ROOT,
+        stdio: ["ignore", "pipe", "ignore"],
+      })
+        .toString()
+        .trim();
+    } catch {
+      fromGit = "";
+    }
+  }
+  return `splitr-web@${fromEnv || fromVercel || fromGit || `${APP_VERSION}+${Date.now()}`}`;
+}
+const SENTRY_RELEASE = computeSentryRelease();
 
 const DEFAULT_API_URL = "http://localhost:3000";
 const DEV_CONNECT_SOURCES = [
@@ -56,6 +79,9 @@ export function buildConnectSrc(
       ws.protocol === "https:" || ws.protocol === "wss:" ? "wss:" : "ws:";
     sources.add(`${scheme}//${ws.host}`);
   }
+  // Sentry ingest origin (error reporting is enabled only when a DSN is set).
+  const sentry = absoluteOrigin((env.VITE_SENTRY_DSN ?? "").trim());
+  if (sentry && sentry.protocol === "https:") sources.add(sentry.origin);
   if (dev) DEV_CONNECT_SOURCES.forEach((src) => sources.add(src));
   return [...sources];
 }
@@ -113,6 +139,7 @@ export default defineConfig(({ mode }) => {
   return {
     define: {
       __APP_VERSION__: JSON.stringify(APP_VERSION),
+      __SENTRY_RELEASE__: JSON.stringify(SENTRY_RELEASE),
     },
     plugins: [
       cspMetaPlugin(env),
@@ -167,6 +194,24 @@ export default defineConfig(({ mode }) => {
           navigateFallbackDenylist: [/^\/api/],
         },
       }),
+      // Uploads source maps and deletes them from dist so they are not served.
+      ...(process.env.SENTRY_AUTH_TOKEN
+        ? [
+            sentryVitePlugin({
+              org: process.env.SENTRY_ORG,
+              project: process.env.SENTRY_PROJECT,
+              authToken: process.env.SENTRY_AUTH_TOKEN,
+              // No Sentry repo integration yet, so don't try to link commits.
+              release: { name: SENTRY_RELEASE, setCommits: false },
+              sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+              telemetry: false,
+              // A Sentry outage or bad token must never fail a deploy.
+              errorHandler: (err) => {
+                console.warn(`[sentry] source map upload skipped: ${err.message}`);
+              },
+            }),
+          ]
+        : []),
     ],
     resolve: {
       alias: {

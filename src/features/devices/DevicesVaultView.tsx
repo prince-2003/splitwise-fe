@@ -761,6 +761,26 @@ export function DevicesVaultView({
               <span>Delete account</span>
             </Button>
           </div>
+
+          <p className="pt-3 border-t border-warm-stone text-body-sm text-light-on-surface-muted">
+            <a
+              href="/privacy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
+            >
+              Privacy Policy
+            </a>
+            <span aria-hidden="true"> · </span>
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
+            >
+              Terms of Service
+            </a>
+          </p>
         </Card>
       </section>
 

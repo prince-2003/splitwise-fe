@@ -4,6 +4,7 @@ import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
 import { copyToClipboard } from "@/core/clipboard";
 import { exportDiagnosticLogs, logger } from "@/core/logger";
+import { reportError } from "@/core/errorReporting";
 
 export interface ErrorBoundaryProps {
   children: ReactNode;
@@ -45,6 +46,7 @@ export class ErrorBoundary extends Component<
       error,
       componentStack: info.componentStack ?? undefined,
     });
+    reportError(error, { componentStack: info.componentStack ?? undefined });
     this.setState({
       error,
       componentStack: info.componentStack ?? null,

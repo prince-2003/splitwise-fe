@@ -1,4 +1,4 @@
-import { StrictMode } from "react";
+import { lazy, StrictMode, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
@@ -12,7 +12,9 @@ import {
 } from "@/core/swUpdate";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
 import { initTheme } from "@/core/theme";
+import { initErrorReporting } from "@/core/errorReporting";
 import { restoreNavFromUrl } from "@/app/navUrl";
+import { resolvePublicRoute } from "@/app/publicRoutes";
 import App from "@/App";
 import "./index.css";
 
@@ -55,19 +57,42 @@ const updateSW = registerSW({
 });
 
 initTheme();
-// Reopen the page the user was on before a reload (pull-to-refresh, update).
-restoreNavFromUrl();
+initErrorReporting();
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ErrorBoundary>
-      <QueryClientProvider client={queryClient}>
-        {/* Honour prefers-reduced-motion everywhere, including onboarding,
-            welcome, verify and invite screens that render outside the shell. */}
+// Public pages (/privacy, /terms, 404) render without the app shell.
+const publicRoute = resolvePublicRoute(window.location.pathname);
+const root = createRoot(document.getElementById("root")!);
+
+if (publicRoute) {
+  const PublicRouteView = lazy(
+    () => import("@/features/legal/PublicRouteView")
+  );
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
         <MotionConfig reducedMotion="user">
-          <App />
+          <Suspense fallback={<div className="min-h-screen bg-alabaster" />}>
+            <PublicRouteView route={publicRoute} />
+          </Suspense>
         </MotionConfig>
-      </QueryClientProvider>
-    </ErrorBoundary>
-  </StrictMode>
-);
+      </ErrorBoundary>
+    </StrictMode>
+  );
+} else {
+  // Reopen the page the user was on before a reload (pull-to-refresh, update).
+  restoreNavFromUrl();
+
+  root.render(
+    <StrictMode>
+      <ErrorBoundary>
+        <QueryClientProvider client={queryClient}>
+          {/* Honour prefers-reduced-motion everywhere, including onboarding,
+              welcome, verify and invite screens that render outside the shell. */}
+          <MotionConfig reducedMotion="user">
+            <App />
+          </MotionConfig>
+        </QueryClientProvider>
+      </ErrorBoundary>
+    </StrictMode>
+  );
+}
