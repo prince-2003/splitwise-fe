@@ -76,6 +76,24 @@ type ExtendedDevice = LinkedDevice & {
   groupCount?: number;
 };
 
+/** Turns browser push errors into something a person can act on. */
+function describePushSubscribeError(err: unknown): string {
+  const name = err instanceof DOMException ? err.name : "";
+  const message = err instanceof Error ? err.message : "";
+  const isBrave =
+    typeof navigator !== "undefined" &&
+    Boolean((navigator as Navigator & { brave?: unknown }).brave);
+  if (name === "NotAllowedError") {
+    return "Notifications are blocked for this site. Click the icon left of the address bar → Notifications → Allow, then try again.";
+  }
+  if (name === "AbortError" || /push service/i.test(message)) {
+    return isBrave
+      ? "Brave has push turned off. Open brave://settings/privacy, turn on \"Use Google services for push messaging\", restart Brave and try again."
+      : "This browser's push service isn't available right now (it may be turned off by the browser or a privacy extension). Try again, or use Chrome, Edge or Firefox.";
+  }
+  return message || "Could not turn on push reminders in this browser.";
+}
+
 export function DevicesVaultView({
   hasTrustedAccountAccess,
   devices,
@@ -318,7 +336,9 @@ export function DevicesVaultView({
       setNotificationPermission(perm);
       if (perm !== "granted") {
         pushToast(
-          "Notification permission was not granted. In-app reminders still work.",
+          perm === "denied"
+            ? "Notifications are blocked for this site. Click the icon left of the address bar → Notifications → Allow, then try again."
+            : "The browser didn't allow notifications (the prompt was dismissed or hidden). Click the icon left of the address bar → Notifications → Allow, then try again.",
           "info"
         );
         return;
@@ -332,10 +352,22 @@ export function DevicesVaultView({
         );
         return;
       }
-      const sub = await reg.pushManager.subscribe({
+      const subscribeOptions = {
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(vapid.publicKey),
-      });
+      };
+      let sub: PushSubscription;
+      try {
+        sub = await reg.pushManager.subscribe(subscribeOptions);
+      } catch (err) {
+        // A leftover subscription made with an older server key blocks a new one.
+        if (err instanceof DOMException && err.name === "InvalidStateError") {
+          await (await reg.pushManager.getSubscription())?.unsubscribe();
+          sub = await reg.pushManager.subscribe(subscribeOptions);
+        } else {
+          throw new Error(describePushSubscribeError(err));
+        }
+      }
       await api.subscribePush(
         sub.toJSON(),
         currentUser.id,
@@ -644,7 +676,7 @@ export function DevicesVaultView({
                     : !pushSupported
                       ? "Push reminders are not supported in this browser (in-app reminders always work)."
                       : notificationPermission === "denied"
-                        ? "Notifications are blocked in your browser settings. In-app reminders still work."
+                        ? "Notifications are blocked for this site. Click the icon left of the address bar → Notifications → Allow, then reload. In-app reminders still work."
                         : "Get notified on this device when a friend sends a payment reminder. Amounts are never shown on lock screens."}
                 </p>
               </div>

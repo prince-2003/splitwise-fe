@@ -371,6 +371,7 @@ export function NetPositionAndSettlementsPanel({
                         Math.round(Math.min(edge.amount, payerDebt, myOwed) * 100) / 100
                       );
                     })();
+                    const showRecordReceived = canRecordReceived && maxReceivable >= 0.01;
                     const canRemind =
                       toYou &&
                       Math.round(edge.amount * 100) >= 100 &&
@@ -446,21 +447,52 @@ export function NetPositionAndSettlementsPanel({
                           </button>
                         )}
 
-                        {canRecordReceived && maxReceivable >= 0.01 && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSettleEdge(
-                                maxReceivable < edge.amount
-                                  ? { ...edge, amount: maxReceivable }
-                                  : edge,
-                                groupId
-                              )
-                            }
-                            className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                          >
-                            Record payment received
-                          </button>
+                        {/* Record + Remind share one row so the card stays compact on phones. */}
+                        {(showRecordReceived || canRemind) && (
+                          <div className="flex items-center justify-end gap-2">
+                            {showRecordReceived && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onSettleEdge(
+                                    maxReceivable < edge.amount
+                                      ? { ...edge, amount: maxReceivable }
+                                      : edge,
+                                    groupId
+                                  )
+                                }
+                                className="flex-1 min-w-0 min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                              >
+                                Record payment received
+                              </button>
+                            )}
+                            {canRemind && (
+                              <button
+                                type="button"
+                                disabled={isReminded || isReminding}
+                                onClick={async () => {
+                                  setRemindingKey(nudgeKey);
+                                  try {
+                                    await sendNudge(groupId, { to: edge.from });
+                                  } finally {
+                                    setRemindingKey((cur) =>
+                                      cur === nudgeKey ? null : cur
+                                    );
+                                  }
+                                }}
+                                className="shrink-0 min-h-[48px] md:min-h-[40px] px-3.5 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/40 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                              >
+                                <Icon name="notifications" size={14} />
+                                <span>
+                                  {isReminding
+                                    ? "Sending..."
+                                    : isReminded
+                                      ? "Reminded (24h)"
+                                      : "Remind"}
+                                </span>
+                              </button>
+                            )}
+                          </div>
                         )}
 
                         {hasAccess && !canSettle && pendingAmt < 0.01 && (
@@ -468,35 +500,6 @@ export function NetPositionAndSettlementsPanel({
                             Covered by group net balance — enable Simplified Debts to
                             settle net totals.
                           </p>
-                        )}
-
-                        {canRemind && (
-                          <div className="flex items-center justify-end">
-                            <button
-                              type="button"
-                              disabled={isReminded || isReminding}
-                              onClick={async () => {
-                                setRemindingKey(nudgeKey);
-                                try {
-                                  await sendNudge(groupId, { to: edge.from });
-                                } finally {
-                                  setRemindingKey((cur) =>
-                                    cur === nudgeKey ? null : cur
-                                  );
-                                }
-                              }}
-                              className="min-h-[44px] md:min-h-[32px] px-3 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/40 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                            >
-                              <Icon name="notifications" size={14} />
-                              <span>
-                                {isReminding
-                                  ? "Sending..."
-                                  : isReminded
-                                    ? "Reminded (24h)"
-                                    : "Remind"}
-                              </span>
-                            </button>
-                          </div>
                         )}
                       </motion.div>
                     );

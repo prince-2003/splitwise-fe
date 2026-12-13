@@ -510,10 +510,13 @@ export const createGroupsSlice: StateCreator<
         const personalUrl = `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}&claim=${res.claimToken}`;
         const copied = await copyToClipboard(personalUrl);
         const expiry = formatLinkExpiry(res.claimTokenExpiresAt);
+        // Browsers may refuse the copy after network calls (no user gesture
+        // left); never drop the invite silently, say where to get the link.
+        const friendName = friendHint?.name?.trim() || "your friend";
         get().pushToast(
           copied
-            ? `Personal invite link copied${expiry ? ` — ${expiry}` : ""}`
-            : `Opened ${res.group.name}`,
+            ? `Personal invite link copied${expiry ? ` — ${expiry}` : ""}. Send it to ${friendName} so they can join.`
+            : `Opened ${res.group.name}. To invite ${friendName}, open Share & Members and copy their invite link.`,
           copied ? "success" : "info"
         );
       } else {

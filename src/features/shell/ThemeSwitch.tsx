@@ -44,16 +44,24 @@ export function ThemeSwitch({ variant = "compact" }: ThemeSwitchProps) {
     <div className={isSheet ? "space-y-2" : "space-y-1.5"}>
       <span
         id={`theme-switch-label-${variant}`}
-        className={`block font-semibold text-light-on-surface-muted ${
+        className={`flex items-center justify-between font-semibold text-light-on-surface-muted ${
           isSheet ? "text-label-lg" : "text-label-sm px-1.5"
         }`}
       >
-        Theme
+        <span>Theme</span>
+        {/* The narrow desktop popover shows icons only, so name the current choice here. */}
+        {!isSheet && (
+          <span className="font-medium text-light-on-surface">
+            {OPTIONS.find((o) => o.value === preference)?.label}
+          </span>
+        )}
       </span>
       <div
         role="radiogroup"
         aria-labelledby={`theme-switch-label-${variant}`}
-        className="grid grid-cols-3 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+        className={`grid grid-cols-3 gap-1 rounded-full bg-alabaster border border-warm-stone ${
+          isSheet ? "p-1" : "p-0.5"
+        }`}
       >
         {OPTIONS.map((opt, i) => {
           const active = preference === opt.value;
@@ -66,17 +74,19 @@ export function ThemeSwitch({ variant = "compact" }: ThemeSwitchProps) {
               type="button"
               role="radio"
               aria-checked={active}
+              aria-label={opt.label}
+              title={opt.label}
               tabIndex={active ? 0 : -1}
               onClick={() => setThemePreference(opt.value)}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className={`min-h-[44px] md:min-h-[32px] px-2 rounded-full inline-flex items-center justify-center gap-1.5 text-label-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`min-w-0 ${isSheet ? "min-h-[44px] px-2" : "min-h-[30px] px-1"} rounded-full inline-flex items-center justify-center gap-1.5 text-label-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 active
                   ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
               }`}
             >
-              <Icon name={opt.icon} size={14} />
-              <span>{opt.label}</span>
+              <Icon name={opt.icon} size={isSheet ? 14 : 15} />
+              {isSheet && <span>{opt.label}</span>}
             </button>
           );
         })}
