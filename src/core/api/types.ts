@@ -7,6 +7,8 @@ export interface RawMember {
   upiId?: string | null;
   /** Server-provided: member has claimed their seat (device key or account). Undefined on older servers. */
   claimed?: boolean;
+  /** Server-provided: the account was deleted and anonymized. Undefined on older servers. */
+  deleted?: boolean;
 }
 
 export interface RawUserGroup {

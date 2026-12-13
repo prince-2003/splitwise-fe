@@ -367,6 +367,28 @@ describe("UI safety invariants", () => {
     expect(splitBtn).toBeDisabled();
   });
 
+  it("hides deleted accounts from FriendsView", () => {
+    const people: Person[] = [
+      { id: "u1", name: "Alice", email: "alice@example.com" },
+      { id: "u2", name: "Bob", email: "bob@example.com" },
+      { id: "u3", name: "Deleted user", email: "", deleted: true },
+    ];
+
+    render(
+      <FriendsView
+        groups={[]}
+        people={people}
+        expenses={[]}
+        settlements={[]}
+        onAddFriend={() => {}}
+        onSplitWithFriend={() => {}}
+      />
+    );
+
+    expect(screen.getByText("Bob")).toBeInTheDocument();
+    expect(screen.queryByText("Deleted user")).not.toBeInTheDocument();
+  });
+
   it("auto-expands focusedExpenseId in GroupLedgerView and clears focus", async () => {
     useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
 

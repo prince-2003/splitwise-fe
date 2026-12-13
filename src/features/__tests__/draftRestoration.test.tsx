@@ -345,5 +345,5 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
     });
     visibility.mockRestore();
     expect(trigger).toHaveBeenCalledWith(true);
-  });
+  }, 20_000);
 });

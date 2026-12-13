@@ -18,6 +18,8 @@ export interface Person {
   upiId?: string | null;
   /** Server-provided: member has claimed their seat. Undefined on older servers. */
   claimed?: boolean;
+  /** The account was deleted (anonymized). Kept only so old ledger rows still add up. */
+  deleted?: boolean;
 }
 
 export type ExpenseKind = "standard" | "kitty_topup" | "kitty_refund";

@@ -384,6 +384,9 @@ export const createGroupsSlice: StateCreator<
     if (friendId === me.id) {
       throw new Error("You cannot split with yourself.");
     }
+    if (friendHint?.deleted) {
+      throw new Error("This account has been deleted.");
+    }
 
     const flightKey = `${me.id}:${friendId}`;
     const existingFlight = directGroupInFlight.get(flightKey);

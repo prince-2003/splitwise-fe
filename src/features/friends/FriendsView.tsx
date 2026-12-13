@@ -131,7 +131,7 @@ export function FriendsView({
   }, [settlements, accessibleGroupIds, currentUserId]);
 
   const friends = useMemo(
-    () => people.filter((p) => p.id !== currentUserId),
+    () => people.filter((p) => p.id !== currentUserId && !p.deleted),
     [people, currentUserId]
   );
 

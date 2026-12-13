@@ -7,6 +7,7 @@ import {
   type PaginatedResponse,
   type RawExpense,
   type RawGroupDetail,
+  type RawMember,
   type RawPaymentNudge,
   type RawRecurringTemplate,
   type RawSettlementHistoryItem,
@@ -479,6 +480,9 @@ export function useIncomingApprovalsQuery(enabled: boolean) {
  * Bridge hook combining TanStack Query server state with Zustand offline `pendingQueue`
  * optimistic items so UI components get real-time WS invalidation AND offline-first UX.
  */
+/** Name the server writes onto an anonymized (deleted) account. */
+const DELETED_USER_NAME = "Deleted user";
+
 export function useSplitrData() {
   const currentUser = useAppStore((s) => s.currentUser);
   const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
@@ -788,6 +792,15 @@ export function useSplitrData() {
   }, []);
 
   const derived = useMemo(() => {
+    const toPerson = (m: RawMember, existing: Person | undefined): Person => ({
+      id: m._id,
+      name: m.name,
+      email: m.email || existing?.email || "",
+      upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
+      claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
+      // Older servers send no flag; account deletion renames the person to "Deleted user".
+      deleted: m.deleted ?? existing?.deleted ?? m.name === DELETED_USER_NAME,
+    });
     const peopleMap = new Map<string, Person>();
     if (currentUser) {
       peopleMap.set(currentUser.id, currentUser);
@@ -797,14 +810,7 @@ export function useSplitrData() {
 
     for (const g of rawUserGroups) {
       for (const m of g.members) {
-        const existing = peopleMap.get(m._id);
-        peopleMap.set(m._id, {
-          id: m._id,
-          name: m.name,
-          email: m.email || existing?.email || "",
-          upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
-          claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
-        });
+        peopleMap.set(m._id, toPerson(m, peopleMap.get(m._id)));
       }
       groupMap.set(g._id, {
         id: g._id,
@@ -823,14 +829,7 @@ export function useSplitrData() {
     for (const d of localGroupDetailQueries) {
       if (!d || groupMap.has(d._id)) continue;
       for (const m of d.members) {
-        const existing = peopleMap.get(m._id);
-        peopleMap.set(m._id, {
-          id: m._id,
-          name: m.name,
-          email: m.email || existing?.email || "",
-          upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
-          claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
-        });
+        peopleMap.set(m._id, toPerson(m, peopleMap.get(m._id)));
       }
       groupMap.set(d._id, {
         id: d._id,
@@ -850,14 +849,7 @@ export function useSplitrData() {
     const activeDetail = activeDetailQuery.data;
     if (activeDetail) {
       for (const m of activeDetail.members) {
-        const existing = peopleMap.get(m._id);
-        peopleMap.set(m._id, {
-          id: m._id,
-          name: m.name,
-          email: m.email || existing?.email || "",
-          upiId: m.upiId !== undefined ? m.upiId : existing?.upiId,
-          claimed: m.claimed !== undefined ? m.claimed : existing?.claimed,
-        });
+        peopleMap.set(m._id, toPerson(m, peopleMap.get(m._id)));
       }
       groupMap.set(activeDetail._id, {
         id: activeDetail._id,
