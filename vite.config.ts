@@ -185,7 +185,7 @@ export default defineConfig(({ mode }) => {
             "**/plus-jakarta-sans-latin{,-ext}-{400,700}-normal-*.woff",
           ],
           // Hidden sourcemaps are emitted for error tooling but never precached/served to SW clients.
-          globIgnores: ["**/node_modules/**/*", "**/*.map"],
+          globIgnores: ["**/node_modules/**/*", "**/*.map", "**/og-image.png"],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
           navigateFallback: "/index.html",
           clientsClaim: true,
@@ -203,7 +203,7 @@ export default defineConfig(({ mode }) => {
               authToken: process.env.SENTRY_AUTH_TOKEN,
               // No Sentry repo integration yet, so don't try to link commits.
               release: { name: SENTRY_RELEASE, setCommits: false },
-              sourcemaps: { filesToDeleteAfterUpload: ["./dist/**/*.map"] },
+              sourcemaps: { delete: true },
               telemetry: false,
               // A Sentry outage or bad token must never fail a deploy.
               errorHandler: (err) => {

@@ -9,6 +9,7 @@ import {
   useSecurityAlertsStore,
 } from "@/core/securityAlerts";
 import { useAppStore } from "@/core/store";
+import { LEGAL_VERSION } from "@/features/legal/legalVersion";
 import { SecurityAlertBanner } from "@/features/banners/SecurityAlertBanner";
 
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
@@ -97,6 +98,28 @@ describe("sign-in without server-revealed personId", () => {
 
     await useAppStore.getState().loginUser("Alice", "alice@example.com");
     expect(useAppStore.getState().currentUser?.id).toBe("u-alice");
+  });
+
+  it("sends the accepted Terms version with POST /users", async () => {
+    const spy = vi
+      .spyOn(api, "createOrFindUser")
+      .mockResolvedValue({ keyRegistered: false });
+    vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
+      requiresApproval: true,
+      hasRegisteredDevices: true,
+      requestId: "r",
+      code: "123456",
+      pollToken: "p",
+    });
+
+    await useAppStore.getState().loginUser("Alice", "alice@example.com");
+    expect(spy).toHaveBeenCalledWith(
+      "Alice",
+      "alice@example.com",
+      expect.anything(),
+      expect.any(String),
+      LEGAL_VERSION
+    );
   });
 
   it("new account (keyRegistered:true) keeps using the returned _id without approval", async () => {

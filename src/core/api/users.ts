@@ -6,7 +6,8 @@ export const usersApi = {
     name: string,
     email: string,
     publicKeyJwk?: JsonWebKey,
-    deviceLabel?: string
+    deviceLabel?: string,
+    acceptedTermsVersion?: string
   ) {
     const res = await fetch(`${BASE}/users`, {
       method: "POST",
@@ -16,6 +17,7 @@ export const usersApi = {
         email,
         ...(publicKeyJwk ? { publicKeyJwk } : {}),
         ...(deviceLabel ? { deviceLabel } : {}),
+        ...(acceptedTermsVersion ? { acceptedTermsVersion } : {}),
       }),
     });
     // For an EXISTING account (key not attached) the server returns only

@@ -4,8 +4,9 @@
  * LEGAL_LAST_UPDATED whenever either document changes in substance.
  */
 
-export const LEGAL_VERSION = "2026-12-13";
-export const LEGAL_LAST_UPDATED = "13 December 2026";
+import { LEGAL_LAST_UPDATED, LEGAL_VERSION } from "@/features/legal/legalVersion";
+
+export { LEGAL_LAST_UPDATED, LEGAL_VERSION };
 
 export const LEGAL_CONTACT = {
   name: "Prince",

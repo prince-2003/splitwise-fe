@@ -9,6 +9,7 @@ import { getCachedUserGroups, purgeForeignSessionTokens, isTokenForUser, hasTrus
 import { clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, SessionSlice } from "@/core/store/types";
 import { dropPushSubscription, settleWithin } from "@/core/store/push";
+import { LEGAL_VERSION } from "@/features/legal/legalVersion";
 
 export const createSessionSlice: StateCreator<
   AppStore,
@@ -130,7 +131,8 @@ export const createSessionSlice: StateCreator<
       name.trim(),
       email.trim(),
       pubJwk,
-      label
+      label,
+      LEGAL_VERSION
     );
     // POST /users only returns {_id,name,email} when this device's key was
     // attached (new account). For an existing account it returns just
