@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { motion } from "motion/react";
 import { AnimatedAmount } from "@/ui/AnimatedAmount";
 import { useAppStore } from "@/core/store";
@@ -5,6 +6,8 @@ import type { Group } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
 import { SNAPPY_SPRING } from "@/ui/motion";
+import { ExportMenu } from "./ExportMenu";
+import { GroupOptionsSheet } from "./GroupOptionsSheet";
 import { getGroupIconName } from "./getGroupIconName";
 import type { LedgerExporter } from "./useLedgerExport";
 
@@ -29,8 +32,10 @@ export function GroupHeader({
 }: GroupHeaderProps) {
   const { currentUser, simplifyDebts, setActiveNav, toggleSimplifyDebts } =
     useAppStore();
-  const { exportingCsv, preparingPrint, handleExportCsv, handlePrintPdf } =
-    exporter;
+  const [exportOpen, setExportOpen] = useState(false);
+  const [optionsOpen, setOptionsOpen] = useState(false);
+  const canOpenSettings = !isDirectGroup && hasWriteAccess && Boolean(onGroupSettings);
+  const hasOverflow = canOpenSettings || hasWriteAccess;
 
   return (
     <header className="space-y-4">
@@ -115,47 +120,70 @@ export function GroupHeader({
           </span>
         </button>
 
-        {!isDirectGroup && hasWriteAccess && onGroupSettings && (
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label="Group settings"
-            onClick={() => onGroupSettings(activeGroup.id)}
-            className="px-3"
-          >
-            <Icon name="settings" size={15} />
-            <span className="hidden sm:inline">Settings</span>
-          </Button>
+        {canOpenSettings && (
+          <span className="hidden md:contents">
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="Group settings"
+              onClick={() => onGroupSettings?.(activeGroup.id)}
+              className="px-3"
+            >
+              <Icon name="settings" size={15} />
+              <span>Settings</span>
+            </Button>
+          </span>
         )}
 
         {hasWriteAccess && (
-          <>
+          <span className="hidden md:contents">
             <Button
               variant="secondary"
               size="sm"
-              loading={exportingCsv}
-              loadingText="Exporting..."
-              onClick={() => void handleExportCsv()}
+              aria-label="Export statement"
+              aria-haspopup="dialog"
+              onClick={() => setExportOpen(true)}
               className="px-3 gap-1.5"
             >
               <Icon name="download" size={15} />
-              <span>Export CSV</span>
+              <span>Export</span>
             </Button>
+          </span>
+        )}
 
+        {hasOverflow && (
+          <span className="md:hidden">
             <Button
               variant="secondary"
               size="sm"
-              loading={preparingPrint}
-              loadingText="Preparing..."
-              onClick={() => void handlePrintPdf()}
-              className="px-3 gap-1.5"
+              aria-label="More group options"
+              aria-haspopup="dialog"
+              onClick={() => setOptionsOpen(true)}
+              className="px-3"
             >
-              <Icon name="print" size={15} />
-              <span>Print / Save PDF</span>
+              <Icon name="more_horiz" size={18} />
             </Button>
-          </>
+          </span>
         )}
       </div>
+      {hasOverflow && (
+        <GroupOptionsSheet
+          isOpen={optionsOpen}
+          onClose={() => setOptionsOpen(false)}
+          exporter={exporter}
+          canExport={hasWriteAccess}
+          onGroupSettings={
+            canOpenSettings ? () => onGroupSettings?.(activeGroup.id) : undefined
+          }
+        />
+      )}
+      {hasWriteAccess && (
+        <ExportMenu
+          isOpen={exportOpen}
+          onClose={() => setExportOpen(false)}
+          exporter={exporter}
+        />
+      )}
     </header>
   );
 }

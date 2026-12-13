@@ -1,17 +1,19 @@
 import { api, unwrapPaginated, type PaginatedResponse, type RawExpense, type RawSettlementHistoryItem } from "@/core/apiClient";
-import { CATEGORY_META, inferCategory } from "@/core/categories";
+import { inferCategory } from "@/core/categories";
 import { generateNonce } from "@/core/deviceAuth";
-import { formatINR, isAppliedSettlement } from "@/core/ledger";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { buildGroupStatement } from "@/core/statement/statementModel";
 
 function escapeCsvCell(value: string | number | undefined | null): string {
   const str = value === undefined || value === null ? "" : String(value);
   // Prefix formula-leading cells (spreadsheet CSV injection defense)
   const neutralized =
     typeof value !== "number" &&
+    // Plain signed amounts ("-12.50") are data, not formulas.
+    !/^-?\d+(\.\d+)?$/.test(str) &&
     (/^[\t\r ]*[=+\-@]/.test(str) || /^[\t\r]/.test(str))
       ? `'${str}`
       : str;
@@ -106,105 +108,142 @@ export interface BuildGroupCsvOptions {
   expenses: Expense[];
   settlements: Settlement[];
   currentUserId?: string;
+  simplify?: boolean;
 }
 
-/** Builds a UTF-8 BOM CSV ledger statement string for a single group. */
+const money = (n: number) => n.toFixed(2);
+
+/**
+ * Builds a UTF-8 BOM CSV ledger for a single group, spreadsheet-ready: one row
+ * per expense or confirmed payment, in date order, with a column per member
+ * holding how that row moved their balance (paid minus share). Each member
+ * column sums to the "Balance" row at the bottom, which matches the app.
+ */
 export function buildGroupCsvContent({
   group,
   people,
   expenses,
   settlements,
   currentUserId = "",
+  simplify = true,
 }: BuildGroupCsvOptions): string {
-  const personName = (id: string) => {
-    if (currentUserId && id === currentUserId) {
-      const me = people.find((p) => p.id === id);
-      return me ? `${me.name} (You)` : "You";
-    }
-    return people.find((p) => p.id === id)?.name || "Member";
-  };
+  const st = buildGroupStatement({
+    group,
+    people,
+    expenses,
+    settlements,
+    currentUserId,
+    simplify,
+  });
+  const cols = st.members;
 
   const header = [
-    "Type",
     "Date",
+    "Type",
     "Description",
     "Category",
-    "Paid By / From",
-    "Split / To",
+    "Paid by / From",
     "Amount (INR)",
+    ...cols.map((m) => m.name),
     "Notes",
   ];
 
-  const rows: string[][] = [];
+  type Row = { date: string; order: number; cells: string[] };
+  const rows: Row[] = [];
+  let order = 0;
 
-  const groupExpenses = expenses
-    .filter((e) => e.groupId === group.id)
-    .slice()
-    .sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-
-  for (const e of groupExpenses) {
-    const cat = e.category || inferCategory(e.title);
-    const catLabel = CATEGORY_META[cat]?.label ?? cat;
-    const splitSummary = e.splits
-      .map((s) => `${personName(s.personId)}: ${formatINR(s.share)}`)
-      .join(" | ");
-    rows.push([
-      "Expense",
-      (e.date || e.createdAt || "").slice(0, 10),
-      e.title,
-      catLabel,
-      personName(e.paidBy),
-      splitSummary,
-      e.amount.toFixed(2),
-      e.notes ?? "",
-    ]);
+  for (const month of st.months) {
+    for (const r of month.rows) {
+      rows.push({
+        date: r.date,
+        order: order++,
+        cells: [
+          r.date,
+          r.kind === "expense" ? "Expense" : r.categoryLabel,
+          r.title,
+          r.categoryLabel,
+          r.paidByName,
+          money(r.amount),
+          ...cols.map((m) => money(r.netByMember[m.id] ?? 0)),
+          r.notes,
+        ],
+      });
+    }
   }
 
-  const groupSettlements = settlements
-    .filter((s) => s.groupId === group.id)
-    .slice()
-    .sort((a, b) => {
-      const ka = a.settledAt || a.date;
-      const kb = b.settledAt || b.date;
-      return ka < kb ? 1 : ka > kb ? -1 : 0;
+  for (const s of st.settlements) {
+    rows.push({
+      date: s.date,
+      order: order++,
+      cells: [
+        s.date,
+        "Settlement",
+        "Settlement payment",
+        "Settlement",
+        s.fromName,
+        money(s.amount),
+        ...cols.map((m) =>
+          money(m.id === s.from ? s.amount : m.id === s.to ? -s.amount : 0)
+        ),
+        [`Paid to ${s.toName}`, s.note].filter(Boolean).join(" - "),
+      ],
     });
+  }
 
-  for (const s of groupSettlements) {
-    // Only confirmed settlements are part of the ledger (pending/rejected/voided never moved money).
-    if (!isAppliedSettlement(s)) continue;
-    rows.push([
-      "Settlement",
-      (s.date || s.settledAt || "").slice(0, 10),
-      "Settlement payment",
-      "Settlement",
-      personName(s.from),
-      personName(s.to),
-      s.amount.toFixed(2),
-      s.note ?? "",
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.order - b.order);
+
+  const footer: string[][] = [
+    [],
+    [
+      "",
+      "Balance",
+      "Net position (+ is owed, - owes)",
+      "",
+      "",
+      money(st.totals.spend),
+      ...cols.map((m) => money(m.net)),
+      "",
+    ],
+  ];
+  for (const t of st.transfers) {
+    footer.push([
+      "",
+      "To settle",
+      `${t.fromName} pays ${t.toName}`,
+      "",
+      t.fromName,
+      money(t.amount),
+      ...cols.map(() => ""),
+      t.toUpiId ? `UPI: ${t.toUpiId}` : "",
     ]);
   }
 
-  const lines = [header, ...rows].map((row) =>
+  const lines = [header, ...rows.map((r) => r.cells), ...footer].map((row) =>
     row.map((cell) => escapeCsvCell(cell)).join(",")
   );
   return `\uFEFF${lines.join("\r\n")}`;
 }
 
-export interface ExportGroupCsvOptions extends BuildGroupCsvOptions {
+export interface LoadFullLedgerOptions {
+  group: Group;
+  expenses: Expense[];
+  settlements: Settlement[];
   hasMoreExpenses?: boolean;
   hasMoreSettlements?: boolean;
 }
 
-/** Downloads the full group ledger as a UTF-8 BOM CSV file. */
-export async function exportGroupCsv({
+/**
+ * Best-effort: pulls every remaining page of expenses and settlements when
+ * online and merges the raw cache over the loaded items. On failure or when
+ * offline it falls back to whatever is already loaded.
+ */
+export async function loadFullGroupLedger({
   group,
-  people,
   expenses,
   settlements,
-  currentUserId,
   hasMoreExpenses = false,
   hasMoreSettlements = false,
-}: ExportGroupCsvOptions): Promise<void> {
+}: LoadFullLedgerOptions): Promise<{ expenses: Expense[]; settlements: Settlement[] }> {
   let finalExpenses = expenses;
   let finalSettlements = settlements;
 
@@ -239,6 +278,10 @@ export async function exportGroupCsv({
               share: s.share,
             })),
             notes: e.notes,
+            kind: e.kind,
+            source: e.source,
+            status: e.status,
+            pendingPayerIds: e.pendingPayerIds,
             createdAt: e.createdAt,
           };
         });
@@ -283,41 +326,150 @@ export async function exportGroupCsv({
     }
   }
 
-  const csv = buildGroupCsvContent({
-    group,
-    people,
-    expenses: finalExpenses,
-    settlements: finalSettlements,
-    currentUserId,
-  });
+  return { expenses: finalExpenses, settlements: finalSettlements };
+}
 
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+export interface ExportGroupCsvOptions extends BuildGroupCsvOptions {
+  hasMoreExpenses?: boolean;
+  hasMoreSettlements?: boolean;
+}
+
+function triggerDownload(blob: Blob, filename: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `splitr-${slugifyGroupName(group.name)}-${formatLocalYmd()}.csv`;
+  a.download = filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Revoke after a tick so the browser has started the download.
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Triggers print / Save as PDF after loading any remaining ledger pages when online. */
-export async function printGroupLedger(
-  groupId: string,
+/** Downloads the full group ledger as a UTF-8 BOM CSV file. */
+export async function exportGroupCsv({
+  group,
+  people,
+  expenses,
+  settlements,
+  currentUserId,
+  simplify,
   hasMoreExpenses = false,
-  hasMoreSettlements = false
-): Promise<void> {
-  if (
-    (hasMoreExpenses || hasMoreSettlements) &&
-    typeof navigator !== "undefined" &&
-    navigator.onLine
-  ) {
+  hasMoreSettlements = false,
+}: ExportGroupCsvOptions): Promise<void> {
+  const full = await loadFullGroupLedger({
+    group,
+    expenses,
+    settlements,
+    hasMoreExpenses,
+    hasMoreSettlements,
+  });
+
+  const csv = buildGroupCsvContent({
+    group,
+    people,
+    expenses: full.expenses,
+    settlements: full.settlements,
+    currentUserId,
+    simplify,
+  });
+
+  triggerDownload(
+    new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    `splitr-${slugifyGroupName(group.name)}-${formatLocalYmd()}.csv`
+  );
+}
+
+export type StatementDelivery = "shared" | "downloaded" | "cancelled";
+
+export type ExportGroupStatementPdfOptions = ExportGroupCsvOptions;
+
+function prefersShareSheet(file: File): boolean {
+  if (typeof navigator === "undefined" || typeof navigator.canShare !== "function") {
+    return false;
+  }
+  const coarse =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  if (!coarse) return false;
+  try {
+    return navigator.canShare({ files: [file] });
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Loads the full ledger, builds the statement and renders the PDF (in a Web
+ * Worker, so the UI stays responsive) into a File ready to share or download.
+ */
+export async function prepareGroupStatementPdf({
+  group,
+  people,
+  expenses,
+  settlements,
+  currentUserId,
+  simplify,
+  hasMoreExpenses = false,
+  hasMoreSettlements = false,
+}: ExportGroupStatementPdfOptions): Promise<File> {
+  const full = await loadFullGroupLedger({
+    group,
+    expenses,
+    settlements,
+    hasMoreExpenses,
+    hasMoreSettlements,
+  });
+
+  const statement = buildGroupStatement({
+    group,
+    people,
+    expenses: full.expenses,
+    settlements: full.settlements,
+    currentUserId,
+    simplify,
+  });
+
+  const { renderStatementInWorker } = await import("./statement/pdfClient");
+  const bytes = await renderStatementInWorker(statement);
+
+  const filename = `splitr-${slugifyGroupName(group.name)}-statement-${formatLocalYmd()}.pdf`;
+  return new File([bytes as BlobPart], filename, { type: "application/pdf" });
+}
+
+/**
+ * Hands a prepared statement to the user: via the native share sheet on touch
+ * devices that support file sharing, otherwise as a download.
+ */
+export async function deliverStatementFile(
+  file: File,
+  group: Pick<Group, "name">
+): Promise<StatementDelivery> {
+  if (prefersShareSheet(file)) {
     try {
-      await ensureFullGroupLedgerLoaded(groupId);
-    } catch {
-      // Fall back cleanly to cached ledger
+      await navigator.share({
+        files: [file],
+        title: `${group.name} statement`,
+        text: `${group.name} statement from Splitr`,
+      });
+      return "shared";
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return "cancelled";
+      }
+      // Any other share failure: fall through to a plain download.
     }
   }
-  window.print();
+
+  triggerDownload(file, file.name);
+  return "downloaded";
+}
+
+/** Prepare + deliver in one step. */
+export async function exportGroupStatementPdf(
+  options: ExportGroupStatementPdfOptions
+): Promise<StatementDelivery> {
+  const file = await prepareGroupStatementPdf(options);
+  return deliverStatementFile(file, options.group);
 }

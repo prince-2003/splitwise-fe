@@ -53,6 +53,8 @@ export type IconName =
   | "archive"
   | "download"
   | "print"
+  | "description"
+  | "table_chart"
   | "calendar"
   | "notifications"
   | "repeat"
@@ -485,6 +487,20 @@ function renderGlyph(name: IconName, filled: boolean): ReactNode {
           <path d="M6.5 9V4.5h11V9" />
           <rect x="4" y="9" width="16" height="8" rx="1.5" />
           <path d="M6.5 14.5h11v5h-11z" fill={fillMode} />
+        </>
+      );
+    case "description":
+      return (
+        <>
+          <path d="M6.5 3.5h7l4 4v12a1 1 0 0 1-1 1h-10a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z" />
+          <path d="M13.5 3.5v4h4M9 12.5h6M9 16h6" />
+        </>
+      );
+    case "table_chart":
+      return (
+        <>
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2" />
+          <path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" />
         </>
       );
     case "calendar":

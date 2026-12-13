@@ -1,13 +1,22 @@
-import { useState } from "react";
-import { exportGroupCsv, printGroupLedger } from "@/core/exportLedger";
+import { useEffect, useRef, useState } from "react";
+import {
+  deliverStatementFile,
+  exportGroupCsv,
+  prepareGroupStatementPdf,
+} from "@/core/exportLedger";
 import { useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { haptic } from "@/ui/haptics";
 
 export interface LedgerExporter {
   exportingCsv: boolean;
-  preparingPrint: boolean;
+  exportingPdf: boolean;
   handleExportCsv: () => Promise<void>;
-  handlePrintPdf: () => Promise<void>;
+  handleExportPdf: () => Promise<void>;
+  /** Starts building the PDF in the background (call when an export menu opens). */
+  prewarmPdf: () => void;
+  /** Drops any prewarmed PDF (call when the menu closes). */
+  discardPrewarmedPdf: () => void;
 }
 
 interface LedgerExportInput {
@@ -20,7 +29,33 @@ interface LedgerExportInput {
   hasMoreSettlementsByGroup: Record<string, boolean>;
 }
 
-/** CSV export and print/PDF preparation for the active group. */
+interface Prewarm {
+  group: Group;
+  people: Person[];
+  expenses: Expense[];
+  settlements: Settlement[];
+  simplify: boolean;
+  settled: boolean;
+  promise: Promise<File>;
+}
+
+/**
+ * Prewarms the PDF while an export surface (menu or sheet) is open and drops
+ * it on close, so tapping "PDF statement" can go straight to share/download.
+ */
+export function usePdfPrewarm(isOpen: boolean, exporter: LedgerExporter): void {
+  const latest = useRef(exporter);
+  useEffect(() => {
+    latest.current = exporter;
+  });
+  useEffect(() => {
+    if (!isOpen) return;
+    latest.current.prewarmPdf();
+    return () => latest.current.discardPrewarmedPdf();
+  }, [isOpen]);
+}
+
+/** CSV and PDF statement export for the active group. */
 export function useLedgerExport({
   activeGroup,
   people,
@@ -30,25 +65,77 @@ export function useLedgerExport({
   hasMoreExpensesByGroup,
   hasMoreSettlementsByGroup,
 }: LedgerExportInput): LedgerExporter {
-  const { pushToast } = useAppStore();
+  const { pushToast, simplifyDebts } = useAppStore();
   const [exportingCsv, setExportingCsv] = useState(false);
-  const [preparingPrint, setPreparingPrint] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const exportingPdfRef = useRef(false);
+  const prewarm = useRef<Prewarm | null>(null);
+
+  const exportOptions = (group: Group) => ({
+    group,
+    people,
+    expenses,
+    settlements,
+    currentUserId,
+    simplify: simplifyDebts,
+    hasMoreExpenses: Boolean(hasMoreExpensesByGroup[group.id]),
+    hasMoreSettlements: Boolean(hasMoreSettlementsByGroup[group.id]),
+  });
+
+  /** The prewarmed file, if it was built from exactly the current data. */
+  const matchingPrewarm = (group: Group): Prewarm | null => {
+    const p = prewarm.current;
+    if (
+      p &&
+      p.group === group &&
+      p.people === people &&
+      p.expenses === expenses &&
+      p.settlements === settlements &&
+      p.simplify === simplifyDebts
+    ) {
+      return p;
+    }
+    prewarm.current = null;
+    return null;
+  };
+
+  const prewarmPdf = () => {
+    if (!activeGroup || matchingPrewarm(activeGroup)) return;
+    const entry: Prewarm = {
+      group: activeGroup,
+      people,
+      expenses,
+      settlements,
+      simplify: simplifyDebts,
+      settled: false,
+      promise: prepareGroupStatementPdf(exportOptions(activeGroup)),
+    };
+    // Prewarm failures are silent; the tap path retries and reports errors.
+    entry.promise.then(
+      () => {
+        entry.settled = true;
+      },
+      () => {
+        entry.settled = true;
+        if (prewarm.current === entry) prewarm.current = null;
+      }
+    );
+    prewarm.current = entry;
+  };
+
+  const discardPrewarmedPdf = () => {
+    prewarm.current = null;
+  };
 
   const handleExportCsv = async () => {
     if (!activeGroup || exportingCsv) return;
     setExportingCsv(true);
     try {
-      await exportGroupCsv({
-        group: activeGroup,
-        people,
-        expenses,
-        settlements,
-        currentUserId,
-        hasMoreExpenses: Boolean(hasMoreExpensesByGroup[activeGroup.id]),
-        hasMoreSettlements: Boolean(hasMoreSettlementsByGroup[activeGroup.id]),
-      });
+      await exportGroupCsv(exportOptions(activeGroup));
+      haptic("success");
       pushToast("CSV exported", "success");
     } catch (err) {
+      haptic("error");
       pushToast(
         err instanceof Error ? err.message : "Could not export CSV",
         "error"
@@ -58,24 +145,43 @@ export function useLedgerExport({
     }
   };
 
-  const handlePrintPdf = async () => {
-    if (!activeGroup || preparingPrint) return;
-    setPreparingPrint(true);
+  const handleExportPdf = async () => {
+    if (!activeGroup || exportingPdfRef.current) return;
+    exportingPdfRef.current = true;
+    const warm = matchingPrewarm(activeGroup);
+    // "Preparing..." only shows when the file is not ready yet.
+    if (!warm?.settled) setExportingPdf(true);
     try {
-      await printGroupLedger(
-        activeGroup.id,
-        Boolean(hasMoreExpensesByGroup[activeGroup.id]),
-        Boolean(hasMoreSettlementsByGroup[activeGroup.id])
-      );
-    } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : "Could not prepare print view",
-        "error"
-      );
+      let file: File;
+      try {
+        file = warm ? await warm.promise : await prepareGroupStatementPdf(exportOptions(activeGroup));
+      } catch (err) {
+        if (!warm) throw err;
+        file = await prepareGroupStatementPdf(exportOptions(activeGroup));
+      }
+      const result = await deliverStatementFile(file, activeGroup);
+      if (result === "downloaded") {
+        haptic("success");
+        pushToast("Statement ready", "success");
+      } else if (result === "shared") {
+        haptic("success");
+        pushToast("Statement shared", "success");
+      }
+    } catch {
+      haptic("error");
+      pushToast("Could not create the statement", "error");
     } finally {
-      setPreparingPrint(false);
+      exportingPdfRef.current = false;
+      setExportingPdf(false);
     }
   };
 
-  return { exportingCsv, preparingPrint, handleExportCsv, handlePrintPdf };
+  return {
+    exportingCsv,
+    exportingPdf,
+    handleExportCsv,
+    handleExportPdf,
+    prewarmPdf,
+    discardPrewarmedPdf,
+  };
 }

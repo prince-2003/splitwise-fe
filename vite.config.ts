@@ -150,8 +150,13 @@ export default defineConfig(({ mode }) => {
         },
         workbox: {
           importScripts: ["/sw-push.js"],
-          // Precache full App Shell + self-hosted woff2 fonts for instant offline cold-start
-          globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+          // Precache the full App Shell, self-hosted woff2 fonts, and the PDF statement
+          // assets (worker chunk, main-thread fallback chunk, and the four WOFF files the
+          // statement embeds) so exports work offline from the first launch.
+          globPatterns: [
+            "**/*.{js,css,html,ico,png,svg,woff2}",
+            "**/plus-jakarta-sans-latin{,-ext}-{400,700}-normal-*.woff",
+          ],
           // Hidden sourcemaps are emitted for error tooling but never precached/served to SW clients.
           globIgnores: ["**/node_modules/**/*", "**/*.map"],
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
@@ -168,6 +173,7 @@ export default defineConfig(({ mode }) => {
         "@": path.resolve(ROOT, "src"),
       },
     },
+    worker: { format: "es" },
     build: {
       // Generate maps for symbolication but don't reference them from bundles.
       sourcemap: "hidden",

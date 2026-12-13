@@ -510,7 +510,9 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     });
     expect(injectedCsv).toContain("'=HYPERLINK");
     expect(injectedCsv).toContain("'+cmd|");
-    expect(injectedCsv).toContain("'@SUM(1+1)");
+    // Settlement notes now follow "Paid to <name> - ", so no cell can start with "@".
+    expect(injectedCsv).toContain("Paid to Alice (you) - @SUM(1+1)");
+    expect(injectedCsv).not.toMatch(/(^|,)"?@/m);
 
     // Semicolon-separator locales: "x;=1+1" must be quoted so Excel can't split
     // it into a second, formula cell.
