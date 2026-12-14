@@ -1,8 +1,18 @@
-import { signAccountRequest, signDeviceRequest } from "@/core/deviceAuth";
+import {
+  signAccountRequestWithKid,
+  signDeviceRequestWithKid,
+  type SignedWithKid,
+} from "@/core/deviceAuth";
 import { API_BASE_URL, SEND_CORRELATION_HEADERS } from "@/core/env";
 import { EXPIRED_INVITE_MESSAGE } from "@/core/inviteExpiry";
 import { logger } from "@/core/logger";
-import { HEADER_NONCE, HEADER_PERSON_ID, HEADER_SIGNATURE, HEADER_TIMESTAMP } from "@/contract";
+import {
+  HEADER_KEY_ID,
+  HEADER_NONCE,
+  HEADER_PERSON_ID,
+  HEADER_SIGNATURE,
+  HEADER_TIMESTAMP,
+} from "@/contract";
 
 export const BASE = API_BASE_URL;
 
@@ -110,7 +120,7 @@ export async function buildSignedHeaders(
     nonce: string,
     bodyString: string,
     timestamp: string
-  ) => Promise<string>,
+  ) => Promise<SignedWithKid>,
   method: string,
   apiPath: string,
   bodyString: string,
@@ -119,13 +129,15 @@ export async function buildSignedHeaders(
   groupSecret?: string
 ) {
   const timestamp = String(Date.now());
-  const signature = await sign(method, apiPath, nonce, bodyString, timestamp);
+  const { signature, kid } = await sign(method, apiPath, nonce, bodyString, timestamp);
   const h: Record<string, string> = {
     "Content-Type": "application/json",
     [HEADER_PERSON_ID]: personId,
     [HEADER_NONCE]: nonce,
     [HEADER_TIMESTAMP]: timestamp,
     [HEADER_SIGNATURE]: signature,
+    // Lookup hint so the server verifies one key instead of trying all; not signed.
+    [HEADER_KEY_ID]: kid,
   };
   if (groupSecret) h["x-group-secret"] = groupSecret;
   return h;
@@ -141,7 +153,7 @@ export function buildSignedGroupHeaders(
   groupSecret?: string
 ) {
   return buildSignedHeaders(
-    (m, p, n, b, ts) => signDeviceRequest(groupId, m, p, n, b, ts),
+    (m, p, n, b, ts) => signDeviceRequestWithKid(groupId, m, p, n, b, ts),
     method,
     apiPath,
     bodyString,
@@ -159,7 +171,7 @@ export function buildSignedAccountHeaders(
   nonce: string
 ) {
   return buildSignedHeaders(
-    signAccountRequest,
+    signAccountRequestWithKid,
     method,
     apiPath,
     bodyString,
@@ -192,7 +204,7 @@ export class ApiError extends Error {
 export function sanitizeApiMessage(status: number, rawMessage?: string): string {
   const msg = rawMessage || "";
   const isTechnical =
-    /x-group-secret|x-person-id|x-nonce|x-signature|ecdsa|jwk|publickey|device key|groupsecret|claimtoken|linktoken|objectid|cast/i.test(
+    /x-group-secret|x-person-id|x-nonce|x-signature|x-key-id|ecdsa|jwk|publickey|device key|groupsecret|claimtoken|linktoken|objectid|cast/i.test(
       msg
     );
 

@@ -1,4 +1,4 @@
-import { api, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
+import { api, describeEmailError, getEmailErrorCode, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
 import { copyToClipboard } from "@/core/clipboard";
 import { formatLinkExpiry } from "@/core/inviteExpiry";
 import { generateNonce } from "@/core/deviceAuth";
@@ -143,12 +143,21 @@ export const createMembersSlice: StateCreator<
     if (!navigator.onLine) {
       throw new Error("Reconnect to send a new invite link");
     }
-    const res = await api.inviteMember(
-      groupId,
-      targetPersonId,
-      personId,
-      generateNonce()
-    );
+    let res: Awaited<ReturnType<typeof api.inviteMember>>;
+    try {
+      res = await api.inviteMember(
+        groupId,
+        targetPersonId,
+        personId,
+        generateNonce()
+      );
+    } catch (err) {
+      // Any member can re-issue, but only a few times per hour per invitee.
+      if (getEmailErrorCode(err) === "INVITE_REISSUE_RATE_LIMITED") {
+        throw new Error(describeEmailError(err));
+      }
+      throw err;
+    }
     if (!res.claimToken) {
       get().pushToast(
         res.message ||

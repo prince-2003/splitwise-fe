@@ -1,4 +1,4 @@
-import { BASE, fetch, buildHeaders, buildSignedGroupHeaders, handleJson } from "@/core/api/http";
+import { BASE, fetch, buildHeaders, buildSignedAccountHeaders, buildSignedGroupHeaders, handleJson } from "@/core/api/http";
 import type { RawGroupDetail } from "@/core/api/types";
 
 export const membersApi = {
@@ -10,12 +10,31 @@ export const membersApi = {
       publicKeyJwk: JsonWebKey;
       deviceLabel?: string;
     },
-    groupSecret: string
+    groupSecret: string,
+    /**
+     * Sign the join with the account key (body key = signing key). The backend
+     * then only accepts the signer's own email and grants account trust.
+     */
+    signedAs?: { personId: string; nonce: string }
   ) {
-    const res = await fetch(`${BASE}/groups/${groupId}/join`, {
+    const apiPath = `/groups/${groupId}/join`;
+    const bodyString = JSON.stringify(payload);
+    const headers = signedAs
+      ? {
+          ...(await buildSignedAccountHeaders(
+            "POST",
+            apiPath,
+            bodyString,
+            signedAs.personId,
+            signedAs.nonce
+          )),
+          "x-group-secret": groupSecret,
+        }
+      : buildHeaders(groupSecret);
+    const res = await fetch(`${BASE}${apiPath}`, {
       method: "POST",
-      headers: buildHeaders(groupSecret),
-      body: JSON.stringify(payload),
+      headers,
+      body: bodyString,
     });
     return handleJson<{
       personId: string;
@@ -85,22 +104,71 @@ export const membersApi = {
     }>(res);
   },
 
+  /** Who a claim link is for (masked email) before claiming. 404 = backend predates previews. */
+  async previewClaim(groupId: string, claimToken: string, groupSecret: string) {
+    const res = await fetch(`${BASE}/groups/${groupId}/claim/preview`, {
+      method: "POST",
+      headers: buildHeaders(groupSecret),
+      body: JSON.stringify({ claimToken }),
+    });
+    return handleJson<{
+      personId: string;
+      name: string;
+      maskedEmail: string;
+      expiresAt?: string | null;
+    }>(res);
+  },
+
+  /**
+   * A claim link only says which seat. Identity comes from either a SIGNED
+   * request (`opts.signedAs`: trusted account key, body key = signing key) or
+   * an `emailProofToken` for the invitee's inbox.
+   */
   async claimMemberToken(
     groupId: string,
     claimToken: string,
     groupSecret: string,
     publicKeyJwk: JsonWebKey,
-    deviceLabel?: string
+    deviceLabel?: string,
+    opts: {
+      emailProofToken?: string;
+      replaceExistingDevices?: boolean;
+      signedAs?: { personId: string; nonce: string };
+    } = {}
   ) {
-    const res = await fetch(`${BASE}/groups/${groupId}/claim`, {
+    const apiPath = `/groups/${groupId}/claim`;
+    const bodyString = JSON.stringify({
+      claimToken,
+      publicKeyJwk,
+      deviceLabel,
+      ...(opts.emailProofToken ? { emailProofToken: opts.emailProofToken } : {}),
+      ...(opts.replaceExistingDevices ? { replaceExistingDevices: true } : {}),
+    });
+    const headers = opts.signedAs
+      ? {
+          ...(await buildSignedAccountHeaders(
+            "POST",
+            apiPath,
+            bodyString,
+            opts.signedAs.personId,
+            opts.signedAs.nonce
+          )),
+          "x-group-secret": groupSecret,
+        }
+      : buildHeaders(groupSecret);
+    const res = await fetch(`${BASE}${apiPath}`, {
       method: "POST",
-      headers: buildHeaders(groupSecret),
-      body: JSON.stringify({ claimToken, publicKeyJwk, deviceLabel }),
+      headers,
+      body: bodyString,
     });
     return handleJson<{
+      status?: "claimed";
       personId: string;
       person?: { _id: string; name: string; email: string };
       trustedForAccount?: boolean;
+      groups?: { groupId: string; groupSecret: string }[];
+      emailVerified?: boolean;
+      replacedDevices?: boolean;
     }>(res);
   },
 

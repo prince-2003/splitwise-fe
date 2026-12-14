@@ -1,4 +1,3 @@
-import { useEffect, useState, type FormEvent } from "react";
 import { useAppStore } from "@/core/store";
 import { Badge } from "@/ui/Badge";
 import { BrandLogo } from "@/ui/BrandLogo";
@@ -14,7 +13,11 @@ export interface InviteLandingViewProps {
   inviterName?: string;
   onPreviewViewOnly?: () => void;
   onUseRecoveryLink?: () => void;
-  onJoined?: () => void;
+  /**
+   * Joining needs an account: the user picks sign up or sign in, and the app
+   * joins this group (signed) once they are in.
+   */
+  onChooseSignIn?: (mode: "new" | "existing") => void;
 }
 
 function getInviteCategoryIcon(category?: string): IconName {
@@ -37,42 +40,9 @@ export function InviteLandingView({
   inviterName,
   onPreviewViewOnly,
   onUseRecoveryLink,
-  onJoined,
+  onChooseSignIn,
 }: InviteLandingViewProps) {
-  const currentUser = useAppStore((s) => s.currentUser);
-  const joinGroupViaInvite = useAppStore((s) => s.joinGroupViaInvite);
   const setActiveNav = useAppStore((s) => s.setActiveNav);
-
-  const [name, setName] = useState(currentUser?.name ?? "");
-  const [email, setEmail] = useState(currentUser?.email ?? "");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    setError("");
-    setName(currentUser?.name ?? "");
-    setEmail(currentUser?.email ?? "");
-  }, [groupId, currentUser]);
-
-  const handleSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    setError("");
-    const trimmedName = name.trim();
-    const trimmedEmail = email.trim();
-    if (!trimmedName || !trimmedEmail) {
-      setError("Name and email address are required.");
-      return;
-    }
-    setSubmitting(true);
-    try {
-      await joinGroupViaInvite(groupId, trimmedName, trimmedEmail);
-      onJoined?.();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not join group.");
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handlePreview = () => {
     if (onPreviewViewOnly) {
@@ -138,79 +108,35 @@ export function InviteLandingView({
 
               <div className="p-4 sm:p-5 md:p-6 flex flex-col gap-4">
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Enter your name and email to join this shared ledger and start splitting expenses.
+                  Sign up or sign in to join this shared ledger. You&apos;ll
+                  join automatically right after.
                 </p>
 
-                <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor="invite-name"
-                      className="text-label-sm font-semibold text-light-on-surface"
-                    >
-                      Your name
-                    </label>
-                    <input
-                      id="invite-name"
-                      name="name"
-                      type="text"
-                      autoComplete="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Kabir Mehta"
-                      required
-                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-                    />
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <label
-                      htmlFor="invite-email"
-                      className="text-label-sm font-semibold text-light-on-surface"
-                    >
-                      Email address
-                    </label>
-                    <input
-                      id="invite-email"
-                      name="email"
-                      type="email"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="kabir@example.in"
-                      required
-                      className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-                    />
-                  </div>
-
-                  {error && (
-                    <p role="alert" className="text-body-sm text-light-error">
-                      {error}
-                    </p>
-                  )}
-
-                  <div className="flex flex-col gap-2 pt-1">
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      loading={submitting}
-                      loadingText="Joining..."
-                      disabled={submitting}
-                      className="w-full"
-                    >
-                      Join Group
-                    </Button>
-
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      disabled={submitting}
-                      onClick={handlePreview}
-                      className="w-full"
-                    >
-                      Preview View-Only
-                    </Button>
-                  </div>
-                </form>
+                <div className="flex flex-col gap-2 pt-1">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    onClick={() => onChooseSignIn?.("new")}
+                    className="w-full"
+                  >
+                    I&apos;m new to Splitr
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onChooseSignIn?.("existing")}
+                    className="w-full"
+                  >
+                    I already use Splitr
+                  </Button>
+                  <button
+                    type="button"
+                    onClick={handlePreview}
+                    className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  >
+                    Preview View-Only
+                  </button>
+                </div>
               </div>
             </Card>
 
@@ -218,7 +144,6 @@ export function InviteLandingView({
               {onUseRecoveryLink ? (
                 <button
                   type="button"
-                  disabled={submitting}
                   onClick={onUseRecoveryLink}
                   className="inline-flex items-center justify-center min-h-[48px] px-3 rounded-md text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >

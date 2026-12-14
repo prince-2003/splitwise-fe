@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { JOIN_NEEDS_SIGN_IN } from "@/core/store/groupsSlice";
 import { useAppStore } from "@/core/store";
 import type { ExternalInvitePromptPayload } from "@/hooks/useSyncLifecycle";
 import { BottomSheet } from "@/ui/BottomSheet";
@@ -161,36 +162,50 @@ export function JoinGroupModal({
   groupName,
   onClose,
 }: JoinGroupModalProps) {
-  const { currentUser, joinGroupViaInvite, switchAccountCleanly } = useAppStore();
-  const [name, setName] = useState(currentUser?.name || "");
-  const [email, setEmail] = useState(currentUser?.email || "");
+  const currentUser = useAppStore((s) => s.currentUser);
+  const joinGroupViaInvite = useAppStore((s) => s.joinGroupViaInvite);
+  const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
+  const setPendingJoinGroupId = useAppStore((s) => s.setPendingJoinGroupId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [needsOtherAccount, setNeedsOtherAccount] = useState(false);
 
   useEffect(() => {
     setError("");
     setSubmitting(false);
-    setName(currentUser?.name || "");
-    setEmail(currentUser?.email || "");
+    setNeedsOtherAccount(false);
   }, [groupId, currentUser]);
 
-  const handleSubmit = async (e: FormEvent) => {
+  // Joining is signed by the account that is signed in here: no typing, no guest seats.
+  const handleJoin = async (e: FormEvent) => {
     e.preventDefault();
-    if (!groupId) return;
+    if (!groupId || !currentUser) return;
     setError("");
-    if (!name.trim() || !email.trim()) {
-      setError("Name and email are required.");
-      return;
-    }
-
+    setNeedsOtherAccount(false);
     setSubmitting(true);
     try {
-      await joinGroupViaInvite(groupId, name.trim(), email.trim());
+      await joinGroupViaInvite(groupId, currentUser.name, currentUser.email);
       onClose();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Could not join group."
+      setError(err instanceof Error ? err.message : "Could not join group.");
+      setNeedsOtherAccount(
+        (err as { code?: string } | null)?.code === JOIN_NEEDS_SIGN_IN
       );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // "This email has a Splitr account. Sign in to join": switch, sign in, then auto-join.
+  const handleSwitchAndJoin = async () => {
+    if (!groupId) return;
+    setSubmitting(true);
+    try {
+      setPendingJoinGroupId(groupId);
+      await switchAccountCleanly();
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch account.");
     } finally {
       setSubmitting(false);
     }
@@ -203,118 +218,53 @@ export function JoinGroupModal({
       title={`Join ${groupName || "Group"}`}
       maxWidthClass="md:max-w-[460px]"
     >
-      {groupId && (
+      {groupId && currentUser && (
         <form
-          onSubmit={(e) => void handleSubmit(e)}
+          onSubmit={(e) => void handleJoin(e)}
           className="p-4 sm:p-5 space-y-4"
         >
-        <p className="text-body-sm text-light-on-surface-muted">
-          Enter your name and email to join this group and start splitting
-          expenses.
-        </p>
+          <p className="text-body-sm text-light-on-surface-muted">
+            Join this group as{" "}
+            <strong className="font-semibold text-light-on-surface">
+              {currentUser.name}
+            </strong>{" "}
+            (<span className="break-all">{currentUser.email}</span>).
+          </p>
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="join-group-name"
-            className="block text-label-sm text-light-on-surface-muted"
-          >
-            Your Name
-            <span className="text-light-error ml-0.5" aria-hidden="true">
-              *
-            </span>
-          </label>
-          <input
-            id="join-group-name"
-            type="text"
-            required
-            aria-required="true"
-            autoFocus
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="Rahul Sharma"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-          />
-        </div>
+          {error && (
+            <p
+              role="alert"
+              className="text-body-sm text-on-coral-tint bg-coral-tint border border-coral/25 px-3.5 py-2.5 rounded-xl"
+            >
+              {error}
+            </p>
+          )}
 
-        <div className="space-y-1.5">
-          <label
-            htmlFor="join-group-email"
-            className="block text-label-sm text-light-on-surface-muted"
-          >
-            Email
-            <span className="text-light-error ml-0.5" aria-hidden="true">
-              *
-            </span>
-          </label>
-          <input
-            id="join-group-email"
-            type="email"
-            required
-            aria-required="true"
-            readOnly={!!currentUser}
-            aria-readonly={currentUser ? true : undefined}
-            value={email}
-            onChange={(e) => {
-              if (!currentUser) setEmail(e.target.value);
-            }}
-            placeholder="rahul@example.com"
-            className={`min-h-[48px] w-full px-3.5 rounded-lg border border-light-outline-input text-base md:text-body-md placeholder:text-light-on-surface-muted focus:outline-none ${
-              currentUser
-                ? "bg-light-surface-subtle text-light-on-surface-muted cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                : "bg-alabaster text-light-on-surface focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-            }`}
-          />
-        </div>
-
-        {currentUser ? (
           <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
-            <span>
-              Signed in as{" "}
-              <strong className="font-semibold text-light-on-surface">
-                {currentUser.name}
-              </strong>
-              . Existing accounts keep their stored display name.
-            </span>
+            <span>Not you, or joining with another email?</span>
             <button
               type="button"
               disabled={submitting}
-              onClick={() => {
-                void switchAccountCleanly().then(() => onClose());
-              }}
+              onClick={() => void handleSwitchAndJoin()}
               className="rounded-md text-label-sm font-semibold text-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
-              Switch account
+              {needsOtherAccount ? "Sign in to join" : "Switch account"}
             </button>
           </div>
-        ) : (
-          <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
-            Already in this group on another phone? Sign in with your email to
-            confirm, or ask the group owner for a personal link.
-          </p>
-        )}
 
-        {error && (
-          <p
-            role="alert"
-            className="text-body-sm text-on-coral-tint bg-coral-tint border border-coral/25 px-3.5 py-2.5 rounded-xl"
-          >
-            {error}
-          </p>
-        )}
-
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" disabled={submitting} onClick={onClose}>
-            View Only
-          </Button>
-          <Button
-            type="submit"
-            variant="primary"
-            loading={submitting}
-            loadingText="Joining..."
-          >
-            Join Group
-          </Button>
-        </div>
+          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
+            <Button variant="secondary" disabled={submitting} onClick={onClose}>
+              View Only
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              loading={submitting}
+              loadingText="Joining..."
+            >
+              Join Group
+            </Button>
+          </div>
         </form>
       )}
     </BottomSheet>

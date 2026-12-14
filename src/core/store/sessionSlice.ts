@@ -1,15 +1,135 @@
 import { api } from "@/core/apiClient";
-import { bindAccountKeyToGroup, clearAllDeviceKeys, exportAccountPublicKeyJwk, generateNonce, getAccountKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
+import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getDeviceLabel, hasAccountKey, restoreAccountKey, stashAccountKey } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { clearDraft, clearGuestSecret, readGuestSecret, STORAGE_KEYS, writeGuestSecret } from "@/core/storageConstants";
 import type { Group, GroupTokens } from "@/core/types";
 import type { StateCreator } from "zustand";
-import { getCachedUserGroups, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken, getActiveVerifiedToken, RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE } from "@/core/store/helpers";
+import { getCachedUserGroups, omitGroupSecret, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken, getActiveVerifiedToken, RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE } from "@/core/store/helpers";
 import { clearPairingInFlight } from "@/core/store/pairing";
-import type { AppStore, SessionSlice } from "@/core/store/types";
-import { dropPushSubscription, settleWithin } from "@/core/store/push";
+import type { AppStore, RememberedAccount, SessionSlice } from "@/core/store/types";
+import { dropPushSubscription } from "@/core/store/push";
 import { LEGAL_VERSION } from "@/features/legal/legalVersion";
+
+type Get = () => AppStore;
+type Set = (partial: Partial<AppStore> | ((s: AppStore) => Partial<AppStore>)) => void;
+
+/** Session fields reset whenever the active account leaves this browser session. */
+function signedOutState(s: AppStore): Partial<AppStore> {
+  // Only anonymous guest-link secrets survive; an account's tokens go with it.
+  const guestTokens: Record<string, GroupTokens> = {};
+  for (const [gid, tok] of Object.entries(s.tokens)) {
+    if (tok && !tok.keyRegistered && !tok.personId) guestTokens[gid] = tok;
+  }
+  return {
+    currentUser: null,
+    accountKeyTrusted: false,
+    accountKeyOwnerEmail: null,
+    accountKeyOwnerId: null,
+    tokens: guestTokens,
+    pendingQueue: [],
+    pendingNudgeReads: [],
+    conflicts: [],
+    pendingApprovalRequest: null,
+    approvalStatus: null,
+    accountPairingCache: null,
+    sentNudgeCooldowns: {},
+    activeNav: "dashboard",
+    activeGroupId: null,
+  };
+}
+
+/**
+ * Keeps the active account signed in on this browser: its key is stashed per
+ * account and its (secret-free) tokens are saved, so switching back is
+ * instant. Anything that is not a real, trusted account (a half-finished
+ * sign-in, an unowned leftover key) is wiped instead, so the next identity can
+ * never inherit or sign with a previous identity's key.
+ */
+async function rememberActiveAccount(get: Get, set: Set): Promise<void> {
+  const st = get();
+  const user = st.currentUser;
+  const ownerId = user?.id || st.accountKeyOwnerId || null;
+  const ownTokens: Record<string, GroupTokens> = {};
+  for (const [gid, tok] of Object.entries(st.tokens)) {
+    if (tok?.keyRegistered && ownerId && tok.personId === ownerId) {
+      ownTokens[gid] = omitGroupSecret(tok);
+    }
+  }
+  const isRealAccount =
+    !!ownerId &&
+    (user ? st.accountKeyTrusted || Object.keys(ownTokens).length > 0 : true);
+  if (isRealAccount && ownerId) {
+    if (await stashAccountKey(ownerId)) {
+      const email = user?.email ?? st.accountKeyOwnerEmail ?? "";
+      const record: RememberedAccount = {
+        id: ownerId,
+        name: user?.name || email.split("@")[0] || "Account",
+        email,
+        ...(user?.upiId !== undefined ? { upiId: user.upiId } : {}),
+        accountKeyTrusted: user ? st.accountKeyTrusted : true,
+        tokens: ownTokens,
+        lastUsedAt: Date.now(),
+      };
+      set((s) => ({
+        rememberedAccounts: { ...s.rememberedAccounts, [ownerId]: record },
+      }));
+      return;
+    }
+  }
+  await clearActiveAccountKeys(Object.keys(ownTokens));
+}
+
+/** Asks the account's trusted devices to approve this device (shared by both sign-in paths). */
+async function requestApprovalFor(
+  get: Get,
+  set: Set,
+  resolvedEmail: string,
+  pubJwk: JsonWebKey,
+  label: string
+): Promise<void> {
+  try {
+    const res = await api.requestDeviceApproval(resolvedEmail, pubJwk, label);
+    if (res.requiresApproval && res.requestId && res.code) {
+      set({
+        accountKeyTrusted: false,
+        pendingApprovalRequest: {
+          requestId: res.requestId,
+          code: res.code,
+          pollToken: res.pollToken,
+        },
+        approvalStatus: "waiting",
+      });
+    } else if (res.alreadyRegistered) {
+      const knownId = res.personId || get().currentUser?.id || "";
+      set((s) => ({
+        accountKeyTrusted: true,
+        accountKeyOwnerEmail:
+          s.currentUser?.email?.trim().toLowerCase() ?? null,
+        ...(s.currentUser && knownId && s.currentUser.id !== knownId
+          ? {
+              currentUser: { ...s.currentUser, id: knownId },
+              tokens: purgeForeignSessionTokens(s.tokens, knownId),
+            }
+          : {}),
+      }));
+      if (knownId) {
+        await queryClient.fetchQuery({
+          queryKey: queryKeys.userGroups(knownId),
+          queryFn: () => api.getUserGroups(knownId, generateNonce()),
+        });
+      }
+    } else if (res.hasRegisteredDevices === false) {
+      set({
+        accountKeyTrusted: false,
+        pendingApprovalRequest: null,
+        approvalStatus: "no_device",
+      });
+    }
+  } catch {
+    // Non-blocking: never fail sign-in if approval request fails
+  }
+}
 
 export const createSessionSlice: StateCreator<
   AppStore,
@@ -21,6 +141,7 @@ export const createSessionSlice: StateCreator<
   accountKeyTrusted: false,
   accountKeyOwnerEmail: null,
   accountKeyOwnerId: null,
+  rememberedAccounts: {},
   tokens: {},
   setGroupTokens: (groupId, patch) =>
     set((s) => {
@@ -105,7 +226,7 @@ export const createSessionSlice: StateCreator<
     }
   },
 
-  loginUser: async (name, email) => {
+  loginUser: async (name, email, proof) => {
     const prevUser = get().currentUser;
     const prevUserId = prevUser?.id;
     const normalizedEmail = email.trim().toLowerCase();
@@ -113,15 +234,15 @@ export const createSessionSlice: StateCreator<
       prevUser?.email?.trim().toLowerCase() ??
       get().accountKeyOwnerEmail?.trim().toLowerCase() ??
       null;
+    // Another account is active here: remember it (its key stays on this
+    // device) and start this identity with a fresh key of its own.
     const isSwitchingDifferentAccount =
-      !!ownerEmail && ownerEmail !== normalizedEmail;
-    const isOrphanedUnknownKey =
-      !ownerEmail &&
-      !prevUser &&
-      Object.keys(get().tokens).length === 0 &&
-      (await hasAccountKey());
+      !!prevUser && ownerEmail !== normalizedEmail;
+    // A key left over from an older build that belongs to someone else.
+    const isLeftoverOtherKey =
+      !prevUser && ownerEmail !== normalizedEmail && (await hasAccountKey());
 
-    if (isSwitchingDifferentAccount || isOrphanedUnknownKey) {
+    if (isSwitchingDifferentAccount || isLeftoverOtherKey) {
       await get().switchAccountCleanly();
     }
 
@@ -132,7 +253,8 @@ export const createSessionSlice: StateCreator<
       email.trim(),
       pubJwk,
       label,
-      LEGAL_VERSION
+      LEGAL_VERSION,
+      proof
     );
     // POST /users only returns {_id,name,email} when this device's key was
     // attached (new account). For an existing account it returns just
@@ -205,6 +327,29 @@ export const createSessionSlice: StateCreator<
     get().pushToast(`Signed in as ${resolvedName}`, "success");
 
     if (u.keyRegistered) {
+      // Signing in with an email proof returns the account's group secrets:
+      // bind this device's key to each, exactly like an approved device.
+      const proofGroups = u.groups ?? [];
+      for (const g of proofGroups) {
+        await bindAccountKeyToGroup(g.groupId);
+        get().setGroupTokens(g.groupId, {
+          keyRegistered: true,
+          trustedForAccount: true,
+          personId: u._id,
+        });
+      }
+      if (u.emailVerified) {
+        queryClient.setQueryData(queryKeys.accountEmailVerification(u._id), {
+          emailVerified: true,
+          emailVerifiedAt: new Date().toISOString(),
+        });
+      }
+      if (proofGroups.length > 0) {
+        await invalidateUserGroups(u._id);
+        await Promise.all(
+          proofGroups.map((g) => invalidateGroupQueries(g.groupId))
+        );
+      }
       try {
         await queryClient.fetchQuery({
           queryKey: queryKeys.userGroups(u._id),
@@ -217,50 +362,56 @@ export const createSessionSlice: StateCreator<
         pendingApprovalRequest: null,
         approvalStatus: null,
       });
-      return;
+      return "signed_in";
     }
 
+    // Email-code fallback while an approval request is already waiting: don't
+    // spam the account's devices with a second request.
+    if (proof && u.requiresDeviceApproval && get().pendingApprovalRequest) {
+      return "needs_approval";
+    }
+    await requestApprovalFor(get, set, resolvedEmail, pubJwk, label);
+    return "needs_approval";
+  },
+
+  confirmEmailVerification: async (emailProofToken) => {
+    const user = get().currentUser;
+    if (!user) throw new Error("Please sign in first.");
+    const res = await api.confirmMyEmailVerification(
+      emailProofToken,
+      user.id,
+      generateNonce()
+    );
+    queryClient.setQueryData(queryKeys.accountEmailVerification(user.id), {
+      emailVerified: true,
+      emailVerifiedAt: res.emailVerifiedAt ?? new Date().toISOString(),
+    });
+    // Groups that only invited this email were locked until now (the backend
+    // asks for unlock-invited again after verification).
     try {
-      const res = await api.requestDeviceApproval(resolvedEmail, pubJwk, label);
-      if (res.requiresApproval && res.requestId && res.code) {
-        set({
-          accountKeyTrusted: false,
-          pendingApprovalRequest: {
-            requestId: res.requestId,
-            code: res.code,
-            pollToken: res.pollToken,
-          },
-          approvalStatus: "waiting",
-        });
-      } else if (res.alreadyRegistered) {
-        const knownId = res.personId || get().currentUser?.id || "";
-        set((s) => ({
-          accountKeyTrusted: true,
-          accountKeyOwnerEmail:
-            s.currentUser?.email?.trim().toLowerCase() ?? null,
-          ...(s.currentUser && knownId && s.currentUser.id !== knownId
-            ? {
-                currentUser: { ...s.currentUser, id: knownId },
-                tokens: purgeForeignSessionTokens(s.tokens, knownId),
-              }
-            : {}),
-        }));
-        if (knownId) {
-          await queryClient.fetchQuery({
-            queryKey: queryKeys.userGroups(knownId),
-            queryFn: () => api.getUserGroups(knownId, generateNonce()),
+      const pubJwk = await exportAccountPublicKeyJwk();
+      const unlocked = await api.unlockInvitedGroups(
+        pubJwk,
+        getDeviceLabel(),
+        user.id,
+        generateNonce()
+      );
+      for (const g of unlocked.groups) {
+        if (!isTokenForUser(get().tokens[g.groupId], user.id, true)) {
+          await bindAccountKeyToGroup(g.groupId);
+          get().setGroupTokens(g.groupId, {
+            keyRegistered: true,
+            trustedForAccount: true,
+            personId: user.id,
           });
+          void invalidateGroupQueries(g.groupId);
         }
-      } else if (res.hasRegisteredDevices === false) {
-        set({
-          accountKeyTrusted: false,
-          pendingApprovalRequest: null,
-          approvalStatus: "no_device",
-        });
       }
     } catch {
-      // Non-blocking: never fail sign-in if approval request fails
+      // The email is verified either way; the background unlock will retry.
     }
+    await invalidateUserGroups(user.id);
+    get().pushToast("Email verified", "success");
   },
 
   renameCurrentUser: async (name) => {
@@ -319,40 +470,94 @@ export const createSessionSlice: StateCreator<
   },
 
   logoutUser: async () => {
-    clearPairingInFlight();
-    const signedOutId = get().currentUser?.id || null;
-    // The key stays (remembered device), but notifications must stop.
-    await dropPushSubscription(signedOutId);
+    // "Switch account": the account stays signed in on this browser (its key
+    // is remembered), so coming back needs no approval. Use signOutDevice to
+    // remove it from a shared device.
+    await get().switchAccountCleanly();
+    get().pushToast("Signed out", "info");
+  },
+
+  startApprovalSignIn: async (email) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const prevUser = get().currentUser;
+    // Already remembered on this browser: switch instantly, no approval.
+    const remembered = Object.values(get().rememberedAccounts).find(
+      (a) => a.email.trim().toLowerCase() === normalizedEmail
+    );
+    if (remembered) {
+      await get().switchToRememberedAccount(remembered.id);
+      return "signed_in";
+    }
+    const ownerEmail =
+      prevUser?.email?.trim().toLowerCase() ??
+      get().accountKeyOwnerEmail?.trim().toLowerCase() ??
+      null;
+    if (
+      (!!prevUser && ownerEmail !== normalizedEmail) ||
+      (!prevUser && ownerEmail !== normalizedEmail && (await hasAccountKey()))
+    ) {
+      await get().switchAccountCleanly();
+    }
+    const pubJwk = await exportAccountPublicKeyJwk();
+    const label = getDeviceLabel();
+    set((s) => ({
+      // The server never reveals the stored name/id for an existing account
+      // here: both are learned once the device is approved.
+      currentUser: {
+        id: "",
+        name: normalizedEmail.split("@")[0],
+        email: normalizedEmail,
+      },
+      accountKeyTrusted: false,
+      accountKeyOwnerEmail: normalizedEmail,
+      pendingApprovalRequest: null,
+      approvalStatus: null,
+      ...(s.accountPairingCache ? { accountPairingCache: null } : {}),
+    }));
+    await requestApprovalFor(get, set, normalizedEmail, pubJwk, label);
+    return get().accountKeyTrusted ? "signed_in" : "needs_approval";
+  },
+
+  switchToRememberedAccount: async (personId) => {
+    const rec = get().rememberedAccounts[personId];
+    if (!rec) throw new Error("That account isn't remembered on this device.");
+    const current = get().currentUser;
+    if (current?.id === personId) return;
+    if (current || (await hasAccountKey())) {
+      await get().switchAccountCleanly();
+    }
+    if (!(await restoreAccountKey(personId))) {
+      set((s) => {
+        const rest = { ...s.rememberedAccounts };
+        delete rest[personId];
+        return { rememberedAccounts: rest };
+      });
+      throw new Error("Please sign in to that account again.");
+    }
+    // Group slots are shared between accounts that belong to the same group:
+    // point them back at this account's key.
+    for (const gid of Object.keys(rec.tokens)) {
+      await bindAccountKeyToGroup(gid);
+    }
     set((s) => {
-      const retainedTokens: Record<string, GroupTokens> = {};
-      for (const [gid, tok] of Object.entries(s.tokens)) {
-        if (tok && tok.keyRegistered && tok.personId) {
-          retainedTokens[gid] = tok;
-        }
-      }
-      const preservedOwnerEmail =
-        s.currentUser?.email?.trim().toLowerCase() ??
-        s.accountKeyOwnerEmail ??
-        null;
+      const rest = { ...s.rememberedAccounts };
+      delete rest[personId];
       return {
-        currentUser: null,
-        accountKeyTrusted: false,
-        accountKeyOwnerEmail: preservedOwnerEmail,
-        accountKeyOwnerId: signedOutId ?? s.accountKeyOwnerId,
-        tokens: retainedTokens,
-        pendingQueue: [],
-        pendingNudgeReads: [],
-        conflicts: [],
-        pendingApprovalRequest: null,
-        approvalStatus: null,
-        accountPairingCache: null,
-        sentNudgeCooldowns: {},
-        activeNav: "dashboard",
-        activeGroupId: null,
+        rememberedAccounts: rest,
+        currentUser: {
+          id: rec.id,
+          name: rec.name,
+          email: rec.email,
+          ...(rec.upiId !== undefined ? { upiId: rec.upiId } : {}),
+        },
+        accountKeyTrusted: rec.accountKeyTrusted,
+        accountKeyOwnerEmail: rec.email.trim().toLowerCase(),
+        accountKeyOwnerId: rec.id,
+        tokens: { ...s.tokens, ...rec.tokens },
       };
     });
-    await clearPersistedQueryCache();
-    get().pushToast("Signed out", "info");
+    await invalidateUserGroups(rec.id);
+    get().pushToast(`Switched to ${rec.name}`, "success");
   },
 
   getSignOutOptions: async () => {
@@ -425,45 +630,34 @@ export const createSessionSlice: StateCreator<
 
   switchAccountCleanly: async (opts) => {
     clearPairingInFlight();
-    if (!opts?.keyRevoked) {
-      // The key is about to be deleted from this browser. Revoke it first
-      // (while it can still sign) so the old account doesn't keep a dead device.
-      const st = get();
-      const ownerId =
-        st.currentUser?.id ||
-        st.accountKeyOwnerId ||
-        Object.values(st.tokens).find((t) => t?.keyRegistered && t.personId)
-          ?.personId ||
-        null;
+    const st = get();
+    const ownerId =
+      st.currentUser?.id ||
+      st.accountKeyOwnerId ||
+      Object.values(st.tokens).find((t) => t?.keyRegistered && t.personId)
+        ?.personId ||
+      null;
+    if (opts?.keyRevoked) {
+      // The server already dropped this key (revoked, deleted account, or
+      // signed out on purpose): wipe ONLY this account's keys and records.
+      const groupIds = Object.entries(st.tokens)
+        .filter(([, t]) => t?.keyRegistered && (!ownerId || t.personId === ownerId))
+        .map(([gid]) => gid);
+      await clearActiveAccountKeys(groupIds);
+      if (ownerId) await forgetAccountKey(ownerId);
+      set((s) => {
+        const rest = { ...s.rememberedAccounts };
+        if (ownerId) delete rest[ownerId];
+        return { ...signedOutState(s), rememberedAccounts: rest };
+      });
+    } else {
+      // Default: keep the account signed in on this browser (key stays,
+      // remembered), and stop its push notifications here.
       await dropPushSubscription(ownerId);
-      if (ownerId && navigator.onLine) {
-        const kid = await settleWithin(getAccountKeyKid(), 2000);
-        if (kid) {
-          await settleWithin(
-            api.revokeAccountDevice(kid, ownerId, generateNonce()),
-            5000
-          );
-        }
-      }
+      await rememberActiveAccount(get, set);
+      set((s) => signedOutState(s));
     }
-    set({
-      currentUser: null,
-      accountKeyTrusted: false,
-      accountKeyOwnerEmail: null,
-      accountKeyOwnerId: null,
-      tokens: {},
-      pendingQueue: [],
-      pendingNudgeReads: [],
-      conflicts: [],
-      pendingApprovalRequest: null,
-      approvalStatus: null,
-      accountPairingCache: null,
-      sentNudgeCooldowns: {},
-      activeNav: "dashboard",
-      activeGroupId: null,
-    });
     await clearPersistedQueryCache();
-    await clearAllDeviceKeys();
   },
 
   updateMyUpiId: async (upiId) => {

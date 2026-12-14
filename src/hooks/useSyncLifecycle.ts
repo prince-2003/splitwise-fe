@@ -113,8 +113,10 @@ export function useSyncLifecycle({
     // link sent by someone else silently signs this browser into their
     // account (login CSRF).
     if (
+      // A claim link needs no guard: it only names a seat, and is accepted
+      // signed by this account or proven with an email code.
       ((st.currentUser &&
-        (accountLinkToken || (inviteGroupId && (inviteClaim || inviteLink)))) ||
+        (accountLinkToken || (inviteGroupId && inviteLink))) ||
         (!st.currentUser && accountLinkToken)) &&
       onConfirmExternalInviteRef.current
     ) {

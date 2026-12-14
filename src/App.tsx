@@ -31,6 +31,8 @@ import { useAddExpenseAccess } from "@/app/useAddExpenseAccess";
 import { SwUpdateBanner } from "@/app/SwUpdateBanner";
 import { useAuthFlowState } from "@/app/useAuthFlowState";
 import { useDraftRestore } from "@/app/useDraftRestore";
+import { usePendingJoin } from "@/app/usePendingJoin";
+import { useApprovalDeepLink } from "@/app/useApprovalDeepLink";
 import { useFullLedgerHydration } from "@/app/useFullLedgerHydration";
 import { useIsDesktop } from "@/app/useIsDesktop";
 import { useOverlayActions } from "@/app/useOverlayActions";
@@ -48,6 +50,8 @@ export default function App() {
     pendingApprovalRequest,
     approvalStatus,
     setActiveNav,
+    pendingJoinGroupId,
+    setPendingJoinGroupId,
   } = useAppStore();
 
   const accountKeyReady = useAccountKeyReady();
@@ -118,6 +122,8 @@ export default function App() {
     setVerifyDismissed,
     welcomeRecoveryMode,
     setWelcomeRecoveryMode,
+    welcomeStartMode,
+    setWelcomeStartMode,
     onboarded,
     handleCompleteOnboarding,
   } = useAuthFlowState({
@@ -125,6 +131,9 @@ export default function App() {
     currentUser,
     pendingApprovalRequestId: pendingApprovalRequest?.requestId,
   });
+
+  usePendingJoin(hasTrustedAccountAccess);
+  useApprovalDeepLink();
 
   const updateBlocked = anyOverlayOpen || pendingQueue.length > 0;
   const { swUpdateReady, swBannerSnoozed } = useSwUpdate(
@@ -240,7 +249,13 @@ export default function App() {
           setWelcomeRecoveryMode(true);
           setActiveNav("dashboard", null);
         }}
-        onJoined={() => setActiveNav("group", activeGroupId)}
+        onChooseSignIn={(mode) => {
+          // Joining needs an account: sign up / sign in first, then the app
+          // joins this group (signed) automatically.
+          setPendingJoinGroupId(activeGroupId);
+          setWelcomeStartMode(mode);
+          setActiveNav("dashboard", null);
+        }}
       />
     );
   }
@@ -257,13 +272,25 @@ export default function App() {
         />
       );
     }
-    if (!welcomeRecoveryMode && !onboarded) {
+    if (!welcomeRecoveryMode && !onboarded && !pendingJoinGroupId) {
       return renderStandalone(
         <OnboardingCarousel onComplete={handleCompleteOnboarding} />
       );
     }
     return renderStandalone(
       <WelcomeEntryView
+        initialMode={welcomeStartMode}
+        inviteContext={
+          pendingJoinGroupId
+            ? {
+                groupName: groups.find((g) => g.id === pendingJoinGroupId)?.name,
+                onPreviewViewOnly: () => {
+                  setPendingJoinGroupId(null);
+                  setActiveNav("group", pendingJoinGroupId);
+                },
+              }
+            : undefined
+        }
         initialRecoveryMode={welcomeRecoveryMode}
         onSuccess={() => {
           setWelcomeRecoveryMode(false);

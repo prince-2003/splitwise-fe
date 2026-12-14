@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
 import { isDirectLedger } from "@/core/directLedger";
 import { computeGroupBalances, formatINR } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
+import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Settlement } from "@/core/types";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION } from "@/ui/motion";
@@ -29,10 +29,22 @@ export function SidebarGroups({
   settlements,
   onNewGroup,
 }: SidebarGroupsProps) {
-  const { currentUser, activeNav, activeGroupId, setActiveNav } = useAppStore();
+  const { currentUser, activeNav, activeGroupId, setActiveNav, tokens, openEmailSheet } =
+    useAppStore();
   const [archivedOpen, setArchivedOpen] = useState(false);
   const currentUserId = currentUser?.id ?? "";
   const visibleGroups = [...activeVisibleGroups, ...archivedVisibleGroups];
+  // A group that only invited an unverified email can't be opened yet: offer the email code instead.
+  const openGroup = (group: Group) => {
+    if (
+      group.emailVerificationRequired &&
+      !isTokenForUser(tokens[group.id], currentUserId, true)
+    ) {
+      openEmailSheet("verify");
+      return;
+    }
+    setActiveNav("group", group.id);
+  };
 
   return (
     <div
@@ -118,7 +130,7 @@ export function SidebarGroups({
                   aria-current={isSelected ? "page" : undefined}
                   aria-label={`${group.name} (${netText})`}
                   title={`${group.name} · ${netText}`}
-                  onClick={() => setActiveNav("group", group.id)}
+                  onClick={() => openGroup(group)}
                   className={`relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     isSelected
                       ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
@@ -143,7 +155,7 @@ export function SidebarGroups({
                 key={group.id}
                 type="button"
                 aria-current={isSelected ? "page" : undefined}
-                onClick={() => setActiveNav("group", group.id)}
+                onClick={() => openGroup(group)}
                 className={`w-full min-h-[40px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   isSelected
                     ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
@@ -209,7 +221,7 @@ export function SidebarGroups({
                         key={group.id}
                         type="button"
                         aria-current={isSelected ? "page" : undefined}
-                        onClick={() => setActiveNav("group", group.id)}
+                        onClick={() => openGroup(group)}
                         className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer opacity-80 hover:opacity-100 ${
                           isSelected
                             ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"

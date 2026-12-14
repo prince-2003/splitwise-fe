@@ -13,9 +13,11 @@ export interface SwitchAccountControlProps {
 type Phase = "idle" | "confirm" | "working";
 
 /**
- * "Switch account" with a single plain confirmation. Behind the scenes it
- * fully signs this device out (revokes and wipes its key) when the account has
- * another way back in, and otherwise keeps this device remembered.
+ * "Switch account". By default the current account stays signed in on this
+ * browser (its key is remembered), so switching back is one tap and needs no
+ * approval; other remembered accounts are listed for one-tap switching. On a
+ * shared device the user can instead remove the account entirely: its key is
+ * deleted on the server (DELETE own kid) and everything local is wiped.
  */
 export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlProps) {
   const pendingQueue = useAppStore((s) => s.pendingQueue);
@@ -23,7 +25,18 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
   const getSignOutOptions = useAppStore((s) => s.getSignOutOptions);
   const signOutDevice = useAppStore((s) => s.signOutDevice);
   const logoutUser = useAppStore((s) => s.logoutUser);
+  const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
+  const switchToRememberedAccount = useAppStore(
+    (s) => s.switchToRememberedAccount
+  );
+  const rememberedAccounts = useAppStore((s) => s.rememberedAccounts);
+  const currentUser = useAppStore((s) => s.currentUser);
   const pushToast = useAppStore((s) => s.pushToast);
+  const [sharedDevice, setSharedDevice] = useState(false);
+  const [noWayBack, setNoWayBack] = useState(false);
+  const others = Object.values(rememberedAccounts)
+    .filter((a) => a.id !== currentUser?.id)
+    .sort((a, b) => b.lastUsedAt - a.lastUsedAt);
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
@@ -48,12 +61,40 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
 
   const start = () => {
     setError("");
+    setSharedDevice(false);
+    setNoWayBack(false);
     setPhase("confirm");
   };
 
   const cancel = () => {
     setError("");
+    setSharedDevice(false);
     setPhase("idle");
+  };
+
+  // Warn before removing the only way into an account from this device.
+  const handleSharedToggle = async (checked: boolean) => {
+    setSharedDevice(checked);
+    setNoWayBack(false);
+    if (!checked) return;
+    const options = await getSignOutOptions();
+    if (mountedRef.current && options.mode === "no_recovery") setNoWayBack(true);
+  };
+
+  const switchTo = async (personId: string) => {
+    haptic("tap");
+    setPhase("working");
+    setError("");
+    try {
+      await switchToRememberedAccount(personId);
+      onDone?.();
+    } catch (err) {
+      if (!mountedRef.current) return;
+      const msg = err instanceof Error ? err.message : "Could not switch.";
+      setError(msg);
+      pushToast(msg, "error");
+      setPhase("confirm");
+    }
   };
 
   const signOut = async () => {
@@ -61,11 +102,22 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
     setPhase("working");
     setError("");
     try {
-      const options = await getSignOutOptions();
-      if (options.mode === "full") {
-        await signOutDevice();
-      } else {
+      if (!sharedDevice) {
         await logoutUser();
+      } else {
+        const options = await getSignOutOptions();
+        if (options.mode === "unavailable" && options.reason === "limited") {
+          // Group-only key: nothing to delete server-side, just wipe locally.
+          await switchAccountCleanly({ keyRevoked: true });
+        } else if (options.mode === "unavailable") {
+          throw new Error(
+            options.reason === "offline"
+              ? "You're offline — reconnect to remove this account from the device."
+              : "Could not remove this account from the device. Try again."
+          );
+        } else {
+          await signOutDevice();
+        }
       }
       onDone?.();
     } catch (err) {
@@ -73,7 +125,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
       const msg = err instanceof Error ? err.message : "Could not sign out.";
       setError(msg);
       pushToast(msg, "error");
-      setPhase("idle");
+      setPhase("confirm");
     }
   };
 
@@ -126,8 +178,59 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
       className="rounded-xl border p-3 space-y-2.5 bg-light-surface-subtle border-warm-stone"
     >
       <p className={`${textSize} font-semibold text-light-on-surface`}>
-        Sign out of this account?
+        Switch account
       </p>
+      {others.length > 0 && (
+        <ul className="space-y-1" aria-label="Accounts on this device">
+          {others.map((a) => (
+            <li key={a.id}>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void switchTo(a.id)}
+                className={`w-full text-left ${secondaryBtn} flex flex-col`}
+              >
+                <span className="font-semibold truncate">
+                  Switch to {a.name}
+                </span>
+                <span className="text-light-on-surface-muted font-normal truncate">
+                  {a.email}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className={`${textSize} text-light-on-surface-muted`}>
+        {currentUser?.name ?? "This account"} stays signed in here, so you can
+        switch back in one tap.
+      </p>
+      <label
+        className={`flex items-start gap-2 ${textSize} text-light-on-surface cursor-pointer`}
+      >
+        <input
+          type="checkbox"
+          checked={sharedDevice}
+          disabled={busy}
+          onChange={(e) => void handleSharedToggle(e.target.checked)}
+          className="mt-0.5 h-4 w-4 shrink-0 accent-obsidian"
+        />
+        <span>
+          This is a shared device — remove{" "}
+          {currentUser?.name || currentUser?.email || "this account"} from it
+        </span>
+      </label>
+      {sharedDevice && noWayBack && (
+        <p role="alert" className={`${textSize} font-medium text-on-amber-tint`}>
+          This is the only way into this account: you&apos;ll need a passkey, a
+          backup code or an email code to get back in.
+        </p>
+      )}
+      {error && (
+        <p role="alert" className={`${textSize} text-light-error`}>
+          {error}
+        </p>
+      )}
       {unsyncedCount > 0 && (
         <p role="alert" className={`${textSize} font-medium text-on-amber-tint`}>
           {unsyncedCount} unsynced {unsyncedCount === 1 ? "item" : "items"} will
@@ -144,7 +247,11 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
           onClick={() => void signOut()}
           className={`flex-1 ${dangerBtn}`}
         >
-          {busy ? "Signing out…" : "Sign out"}
+          {busy
+            ? "Signing out…"
+            : sharedDevice
+              ? "Remove and sign out"
+              : "Sign out"}
         </button>
         <button
           type="button"

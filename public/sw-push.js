@@ -61,7 +61,8 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const rawUrl = event.notification?.data?.url;
-  const targetUrl = toSafeSameOriginPath(rawUrl);
+  const isApproval = event.notification?.tag === "splitr-device-approval";
+  const targetUrl = isApproval ? "/?approvals=1" : toSafeSameOriginPath(rawUrl);
 
   event.waitUntil(
     self.clients
@@ -69,6 +70,10 @@ self.addEventListener("notificationclick", (event) => {
       .then(async (clientList) => {
         for (const client of clientList) {
           if ("focus" in client) {
+            if (isApproval) {
+              client.postMessage({ type: "splitr-open-approvals" });
+              return client.focus();
+            }
             if (
               targetUrl !== "/" &&
               "navigate" in client &&

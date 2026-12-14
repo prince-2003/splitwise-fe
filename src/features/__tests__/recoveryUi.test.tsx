@@ -217,11 +217,13 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
         groups: [],
       });
 
-    const { unmount } = render(<WelcomeEntryView />);
+    const { unmount } = render(<WelcomeEntryView initialMode="existing" />);
     expect(
-      screen.getByRole("button", { name: /Sign in with Passkey/i })
+      screen.getByRole("button", { name: /Use a passkey/i })
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Recover account/i }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /More ways to sign in/i })
+    );
     expect(
       screen.getByRole("button", { name: /Use a backup code/i })
     ).toBeInTheDocument();

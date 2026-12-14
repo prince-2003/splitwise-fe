@@ -22,6 +22,7 @@ export type {
   ApprovalStatus,
   IncomingApproval,
   PendingApproval,
+  RememberedAccount,
   SignOutOptions,
 } from "@/core/store/types";
 
@@ -49,6 +50,8 @@ export const useAppStore = create<AppStore>()(
         accountKeyTrusted: state.accountKeyTrusted,
         accountKeyOwnerEmail: state.accountKeyOwnerEmail,
         accountKeyOwnerId: state.accountKeyOwnerId,
+        // Accounts kept signed in on this browser (keys live in IndexedDB; no secrets here).
+        rememberedAccounts: state.rememberedAccounts,
         tokens: sanitizeTokensForPersist(state.tokens),
         pendingQueue: state.pendingQueue,
         pendingNudgeReads: state.pendingNudgeReads,

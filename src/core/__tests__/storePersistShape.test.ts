@@ -21,6 +21,7 @@ describe("store persist config", () => {
         "currentUser",
         "pendingNudgeReads",
         "pendingQueue",
+        "rememberedAccounts",
         "simplifyDebts",
         "tokens",
       ].sort()

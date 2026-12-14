@@ -2,8 +2,8 @@ import { WS_SERVER_EVENTS, WS_CLIENT_EVENTS, type WsServerEventType } from "@/co
 import {
   generateNonce,
   hasAccountKey,
-  signAccountRequest,
-  signDeviceRequest,
+  signAccountRequestWithKid,
+  signDeviceRequestWithKid,
 } from "@/core/deviceAuth";
 import { getWsUrl } from "@/core/env";
 import { useSecurityAlertsStore } from "@/core/securityAlerts";
@@ -97,7 +97,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
         if (useAccountKey) {
           const nonce = generateNonce();
           const timestamp = String(Date.now());
-          const signature = await signAccountRequest("WS", "/ws", nonce, "", timestamp);
+          const { signature, kid } = await signAccountRequestWithKid("WS", "/ws", nonce, "", timestamp);
           if (ws.readyState === WebSocket.OPEN) {
             ws.send(
               JSON.stringify({
@@ -106,13 +106,14 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
                 nonce,
                 timestamp,
                 signature,
+                kid,
               })
             );
           }
         } else if (cb.proof) {
           const nonce = generateNonce();
           const timestamp = String(Date.now());
-          const signature = await signDeviceRequest(
+          const { signature, kid } = await signDeviceRequestWithKid(
             cb.proof.groupId,
             "WS",
             "/ws",
@@ -129,6 +130,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
                 nonce,
                 timestamp,
                 signature,
+                kid,
               })
             );
           }

@@ -17,6 +17,9 @@ export const createUiSlice: StateCreator<
   toasts: [],
   setActiveNav: (nav, groupId = null) =>
     set({ activeNav: nav, activeGroupId: groupId }),
+  emailSheet: null,
+  openEmailSheet: (mode) => set({ emailSheet: mode }),
+  closeEmailSheet: () => set({ emailSheet: null }),
 
   setOnlineStatus: (online) => {
     const wasOffline = !get().isOnline;

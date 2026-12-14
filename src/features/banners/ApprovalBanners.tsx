@@ -6,6 +6,7 @@ import { useIncomingApprovalsQuery } from "@/hooks/useSplitrData";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { IncomingApprovalCard } from "@/features/banners/IncomingApprovalCard";
 import { SHEET_SPRING } from "@/ui/motion";
 
 function formatCode(code: string): string {
@@ -14,17 +15,6 @@ function formatCode(code: string): string {
     return `${clean.slice(0, 3)} ${clean.slice(3)}`;
   }
   return code;
-}
-
-function normalizeCode(code: string): string {
-  return code.replace(/\D+/g, "");
-}
-
-function formatRequestedAt(createdAt: string): string {
-  const ts = Date.parse(createdAt);
-  if (!Number.isFinite(ts)) return "";
-  const mins = Math.max(0, Math.round((Date.now() - ts) / 60_000));
-  return mins < 1 ? " just now" : ` ${mins} min ago`;
 }
 
 export interface ApprovalBannersProps {
@@ -56,18 +46,10 @@ export function ApprovalBanners({
     approvalStatus,
     dismissOutgoingApproval,
     resendOutgoingApproval,
-    respondIncomingApproval,
     logoutUser,
-    pushToast,
   } = useAppStore();
 
   const [resending, setResending] = useState(false);
-  const [typedCodes, setTypedCodes] = useState<Record<string, string>>({});
-  const [codeErrors, setCodeErrors] = useState<Record<string, string>>({});
-  const [respondingAction, setRespondingAction] = useState<{
-    id: string;
-    action: "approve" | "deny";
-  } | null>(null);
 
   const approvalsQuery = useIncomingApprovalsQuery(
     hasTrustedAccountAccess && incomingApprovalsProp === undefined
@@ -93,8 +75,11 @@ export function ApprovalBanners({
         !verifiedGroupId &&
         activeNav !== "devices"));
 
+  // The Devices page lists pending requests itself.
   const showIncomingBanners =
-    hasTrustedAccountAccess && incomingApprovals.length > 0;
+    hasTrustedAccountAccess &&
+    incomingApprovals.length > 0 &&
+    activeNav !== "devices";
 
   const handleResend = async () => {
     if (resending || !isOnline) return;
@@ -103,43 +88,6 @@ export function ApprovalBanners({
       await resendOutgoingApproval();
     } finally {
       setResending(false);
-    }
-  };
-
-  const handleRespond = async (
-    requestId: string,
-    action: "approve" | "deny"
-  ) => {
-    if (respondingAction) return;
-    // Approval grants full account access: the code shown on the requesting
-    // device must be typed here and is verified by the server, so a blind tap
-    // on an attacker's request (they only need the victim's email) can't
-    // approve it. The server never sends the code to this device.
-    const typed = normalizeCode(typedCodes[requestId] ?? "");
-    if (action === "approve" && typed.length !== 6) return;
-    setRespondingAction({ id: requestId, action });
-    setCodeErrors((cur) => {
-      if (!(requestId in cur)) return cur;
-      const next = { ...cur };
-      delete next[requestId];
-      return next;
-    });
-    try {
-      await respondIncomingApproval(
-        requestId,
-        action,
-        action === "approve" ? typed : undefined
-      );
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Could not process sign-in request";
-      if (action === "approve") {
-        setCodeErrors((cur) => ({ ...cur, [requestId]: message }));
-      } else {
-        pushToast(message, "error");
-      }
-    } finally {
-      setRespondingAction((cur) => (cur?.id === requestId ? null : cur));
     }
   };
 
@@ -252,117 +200,17 @@ export function ApprovalBanners({
       )}
 
       {showIncomingBanners &&
-        incomingApprovals.map((req) => {
-          const isBusy = respondingAction?.id === req._id;
-          const isDenying = isBusy && respondingAction?.action === "deny";
-          const isApproving = isBusy && respondingAction?.action === "approve";
-          const typed = normalizeCode(typedCodes[req._id] ?? "");
-          const codeTyped = typed.length === 6;
-          const codeError = codeErrors[req._id];
-          return (
-            <motion.div
-              key={req._id}
-              initial={{ opacity: 0, y: -12, scale: 0.98 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -10, scale: 0.98 }}
-              transition={SHEET_SPRING}
-            >
-              <Card
-                variant="obsidian"
-                padding="md"
-                role="alert"
-                className="flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-              >
-                <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <div className="w-9 h-9 rounded-lg bg-light-secondary flex items-center justify-center shrink-0">
-                    <Icon
-                      name="verified_user"
-                      size={18}
-                      className="text-emerald"
-                    />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-body-sm text-on-obsidian">
-                      A device calling itself{" "}
-                      <strong className="font-semibold">{req.deviceLabel}</strong>{" "}
-                      wants to sign in to your Splitr
-                      {formatRequestedAt(req.createdAt)}.
-                    </p>
-                    <p className="text-body-sm text-warm-stone mt-0.5">
-                      Only approve if you started this yourself. Type the code
-                      shown on that device:
-                    </p>
-                    <label
-                      htmlFor={`approval-code-${req._id}`}
-                      className="sr-only"
-                    >
-                      6-digit code shown on the new device
-                    </label>
-                    <input
-                      id={`approval-code-${req._id}`}
-                      inputMode="numeric"
-                      autoComplete="one-time-code"
-                      maxLength={6}
-                      placeholder="123456"
-                      value={typedCodes[req._id] ?? ""}
-                      onChange={(e) => {
-                        const next = normalizeCode(e.target.value).slice(0, 6);
-                        setTypedCodes((cur) => ({ ...cur, [req._id]: next }));
-                        setCodeErrors((cur) => {
-                          if (!(req._id in cur)) return cur;
-                          const rest = { ...cur };
-                          delete rest[req._id];
-                          return rest;
-                        });
-                      }}
-                      disabled={isBusy}
-                      aria-invalid={Boolean(codeError)}
-                      aria-describedby={
-                        codeError ? `approval-code-err-${req._id}` : undefined
-                      }
-                      className="mt-2 w-36 min-h-[44px] rounded-lg bg-light-secondary border border-warm-stone/40 px-3 text-[16px] tabular-mono tracking-wider text-on-obsidian placeholder:text-warm-stone/60 focus:outline-none focus:ring-2 focus:ring-emerald"
-                    />
-                    {codeError && (
-                      <p
-                        id={`approval-code-err-${req._id}`}
-                        aria-live="polite"
-                        className="text-body-sm text-coral-tint mt-1"
-                      >
-                        {codeError} If you didn&apos;t request this, tap Deny.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    loading={isDenying}
-                    loadingText="Denying..."
-                    disabled={isBusy}
-                    onClick={() => void handleRespond(req._id, "deny")}
-                    className="bg-light-secondary text-on-obsidian hover:bg-light-secondary/80"
-                  >
-                    Deny
-                  </Button>
-
-                  <Button
-                    variant="emerald"
-                    size="sm"
-                    loading={isApproving}
-                    loadingText="Approving..."
-                    disabled={isBusy || !codeTyped}
-                    onClick={() => void handleRespond(req._id, "approve")}
-                  >
-                    <Icon name="check" size={15} />
-                    <span>Approve</span>
-                  </Button>
-                </div>
-              </Card>
-            </motion.div>
-          );
-        })}
+        incomingApprovals.map((req) => (
+          <motion.div
+            key={req._id}
+            initial={{ opacity: 0, y: -12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -10, scale: 0.98 }}
+            transition={SHEET_SPRING}
+          >
+            <IncomingApprovalCard req={req} />
+          </motion.div>
+        ))}
     </AnimatePresence>
   );
 }

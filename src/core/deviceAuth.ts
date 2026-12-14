@@ -171,14 +171,29 @@ export async function syncGroupKeyToAccount(groupId: string): Promise<boolean> {
   }
 }
 
-async function signWithSlot(
+/**
+ * Canonical key id of a public JWK: first 16 hex chars of sha256(`${x}:${y}`).
+ * Must stay identical to the backend's `computeKid` (src/utils/crypto.ts); see the shared
+ * test vector in deviceAuth.test.ts. Sent as `x-key-id` / WS `kid` purely as a lookup hint
+ * (never part of the signed canonical string).
+ */
+export async function computeKidFromJwk(jwk: JsonWebKey): Promise<string> {
+  return (await sha256Hex(`${jwk.x}:${jwk.y}`)).slice(0, 16);
+}
+
+export interface SignedWithKid {
+  signature: string;
+  kid: string;
+}
+
+async function signWithSlotAndKid(
   slot: string,
   method: string,
   apiPath: string,
   nonce: string,
   bodyString: string,
   timestamp: string = String(Date.now())
-): Promise<string> {
+): Promise<SignedWithKid> {
   const kp = await getOrCreateGroupKeyPair(slot);
   const bodyHash = await sha256Hex(bodyString);
   const canonical = buildCanonicalRequest({ method, apiPath, timestamp, nonce, bodyHash });
@@ -189,7 +204,42 @@ async function signWithSlot(
     new TextEncoder().encode(canonical)
   );
 
-  return toBase64(sigBuf);
+  const kid = await computeKidFromJwk(await crypto.subtle.exportKey("jwk", kp.publicKey));
+  return { signature: toBase64(sigBuf), kid };
+}
+
+async function signWithSlot(
+  slot: string,
+  method: string,
+  apiPath: string,
+  nonce: string,
+  bodyString: string,
+  timestamp: string = String(Date.now())
+): Promise<string> {
+  return (await signWithSlotAndKid(slot, method, apiPath, nonce, bodyString, timestamp)).signature;
+}
+
+/** Like `signDeviceRequest` but also returns the signing key's kid (for `x-key-id` / WS `kid`). */
+export function signDeviceRequestWithKid(
+  groupId: string,
+  method: string,
+  apiPath: string,
+  nonce: string,
+  bodyString: string,
+  timestamp: string = String(Date.now())
+): Promise<SignedWithKid> {
+  return signWithSlotAndKid(groupId, method, apiPath, nonce, bodyString, timestamp);
+}
+
+/** Like `signAccountRequest` but also returns the signing key's kid (for `x-key-id` / WS `kid`). */
+export function signAccountRequestWithKid(
+  method: string,
+  apiPath: string,
+  nonce: string,
+  bodyString: string,
+  timestamp: string = String(Date.now())
+): Promise<SignedWithKid> {
+  return signWithSlotAndKid(ACCOUNT_KEY_SLOT, method, apiPath, nonce, bodyString, timestamp);
 }
 
 /**
@@ -255,8 +305,7 @@ export async function getCurrentGroupKeyKid(
     const existing = await idbGet<CryptoKeyPair>(groupId);
     if (!existing?.publicKey) return null;
     const jwk = await crypto.subtle.exportKey("jwk", existing.publicKey);
-    const digestHex = await sha256Hex(`${jwk.x}:${jwk.y}`);
-    return digestHex.slice(0, 16);
+    return await computeKidFromJwk(jwk);
   } catch {
     return null;
   }
@@ -264,4 +313,83 @@ export async function getCurrentGroupKeyKid(
 
 export async function getAccountKeyKid(): Promise<string | null> {
   return getCurrentGroupKeyKid(ACCOUNT_KEY_SLOT);
+}
+
+// ---------------------------------------------------------------------------
+// Remembered accounts: keys are strictly per account.
+//
+// The active account's keypair lives in ACCOUNT_KEY_SLOT (and is copied into
+// each of its group slots). When the user switches accounts without removing
+// this device, the key is *stashed* under `acct:<personId>` and the active slot
+// is emptied, so the next identity can only ever get a fresh key and can never
+// sign with another account's key. Switching back restores the stashed key.
+// ---------------------------------------------------------------------------
+
+const STASH_PREFIX = "acct:";
+
+async function idbDelete(key: string): Promise<void> {
+  const db = await openAuthDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readwrite");
+    const req = tx.objectStore(STORE_NAME).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Moves the active account key into the per-account stash and empties the active slot. */
+export async function stashAccountKey(personId: string): Promise<boolean> {
+  try {
+    const kp = await idbGet<CryptoKeyPair>(ACCOUNT_KEY_SLOT);
+    if (!kp?.privateKey || !kp?.publicKey) return false;
+    await idbPut(`${STASH_PREFIX}${personId}`, kp);
+    await idbDelete(ACCOUNT_KEY_SLOT);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Restores a stashed account key into the active slot (it stays stashed too). */
+export async function restoreAccountKey(personId: string): Promise<boolean> {
+  try {
+    const kp = await idbGet<CryptoKeyPair>(`${STASH_PREFIX}${personId}`);
+    if (!kp?.privateKey || !kp?.publicKey) return false;
+    await idbPut(ACCOUNT_KEY_SLOT, kp);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function hasStashedAccountKey(personId: string): Promise<boolean> {
+  try {
+    const kp = await idbGet<CryptoKeyPair>(`${STASH_PREFIX}${personId}`);
+    return !!(kp?.privateKey && kp?.publicKey);
+  } catch {
+    return false;
+  }
+}
+
+/** Deletes one account's stashed key. */
+export async function forgetAccountKey(personId: string): Promise<void> {
+  try {
+    await idbDelete(`${STASH_PREFIX}${personId}`);
+  } catch {
+    // Ignore IndexedDB unavailability
+  }
+}
+
+/**
+ * Deletes the ACTIVE account's keys (active slot + the given group slots) and
+ * nothing else: other remembered accounts' stashed keys are untouched.
+ */
+export async function clearActiveAccountKeys(groupIds: string[]): Promise<void> {
+  for (const id of [ACCOUNT_KEY_SLOT, ...groupIds]) {
+    try {
+      await idbDelete(id);
+    } catch {
+      // Ignore IndexedDB unavailability
+    }
+  }
 }

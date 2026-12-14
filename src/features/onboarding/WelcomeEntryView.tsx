@@ -1,6 +1,8 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useAppStore } from "@/core/store";
+import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
+import { startEmailCode } from "@/features/onboarding/emailCode";
 import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Button } from "@/ui/Button";
@@ -14,24 +16,46 @@ import {
   loginWithPasskey,
 } from "@/utils/accountRecovery";
 
+export type WelcomeMode = "choose" | "new" | "existing";
+
 export interface WelcomeEntryViewProps {
+  /** Which screen to start on: the two-button chooser (default), sign-up, or sign-in. */
+  initialMode?: WelcomeMode;
+  /** Set when the user arrived from a group invite link: they sign in first, then join. */
+  inviteContext?: { groupName?: string; onPreviewViewOnly?: () => void };
   initialRecoveryMode?: boolean;
   onLinkExistingDevice?: () => void;
   onSuccess?: () => void;
 }
 
 export function WelcomeEntryView({
+  initialMode = "choose",
+  inviteContext,
   initialRecoveryMode = false,
   onLinkExistingDevice,
   onSuccess,
 }: WelcomeEntryViewProps) {
   const loginUser = useAppStore((s) => s.loginUser);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
+  const startApprovalSignIn = useAppStore((s) => s.startApprovalSignIn);
+  const switchToRememberedAccount = useAppStore(
+    (s) => s.switchToRememberedAccount
+  );
+  const rememberedAccounts = useAppStore((s) => s.rememberedAccounts);
+  const rememberedList = Object.values(rememberedAccounts).sort(
+    (a, b) => b.lastUsedAt - a.lastUsedAt
+  );
+  const [mode, setMode] = useState<WelcomeMode>(initialMode);
+  const [switchingId, setSwitchingId] = useState<string | null>(null);
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // "code" = the user asked for an emailed one-time code and is entering it.
+  const [step, setStep] = useState<"details" | "code">("details");
+  const [codeCooldown, setCodeCooldown] = useState(60);
+  const [codeNotice, setCodeNotice] = useState("");
 
   const [recoveryMode, setRecoveryMode] = useState(initialRecoveryMode);
   const [recoveryLink, setRecoveryLink] = useState("");
@@ -47,6 +71,53 @@ export function WelcomeEntryView({
     setRecoveryMode(initialRecoveryMode);
   }, [initialRecoveryMode]);
 
+  useEffect(() => {
+    setMode(initialMode);
+  }, [initialMode]);
+
+  const chooseMode = (next: WelcomeMode) => {
+    setError("");
+    setStep("details");
+    setShowRecoverOptions(false);
+    setMode(next);
+  };
+
+  const handleSwitchRemembered = async (personId: string) => {
+    if (switchingId) return;
+    setSwitchingId(personId);
+    setError("");
+    try {
+      await switchToRememberedAccount(personId);
+      onSuccess?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not switch account.");
+    } finally {
+      setSwitchingId(null);
+    }
+  };
+
+  // "I already use Splitr": approval first (needs only the email).
+  const handleExistingSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setError("Enter the email address you use with Splitr.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await startApprovalSignIn(trimmedEmail);
+      onSuccess?.();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not connect to Splitr."
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -58,8 +129,25 @@ export function WelcomeEntryView({
     }
     setSubmitting(true);
     try {
-      await loginUser(trimmedName, trimmedEmail);
-      onSuccess?.();
+      const started = await startEmailCode(trimmedEmail, "sign_in");
+      if (started.kind === "unsupported") {
+        // Older backend without email codes: keep the previous sign-up flow.
+        await loginUser(trimmedName, trimmedEmail);
+        onSuccess?.();
+        return;
+      }
+      if (started.kind === "error") {
+        setError(started.message);
+        return;
+      }
+      if (started.kind === "cooldown") {
+        setCodeCooldown(started.retryAfterSeconds);
+        setCodeNotice("We just sent you a code. Check your inbox.");
+      } else {
+        setCodeCooldown(started.resendAfterSeconds);
+        setCodeNotice("");
+      }
+      setStep("code");
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Could not connect to Splitr."
@@ -68,6 +156,25 @@ export function WelcomeEntryView({
       setSubmitting(false);
     }
   };
+
+  const finishEmailSignIn = useCallback(
+    async (
+      emailProofToken: string,
+      opts: { replaceExistingDevices: boolean }
+    ) => {
+      await loginUser(name.trim(), email.trim(), {
+        emailProofToken,
+        replaceExistingDevices: opts.replaceExistingDevices,
+      });
+    },
+    [loginUser, name, email]
+  );
+
+  // "Approve from another device": the existing approval flow, no proof.
+  const approveFromAnotherDevice = useCallback(async () => {
+    await loginUser(name.trim(), email.trim());
+    onSuccess?.();
+  }, [loginUser, name, email, onSuccess]);
 
   const handlePairTrigger = () => {
     if (onLinkExistingDevice) {
@@ -333,11 +440,111 @@ export function WelcomeEntryView({
                     </button>
                   </div>
                 </div>
-              ) : (
+              ) : step === "code" ? (
+                <EmailCodeFlow
+                  email={email.trim()}
+                  purpose="sign_in"
+                  initialCooldownSeconds={codeCooldown}
+                  initialNotice={codeNotice}
+                  finish={finishEmailSignIn}
+                  onApproveElsewhere={approveFromAnotherDevice}
+                  onComplete={() => onSuccess?.()}
+                  onChangeEmail={() => setStep("details")}
+                />
+              ) : mode === "choose" ? (
+                <div className="space-y-[clamp(0.625rem,1.6dvh,1rem)]">
+                  <div>
+                    <h2 className="text-headline-md font-semibold text-light-on-surface">
+                      {inviteContext?.groupName
+                        ? `Sign in to join ${inviteContext.groupName}`
+                        : "Get started"}
+                    </h2>
+                    {inviteContext && (
+                      <p className="text-body-sm text-light-on-surface-muted mt-1">
+                        Sign up or sign in first, then you&apos;ll join this group
+                        automatically.
+                      </p>
+                    )}
+                  </div>
+
+                  {rememberedList.length > 0 && (
+                    <div className="space-y-1.5" data-testid="remembered-accounts">
+                      <p className="text-label-sm font-semibold text-light-on-surface-muted">
+                        Signed in on this device
+                      </p>
+                      {rememberedList.map((acct) => (
+                        <button
+                          key={acct.id}
+                          type="button"
+                          disabled={!!switchingId}
+                          onClick={() => void handleSwitchRemembered(acct.id)}
+                          className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-left flex items-center justify-between gap-2 hover:bg-light-surface-subtle cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-label-lg font-semibold text-light-on-surface truncate">
+                              Continue as {acct.name}
+                            </span>
+                            <span className="block text-label-sm text-light-on-surface-muted truncate">
+                              {acct.email}
+                            </span>
+                          </span>
+                          <Icon name="chevron_right" size={18} />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {error && (
+                    <p role="alert" className="text-body-sm text-light-error">
+                      {error}
+                    </p>
+                  )}
+
+                  <div className="flex flex-col gap-2">
+                    <Button
+                      type="button"
+                      variant="primary"
+                      onClick={() => chooseMode("new")}
+                      className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
+                    >
+                      I&apos;m new to Splitr
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      onClick={() => chooseMode("existing")}
+                      className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
+                    >
+                      I already use Splitr
+                    </Button>
+                    {inviteContext?.onPreviewViewOnly && (
+                      <button
+                        type="button"
+                        onClick={inviteContext.onPreviewViewOnly}
+                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface-muted underline underline-offset-4"
+                      >
+                        Just preview the group
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="text-center text-label-sm leading-snug text-light-on-surface-muted">
+                    By continuing you agree to the{" "}
+                    <a href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm">
+                      Terms
+                    </a>{" "}
+                    and{" "}
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm">
+                      Privacy Policy
+                    </a>
+                    .
+                  </p>
+                </div>
+              ) : mode === "new" ? (
                 <>
                   <div>
                     <h2 className="text-headline-md font-semibold text-light-on-surface">
-                      Get started
+                      Create your account
                     </h2>
                   </div>
 
@@ -396,7 +603,7 @@ export function WelcomeEntryView({
                       variant="primary"
                       loading={submitting}
                       loadingText="Connecting..."
-                      disabled={submitting || passkeyLoading}
+                      disabled={submitting}
                       className="mt-0.5 w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                     >
                       Continue
@@ -404,26 +611,73 @@ export function WelcomeEntryView({
                   </form>
 
                   <p className="text-center text-label-sm leading-snug text-light-on-surface-muted">
-                    By continuing you agree to the{" "}
-                    <a
-                      href="/terms"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
-                    >
-                      Terms
-                    </a>{" "}
-                    and{" "}
-                    <a
-                      href="/privacy"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
-                    >
-                      Privacy Policy
-                    </a>
-                    .
+                    We&apos;ll email you a 6-digit code to confirm it&apos;s you.
                   </p>
+
+                  <div className="pt-2 border-t border-warm-stone text-center">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => chooseMode("choose")}
+                      className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface underline underline-offset-4"
+                    >
+                      Back
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div>
+                    <h2 className="text-headline-md font-semibold text-light-on-surface">
+                      Welcome back
+                    </h2>
+                    <p className="text-body-sm text-light-on-surface-muted mt-1">
+                      Enter your email and we&apos;ll ask your other signed-in
+                      devices to approve this one.
+                    </p>
+                  </div>
+
+                  <form
+                    onSubmit={handleExistingSubmit}
+                    className="flex flex-col gap-[clamp(0.5rem,1.3dvh,0.75rem)]"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="entry-existing-email"
+                        className="text-label-sm font-semibold text-light-on-surface"
+                      >
+                        Email address
+                      </label>
+                      <input
+                        id="entry-existing-email"
+                        name="email"
+                        type="email"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="ananya@example.in"
+                        required
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                      />
+                    </div>
+
+                    {error && (
+                      <p role="alert" className="text-body-sm text-light-error">
+                        {error}
+                      </p>
+                    )}
+
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={submitting}
+                      loadingText="Asking your devices..."
+                      disabled={submitting || passkeyLoading}
+                      className="mt-0.5 w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
+                    >
+                      Continue
+                    </Button>
+                  </form>
 
                   <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] pt-2 border-t border-warm-stone">
                     {passkeySupported && (
@@ -437,7 +691,7 @@ export function WelcomeEntryView({
                         className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                       >
                         <Icon name="key" size={16} />
-                        <span>Sign in with Passkey</span>
+                        <span>Use a passkey</span>
                       </Button>
                     )}
 
@@ -449,11 +703,19 @@ export function WelcomeEntryView({
                         onClick={() => setShowRecoverOptions((prev) => !prev)}
                         className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                       >
-                        <span>Recover account</span>
+                        <span>More ways to sign in</span>
                         <Icon
                           name={showRecoverOptions ? "expand_less" : "expand_more"}
                           size={16}
                         />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={submitting || passkeyLoading}
+                        onClick={() => chooseMode("choose")}
+                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface underline underline-offset-4"
+                      >
+                        Back
                       </button>
                     </div>
                   </div>
@@ -462,7 +724,7 @@ export function WelcomeEntryView({
             </Card>
 
             <AnimatePresence>
-              {!recoveryMode && showRecoverOptions && (
+              {!recoveryMode && mode === "existing" && showRecoverOptions && (
                 <motion.div
                   key="recover-tray"
                   initial={{ opacity: 0, y: -6, scale: 0.98 }}

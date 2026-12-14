@@ -7,7 +7,12 @@ export const usersApi = {
     email: string,
     publicKeyJwk?: JsonWebKey,
     deviceLabel?: string,
-    acceptedTermsVersion?: string
+    acceptedTermsVersion?: string,
+    /**
+     * Proof of inbox ownership from POST /users/email-code/verify. Only a
+     * valid proof can create an account or bind this key to an existing one.
+     */
+    proof?: { emailProofToken: string; replaceExistingDevices?: boolean }
   ) {
     const res = await fetch(`${BASE}/users`, {
       method: "POST",
@@ -18,6 +23,14 @@ export const usersApi = {
         ...(publicKeyJwk ? { publicKeyJwk } : {}),
         ...(deviceLabel ? { deviceLabel } : {}),
         ...(acceptedTermsVersion ? { acceptedTermsVersion } : {}),
+        ...(proof
+          ? {
+              emailProofToken: proof.emailProofToken,
+              ...(proof.replaceExistingDevices
+                ? { replaceExistingDevices: true }
+                : {}),
+            }
+          : {}),
       }),
     });
     // For an EXISTING account (key not attached) the server returns only
@@ -30,6 +43,11 @@ export const usersApi = {
           email: string;
           upiId?: string | null;
           keyRegistered: true;
+          /** Present when signing in with an email proof. */
+          emailVerified?: boolean;
+          created?: boolean;
+          replacedDevices?: boolean;
+          groups?: { groupId: string; groupSecret: string }[];
         }
       | {
           _id?: undefined;
@@ -37,6 +55,12 @@ export const usersApi = {
           email?: undefined;
           upiId?: undefined;
           keyRegistered: false;
+          /** Verified account with devices: continue with device approval. */
+          requiresDeviceApproval?: boolean;
+          emailVerified?: undefined;
+          created?: undefined;
+          replacedDevices?: undefined;
+          groups?: undefined;
         }
     >(res);
   },

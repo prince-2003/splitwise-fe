@@ -1,0 +1,505 @@
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api, ApiError } from "@/core/apiClient";
+import {
+  clearAllDeviceKeys,
+  exportAccountPublicKeyJwk,
+  getAccountKeyKid,
+  hasAccountKey,
+  hasStashedAccountKey,
+} from "@/core/deviceAuth";
+import { queryClient } from "@/core/queryClient";
+import { useAppStore } from "@/core/store";
+import { usePendingJoin } from "@/app/usePendingJoin";
+import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
+import { ClaimInviteSheet } from "@/features/onboarding/ClaimInviteSheet";
+import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
+import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
+
+const PROOF = "proof-token-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
+
+function apiError(status: number, data: Record<string, unknown>, message = "Server message") {
+  return new ApiError(status, message, { message, ...data });
+}
+
+function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
+  useAppStore.setState({
+    currentUser: null,
+    accountKeyTrusted: false,
+    accountKeyOwnerEmail: null,
+    accountKeyOwnerId: null,
+    tokens: {},
+    rememberedAccounts: {},
+    pendingQueue: [],
+    conflicts: [],
+    activeNav: "dashboard",
+    activeGroupId: null,
+    isOnline: true,
+    toasts: [],
+    pendingApprovalRequest: null,
+    approvalStatus: null,
+    accountPairingCache: null,
+    pendingClaim: null,
+    pendingJoinGroupId: null,
+    ...overrides,
+  });
+}
+
+beforeEach(async () => {
+  localStorage.clear();
+  sessionStorage.clear();
+  queryClient.clear();
+  await clearAllDeviceKeys();
+  vi.restoreAllMocks();
+  resetStore();
+  vi.spyOn(api, "getUserGroups").mockResolvedValue([]);
+  vi.spyOn(api, "requestEmailCode").mockResolvedValue({
+    sent: true,
+    expiresInSeconds: 600,
+    resendAfterSeconds: 60,
+  });
+  vi.spyOn(api, "verifyEmailCode").mockResolvedValue({
+    emailProofToken: PROOF,
+    expiresInSeconds: 900,
+  });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("welcome: two buttons", () => {
+  it("offers 'I'm new' and 'I already use Splitr' first", () => {
+    render(<WelcomeEntryView />);
+    expect(screen.getByRole("button", { name: "I'm new to Splitr" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "I already use Splitr" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
+  });
+
+  it("'I'm new' asks for name + email", () => {
+    render(<WelcomeEntryView />);
+    fireEvent.click(screen.getByRole("button", { name: "I'm new to Splitr" }));
+    expect(screen.getByLabelText("Your name")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email address")).toBeInTheDocument();
+  });
+
+  it("'I already use Splitr' asks for the email only and goes straight to approval (no email code)", async () => {
+    const approval = vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
+      requiresApproval: true,
+      hasRegisteredDevices: true,
+      requestId: "req1",
+      code: "123456",
+      pollToken: "poll",
+    });
+    const onSuccess = vi.fn();
+    render(<WelcomeEntryView onSuccess={onSuccess} />);
+    fireEvent.click(screen.getByRole("button", { name: "I already use Splitr" }));
+    expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Email address"), {
+      target: { value: "alice@example.com" },
+    });
+    fireEvent.submit(screen.getByLabelText("Email address").closest("form")!);
+    await waitFor(() => expect(onSuccess).toHaveBeenCalled());
+    expect(approval).toHaveBeenCalledWith("alice@example.com", expect.anything(), expect.any(String));
+    expect(api.requestEmailCode).not.toHaveBeenCalled();
+    const st = useAppStore.getState();
+    expect(st.approvalStatus).toBe("waiting");
+    expect(st.pendingApprovalRequest?.code).toBe("123456");
+  });
+});
+
+describe("approval waiting screen and fallbacks", () => {
+  beforeEach(() => {
+    resetStore({
+      currentUser: { id: "", name: "alice", email: "alice@example.com" },
+      pendingApprovalRequest: { requestId: "req1", code: "123456" },
+      approvalStatus: "waiting",
+    });
+  });
+
+  it("shows the 6-digit code and lists passkey, recovery code and, last, an email code", () => {
+    render(<DeviceVerifyView />);
+    expect(document.body.textContent).toMatch(/1\s*2\s*3\s*4\s*5\s*6/);
+    expect(screen.getByRole("button", { name: /Use a backup code/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Email me a code instead/i })).toBeInTheDocument();
+  });
+
+  it("a verified account answers 'needs approval' to the email code and says so", async () => {
+    vi.spyOn(api, "createOrFindUser").mockResolvedValue({
+      keyRegistered: false,
+      requiresDeviceApproval: true,
+    });
+    vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
+      requiresApproval: true,
+      hasRegisteredDevices: true,
+      requestId: "req2",
+      code: "654321",
+      pollToken: "poll",
+    });
+    render(<DeviceVerifyView />);
+    fireEvent.click(screen.getByRole("button", { name: /Email me a code instead/i }));
+    const input = await screen.findByLabelText("6-digit code");
+    fireEvent.change(input, { target: { value: "482916" } });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    expect(
+      await screen.findByText(/needs approval from one of your devices, a passkey or a recovery code/i)
+    ).toBeInTheDocument();
+  });
+});
+
+describe("Devices page: pending sign-in requests", () => {
+  it("lists pending requests from GET /pending with label and expiry, and denies one", async () => {
+    resetStore({
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      accountKeyTrusted: true,
+    });
+    await exportAccountPublicKeyJwk();
+    vi.spyOn(api, "listPendingDeviceApprovals").mockResolvedValue([
+      {
+        _id: "r1",
+        deviceLabel: "Pixel 8 · Chrome",
+        createdAt: new Date().toISOString(),
+        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
+      },
+    ] as never);
+    const respond = vi.spyOn(api, "respondToDeviceApproval").mockResolvedValue(undefined as never);
+    vi.spyOn(api, "getRecoveryCodesStatus").mockResolvedValue({ remaining: 0 } as never);
+    render(<DevicesVaultView hasTrustedAccountAccess devices={[]} loading={false} />);
+    expect(await screen.findByText("Pending sign-in requests")).toBeInTheDocument();
+    expect(await screen.findByText("Pixel 8 · Chrome")).toBeInTheDocument();
+    expect(screen.getByText(/Expires in/)).toBeInTheDocument();
+    const approve = screen.getByRole("button", { name: /Approve/ });
+    expect(approve).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/6-digit code shown/i), {
+      target: { value: "123456" },
+    });
+    expect(approve).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    await waitFor(() => expect(respond).toHaveBeenCalled());
+    expect(respond.mock.calls[0][0]).toBe("r1");
+    expect(respond.mock.calls[0][1]).toBe("deny");
+  });
+});
+
+describe("claim links", () => {
+  const claimPerson = { _id: "p9", name: "Asha", email: "asha@gmail.com" };
+
+  function claimState(overrides = {}) {
+    return {
+      pendingClaim: {
+        groupId: "g1",
+        claimToken: "tok",
+        maskedEmail: "as***@gmail.com",
+        inviteeName: "Asha",
+      },
+      tokens: { g1: { groupSecret: "sec" } },
+      ...overrides,
+    };
+  }
+
+  it("previews first and opens the claim sheet without claiming", async () => {
+    vi.spyOn(api, "previewClaim").mockResolvedValue({
+      personId: "p9",
+      name: "Asha",
+      maskedEmail: "as***@gmail.com",
+      expiresAt: new Date(Date.now() + 1e6).toISOString(),
+    });
+    const claimSpy = vi.spyOn(api, "claimMemberToken");
+    const ok = await useAppStore.getState().openInviteGroup("g1", "sec", "tok");
+    expect(ok).toBe(true);
+    expect(claimSpy).not.toHaveBeenCalled();
+    expect(useAppStore.getState().pendingClaim).toMatchObject({
+      groupId: "g1",
+      maskedEmail: "as***@gmail.com",
+    });
+    render(<ClaimInviteSheet />);
+    expect(await screen.findByText("as***@gmail.com")).toBeInTheDocument();
+    expect(screen.getByText(/This invite is for/)).toBeInTheDocument();
+  });
+
+  it("a trusted signed-in account claims with a signed request and no email proof", async () => {
+    await exportAccountPublicKeyJwk();
+    resetStore({
+      ...claimState(),
+      currentUser: { id: "p9", name: "Asha", email: "asha@gmail.com" },
+      accountKeyTrusted: true,
+    });
+    const claim = vi.spyOn(api, "claimMemberToken").mockResolvedValue({
+      status: "claimed",
+      personId: "p9",
+      person: claimPerson,
+      trustedForAccount: true,
+      groups: [{ groupId: "g1", groupSecret: "sec" }],
+    } as never);
+    vi.spyOn(api, "getGroup").mockResolvedValue({ members: [], _id: "g1" } as never);
+    render(<ClaimInviteSheet />);
+    fireEvent.click(await screen.findByRole("button", { name: "Accept invite" }));
+    await waitFor(() => expect(claim).toHaveBeenCalled());
+    const opts = claim.mock.calls[0][5] as Record<string, unknown>;
+    expect(opts.signedAs).toMatchObject({ personId: "p9" });
+    expect(opts.emailProofToken).toBeUndefined();
+    await waitFor(() => expect(useAppStore.getState().pendingClaim).toBeNull());
+    expect(useAppStore.getState().tokens.g1).toMatchObject({ keyRegistered: true, personId: "p9" });
+  });
+
+  it("a signed-out device types the full email, verifies a code and claims with the email proof", async () => {
+    resetStore(claimState());
+    const claim = vi.spyOn(api, "claimMemberToken").mockResolvedValue({
+      status: "claimed",
+      personId: "p9",
+      person: claimPerson,
+      trustedForAccount: true,
+      groups: [{ groupId: "g1", groupSecret: "sec" }],
+    } as never);
+    vi.spyOn(api, "getGroup").mockResolvedValue({ members: [], _id: "g1" } as never);
+    render(<ClaimInviteSheet />);
+    fireEvent.change(await screen.findByLabelText("Type the full email address"), {
+      target: { value: "asha@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    fireEvent.change(await screen.findByLabelText("6-digit code"), {
+      target: { value: "482916" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(claim).toHaveBeenCalled());
+    const opts = claim.mock.calls[0][5] as Record<string, unknown>;
+    expect(opts.emailProofToken).toBe(PROOF);
+    expect(opts.signedAs).toBeUndefined();
+  });
+
+  it("rejects an email that does not fit the masked hint without sending a code", async () => {
+    resetStore(claimState());
+    render(<ClaimInviteSheet />);
+    fireEvent.change(await screen.findByLabelText("Type the full email address"), {
+      target: { value: "someone@else.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/doesn't match/);
+    expect(api.requestEmailCode).not.toHaveBeenCalled();
+  });
+
+  async function signedInClaimError(code: string) {
+    await exportAccountPublicKeyJwk();
+    resetStore({
+      ...claimState(),
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      accountKeyTrusted: true,
+    });
+    vi.spyOn(api, "claimMemberToken").mockRejectedValue(apiError(409, { code }, "nope"));
+    render(<ClaimInviteSheet />);
+    fireEvent.click(await screen.findByRole("button", { name: "Accept invite" }));
+  }
+
+  it("CLAIM_ACCOUNT_MISMATCH offers to switch account, which keeps the old account remembered", async () => {
+    await signedInClaimError("CLAIM_ACCOUNT_MISMATCH");
+    fireEvent.click(await screen.findByRole("button", { name: "Switch account" }));
+    await waitFor(() => expect(useAppStore.getState().currentUser).toBeNull());
+    expect(useAppStore.getState().rememberedAccounts.u1).toBeDefined();
+  });
+
+  it("CLAIM_REQUIRES_EMAIL_VERIFICATION routes to the verify-email code flow", async () => {
+    await signedInClaimError("CLAIM_REQUIRES_EMAIL_VERIFICATION");
+    expect(await screen.findByText(/Verify your email first/)).toBeInTheDocument();
+    await waitFor(() =>
+      expect(api.requestEmailCode).toHaveBeenCalledWith("alice@example.com", "verify_email")
+    );
+  });
+
+  it("CLAIM_REQUIRES_DEVICE_APPROVAL on the proof path starts approval sign-in and retries signed", async () => {
+    resetStore(claimState());
+    vi.spyOn(api, "claimMemberToken").mockRejectedValue(
+      apiError(409, { code: "CLAIM_REQUIRES_DEVICE_APPROVAL" }, "needs approval")
+    );
+    const approval = vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
+      requiresApproval: true,
+      hasRegisteredDevices: true,
+      requestId: "req1",
+      code: "111222",
+      pollToken: "poll",
+    });
+    render(<ClaimInviteSheet />);
+    fireEvent.change(await screen.findByLabelText("Type the full email address"), {
+      target: { value: "asha@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    fireEvent.change(await screen.findByLabelText("6-digit code"), {
+      target: { value: "482916" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    await waitFor(() => expect(approval).toHaveBeenCalled());
+    expect(useAppStore.getState().pendingClaim?.resumeSigned).toBe(true);
+    expect(useAppStore.getState().approvalStatus).toBe("waiting");
+  });
+
+  it("EMAIL_ACCOUNT_HAS_OTHER_DEVICES asks to confirm, then retries with replaceExistingDevices", async () => {
+    resetStore(claimState());
+    const claim = vi
+      .spyOn(api, "claimMemberToken")
+      .mockRejectedValueOnce(
+        apiError(409, { code: "EMAIL_ACCOUNT_HAS_OTHER_DEVICES" }, "other devices")
+      )
+      .mockResolvedValue({
+        status: "claimed",
+        personId: "p9",
+        person: claimPerson,
+        trustedForAccount: true,
+        groups: [{ groupId: "g1", groupSecret: "sec" }],
+      } as never);
+    vi.spyOn(api, "getGroup").mockResolvedValue({ members: [], _id: "g1" } as never);
+    render(<ClaimInviteSheet />);
+    fireEvent.change(await screen.findByLabelText("Type the full email address"), {
+      target: { value: "asha@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    fireEvent.change(await screen.findByLabelText("6-digit code"), {
+      target: { value: "482916" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    const confirm = await screen.findByRole("button", { name: /Sign out my other devices|Replace|Continue/i });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(claim).toHaveBeenCalledTimes(2));
+    const opts = claim.mock.calls[1][5] as Record<string, unknown>;
+    expect(opts.replaceExistingDevices).toBe(true);
+    expect(opts.emailProofToken).toBe(PROOF);
+  });
+});
+
+describe("join needs an account", () => {
+  it("signed-out join never reaches the API", async () => {
+    useAppStore.getState().setGroupTokens("g1", { groupSecret: "sec" });
+    const join = vi.spyOn(api, "joinGroup");
+    await expect(
+      useAppStore.getState().joinGroupViaInvite("g1", "Bob", "bob@example.com")
+    ).rejects.toThrow(/Sign in to Splitr first/);
+    expect(join).not.toHaveBeenCalled();
+  });
+
+  it("JOIN_ACCOUNT_MISMATCH -> switch account -> sign in -> pending join completes with a signed join and is cleared", async () => {
+    await exportAccountPublicKeyJwk();
+    resetStore({
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      accountKeyTrusted: true,
+    });
+    useAppStore.getState().setGroupTokens("g1", { groupSecret: "sec" });
+    vi.spyOn(api, "joinGroup").mockRejectedValueOnce(
+      apiError(409, { code: "JOIN_ACCOUNT_MISMATCH" }, "mismatch")
+    );
+    await expect(
+      useAppStore.getState().joinGroupViaInvite("g1", "Bob", "bob@example.com")
+    ).rejects.toMatchObject({ code: "JOIN_NEEDS_SIGN_IN" });
+
+    // The link is remembered (group id only), the user switches account.
+    useAppStore.getState().setPendingJoinGroupId("g1");
+    expect(sessionStorage.getItem("splitr:pending-join:v1")).toBe("g1");
+    await useAppStore.getState().switchAccountCleanly();
+    expect(useAppStore.getState().currentUser).toBeNull();
+
+    // Signing in as the invited account auto-joins with a signed request.
+    const join = vi.spyOn(api, "joinGroup").mockResolvedValue({
+      personId: "u2",
+      person: { _id: "u2", name: "Bob", email: "bob@example.com" },
+      trustedForAccount: true,
+    } as never);
+    await exportAccountPublicKeyJwk();
+    await act(async () => {
+      useAppStore.setState({
+        currentUser: { id: "u2", name: "Bob", email: "bob@example.com" },
+        accountKeyTrusted: true,
+      });
+    });
+    renderHook(() => usePendingJoin(true));
+    await waitFor(() => expect(join).toHaveBeenCalledTimes(2));
+    expect(join.mock.calls.at(-1)![3]).toMatchObject({ personId: "u2" });
+    await waitFor(() => expect(useAppStore.getState().pendingJoinGroupId).toBeNull());
+    expect(sessionStorage.getItem("splitr:pending-join:v1")).toBeNull();
+  });
+});
+
+describe("switch account / shared device", () => {
+  async function signedInAlice() {
+    await exportAccountPublicKeyJwk();
+    resetStore({
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      accountKeyTrusted: true,
+      tokens: {
+        g1: { groupSecret: "s", keyRegistered: true, trustedForAccount: true, personId: "u1" },
+      },
+    });
+  }
+
+  it("by default the old account's key stays trusted so switching back is instant", async () => {
+    await signedInAlice();
+    const revoke = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
+    render(<SwitchAccountControl variant="sheet" />);
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    const box = screen.getByRole("checkbox") as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(useAppStore.getState().currentUser).toBeNull());
+    expect(revoke).not.toHaveBeenCalled();
+    expect(await hasStashedAccountKey("u1")).toBe(true);
+    expect(useAppStore.getState().rememberedAccounts.u1.accountKeyTrusted).toBe(true);
+  });
+
+  it("'shared device' DELETEs this device's own key id, then clears the account locally", async () => {
+    await signedInAlice();
+    const kid = await getAccountKeyKid();
+    const revoke = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
+    vi.spyOn(api, "listAccountDevices").mockResolvedValue([
+      { kid: "other", label: "Phone", addedAt: "2026-12-01" },
+      { kid, label: "This", addedAt: "2026-12-01" },
+    ] as never);
+    vi.spyOn(api, "listPasskeys").mockResolvedValue({ count: 0, max: 10, passkeys: [] });
+    vi.spyOn(api, "getRecoveryCodesStatus").mockResolvedValue({
+      hasCodes: true,
+      remainingCount: 5,
+      totalCount: 8,
+      generatedAt: null,
+    });
+    vi.spyOn(api, "cancelAccountLinks").mockResolvedValue({ cancelled: 0 });
+    render(<SwitchAccountControl variant="sheet" />);
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(await screen.findByRole("button", { name: "Remove and sign out" }));
+    await waitFor(() => expect(useAppStore.getState().currentUser).toBeNull());
+    expect(revoke).toHaveBeenCalled();
+    expect(revoke.mock.calls[0]).toContain(kid);
+    expect(useAppStore.getState().tokens).toEqual({});
+    expect(useAppStore.getState().rememberedAccounts.u1).toBeUndefined();
+    expect(await hasAccountKey()).toBe(false);
+    expect(await hasStashedAccountKey("u1")).toBe(false);
+  });
+
+  it("lists other remembered accounts for one-tap switching and never reuses the key across accounts", async () => {
+    await signedInAlice();
+    const aliceKid = await getAccountKeyKid();
+    await useAppStore.getState().switchAccountCleanly();
+    // A different identity on the same browser gets a fresh key.
+    await exportAccountPublicKeyJwk();
+    const bobKid = await getAccountKeyKid();
+    expect(bobKid).not.toBe(aliceKid);
+    useAppStore.setState({
+      currentUser: { id: "u2", name: "Bob", email: "bob@example.com" },
+      accountKeyTrusted: true,
+    });
+    render(<SwitchAccountControl variant="sheet" />);
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    expect(screen.getByRole("button", { name: /Switch to Alice/ })).toBeInTheDocument();
+  });
+});
+
+describe("re-issue invite rate limit", () => {
+  it("shows a retry hint for INVITE_REISSUE_RATE_LIMITED and is not gated on who invited", async () => {
+    resetStore({
+      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
+      tokens: { g1: { keyRegistered: true, trustedForAccount: true, personId: "u1" } },
+    });
+    vi.spyOn(api, "inviteMember").mockRejectedValue(
+      apiError(429, { code: "INVITE_REISSUE_RATE_LIMITED", retryAfterSeconds: 1800 }, "Too many")
+    );
+    await expect(
+      useAppStore.getState().sendMemberInvite("g1", "p2", "Bob")
+    ).rejects.toThrow(/30 minutes|try again/i);
+  });
+});

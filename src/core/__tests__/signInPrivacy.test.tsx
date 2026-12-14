@@ -118,7 +118,8 @@ describe("sign-in without server-revealed personId", () => {
       "alice@example.com",
       expect.anything(),
       expect.any(String),
-      LEGAL_VERSION
+      LEGAL_VERSION,
+      undefined // no email proof on the legacy (pre-email-code) path
     );
   });
 

@@ -91,6 +91,7 @@ export const PRIVACY_POLICY: LegalDoc = {
             "Members of a group you belong to can see your name, your UPI ID (if added) and the expenses and payments in that group.",
             "People who add you as a friend use your email address to find your account. We never show your email address to other members.",
             "Our service providers store and process data for us: Vercel (the web app), Render (the API), MongoDB Atlas (the database) and Sentry (error reports). Their servers may be outside India.",
+            "Your email address is used to send you one-time sign-in and verification codes. They are sent through Google's Gmail service from our support address, so Google handles those messages.",
             "If you turn on push notifications, your browser's push service (for example Google, Mozilla, Apple or Microsoft) delivers them.",
             "We may disclose data when the law requires it, or to protect the safety of our users.",
           ],

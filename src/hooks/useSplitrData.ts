@@ -823,6 +823,9 @@ export function useSplitrData() {
         ...(g.isDirect !== undefined ? { isDirect: g.isDirect } : {}),
         ...(g.kittyEnabled !== undefined ? { kittyEnabled: g.kittyEnabled } : {}),
         ...(g.kittyHolder !== undefined ? { kittyHolder: g.kittyHolder } : {}),
+        ...(g.emailVerificationRequired
+          ? { emailVerificationRequired: true }
+          : {}),
       });
     }
 

@@ -37,6 +37,11 @@ export interface Group {
   isDirect?: boolean;
   kittyEnabled?: boolean;
   kittyHolder?: string | null;
+  /**
+   * The account's email isn't verified yet, so this group (which only invited
+   * the email) stays locked until the user verifies it.
+   */
+  emailVerificationRequired?: boolean;
 }
 
 export interface LinkedDevice {
@@ -238,6 +243,7 @@ export interface IncomingApprovalRequest {
   code?: string;
   deviceLabel: string;
   createdAt: string;
+  expiresAt?: string;
 }
 
 export type QueuedMutation =

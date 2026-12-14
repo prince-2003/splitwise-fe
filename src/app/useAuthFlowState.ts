@@ -51,6 +51,10 @@ export function useAuthFlowState({
   const [verifyScreenMode, setVerifyScreenMode] = useState(false);
   const [verifyDismissed, setVerifyDismissed] = useState(false);
   const [welcomeRecoveryMode, setWelcomeRecoveryMode] = useState(false);
+  // Which Welcome screen to open ("choose" = the two-button chooser).
+  const [welcomeStartMode, setWelcomeStartMode] = useState<
+    "choose" | "new" | "existing"
+  >("choose");
   // `onboarded` = skip the carousel: already seen it, or not on a phone/PWA.
   const [onboarded, setOnboarded] = useState<boolean>(
     () => readOnboarded() || !isPwaOrMobile()
@@ -83,6 +87,7 @@ export function useAuthFlowState({
   useEffect(() => {
     if (currentUser) {
       setWelcomeRecoveryMode(false);
+      setWelcomeStartMode("choose");
     }
   }, [currentUser]);
 
@@ -93,6 +98,8 @@ export function useAuthFlowState({
     setVerifyDismissed,
     welcomeRecoveryMode,
     setWelcomeRecoveryMode,
+    welcomeStartMode,
+    setWelcomeStartMode,
     onboarded,
     handleCompleteOnboarding,
   };

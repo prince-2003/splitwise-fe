@@ -1,7 +1,7 @@
-import { api, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
+import { api, ApiError, describeEmailError, getEmailErrorCode, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
 import { copyToClipboard } from "@/core/clipboard";
 import { formatLinkExpiry } from "@/core/inviteExpiry";
-import { bindAccountKeyToGroup, generateNonce, getDeviceLabel, hasAccountKey, prepareGroupKeyForRegistration, syncGroupKeyToAccount } from "@/core/deviceAuth";
+import { bindAccountKeyToGroup, exportAccountPublicKeyJwk, generateNonce, getDeviceLabel, hasAccountKey, prepareGroupKeyForRegistration, syncGroupKeyToAccount } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { readGuestSecret } from "@/core/storageConstants";
@@ -13,12 +13,112 @@ import type { AppStore, GroupsSlice } from "@/core/store/types";
 
 const directGroupInFlight = new Map<string, Promise<string>>();
 
+/** Error `code` thrown by joinGroupViaInvite when another account must sign in first. */
+export const JOIN_NEEDS_SIGN_IN = "JOIN_NEEDS_SIGN_IN";
+
+const PENDING_JOIN_KEY = "splitr:pending-join:v1";
+
+// Only the group id is kept (the invite secret is already a guest secret in
+// sessionStorage), so the join can resume after signing in; cleared after use.
+function readPendingJoin(): string | null {
+  try {
+    return sessionStorage.getItem(PENDING_JOIN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writePendingJoin(groupId: string | null): void {
+  try {
+    if (groupId) sessionStorage.setItem(PENDING_JOIN_KEY, groupId);
+    else sessionStorage.removeItem(PENDING_JOIN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export const createGroupsSlice: StateCreator<
   AppStore,
   [["zustand/persist", unknown]],
   [],
   GroupsSlice
 > = (set, get) => ({
+  pendingClaim: null,
+  setPendingClaim: (claim) => set({ pendingClaim: claim }),
+
+  pendingJoinGroupId: readPendingJoin(),
+  setPendingJoinGroupId: (groupId) => {
+    writePendingJoin(groupId);
+    set({ pendingJoinGroupId: groupId });
+  },
+
+  completeClaim: async (opts = {}) => {
+    const claim = get().pendingClaim;
+    if (!claim) throw new Error("This invite is no longer available.");
+    const secret =
+      get().tokens[claim.groupId]?.groupSecret || readGuestSecret(claim.groupId);
+    if (!secret) throw new Error("Please open the invite link again.");
+    if (!navigator.onLine) {
+      throw new Error("You're offline — reconnect to accept this invite.");
+    }
+
+    const user = get().currentUser;
+    // A trusted account key signs the claim (body key = signing key). Any
+    // other device must prove the invitee's inbox with an email code, and
+    // must not carry another identity's key into this claim.
+    const signed = !!user?.id && get().accountKeyTrusted;
+    if (!signed) {
+      if (!opts.emailProofToken) {
+        throw new Error("Confirm the invited email with a code to accept this invite.");
+      }
+      if (user) await get().switchAccountCleanly();
+    }
+    const pubJwk = await exportAccountPublicKeyJwk();
+    const res = await api.claimMemberToken(
+      claim.groupId,
+      claim.claimToken,
+      secret,
+      pubJwk,
+      getDeviceLabel(),
+      {
+        ...(signed
+          ? { signedAs: { personId: user!.id, nonce: generateNonce() } }
+          : {
+              emailProofToken: opts.emailProofToken,
+              replaceExistingDevices: opts.replaceExistingDevices,
+            }),
+      }
+    );
+    const person = res.person;
+    if (!person) throw new Error("Could not accept this invite.");
+    const groups = res.groups?.length
+      ? res.groups
+      : [{ groupId: claim.groupId, groupSecret: secret }];
+    await get().hydrateRecoveredSession({
+      person,
+      groups,
+      toastMessage: "Invite accepted — you're ready to go",
+    });
+    if (signed && user?.upiId !== undefined) {
+      set((s) =>
+        s.currentUser
+          ? { currentUser: { ...s.currentUser, upiId: user.upiId } }
+          : {}
+      );
+    }
+    if (res.emailVerified) {
+      queryClient.setQueryData(queryKeys.accountEmailVerification(person._id), {
+        emailVerified: true,
+        emailVerifiedAt: new Date().toISOString(),
+      });
+    }
+    set({
+      pendingClaim: null,
+      activeNav: "group",
+      activeGroupId: claim.groupId,
+    });
+  },
+
   openInviteGroup: async (groupId, groupSecret, claimToken, linkToken) => {
     if (!navigator.onLine) {
       if (groupSecret && !claimToken && !linkToken) {
@@ -43,6 +143,11 @@ export const createGroupsSlice: StateCreator<
       if (linkToken && activeSecret) {
         try {
           const prevUserId = get().currentUser?.id;
+          // A recovery link signs in as the member it was made for: never let
+          // it reuse the key of the account that is active here.
+          if (get().currentUser && get().accountKeyTrusted) {
+            await get().switchAccountCleanly();
+          }
           const pubJwk = await prepareGroupKeyForRegistration(groupId);
           const linked = await api.completeDeviceLink(
             groupId,
@@ -100,6 +205,35 @@ export const createGroupsSlice: StateCreator<
           return false;
         }
       } else if (claimToken && activeSecret) {
+        // A claim link only says WHICH seat: show who it is for, then the
+        // claim sheet proves identity (signed, or email code).
+        let preview: Awaited<ReturnType<typeof api.previewClaim>> | null = null;
+        try {
+          preview = await api.previewClaim(groupId, claimToken, activeSecret);
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) {
+            get().pushToast(
+              err instanceof Error
+                ? err.message
+                : "Invite link already used or invalid",
+              "error"
+            );
+            return false;
+          }
+          // 404: backend predates claim previews, keep the old unsigned claim.
+        }
+        if (preview) {
+          get().setGroupTokens(groupId, { groupSecret: activeSecret });
+          set({
+            pendingClaim: {
+              groupId,
+              claimToken,
+              maskedEmail: preview.maskedEmail,
+              inviteeName: preview.name,
+            },
+          });
+          return true;
+        }
         try {
           const prevUserId = get().currentUser?.id;
           const pubJwk = await prepareGroupKeyForRegistration(groupId);
@@ -245,17 +379,36 @@ export const createGroupsSlice: StateCreator<
       }
     }
 
+    // Joining is always signed by an account that is already signed in on
+    // this device: no more anonymous guest seats.
+    const me = get().currentUser;
+    if (!me?.id || !get().accountKeyTrusted || !(await hasAccountKey())) {
+      throw new Error("Sign in to Splitr first, then join this group.");
+    }
     const pubJwk = await prepareGroupKeyForRegistration(groupId);
-    const joined = await api.joinGroup(
-      groupId,
-      {
-        name: trimmedName,
-        email: trimmedEmail,
-        publicKeyJwk: pubJwk,
-        deviceLabel: getDeviceLabel(),
-      },
-      secret
-    );
+    let joined: Awaited<ReturnType<typeof api.joinGroup>>;
+    try {
+      joined = await api.joinGroup(
+        groupId,
+        {
+          name: trimmedName,
+          email: trimmedEmail,
+          publicKeyJwk: pubJwk,
+          deviceLabel: getDeviceLabel(),
+        },
+        secret,
+        { personId: me.id, nonce: generateNonce() }
+      );
+    } catch (err) {
+      // The email belongs to a different account than the signed-in one.
+      const code = getEmailErrorCode(err);
+      if (code === "JOIN_ACCOUNT_MISMATCH" || code === "EMAIL_IN_USE") {
+        throw Object.assign(new Error(describeEmailError(err)), {
+          code: JOIN_NEEDS_SIGN_IN,
+        });
+      }
+      throw err;
+    }
 
     const personId = joined.personId || joined.person?._id;
     if (!personId) {

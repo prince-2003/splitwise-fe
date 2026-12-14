@@ -85,6 +85,16 @@ export const SettleModal = lazy(() =>
     default: m.SettleModal,
   }))
 );
+export const ClaimInviteSheet = lazy(() =>
+  import("@/features/onboarding/ClaimInviteSheet").then((m) => ({
+    default: m.ClaimInviteSheet,
+  }))
+);
+export const EmailVerificationSheet = lazy(() =>
+  import("@/features/onboarding/EmailVerificationSheet").then((m) => ({
+    default: m.EmailVerificationSheet,
+  }))
+);
 export const DeviceVerifyView = lazy(() =>
   import("@/features/onboarding/DeviceVerifyView").then((m) => ({
     default: m.DeviceVerifyView,

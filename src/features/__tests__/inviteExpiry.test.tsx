@@ -183,24 +183,17 @@ describe("invite link expiry", () => {
     ).toBe("This invite link has expired. Ask a member for a new one.");
   });
 
-  it("invite landing shows the expired-link message when joining fails", async () => {
-    useAppStore.setState({
-      currentUser: null,
-      joinGroupViaInvite: async () => {
-        throw new ApiError(
-          403,
-          sanitizeApiMessage(403, "This invite link has expired. Ask a group member for a new link.")
-        );
-      },
-    });
-    const { container } = render(<InviteLandingView groupId="g1" groupName="Trip" />);
-    fireEvent.change(container.querySelector('input[type="text"]')!, {
-      target: { value: "Zed" },
-    });
-    fireEvent.change(container.querySelector('input[type="email"]')!, {
-      target: { value: "zed@example.com" },
-    });
-    fireEvent.submit(container.querySelector("form")!);
-    expect(await screen.findByRole("alert")).toHaveTextContent(EXPIRED_INVITE_MESSAGE);
+  it("invite landing offers sign up / sign in and never a guest join form", () => {
+    useAppStore.setState({ currentUser: null });
+    const onChoose = vi.fn();
+    const { container } = render(
+      <InviteLandingView groupId="g1" groupName="Trip" onChooseSignIn={onChoose} />
+    );
+    expect(container.querySelector("form")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "I'm new to Splitr" }));
+    expect(onChoose).toHaveBeenLastCalledWith("new");
+    fireEvent.click(screen.getByRole("button", { name: "I already use Splitr" }));
+    expect(onChoose).toHaveBeenLastCalledWith("existing");
   });
+
 });

@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
 import { ConflictBanner } from "@/features/banners/ConflictBanner";
+import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
 import { SecurityAlertBanner } from "@/features/banners/SecurityAlertBanner";
 
 type ApprovalBannersProps = ComponentProps<typeof ApprovalBanners>;
@@ -22,6 +23,7 @@ export function WorkspaceBanners({
   return (
     <>
       <SecurityAlertBanner />
+      <EmailVerificationBanner />
       <ApprovalBanners
         groups={groups}
         hasTrustedAccountAccess={hasTrustedAccountAccess}

@@ -1,5 +1,5 @@
 import { api, ApiError } from "@/core/apiClient";
-import { bindAccountKeyToGroup, clearAllDeviceKeys, exportAccountPublicKeyJwk, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
+import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import type { StateCreator } from "zustand";
@@ -186,7 +186,11 @@ export const createDevicesSlice: StateCreator<
     const claim = params.get("claim") || undefined;
     const link = params.get("link") || undefined;
 
-    if (accountLink || (groupId && (claim || link))) {
+    // Account / recovery links sign in as *someone else*: remember the active
+    // account first (its key stays with it), so the new identity starts with a
+    // fresh key. A claim link never needs that: it is accepted signed by the
+    // current account, or by email code, and a mismatch is handled there.
+    if (accountLink || (groupId && link)) {
       const st = get();
       if (st.currentUser && st.accountKeyTrusted) {
         await st.switchAccountCleanly();
@@ -196,7 +200,7 @@ export const createDevicesSlice: StateCreator<
         Object.keys(st.tokens).length === 0 &&
         (await hasAccountKey())
       ) {
-        await clearAllDeviceKeys();
+        await clearActiveAccountKeys([]);
       }
     }
 
@@ -251,6 +255,26 @@ export const createDevicesSlice: StateCreator<
     await Promise.all(
       groups.map((g) => invalidateGroupQueries(g.groupId))
     );
+    // "I already use Splitr" sign-in starts without a name (the server never
+    // reveals it before approval): learn it from the account's groups.
+    try {
+      const raw = await queryClient.fetchQuery({
+        queryKey: queryKeys.userGroups(user.id),
+        queryFn: () => api.getUserGroups(user.id, generateNonce()),
+      });
+      const me = raw
+        .flatMap((g) => g.members)
+        .find((m) => m._id === user.id);
+      if (me?.name && get().currentUser?.id === user.id) {
+        set((s) =>
+          s.currentUser && s.currentUser.name !== me.name
+            ? { currentUser: { ...s.currentUser, name: me.name } }
+            : {}
+        );
+      }
+    } catch {
+      // Cosmetic only
+    }
     get().pushToast("Device approved — full access unlocked", "success");
   },
 
@@ -385,7 +409,13 @@ export const createDevicesSlice: StateCreator<
         activeGroupId: null,
       };
     });
-    await clearAllDeviceKeys();
+    // Only this account's keys: other remembered accounts keep theirs.
+    await clearActiveAccountKeys(
+      Object.entries(currentTokens)
+        .filter(([, t]) => t?.keyRegistered && t.personId === user.id)
+        .map(([gid]) => gid)
+    );
+    await forgetAccountKey(user.id);
     await clearPersistedQueryCache();
     // The server already dropped this key's push subscription; drop ours too.
     await dropPushSubscription(null);

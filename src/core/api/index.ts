@@ -8,9 +8,12 @@ import { authApi } from "@/core/api/auth";
 import { nudgesApi } from "@/core/api/nudges";
 import { templatesApi } from "@/core/api/templates";
 import { accountApi } from "@/core/api/account";
+import { emailVerificationApi } from "@/core/api/emailVerification";
 
 export { ApiError, sanitizeApiMessage, unwrapPaginated } from "@/core/api/http";
 export type { PaginatedResponse } from "@/core/api/http";
+export type { EmailCodePurpose } from "@/core/api/emailVerification";
+export * from "@/core/api/emailErrors";
 export * from "@/core/api/types";
 
 export const api = {
@@ -24,4 +27,5 @@ export const api = {
   ...nudgesApi,
   ...templatesApi,
   ...accountApi,
+  ...emailVerificationApi,
 };

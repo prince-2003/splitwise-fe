@@ -19,6 +19,43 @@ export type SignOutOptions =
   | { mode: "no_recovery" }
   | { mode: "unavailable"; reason: "offline" | "limited" | "error" };
 
+export type EmailSheetMode = "verify" | "upgrade";
+
+/**
+ * An account that stays signed in on this browser after "switch account" (its
+ * device key is stashed in IndexedDB), so switching back needs no approval.
+ * Holds no secrets: group tokens are only `{ keyRegistered, personId, ... }`.
+ */
+export interface RememberedAccount {
+  id: string;
+  name: string;
+  email: string;
+  upiId?: string | null;
+  accountKeyTrusted: boolean;
+  tokens: Record<string, GroupTokens>;
+  lastUsedAt: number;
+}
+
+/** An invite (claim) link being accepted. In memory only; never persisted. */
+export interface PendingClaim {
+  groupId: string;
+  claimToken: string;
+  /** From POST /groups/:id/claim/preview, e.g. "as***@gmail.com". */
+  maskedEmail: string;
+  inviteeName?: string;
+  /** Set while the user signs in (approval) so the sheet retries the claim, signed. */
+  resumeSigned?: boolean;
+}
+
+export interface EmailProofInput {
+  /** Bearer secret from POST /users/email-code/verify. Memory only. */
+  emailProofToken: string;
+  replaceExistingDevices?: boolean;
+}
+
+/** `signed_in`: this device is now an account device. `needs_approval`: approve it from another device. */
+export type LoginOutcome = "signed_in" | "needs_approval";
+
 export interface UiSlice {
   activeNav: NavSection;
   activeGroupId: string | null;
@@ -27,6 +64,14 @@ export interface UiSlice {
   toasts: ToastMessage[];
   setActiveNav: (nav: NavSection, groupId?: string | null) => void;
   setOnlineStatus: (online: boolean) => void;
+  /**
+   * Which email-code sheet is open (UI-only, never persisted):
+   * "verify" = confirm the signed-in account's email, "upgrade" = a group-only
+   * device proves its email to become a full account device.
+   */
+  emailSheet: EmailSheetMode | null;
+  openEmailSheet: (mode: EmailSheetMode) => void;
+  closeEmailSheet: () => void;
   toggleSimplifyDebts: () => void;
 
   pushToast: (message: string, type?: ToastMessage["type"]) => void;
@@ -44,7 +89,22 @@ export interface SessionSlice {
    */
   accountKeyOwnerId: string | null;
   tokens: Record<string, GroupTokens>;
-  loginUser: (name: string, email: string) => Promise<void>;
+  /** Other accounts signed in on this browser, newest first by `lastUsedAt`. */
+  rememberedAccounts: Record<string, RememberedAccount>;
+  loginUser: (
+    name: string,
+    email: string,
+    proof?: EmailProofInput
+  ) => Promise<LoginOutcome>;
+  /**
+   * "I already use Splitr": asks the account's trusted devices to approve this
+   * device (enumeration-safe on the server). Needs no name.
+   */
+  startApprovalSignIn: (email: string) => Promise<LoginOutcome>;
+  /** One-tap switch to an account remembered on this browser (no approval). */
+  switchToRememberedAccount: (personId: string) => Promise<void>;
+  /** Marks the signed-in account's email verified with a `verify_email` proof, then unlocks pending invites. */
+  confirmEmailVerification: (emailProofToken: string) => Promise<void>;
   renameCurrentUser: (name: string) => Promise<void>;
   logoutUser: () => Promise<void>;
   /**
@@ -261,6 +321,20 @@ export interface LedgerSlice {
 }
 
 export interface GroupsSlice {
+  /** Claim link being accepted (in memory). */
+  pendingClaim: PendingClaim | null;
+  setPendingClaim: (claim: PendingClaim | null) => void;
+  /**
+   * Accepts the pending claim. Signed with the account key when this device is
+   * signed in; otherwise needs `emailProofToken` for the invitee's inbox.
+   */
+  completeClaim: (opts?: {
+    emailProofToken?: string;
+    replaceExistingDevices?: boolean;
+  }) => Promise<void>;
+  /** Group to join automatically once the user has signed in (id only; the secret is already a guest secret). */
+  pendingJoinGroupId: string | null;
+  setPendingJoinGroupId: (groupId: string | null) => void;
   openInviteGroup: (
     groupId: string,
     groupSecret?: string,

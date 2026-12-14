@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey } from "@/core/deviceAuth";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey, hasStashedAccountKey } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
@@ -14,6 +14,7 @@ describe("useAppStore critical contracts", () => {
     useAppStore.setState({
       currentUser: { id: "u1", name: "Ananya", email: "ananya@example.com" },
       accountKeyTrusted: true,
+      rememberedAccounts: {},
       tokens: {
         g1: {
           groupSecret: "sec-1",
@@ -462,17 +463,26 @@ describe("useAppStore critical contracts", () => {
       },
     });
     await useAppStore.getState().logoutUser();
-    expect(useAppStore.getState().tokens).toEqual({
-      g1: { groupSecret: "sec-1", keyRegistered: true, personId: "u1" },
+    // The account stays on this browser (key stashed, secret-free tokens kept);
+    // only anonymous guest secrets remain in the active session.
+    const afterLogout = useAppStore.getState();
+    expect(afterLogout.tokens).toEqual({
+      g_guest: { groupSecret: "sec-guest", keyRegistered: false },
     });
+    expect(afterLogout.rememberedAccounts.u1.tokens).toEqual({
+      g1: { keyRegistered: true, personId: "u1" },
+    });
+    expect(await hasAccountKey()).toBe(false);
+    expect(await hasStashedAccountKey("u1")).toBe(true);
+    expect(api.revokeAccountDevice).not.toHaveBeenCalled();
 
+    // Nothing active: switching again is a no-op and keeps the remembered key.
     await useAppStore.getState().switchAccountCleanly();
     const afterSwitch = useAppStore.getState();
     expect(afterSwitch.currentUser).toBeNull();
-    expect(afterSwitch.tokens).toEqual({});
     expect(afterSwitch.pendingQueue).toEqual([]);
     expect(afterSwitch.conflicts).toEqual([]);
-    expect(await hasAccountKey()).toBe(false);
+    expect(await hasStashedAccountKey("u1")).toBe(true);
   });
 
   it("deduplicates concurrent ensureDirectGroup calls with single-flight lock", async () => {
@@ -1000,7 +1010,7 @@ describe("useAppStore critical contracts", () => {
       delete (navigator as { serviceWorker?: unknown }).serviceWorker;
     });
 
-    it("remembered sign-out keeps the key but stops push notifications", async () => {
+    it("remembered sign-out keeps the key (stashed) but stops push notifications", async () => {
       await clearAllDeviceKeys();
       await exportAccountPublicKeyJwk();
       const unsubSpy = vi.spyOn(api, "unsubscribePush").mockResolvedValue({});
@@ -1013,47 +1023,58 @@ describe("useAppStore critical contracts", () => {
       expect(revokeSpy).not.toHaveBeenCalled();
       const st = useAppStore.getState();
       expect(st.currentUser).toBeNull();
-      expect(st.accountKeyOwnerId).toBe("u1");
-      expect(await hasAccountKey()).toBe(true);
+      expect(st.rememberedAccounts.u1?.email).toBe("ananya@example.com");
+      expect(await hasStashedAccountKey("u1")).toBe(true);
+      // The active slot is empty: no other identity can sign with u1's key.
+      expect(await hasAccountKey()).toBe(false);
     });
 
-    it("revokes the remembered account's key before another account takes over this browser", async () => {
+    it("another account never gets the remembered account's key, and switching back restores it", async () => {
       await clearAllDeviceKeys();
-      await exportAccountPublicKeyJwk();
-      const myKid = await getAccountKeyKid();
+      const u1Jwk = await exportAccountPublicKeyJwk();
       vi.spyOn(api, "unsubscribePush").mockResolvedValue({});
       const revokeSpy = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
 
       await useAppStore.getState().logoutUser();
-      useAppStore.setState({ tokens: {} });
-      await useAppStore.getState().switchAccountCleanly();
+      const freshJwk = await exportAccountPublicKeyJwk();
+      expect(freshJwk).not.toEqual(u1Jwk);
+      expect(revokeSpy).not.toHaveBeenCalled();
 
-      expect(revokeSpy).toHaveBeenCalledWith(myKid, "u1", expect.any(String));
-      expect(useAppStore.getState().accountKeyOwnerId).toBeNull();
-      expect(await hasAccountKey()).toBe(false);
+      // u2 takes over, then the user hops back to u1 in one tap.
+      useAppStore.setState({
+        currentUser: { id: "u2", name: "Rohan", email: "rohan@example.com" },
+        accountKeyTrusted: true,
+        tokens: { g2: { keyRegistered: true, trustedForAccount: true, personId: "u2" } },
+      });
+      await useAppStore.getState().switchToRememberedAccount("u1");
+      const st = useAppStore.getState();
+      expect(st.currentUser?.id).toBe("u1");
+      expect(st.accountKeyTrusted).toBe(true);
+      expect(st.tokens.g1).toMatchObject({ keyRegistered: true, personId: "u1" });
+      expect(st.rememberedAccounts.u2).toBeDefined();
+      expect(await exportAccountPublicKeyJwk()).toEqual(u1Jwk);
+      expect(revokeSpy).not.toHaveBeenCalled();
     });
 
-    it("still wipes locally when the stale-key revoke fails, and skips it when already revoked", async () => {
+    it("keyRevoked wipes only the active account's keys and leaves remembered accounts alone", async () => {
       await clearAllDeviceKeys();
       await exportAccountPublicKeyJwk();
       vi.spyOn(api, "unsubscribePush").mockResolvedValue({});
-      const revokeSpy = vi
-        .spyOn(api, "revokeAccountDevice")
-        .mockRejectedValue(new ApiError(401, "Unauthorized"));
+      const revokeSpy = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined);
+      await useAppStore.getState().logoutUser();
 
-      await useAppStore.getState().switchAccountCleanly();
-      expect(revokeSpy).toHaveBeenCalledTimes(1);
-      expect(useAppStore.getState().currentUser).toBeNull();
-      expect(await hasAccountKey()).toBe(false);
-
-      revokeSpy.mockClear();
       useAppStore.setState({
-        currentUser: { id: "u1", name: "Ananya", email: "ananya@example.com" },
+        currentUser: { id: "u2", name: "Rohan", email: "rohan@example.com" },
+        accountKeyTrusted: true,
+        tokens: { g2: { keyRegistered: true, trustedForAccount: true, personId: "u2" } },
       });
       await exportAccountPublicKeyJwk();
       await useAppStore.getState().switchAccountCleanly({ keyRevoked: true });
+
       expect(revokeSpy).not.toHaveBeenCalled();
       expect(await hasAccountKey()).toBe(false);
+      expect(await hasStashedAccountKey("u1")).toBe(true);
+      expect(useAppStore.getState().rememberedAccounts.u1).toBeDefined();
     });
   });
 });

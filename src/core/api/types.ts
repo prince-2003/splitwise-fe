@@ -22,6 +22,8 @@ export interface RawUserGroup {
   isDirect?: boolean;
   kittyEnabled?: boolean;
   kittyHolder?: string | null;
+  /** Locked until the account verifies its email; members' UPI IDs are omitted. */
+  emailVerificationRequired?: boolean;
 }
 
 export interface RawGroupDetail {
@@ -135,6 +137,7 @@ export interface RawPendingApproval {
   code?: string;
   deviceLabel: string;
   createdAt: string;
+  expiresAt?: string;
 }
 
 export interface RawAccountDevice {

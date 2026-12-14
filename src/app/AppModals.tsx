@@ -3,9 +3,11 @@ import { useAppStore } from "@/core/store";
 import type { Expense, Group, Settlement } from "@/core/types";
 import {
   AddFriendModal,
+  ClaimInviteSheet,
   ConflictDetailModal,
   CreateGroupModal,
   DeleteAccountModal,
+  EmailVerificationSheet,
   ExpenseDetailModal,
   ExpenseFormModal,
   ExternalInviteGuardModal,
@@ -107,6 +109,10 @@ export function AppModals({
         editingExpense={editingExpense}
         prefill={expensePrefill}
       />
+
+      <EmailVerificationSheet />
+
+      <ClaimInviteSheet />
 
       <DeleteAccountModal
         isOpen={deleteAccountModalOpen}

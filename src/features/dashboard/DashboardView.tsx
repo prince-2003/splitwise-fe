@@ -81,6 +81,7 @@ export function DashboardView({
   const pendingApprovalRequest = useAppStore((s) => s.pendingApprovalRequest);
   const approvalStatus = useAppStore((s) => s.approvalStatus);
   const setActiveNav = useAppStore((s) => s.setActiveNav);
+  const openEmailSheet = useAppStore((s) => s.openEmailSheet);
   const toggleSimplifyDebts = useAppStore((s) => s.toggleSimplifyDebts);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
 
@@ -454,6 +455,9 @@ export function DashboardView({
                     currentUserId,
                     true
                   );
+                  // Invited by email but the account's email isn't verified yet.
+                  const needsEmailVerification =
+                    !hasAccess && !!g.emailVerificationRequired;
 
                   return (
                     <motion.button
@@ -466,7 +470,11 @@ export function DashboardView({
                           ? { ...LIST_SPRING, delay: staggerDelay(idx) }
                           : undefined
                       }
-                      onClick={() => setActiveNav("group", g.id)}
+                      onClick={() =>
+                        needsEmailVerification
+                          ? openEmailSheet("verify")
+                          : setActiveNav("group", g.id)
+                      }
                       className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                     >
                       <div className="flex items-center gap-3 min-w-0">
@@ -499,6 +507,10 @@ export function DashboardView({
                                 • {gExp.length}{" "}
                                 {gExp.length === 1 ? "expense" : "expenses"}
                               </>
+                            ) : needsEmailVerification ? (
+                              `${g.memberIds.length} ${
+                                g.memberIds.length === 1 ? "member" : "members"
+                              } • Verify your email to open`
                             ) : isTrustedAccount ? (
                               `${g.memberIds.length} ${
                                 g.memberIds.length === 1 ? "member" : "members"
@@ -516,7 +528,11 @@ export function DashboardView({
                         <div className="text-right">
                           {!hasAccess ? (
                             <Badge variant="neutral" size="sm">
-                              {isTrustedAccount ? "Loading" : "Locked"}
+                              {needsEmailVerification
+                                ? "Verify email to open"
+                                : isTrustedAccount
+                                  ? "Loading"
+                                  : "Locked"}
                             </Badge>
                           ) : Math.abs(net) < 0.01 ? (
                             <Badge variant="emerald" size="sm">

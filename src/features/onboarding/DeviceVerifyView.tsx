@@ -1,7 +1,9 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
+import type { LoginOutcome } from "@/core/store/types";
 import { motion } from "motion/react";
 import { getDeviceLabel } from "@/core/deviceAuth";
 import { useAppStore } from "@/core/store";
+import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
 import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
 import { Badge } from "@/ui/Badge";
 import { BrandLogo } from "@/ui/BrandLogo";
@@ -45,6 +47,7 @@ export function DeviceVerifyView({
   const resendOutgoingApproval = useAppStore((s) => s.resendOutgoingApproval);
   const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
+  const loginUser = useAppStore((s) => s.loginUser);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [resending, setResending] = useState(false);
@@ -54,6 +57,8 @@ export function DeviceVerifyView({
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [passkeyError, setPasskeyError] = useState("");
   const [backupCodeOpen, setBackupCodeOpen] = useState(false);
+  const [emailCodeOpen, setEmailCodeOpen] = useState(false);
+  const [emailCodeNotice, setEmailCodeNotice] = useState("");
 
   const passkeySupported = isPasskeySupported();
 
@@ -119,6 +124,31 @@ export function DeviceVerifyView({
     } finally {
       setPasskeyLoading(false);
     }
+  };
+
+  // Last resort: an emailed code. A verified account still answers "needs
+  // approval" (the inbox alone never takes over an account with credentials).
+  const finishEmailCode = useCallback(
+    async (
+      emailProofToken: string,
+      opts: { replaceExistingDevices: boolean }
+    ) =>
+      loginUser(currentUser?.name ?? "", currentUser?.email ?? "", {
+        emailProofToken,
+        replaceExistingDevices: opts.replaceExistingDevices,
+      }),
+    [loginUser, currentUser?.name, currentUser?.email]
+  );
+
+  const handleEmailCodeDone = (outcome?: LoginOutcome) => {
+    setEmailCodeOpen(false);
+    if (outcome === "needs_approval") {
+      setEmailCodeNotice(
+        "This account needs approval from one of your devices, a passkey or a recovery code."
+      );
+      return;
+    }
+    onUnlocked?.();
   };
 
   const formattedCode = formatApprovalCode(pendingApprovalRequest?.code);
@@ -390,6 +420,45 @@ export function DeviceVerifyView({
                   <Icon name="shield" size={15} />
                   <span>Use a backup code</span>
                 </button>
+
+                {emailCodeNotice && (
+                  <p role="status" className="text-body-sm text-light-on-surface">
+                    {emailCodeNotice}
+                  </p>
+                )}
+
+                {currentUser?.email &&
+                  (emailCodeOpen ? (
+                    <div className="rounded-lg border border-warm-stone bg-alabaster p-3 space-y-2">
+                      <EmailCodeSession
+                        email={currentUser.email}
+                        purpose="sign_in"
+                        finish={finishEmailCode}
+                        onApproveElsewhere={async () => setEmailCodeOpen(false)}
+                        onComplete={handleEmailCodeDone}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setEmailCodeOpen(false)}
+                        className="min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                      >
+                        Back to approval
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={!isOnline || passkeyLoading || unlocking}
+                      onClick={() => {
+                        setEmailCodeNotice("");
+                        setEmailCodeOpen(true);
+                      }}
+                      className="min-h-[44px] w-full rounded-full border border-warm-stone bg-alabaster px-4 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer inline-flex items-center justify-center gap-2 disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                    >
+                      <Icon name="verified_user" size={15} />
+                      <span>Email me a code instead</span>
+                    </button>
+                  ))}
               </div>
 
               <div className="pt-4 border-t border-warm-stone space-y-2.5">
