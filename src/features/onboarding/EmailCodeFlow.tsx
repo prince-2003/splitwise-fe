@@ -39,7 +39,7 @@ export interface EmailCodeFlowProps {
   onApproveElsewhere?: () => Promise<void>;
   /** `needs_approval`: the proof was valid but this account needs approval from one of its devices. */
   onComplete: (outcome?: LoginOutcome) => void;
-  /** Offer "Use a different email". Omit when the email is fixed (signed-in account). */
+  /** Offer "Change email". Omit when the email is fixed (signed-in account). */
   onChangeEmail?: () => void;
 }
 
@@ -48,7 +48,7 @@ type Phase = "code" | "finishing" | "otherDevices";
 const CODE_LENGTH = 6;
 
 const INPUT_CLASS =
-  "min-h-[56px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-center font-mono text-[28px] leading-none tracking-[0.5em] tabular-mono text-light-on-surface placeholder:text-light-on-surface-muted placeholder:tracking-[0.5em] focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20";
+  "min-h-[56px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-center font-mono text-mono-xl leading-none tracking-[0.5em] tabular-mono text-light-on-surface placeholder:text-light-on-surface-muted placeholder:tracking-[0.5em] focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20";
 
 const LINK_BUTTON_CLASS =
   "inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
@@ -90,6 +90,7 @@ export function EmailCodeFlow({
   const [now, setNow] = useState(() => Date.now());
   const [finishError, setFinishError] = useState("");
   const [otherDevices, setOtherDevices] = useState<EmailErrorInfo | null>(null);
+  const [showReplace, setShowReplace] = useState(false);
   const [busyAction, setBusyAction] = useState<"approve" | "replace" | null>(
     null
   );
@@ -257,7 +258,7 @@ export function EmailCodeFlow({
                   onClick={onChangeEmail}
                   className={`${LINK_BUTTON_CLASS} text-light-on-surface-muted underline underline-offset-4`}
                 >
-                  Use a different email
+                  Change email
                 </button>
               </div>
             )}
@@ -285,16 +286,13 @@ export function EmailCodeFlow({
       <div className="space-y-4" data-testid="email-other-devices">
         <div>
           <h2 className="text-headline-md font-semibold text-light-on-surface">
-            This email is already signed in elsewhere
+            Already signed in elsewhere
           </h2>
           <p className="text-body-sm text-light-on-surface-muted mt-1">
             <strong className="font-semibold text-light-on-surface break-all">
               {email}
             </strong>{" "}
-            is signed in on {deviceText}
-            {extras.length > 0 ? ` and has ${extras.join(" and ")} set up` : ""}.
-            You can approve this device from one of them, or sign them all out
-            and continue here.
+            is active on {deviceText}.
           </p>
         </div>
 
@@ -319,25 +317,47 @@ export function EmailCodeFlow({
           </Button>
         )}
 
-        <div className="rounded-lg border border-light-error/40 bg-light-surface-subtle p-3 space-y-2.5">
-          <p className="text-body-sm text-light-on-surface">
-            <strong className="font-semibold">If you sign out other devices:</strong>{" "}
-            every other device is signed out, and your passkeys and backup codes
-            stop working. Your saved UPI ID is cleared, so set it again after
-            signing in.
-          </p>
-          <Button
-            type="button"
-            variant="danger"
-            loading={busyAction === "replace"}
-            loadingText="Signing out other devices..."
-            disabled={busyAction !== null}
-            onClick={() => void handleReplace()}
-            className="w-full min-h-[48px]"
-          >
-            Sign out all other devices and continue
-          </Button>
-        </div>
+        {!showReplace ? (
+          <div className="text-center">
+            <button
+              type="button"
+              disabled={busyAction !== null}
+              onClick={() => setShowReplace(true)}
+              className={`${LINK_BUTTON_CLASS} text-light-on-surface-muted underline underline-offset-4`}
+            >
+              Sign out other devices instead
+            </button>
+          </div>
+        ) : (
+          <div className="rounded-lg border border-light-error/40 bg-light-surface-subtle p-3 space-y-2.5">
+            <p className="text-body-sm text-light-on-surface">
+              Other devices are signed out, passkeys and backup codes stop
+              working{extras.length === 0 ? " (if any)" : ""}, and your UPI ID
+              is cleared.
+            </p>
+            <Button
+              type="button"
+              variant="danger"
+              loading={busyAction === "replace"}
+              loadingText="Signing out other devices..."
+              disabled={busyAction !== null}
+              onClick={() => void handleReplace()}
+              className="w-full min-h-[48px]"
+            >
+              Sign out others and continue
+            </Button>
+            <div className="text-center">
+              <button
+                type="button"
+                disabled={busyAction !== null}
+                onClick={() => setShowReplace(false)}
+                className={`${LINK_BUTTON_CLASS} text-light-on-surface-muted underline underline-offset-4`}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {onChangeEmail && (
           <div className="text-center">
@@ -347,7 +367,7 @@ export function EmailCodeFlow({
               onClick={onChangeEmail}
               className={`${LINK_BUTTON_CLASS} text-light-on-surface-muted underline underline-offset-4`}
             >
-              Use a different email
+              Change email
             </button>
           </div>
         )}
@@ -362,11 +382,10 @@ export function EmailCodeFlow({
           Check your email
         </h2>
         <p className="text-body-sm text-light-on-surface-muted mt-1">
-          Enter the 6-digit code we emailed to{" "}
+          Code sent to{" "}
           <strong className="font-semibold text-light-on-surface break-all">
             {email}
           </strong>
-          .
         </p>
       </div>
 
@@ -429,7 +448,7 @@ export function EmailCodeFlow({
         </Button>
       </form>
 
-      <div className="flex flex-col items-center gap-0.5 pt-2 border-t border-warm-stone text-center">
+      <div className="flex flex-row items-center justify-center gap-1 text-center">
         <button
           type="button"
           disabled={remaining > 0 || resending || verifying}
@@ -439,18 +458,23 @@ export function EmailCodeFlow({
           {resending
             ? "Sending..."
             : remaining > 0
-              ? `Resend code in ${remaining}s`
-              : "Resend code"}
+              ? `Resend (${remaining}s)`
+              : "Resend"}
         </button>
         {onChangeEmail && (
-          <button
-            type="button"
-            disabled={verifying}
-            onClick={onChangeEmail}
-            className={`${LINK_BUTTON_CLASS} text-light-on-surface-muted underline underline-offset-4`}
-          >
-            Use a different email
-          </button>
+          <>
+            <span aria-hidden="true" className="text-light-on-surface-muted">
+              ·
+            </span>
+            <button
+              type="button"
+              disabled={verifying}
+              onClick={onChangeEmail}
+              className={`${LINK_BUTTON_CLASS} text-light-on-surface-muted`}
+            >
+              Change email
+            </button>
+          </>
         )}
       </div>
     </div>

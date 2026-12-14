@@ -13,7 +13,7 @@ import {
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense } from "@/core/types";
 import { useSplitrData } from "@/hooks/useSplitrData";
-import { Badge } from "@/ui/Badge";
+import { StatusTag } from "@/ui/StatusTag";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -186,7 +186,7 @@ export function ExpenseDetailModal({
       {expense && (
         <div className="p-4 sm:p-5 space-y-4">
           {/* Header summary with circular category badge */}
-          <div className="bg-alabaster border border-warm-stone rounded-xl p-4 flex items-start gap-3.5">
+          <div className="flex items-start gap-3.5">
             <div
               className={`w-11 h-11 rounded-full flex items-center justify-center shrink-0 ${meta.tintClass}`}
             >
@@ -204,30 +204,18 @@ export function ExpenseDetailModal({
                 />
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
                 <span className="text-body-sm text-light-on-surface-muted">
                   {formatShortDate(expense.date || expense.createdAt)}
+                  {group?.name ? ` · ${group.name}` : ""}
                 </span>
-                {group?.name && (
-                  <Badge variant="outline" size="sm">
-                    {group.name}
-                  </Badge>
-                )}
-                {isPendingSync && (
-                  <Badge variant="amber" size="sm" dot>
-                    Pending sync
-                  </Badge>
-                )}
+                {isPendingSync && <StatusTag tone="amber">Pending sync</StatusTag>}
                 <ExpenseStatusBadge
                   expense={expense}
                   people={people}
                   currentUserId={currentUserId}
                 />
-                {hasDisputes && (
-                  <Badge variant="coral" size="sm">
-                    Disputed
-                  </Badge>
-                )}
+                {hasDisputes && <StatusTag tone="coral">Disputed</StatusTag>}
               </div>
               {creatorName && (
                 <p className="text-caption text-light-on-surface-muted">
@@ -250,7 +238,7 @@ export function ExpenseDetailModal({
 
           {/* Net Impact & Payer */}
           <div className="grid grid-cols-2 gap-2">
-            <div className="bg-alabaster border border-warm-stone rounded-xl px-3.5 py-3">
+            <div className="bg-light-surface-subtle rounded-xl px-3.5 py-3">
               <span className="block text-label-sm text-light-on-surface-muted">
                 Your net impact
               </span>
@@ -273,7 +261,7 @@ export function ExpenseDetailModal({
               </span>
             </div>
 
-            <div className="bg-alabaster border border-warm-stone rounded-xl px-3.5 py-3 min-w-0">
+            <div className="bg-light-surface-subtle rounded-xl px-3.5 py-3 min-w-0">
               <span className="block text-label-sm text-light-on-surface-muted">
                 Paid by
               </span>
@@ -286,9 +274,9 @@ export function ExpenseDetailModal({
           {/* Complete per-member split chips */}
           <div className="space-y-2">
             <span className="block text-label-sm text-light-on-surface-muted">
-              Split breakdown ({expense.splits.length})
+              Split
             </span>
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="bg-light-surface-subtle rounded-xl px-3.5 divide-y divide-warm-stone">
               {expense.splits.map((s) => {
                 const member = people.find((p) => p.id === s.personId);
                 const displayName =
@@ -300,9 +288,9 @@ export function ExpenseDetailModal({
                 return (
                   <span
                     key={s.personId}
-                    className="inline-flex items-center gap-1.5 bg-alabaster border border-warm-stone rounded-full px-3 py-1 text-mono-sm text-light-on-surface tabular-mono max-w-full"
+                    className="flex items-center justify-between gap-3 py-2 text-mono-sm text-light-on-surface tabular-mono"
                   >
-                    <span className="font-sans font-medium truncate max-w-[140px]">
+                    <span className="font-sans text-body-sm font-medium truncate min-w-0">
                       {displayName}
                       {isPayer && (
                         <span className="ml-1 text-light-on-surface-muted font-normal">
@@ -321,7 +309,7 @@ export function ExpenseDetailModal({
 
           {/* Notes Block */}
           {expense.notes && (
-            <div className="bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5 space-y-1">
+            <div className="bg-light-surface-subtle rounded-xl px-3.5 py-2.5 space-y-1">
               <span className="block text-label-sm text-light-on-surface-muted">
                 Note
               </span>
@@ -376,7 +364,7 @@ export function ExpenseDetailModal({
 
           {/* Flag / Dispute Input Drawer */}
           {canFlagDispute && disputeOpen && (
-            <div className="bg-alabaster border border-warm-stone rounded-xl p-3 space-y-2.5">
+            <div className="bg-light-surface-subtle rounded-xl p-3 space-y-2.5">
               <label
                 htmlFor="expense-dispute-reason"
                 className="block text-label-sm font-semibold text-light-on-surface"
@@ -419,7 +407,7 @@ export function ExpenseDetailModal({
           )}
 
           {/* Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-warm-stone">
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {canMutate ? (
               <div className="flex items-center gap-2">
                 <Button

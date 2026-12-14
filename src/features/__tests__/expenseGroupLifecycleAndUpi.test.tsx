@@ -8,7 +8,7 @@ import { useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { DashboardView } from "@/features/dashboard/DashboardView";
-import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
+import { AccountView } from "@/features/account/AccountView";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
 import { GroupLedgerView } from "@/features/group/GroupLedgerView";
 import { ExpenseDetailModal } from "@/features/modals/ExpenseDetailModal";
@@ -183,7 +183,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     fireEvent.change(screen.getByLabelText("Expense date"), {
       target: { value: "2026-11-15" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "+ Add note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add note" }));
     fireEvent.change(screen.getByLabelText("Expense notes"), {
       target: { value: "Shared pantry utility" },
     });
@@ -192,7 +192,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     fireEvent.click(screen.getByRole("button", { name: "Paid by" }));
     fireEvent.click(screen.getByRole("option", { name: "Bob" }));
     expect(
-      screen.getByText(/wait for Bob to confirm before it affects balances\. Only you can edit or delete it/i)
+      screen.getByText(/Bob confirms it before it counts/i)
     ).toBeInTheDocument();
 
     // Wait for debounced draft write
@@ -447,7 +447,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     );
 
     expect(
-      screen.getByText(/This group is archived — read-only/i)
+      screen.getByText(/Archived · read-only/i)
     ).toBeInTheDocument();
     expect(screen.getByText("10 of 12 shown")).toBeInTheDocument();
 
@@ -582,7 +582,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
       />
     );
 
-    expect(screen.getByText("1-on-1 Net")).toBeInTheDocument();
+    expect(screen.getByText("You owe")).toBeInTheDocument();
     expect(screen.getByText("Scooter Rent")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Settle" }));
     expect(onSettle).toHaveBeenCalledWith(
@@ -611,7 +611,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     expect(onOpenGroup).toHaveBeenCalledWith("g1");
   });
 
-  it("renders UPI assist in SettleModal with maxAmount guard, no upi:// anchors, and UPI settings in DevicesVaultView", async () => {
+  it("renders UPI assist in SettleModal with maxAmount guard, no upi:// anchors, and UPI settings on the Account page", async () => {
     const updateMyUpiId = vi.fn(async () => {});
     useAppStore.setState({ updateMyUpiId });
 
@@ -636,14 +636,8 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     );
     expect(screen.getByRole("alert")).toHaveTextContent(/cannot exceed/i);
 
-    // DevicesVaultView UPI ID save
-    renderWithQuery(
-      <DevicesVaultView
-        hasTrustedAccountAccess={true}
-        devices={[]}
-        loading={false}
-      />
-    );
+    // Account page UPI ID save
+    renderWithQuery(<AccountView />);
     fireEvent.change(screen.getByLabelText("Your UPI ID", { selector: "input" }), {
       target: { value: "alice.new@okhdfc" },
     });
@@ -689,7 +683,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     expect(slideTabs[0].getAttribute("aria-controls")).toBeTruthy();
 
     // WelcomeEntryView version
-    expect(screen.getByText("v1.0.0")).toBeInTheDocument();
+    expect(screen.queryByText("v1.0.0")).not.toBeInTheDocument();
     expect(screen.queryByText("v2.4 PWA")).not.toBeInTheDocument();
 
     // ToastStack role="alert" for error toasts

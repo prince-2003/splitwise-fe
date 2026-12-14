@@ -1,14 +1,11 @@
 import { useAppStore } from "@/core/store";
 
-interface SyncPillProps {
-  isFetching: boolean;
-  onRefresh?: () => void | Promise<void>;
-}
-
-/** Offline / syncing / pending / synced status pill. */
-export function SyncPill({ isFetching, onRefresh }: SyncPillProps) {
-  const { currentUser, pendingQueue, isSyncingQueue, isOnline, flushQueue } =
-    useAppStore();
+/**
+ * Offline / syncing / pending status pill. Renders nothing while in sync:
+ * status is shown only when it needs the user's attention.
+ */
+export function SyncPill() {
+  const { pendingQueue, isSyncingQueue, isOnline, flushQueue } = useAppStore();
 
   if (!isOnline) {
     return (
@@ -52,26 +49,5 @@ export function SyncPill({ isFetching, onRefresh }: SyncPillProps) {
     );
   }
 
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        if (currentUser && onRefresh) {
-          void onRefresh();
-        }
-      }}
-      disabled={!currentUser || !onRefresh || isFetching}
-      aria-label="Sync from server"
-      title="Sync from server"
-      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle text-caption leading-4 font-semibold shrink-0 whitespace-nowrap disabled:opacity-60 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-    >
-      <span
-        className={`w-1.5 h-1.5 rounded-full bg-emerald shrink-0 ${
-          isFetching ? "motion-safe:animate-pulse" : ""
-        }`}
-        aria-hidden="true"
-      />
-      <span>{isFetching ? "Syncing..." : "Synced"}</span>
-    </button>
-  );
+  return null;
 }

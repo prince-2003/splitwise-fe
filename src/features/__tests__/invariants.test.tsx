@@ -222,7 +222,8 @@ describe("UI safety invariants", () => {
     );
 
     expect(screen.getByText("Splitr")).toBeInTheDocument();
-    expect(screen.getAllByText("Synced").length).toBeGreaterThan(0);
+    // Sync status is shown only when it needs attention (offline/queued).
+    expect(screen.queryByText("Synced")).not.toBeInTheDocument();
   });
 
   it("renders consumer balance headings, directional caption, and single heading in compact mobile drawer", async () => {
@@ -265,7 +266,8 @@ describe("UI safety invariants", () => {
 
     expect(screen.getByText("Net balance")).toBeInTheDocument();
     expect(screen.getByText("Owed to you")).toBeInTheDocument();
-    expect(screen.getByText("In your favour")).toBeInTheDocument();
+    // The sign and colour of the hero amount carry direction; no extra badge.
+    expect(screen.queryByText("In your favour")).not.toBeInTheDocument();
     expect(screen.queryByText("Net Owed")).not.toBeInTheDocument();
 
     // Only one "Simplified settlements" heading/toggle label (no duplicate h2 inside drawer)

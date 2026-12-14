@@ -57,11 +57,11 @@ export function AddFriendModal({
     <BottomSheet
       isOpen={isOpen}
       onClose={onClose}
-      title={targetGroupId ? "Add member to Group" : "Add friend"}
+      title={targetGroupId ? "Add member" : "Add friend"}
       subtitle={
         targetGroupId
-          ? "They will be added to this group and receive a personal invite link."
-          : "Start a 1-on-1 ledger to split expenses together."
+          ? "They'll get a personal invite link."
+          : "Split expenses 1-on-1."
       }
       maxWidthClass="md:max-w-[460px]"
     >
@@ -123,8 +123,8 @@ export function AddFriendModal({
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" disabled={submitting} onClick={onClose}>
+        <div className="flex items-center justify-end gap-2.5 pt-1">
+          <Button variant="ghost" disabled={submitting} onClick={onClose}>
             Cancel
           </Button>
           <Button

@@ -38,14 +38,6 @@ export interface SettleModalProps {
 
 const NOTE_CHIPS = ["Settled via GPay", "UPI", "Cash"] as const;
 
-function getInitials(name?: string | null): string {
-  const trimmed = (name || "").trim();
-  if (!trimmed) return "?";
-  const parts = trimmed.split(/\s+/);
-  if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? "?";
-  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
-}
-
 export function SettleModal({ target, onClose }: SettleModalProps) {
   const { currentUser, recordSettlement, pushToast } = useAppStore();
   const { people, groups } = useSplitrData();
@@ -310,43 +302,29 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     <BottomSheet
       isOpen={!!target}
       onClose={handleClose}
-      title={receiverMode ? "Record payment received" : "Record settlement"}
+      title={receiverMode ? "Record payment received" : "Settle up"}
       maxWidthClass="md:max-w-[460px]"
     >
       {target && edge && (
         <form
           onSubmit={(e) => void handleConfirm(e)}
-          className="p-4 sm:p-5 space-y-5"
+          className="p-4 sm:p-5 space-y-4"
         >
-          {/* Visual Transfer Header Card */}
-          <div className="bg-alabaster border border-warm-stone rounded-xl p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
-                <span className="text-label-sm">
-                  {edge.from === currentUserId ? "You" : getInitials(fromPerson?.name)}
-                </span>
-              </div>
-              <Icon
-                name="arrow_forward"
-                size={16}
-                className="text-light-on-surface-muted"
-              />
-              <div className="w-8 h-8 rounded-full bg-light-surface-card border border-warm-stone flex items-center justify-center shrink-0">
-                <span className="text-label-sm text-light-on-surface">
-                  {edge.to === currentUserId ? "You" : getInitials(toPerson?.name)}
-                </span>
-              </div>
-              <span className="text-title-md text-light-on-surface truncate ml-1">
-                {fromLabel} → {toLabel}
-              </span>
-            </div>
-
+          {/* Who pays whom */}
+          <p className="text-title-md text-light-on-surface">
+            <span className="font-semibold">{fromLabel}</span>
+            <span aria-hidden="true" className="text-light-on-surface-muted">
+              {" → "}
+            </span>
+            <span className="sr-only"> to </span>
+            <span className="font-semibold">{toLabel}</span>
             {group?.name && (
-              <span className="px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-label-sm text-light-on-surface-muted whitespace-nowrap shrink-0 max-w-full sm:max-w-[140px] truncate">
+              <span className="text-body-sm text-light-on-surface-muted">
+                {" · "}
                 {group.name}
               </span>
             )}
-          </div>
+          </p>
 
         {/* Editable Tabular Monospace Amount Input */}
         <div className="space-y-1.5">
@@ -384,29 +362,23 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           </div>
           {maxAmount > 0 && (
             <p className="text-body-sm text-light-on-surface-muted">
-              Partial payments supported • Max{" "}
-              <span className="tabular-mono text-mono-sm">
-                {formatINR(maxAmount)}
-              </span>
+              Up to{" "}
+              <span className="tabular-mono">{formatINR(maxAmount)}</span>
+              {" "}· partial payments are fine
             </p>
           )}
         </div>
 
         {/* UPI Payment Assist */}
         {recipientUpiId && (
-          <div className="bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="block text-label-sm text-light-on-surface-muted">
-                  Pay via UPI to {toLabel}
-                </span>
-                <p className="font-mono text-mono-sm font-semibold text-light-on-surface truncate mt-0.5">
-                  {recipientUpiId}
-                </p>
-              </div>
-              <span className="px-2 py-0.5 rounded-full bg-light-surface-card border border-warm-stone text-caption font-semibold text-light-on-surface-muted shrink-0">
-                UPI VPA
+          <div className="bg-light-surface-subtle rounded-xl p-3.5 space-y-3">
+            <div className="min-w-0">
+              <span className="block text-label-sm text-light-on-surface-muted">
+                Pay {toLabel} by UPI
               </span>
+              <p className="font-mono text-mono-sm font-semibold text-light-on-surface truncate mt-0.5">
+                {recipientUpiId}
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -422,7 +394,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                   size={14}
                 />
                 <span>
-                  {copiedField === "upi" ? "UPI Copied" : "Copy UPI ID"}
+                  {copiedField === "upi" ? "UPI ID copied" : "Copy UPI ID"}
                 </span>
               </Button>
               <Button
@@ -488,9 +460,9 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                           bgColor={QR_BG}
                         />
                       </div>
-                      <p className="text-caption text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-1.5 text-center">
-                        UPI apps cap payments from gallery QR screenshots at
-                        ₹2,000. Copy UPI ID above for larger amounts.
+                      <p className="text-label-sm text-light-on-surface-muted text-center">
+                        QR screenshots are capped at ₹2,000 in UPI apps.
+                        Copy the UPI ID for more.
                       </p>
                     </div>
                   )}
@@ -506,17 +478,17 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             htmlFor="settlement-note"
             className="block text-label-sm text-light-on-surface-muted"
           >
-            Payment note / UPI ref (optional)
+            Payment note (optional)
           </label>
           <input
             id="settlement-note"
             type="text"
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Add UTR / UPI ref or note..."
+            placeholder="UPI ref or a note"
             className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
             {NOTE_CHIPS.map((chip) => {
               const selected = note.trim() === chip;
               return (
@@ -524,10 +496,10 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                   key={chip}
                   type="button"
                   onClick={() => setNote(selected ? "" : chip)}
-                  className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full text-label-sm transition-colors cursor-pointer ${
+                  className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     selected
                       ? "bg-obsidian text-on-obsidian"
-                      : "bg-alabaster border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
+                      : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
                   }`}
                 >
                   {chip}
@@ -538,17 +510,17 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
         </div>
 
         {!settledSuccess && (
-          <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
+          <p className="text-body-sm text-light-on-surface-muted">
             {receiverMode
-              ? `Use this when ${counterpartyFirstName} paid you outside Splitr. It updates balances right away.`
-              : `${counterpartyFirstName} will be asked to confirm. Balances update once they do.`}
+              ? "Balances update right away."
+              : `${counterpartyFirstName} will be asked to confirm.`}
           </p>
         )}
 
         {settledSuccess && resultStatus && resultStatus !== "confirmed" && (
           <p
             role="status"
-            className="text-body-sm text-on-amber-tint bg-amber-tint border border-amber/30 px-3.5 py-2.5 rounded-xl"
+            className="text-body-sm text-on-amber-tint bg-amber-tint px-3.5 py-2.5 rounded-xl"
           >
             {resultStatus === "queued"
               ? `Saved offline — it will be sent to ${counterpartyFirstName} for confirmation when you're back online.`
@@ -600,8 +572,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             </>
           ) : (
             <>
-              <Icon name="check_circle" size={20} filled className="text-light-success" />
-              <span>{receiverMode ? "Record payment received" : "Mark as Settled"}</span>
+              <span>{receiverMode ? "Record payment received" : "Mark as settled"}</span>
             </>
           )}
         </Button>

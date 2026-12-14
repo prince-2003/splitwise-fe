@@ -2,43 +2,19 @@ import { useState } from "react";
 import { settlementStatusOf } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Group, Person, Settlement } from "@/core/types";
-import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
+import { StatusTag } from "@/ui/StatusTag";
 
-/** Status chip for any non-confirmed settlement (confirmed renders nothing). */
+/** Status marker for any non-confirmed settlement (confirmed renders nothing). */
 export function SettlementStatusBadge({ settlement }: { settlement: Settlement }) {
   const status = settlementStatusOf(settlement);
-  if (status === "pending") {
-    return (
-      <Badge variant="amber" size="sm" dot>
-        Pending confirmation
-      </Badge>
-    );
-  }
-  if (status === "rejected") {
-    return (
-      <Badge variant="coral" size="sm">
-        Rejected
-      </Badge>
-    );
-  }
-  if (status === "cancelled") {
-    return (
-      <Badge variant="neutral" size="sm">
-        Cancelled
-      </Badge>
-    );
-  }
-  if (status === "voided") {
-    return (
-      <Badge variant="neutral" size="sm">
-        Voided
-      </Badge>
-    );
-  }
+  if (status === "pending") return <StatusTag tone="amber">Pending</StatusTag>;
+  if (status === "rejected") return <StatusTag tone="coral">Rejected</StatusTag>;
+  if (status === "cancelled") return <StatusTag>Cancelled</StatusTag>;
+  if (status === "voided") return <StatusTag>Voided</StatusTag>;
   return null;
 }
 
@@ -93,7 +69,7 @@ export function PendingSettlementActions({
 
   if (isReceiver) {
     return (
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-nowrap items-center gap-1.5 shrink-0 ml-auto">
         <Button
           variant="emerald"
           size="sm"
@@ -102,7 +78,7 @@ export function PendingSettlementActions({
           disabled={busy !== null}
           onClick={() => void run("confirm")}
           aria-label={`Confirm payment${who}`}
-          className="!min-h-[44px] md:!min-h-[36px] !px-3"
+          className="md:!min-h-[36px] !px-3.5"
         >
           <Icon name="check" size={14} />
           <span>Confirm</span>
@@ -121,6 +97,7 @@ export function PendingSettlementActions({
           busyLabel="Rejecting..."
           disabled={busy !== null && busy !== "reject"}
           ariaLabel={`Reject payment${who}`}
+          compact
           onConfirm={() => run("reject")}
         />
       </div>
@@ -141,6 +118,7 @@ export function PendingSettlementActions({
       busy={busy === "cancel"}
       busyLabel="Cancelling..."
       ariaLabel={`Cancel pending payment${counterpartyName ? ` to ${counterpartyName}` : ""}`}
+      compact
       onConfirm={() => run("cancel")}
     />
   );
@@ -193,8 +171,8 @@ export function PendingSettlementsList({
       aria-label="Payments awaiting confirmation"
       className={`space-y-2 ${className}`.trim()}
     >
-      <h3 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
-        Awaiting confirmation ({rows.length})
+      <h3 className="px-0.5 text-label-sm font-semibold text-light-on-surface-muted">
+        Awaiting confirmation
       </h3>
       <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
         {rows.map((s) => {
@@ -202,24 +180,16 @@ export function PendingSettlementsList({
           const isReceiver = s.to === currentUserId;
           const other = isReceiver ? s.from : s.to;
           return (
-            <div key={s.id} className="p-3 space-y-2">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <p className="text-label-lg font-semibold text-light-on-surface">
-                    {nameOf(s.from)} → {nameOf(s.to)}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <SettlementStatusBadge settlement={s} />
-                    {showGroupName && group && (
-                      <span className="text-label-sm text-light-on-surface-muted truncate">
-                        {group.name}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-caption text-light-on-surface-muted">
-                    {isReceiver
-                      ? "Did you receive this? Balances change only once you confirm."
-                      : `Waiting for ${nameOf(other)} to confirm.`}
+            <div key={s.id} className="px-3.5 py-2.5 space-y-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-label-lg font-semibold text-light-on-surface truncate">
+                    {nameOf(s.from)}
+                    <span aria-hidden="true" className="font-normal text-light-on-surface-muted">
+                      {" → "}
+                    </span>
+                    <span className="sr-only"> to </span>
+                    {nameOf(s.to)}
                   </p>
                 </div>
                 <CurrencyText
@@ -227,11 +197,21 @@ export function PendingSettlementsList({
                   className="text-mono-md font-semibold shrink-0 text-light-on-surface"
                 />
               </div>
-              <PendingSettlementActions
-                settlement={s}
-                counterpartyName={nameOf(other)}
-                archived={!!group?.archivedAt}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+                <p className="min-w-0 flex-1 basis-32 text-label-sm text-light-on-surface-muted truncate">
+                  {[
+                    showGroupName && group ? group.name : null,
+                    isReceiver ? null : `Waiting for ${nameOf(other)}`,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ") || "Did you receive it?"}
+                </p>
+                <PendingSettlementActions
+                  settlement={s}
+                  counterpartyName={nameOf(other)}
+                  archived={!!group?.archivedAt}
+                />
+              </div>
             </div>
           );
         })}

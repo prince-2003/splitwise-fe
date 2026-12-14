@@ -17,7 +17,7 @@ export const VERIFY_BANNER_COPY = {
 } as const;
 
 interface EmailVerificationBannerProps {
-  /** "global" = dismissable strip above the workspace; "settings" = permanent card on the devices page. */
+  /** "global" = dismissable strip above the workspace; "settings" = permanent card on the account page. */
   placement?: "global" | "settings";
 }
 
@@ -33,17 +33,17 @@ export function EmailVerificationBanner({
 
   if (placement === "settings" && kind === "none" && verified) {
     return (
-      <div
-        className="flex items-center gap-2 text-body-sm text-light-on-surface-muted"
+      <span
+        className="inline-flex items-center gap-1 text-label-sm font-semibold text-light-success"
         data-testid="email-verified-note"
       >
-        <Icon name="verified_user" size={16} filled className="text-light-success" />
-        <span>Your email is verified.</span>
-      </div>
+        <Icon name="check_circle" size={14} filled />
+        <span>Verified</span>
+      </span>
     );
   }
   if (kind === "none") return null;
-  if (placement === "global" && (dismissed || activeNav === "devices")) {
+  if (placement === "global" && (dismissed || activeNav === "account")) {
     return null;
   }
 

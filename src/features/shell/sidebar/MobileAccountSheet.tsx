@@ -2,8 +2,7 @@ import { useAppStore } from "@/core/store";
 import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
 import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
 import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { useDisplayNameEditor } from "./useDisplayNameEditor";
+import { Icon } from "@/ui/Icon";
 
 export interface MobileAccountSheetProps {
   isOpen: boolean;
@@ -35,24 +34,13 @@ export function MobileAccountSheet({
     pendingApprovalRequest,
     approvalStatus,
     flushQueue,
+    setActiveNav,
   } = useAppStore();
-
-  const {
-    editingName,
-    setEditingName,
-    nameInput,
-    setNameInput,
-    savingName,
-    handleRenameSubmit,
-  } = useDisplayNameEditor();
 
   return (
     <BottomSheet
       isOpen={isOpen}
-      onClose={() => {
-        setEditingName(false);
-        onClose();
-      }}
+      onClose={onClose}
       title={currentUser ? currentUser.name : "Account"}
       subtitle={currentUser?.email}
     >
@@ -74,7 +62,7 @@ export function MobileAccountSheet({
             />
             <span className="text-body-sm font-semibold text-light-on-surface">
               {!isOnline
-                ? `Offline${pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}`
+                ? `Offline${pendingQueue.length > 0 ? ` · ${pendingQueue.length} pending` : ""}`
                 : isSyncingQueue
                 ? "Syncing changes..."
                 : pendingQueue.length > 0
@@ -110,59 +98,21 @@ export function MobileAccountSheet({
 
         {currentUser ? (
           <div className="space-y-3">
-            {editingName ? (
-              <form
-                onSubmit={(e) => void handleRenameSubmit(e)}
-                className="flex items-center gap-2"
-              >
-                <input
-                  type="text"
-                  autoFocus
-                  disabled={savingName}
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape" && !savingName) {
-                      // Close only the editor, not the sheet/popover around it.
-                      e.preventDefault();
-                      e.stopPropagation();
-                      setEditingName(false);
-                    }
-                  }}
-                  aria-label="Edit display name"
-                  className="min-h-[44px] flex-1 min-w-0 px-4 rounded-full bg-alabaster border border-light-outline-input text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
-                />
-                <Button
-                  type="submit"
-                  variant="primary"
-                  size="sm"
-                  loading={savingName}
-                  loadingText="Saving..."
-                  className="min-h-[44px] px-4 shrink-0"
-                >
-                  Save
-                </Button>
-                <button
-                  type="button"
-                  disabled={savingName}
-                  onClick={() => setEditingName(false)}
-                  className="min-h-[44px] px-3 rounded-full bg-alabaster border border-warm-stone text-body-sm font-semibold text-light-on-surface cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                >
-                  Cancel
-                </button>
-              </form>
-            ) : (
+            {hasTrustedAccountAccess && (
               <button
                 type="button"
                 onClick={() => {
-                  setNameInput(currentUser.name);
-                  setEditingName(true);
+                  onClose();
+                  setActiveNav("account", null);
                 }}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between gap-3 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
-                <span>Edit display name</span>
-                <span className="text-label-sm text-light-on-surface-muted font-normal truncate max-w-[160px]">
-                  {currentUser.name}
+                <span>Account</span>
+                <span className="flex items-center gap-1 min-w-0 text-label-sm text-light-on-surface-muted font-normal">
+                  <span className="truncate max-w-[160px]">
+                    {currentUser.name}
+                  </span>
+                  <Icon name="chevron_right" size={16} />
                 </span>
               </button>
             )}

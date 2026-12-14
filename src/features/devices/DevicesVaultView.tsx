@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { api } from "@/core/apiClient";
 import {
@@ -8,24 +8,17 @@ import {
   getDeviceLabel,
 } from "@/core/deviceAuth";
 import { formatShortDate } from "@/core/ledger";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
 import { getActiveVerifiedToken, useAppStore } from "@/core/store";
 import type { Group, LinkedDevice } from "@/core/types";
-import {
-  AccountPairingCard,
-  InfoDisclosure,
-  InfoToggleButton,
-} from "@/features/devices/AccountPairingCard";
-import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
+import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
-import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
 import { LIST_SPRING, staggerDelay } from "@/ui/motion";
+import { SettingsRow, SettingsSection } from "@/ui/SettingsList";
 
 export { AccountPairingCard, type AccountPairingCardProps } from "@/features/devices/AccountPairingCard";
 
@@ -37,14 +30,7 @@ export interface DevicesVaultViewProps {
   pairingRefreshKey?: number;
   onRefreshDevices?: () => void | Promise<unknown>;
   groups?: Group[];
-  onOpenDeleteAccount?: () => void;
 }
-
-const LazyDeleteAccountModal = lazy(() =>
-  import("@/features/modals/DeleteAccountModal").then((m) => ({
-    default: m.DeleteAccountModal,
-  }))
-);
 
 function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -99,26 +85,17 @@ export function DevicesVaultView({
   hasTrustedAccountAccess,
   devices,
   loading,
-  fetching = false,
   pairingRefreshKey = 0,
   onRefreshDevices,
   groups = [],
-  onOpenDeleteAccount,
 }: DevicesVaultViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
   const revokeAccountDevice = useAppStore((s) => s.revokeAccountDevice);
-  const updateMyUpiId = useAppStore((s) => s.updateMyUpiId);
-  const exportMyData = useAppStore((s) => s.exportMyData);
   const pushToast = useAppStore((s) => s.pushToast);
 
   const [currentKid, setCurrentKid] = useState<string | null>(null);
   const [revokingKid, setRevokingKid] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [devicesInfoOpen, setDevicesInfoOpen] = useState(false);
-  const [upiInput, setUpiInput] = useState(currentUser?.upiId ?? "");
-  const [savingUpi, setSavingUpi] = useState(false);
-  const [upiError, setUpiError] = useState("");
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushSupported] = useState<boolean>(() => {
@@ -139,14 +116,8 @@ export function DevicesVaultView({
     }
     return Notification.permission;
   });
-  const [exportingData, setExportingData] = useState(false);
-  const [localDeleteOpen, setLocalDeleteOpen] = useState(false);
 
   const iosUnpinned = detectIosUnpinned();
-
-  useEffect(() => {
-    setUpiInput(currentUser?.upiId ?? "");
-  }, [currentUser?.upiId]);
 
   useEffect(() => {
     if (
@@ -171,8 +142,6 @@ export function DevicesVaultView({
       active = false;
     };
   }, [hasTrustedAccountAccess, pushSupported, iosUnpinned]);
-
-  const isRefreshing = refreshing || fetching;
 
   useEffect(() => {
     if (!hasTrustedAccountAccess || !currentUser) return;
@@ -202,7 +171,7 @@ export function DevicesVaultView({
       <div className="space-y-4">
         <header>
           <h1 className="text-headline-lg font-bold text-light-on-surface">
-            Trusted devices
+            Devices
           </h1>
         </header>
         <Card variant="elevated" padding="lg" className="py-10 px-5 text-center space-y-3">
@@ -214,44 +183,9 @@ export function DevicesVaultView({
             manage your trusted devices and security.
           </p>
         </Card>
-        <EmailVerificationBanner placement="settings" />
       </div>
     );
   }
-
-  const handleRefresh = async () => {
-    if (!onRefreshDevices || isRefreshing) return;
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      pushToast("You are offline — connect to refresh devices", "info");
-      return;
-    }
-    setRefreshing(true);
-    try {
-      await Promise.all([
-        onRefreshDevices(),
-        currentUser?.id
-          ? queryClient.invalidateQueries({
-              queryKey: queryKeys.accountPasskeys(currentUser.id),
-              exact: true,
-            })
-          : Promise.resolve(),
-        currentUser?.id
-          ? queryClient.invalidateQueries({
-              queryKey: queryKeys.accountRecoveryCodes(currentUser.id),
-              exact: true,
-            })
-          : Promise.resolve(),
-      ]);
-      pushToast("Linked devices refreshed", "info");
-    } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : "Could not refresh devices",
-        "error"
-      );
-    } finally {
-      setRefreshing(false);
-    }
-  };
 
   const handleRevoke = async (kid: string) => {
     setRevokingKid(kid);
@@ -265,27 +199,6 @@ export function DevicesVaultView({
       );
     } finally {
       setRevokingKid(null);
-    }
-  };
-
-  const handleSaveUpi = async (e: FormEvent) => {
-    e.preventDefault();
-    if (savingUpi) return;
-    setUpiError("");
-    const trimmed = upiInput.trim();
-    if (trimmed && !/^[a-zA-Z0-9._-]{2,}@[a-zA-Z0-9.-]{2,}$/.test(trimmed)) {
-      setUpiError("Enter a valid UPI ID (e.g. name@okaxis).");
-      return;
-    }
-    setSavingUpi(true);
-    try {
-      await updateMyUpiId(trimmed || null);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not save UPI ID.";
-      setUpiError(msg);
-      pushToast(msg, "error");
-    } finally {
-      setSavingUpi(false);
     }
   };
 
@@ -390,412 +303,144 @@ export function DevicesVaultView({
     }
   };
 
-  const handleExportData = async () => {
-    if (exportingData) return;
-    setExportingData(true);
-    try {
-      await exportMyData();
-    } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : "Could not download data export.",
-        "error"
-      );
-    } finally {
-      setExportingData(false);
-    }
-  };
-
   return (
-    <div className="space-y-4 sm:space-y-5">
-      <header className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h1 className="text-headline-lg font-bold text-light-on-surface min-w-0 truncate">
-              Trusted devices (
-              <span className="tabular-mono">{devices.length}/5</span>)
-            </h1>
-            <InfoToggleButton
-              open={devicesInfoOpen}
-              onToggle={() => setDevicesInfoOpen((prev) => !prev)}
-              label="About trusted devices"
-            />
-          </div>
+    <div className="space-y-6">
+      <h1 className="text-headline-lg font-bold text-light-on-surface">
+        Devices
+      </h1>
 
-          {onRefreshDevices && (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={isRefreshing}
-              loadingText="Refreshing..."
-              onClick={() => void handleRefresh()}
-              disabled={isRefreshing}
-              className="shrink-0 !min-h-[44px] md:!min-h-[36px] !px-3"
-            >
-              <Icon
-                name="refresh"
-                size={15}
-                className={isRefreshing ? "motion-safe:animate-spin" : ""}
-              />
-              <span>Refresh</span>
-            </Button>
-          )}
-        </div>
-        <InfoDisclosure open={devicesInfoOpen}>
-          Account protected • Browsers and phones signed in to your Splitr
-        </InfoDisclosure>
-      </header>
-
-      {/* Mobile-only Obsidian "Link another device" Card (< 768px); desktop lives in RightInspector */}
-      <div className="md:hidden">
-        <AccountPairingCard refreshTrigger={pairingRefreshKey} />
-      </div>
-
-      <EmailVerificationBanner placement="settings" />
-
-      {/* UPI ID Settings */}
-      <section aria-labelledby="upi-settings-heading" className="space-y-2.5">
-        <h2
-          id="upi-settings-heading"
-          className="text-headline-md font-semibold text-light-on-surface"
-        >
-          Your UPI ID
-        </h2>
-        <Card variant="elevated" padding="md" className="p-4 space-y-2.5">
-          <p className="text-body-sm text-light-on-surface-muted">
-            Save your UPI VPA so friends can copy it in one tap when settling up
-            with you.
-          </p>
-          <form
-            onSubmit={(e) => void handleSaveUpi(e)}
-            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
-          >
-            <label htmlFor="my-upi-id" className="sr-only">
-              Your UPI ID
-            </label>
-            <input
-              id="my-upi-id"
-              type="text"
-              value={upiInput}
-              onChange={(e) => setUpiInput(e.target.value)}
-              placeholder="e.g. ananya@okaxis"
-              className="min-h-[44px] flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-light-outline-input font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-            />
-            <div className="flex items-center gap-2 shrink-0">
-              <Button
-                type="submit"
-                variant="primary"
-                size="sm"
-                loading={savingUpi}
-                loadingText="Saving..."
-                className="min-h-[44px] sm:min-h-[40px]"
-              >
-                Save UPI ID
-              </Button>
-              {currentUser?.upiId && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={savingUpi}
-                  onClick={async () => {
-                    if (savingUpi) return;
-                    setUpiError("");
-                    setSavingUpi(true);
-                    try {
-                      await updateMyUpiId(null);
-                      setUpiInput("");
-                    } catch (err) {
-                      const msg =
-                        err instanceof Error
-                          ? err.message
-                          : "Could not remove UPI ID";
-                      setUpiError(msg);
-                      pushToast(msg, "error");
-                    } finally {
-                      setSavingUpi(false);
-                    }
-                  }}
-                  className="min-h-[44px] sm:min-h-[40px]"
-                >
-                  Clear
-                </Button>
-              )}
-            </div>
-          </form>
-          {upiError && (
-            <p role="alert" className="text-body-sm text-light-error">
-              {upiError}
-            </p>
-          )}
-        </Card>
-      </section>
-
-      {/* Linked devices list */}
-      <section aria-label="Linked devices list" className="space-y-3">
-
+      {/* Security: devices, sign in elsewhere, passkeys, backup codes */}
+      <SettingsSection
+        title="Signed-in devices"
+        titleId="devices-heading"
+        action={
+          devices.length >= 4 ? (
+            <span className="text-label-sm text-light-on-surface-muted tabular-mono">
+              {devices.length} of 5
+            </span>
+          ) : undefined
+        }
+      >
         {loading && devices.length === 0 ? (
-          <LedgerSkeletonRows count={2} />
+          <div className="p-4">
+            <LedgerSkeletonRows count={2} />
+          </div>
         ) : devices.length === 0 ? (
-          <Card variant="elevated" padding="lg" className="py-8 text-center">
-            <p className="text-body-sm text-light-on-surface-muted">
-              No linked devices found.
-            </p>
-          </Card>
+          <p className="px-4 py-3.5 text-body-sm text-light-on-surface-muted">
+            No linked devices found.
+          </p>
         ) : (
-          <Card
-            variant="elevated"
-            padding="none"
-            className="divide-y divide-warm-stone overflow-hidden"
-          >
-            <AnimatePresence initial={false}>
-              {devices.map((rawDevice, idx) => {
-                const d = rawDevice as ExtendedDevice;
-                const isCurrent =
-                  !!currentKid &&
-                  (currentKid === d.kid || currentKid === d.legacyKid);
+          <AnimatePresence initial={false}>
+            {devices.map((rawDevice, idx) => {
+              const d = rawDevice as ExtendedDevice;
+              const isCurrent =
+                !!currentKid &&
+                (currentKid === d.kid || currentKid === d.legacyKid);
 
-                const subtitleParts: string[] = [];
-                if (typeof d.groupCount === "number" && d.groupCount > 0) {
-                  subtitleParts.push(
-                    `${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
-                  );
-                }
-                if (d.addedAt) {
-                  subtitleParts.push(formatShortDate(d.addedAt));
-                }
-
-                return (
-                  <motion.div
-                    key={d.kid}
-                    initial={idx < 6 ? { opacity: 0, y: 8 } : false}
-                    animate={{
-                      opacity: 1,
-                      y: 0,
-                      transition:
-                        idx < 6
-                          ? { ...LIST_SPRING, delay: staggerDelay(idx) }
-                          : { duration: 0 },
-                    }}
-                    exit={{
-                      opacity: 0,
-                      scale: 0.97,
-                      transition: { duration: 0.15 },
-                    }}
-                  >
-                    <div className="p-[clamp(0.875rem,3vw,1.25rem)] flex items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                        <div className="w-9 h-9 md:w-10 md:h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
-                          <Icon
-                            name="devices"
-                            size={20}
-                            className="text-light-on-surface"
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <p className="text-title-md font-semibold text-light-on-surface min-w-0 flex-1 truncate">
-                              {d.label}
-                            </p>
-                            {isCurrent && (
-                              <Badge
-                                variant="emerald"
-                                size="sm"
-                                className="shrink-0"
-                              >
-                                This device
-                              </Badge>
-                            )}
-                          </div>
-                          <p
-                            className={`text-body-sm truncate ${
-                              isCurrent
-                                ? "text-light-success"
-                                : "text-light-on-surface-muted"
-                            }`}
-                          >
-                            {isCurrent
-                              ? subtitleParts.length > 0
-                                ? `Active now • ${subtitleParts.join(" • ")}`
-                                : "Active now"
-                              : subtitleParts.length > 0
-                                ? subtitleParts.join(" • ")
-                                : "Signed-in browser"}
-                          </p>
-                        </div>
-                      </div>
-
-                      {!isCurrent && (
-                        <div className="shrink-0">
-                          <ConfirmAction
-                            compact
-                            idleLabel="Remove"
-                            confirmLabel="Confirm"
-                            cancelLabel="Cancel"
-                            busyLabel="Removing..."
-                            variant="danger"
-                            busy={revokingKid === d.kid}
-                            ariaLabel={`Remove ${d.label}`}
-                            onConfirm={() => handleRevoke(d.kid)}
-                          />
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
+              const subtitleParts: string[] = [];
+              if (isCurrent) subtitleParts.push("This device");
+              if (typeof d.groupCount === "number" && d.groupCount > 0) {
+                subtitleParts.push(
+                  `${d.groupCount} ${d.groupCount === 1 ? "group" : "groups"}`
                 );
-              })}
-            </AnimatePresence>
-          </Card>
+              }
+              if (d.addedAt) {
+                subtitleParts.push(formatShortDate(d.addedAt));
+              }
+
+              return (
+                <motion.div
+                  key={d.kid}
+                  initial={idx < 6 ? { opacity: 0, y: 8 } : false}
+                  animate={{
+                    opacity: 1,
+                    y: 0,
+                    transition:
+                      idx < 6
+                        ? { ...LIST_SPRING, delay: staggerDelay(idx) }
+                        : { duration: 0 },
+                  }}
+                  exit={{
+                    opacity: 0,
+                    scale: 0.97,
+                    transition: { duration: 0.15 },
+                  }}
+                >
+                  <SettingsRow
+                    icon={<Icon name="devices" size={18} />}
+                    title={<span className="block truncate">{d.label}</span>}
+                    description={
+                      <span
+                        className={isCurrent ? "text-light-success font-medium" : undefined}
+                      >
+                        {subtitleParts.length > 0
+                          ? subtitleParts.join(" · ")
+                          : "Signed-in browser"}
+                      </span>
+                    }
+                    trailing={
+                      !isCurrent ? (
+                        <ConfirmAction
+                          compact
+                          idleLabel="Remove"
+                          confirmLabel="Confirm"
+                          cancelLabel="Cancel"
+                          busyLabel="Removing..."
+                          variant="danger"
+                          busy={revokingKid === d.kid}
+                          ariaLabel={`Remove ${d.label}`}
+                          onConfirm={() => handleRevoke(d.kid)}
+                        />
+                      ) : undefined
+                    }
+                  />
+                </motion.div>
+              );
+            })}
+          </AnimatePresence>
         )}
-      </section>
+        {/* Desktop shows the pairing card in the right inspector. */}
+        <div className="md:hidden">
+          <AccountPairingCard refreshTrigger={pairingRefreshKey} embedded />
+        </div>
+      </SettingsSection>
 
       <SecurityRecoverySections
         hasTrustedAccountAccess={hasTrustedAccountAccess}
       />
 
-      {/* Push Reminders (Opt-In) */}
-      <section aria-labelledby="push-reminders-heading" className="space-y-3">
-        <h2
-          id="push-reminders-heading"
-          className="text-headline-md font-semibold text-light-on-surface"
-        >
-          Notifications
-        </h2>
-        <Card
-          variant="elevated"
-          padding="lg"
-          className="p-[clamp(0.875rem,3vw,1.25rem)]"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-start gap-3 min-w-0">
-              <div className="w-9 h-9 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0 text-light-on-surface">
-                <Icon name="notifications" size={18} />
-              </div>
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-title-md font-semibold text-light-on-surface">
-                  Push Reminders
-                </p>
-                <p className="text-body-sm text-light-on-surface-muted">
-                  {iosUnpinned
-                    ? "Add Splitr to Home Screen to enable push reminders (in-app reminders always work)."
-                    : !pushSupported
-                      ? "Push reminders are not supported in this browser (in-app reminders always work)."
-                      : notificationPermission === "denied"
-                        ? "Notifications are blocked for this site. Click the icon left of the address bar → Notifications → Allow, then reload. In-app reminders still work."
-                        : "Get notified on this device when a friend sends a payment reminder. Amounts are never shown on lock screens."}
-                </p>
-              </div>
-            </div>
-
-            {!iosUnpinned && pushSupported && notificationPermission !== "denied" && (
+      {/* Notifications */}
+      <SettingsSection title="Notifications" titleId="push-reminders-heading">
+        <SettingsRow
+          icon={<Icon name="notifications" size={18} />}
+          title="Payment reminders"
+          description={
+            iosUnpinned
+              ? "Add Splitr to your Home Screen to get these."
+              : !pushSupported
+                ? "Not supported in this browser. In-app reminders still work."
+                : notificationPermission === "denied"
+                  ? "Blocked for this site. Allow notifications in your browser's site settings, then reload."
+                  : "When a friend reminds you. Amounts stay hidden."
+          }
+          trailing={
+            !iosUnpinned && pushSupported && notificationPermission !== "denied" ? (
               <Button
                 type="button"
-                variant={pushSubscribed ? "secondary" : "primary"}
+                variant={pushSubscribed ? "ghost" : "secondary"}
                 size="sm"
                 loading={pushBusy}
-                loadingText={pushSubscribed ? "Disabling..." : "Enabling..."}
+                loadingText={pushSubscribed ? "Turning off..." : "Turning on..."}
+                aria-label={pushSubscribed ? "Disable push" : "Enable push reminders"}
                 onClick={() => void handleTogglePush()}
-                className="shrink-0 !min-h-[40px] !px-4"
+                className="!px-3.5"
               >
-                {pushSubscribed ? "Disable push" : "Enable push reminders"}
+                {pushSubscribed ? "Disable" : "Enable"}
               </Button>
-            )}
-          </div>
-        </Card>
-      </section>
-
-      {/* Privacy & Data (GDPR Export & Account Erasure) */}
-      <section aria-labelledby="privacy-data-heading" className="space-y-3">
-        <h2
-          id="privacy-data-heading"
-          className="text-headline-md font-semibold text-light-on-surface"
-        >
-          Privacy &amp; Data
-        </h2>
-        <Card
-          variant="elevated"
-          padding="lg"
-          className="p-[clamp(0.875rem,3vw,1.25rem)] space-y-4"
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <p className="text-title-md font-semibold text-light-on-surface">
-                Export your Splitr data
-              </p>
-              <p className="text-body-sm text-light-on-surface-muted">
-                Download a JSON copy of your profile, groups, expenses, and
-                settlements.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              loading={exportingData}
-              loadingText="Downloading..."
-              onClick={() => void handleExportData()}
-              className="shrink-0 !min-h-[40px] !px-3.5"
-            >
-              <Icon name="download" size={15} />
-              <span>Download my data (JSON)</span>
-            </Button>
-          </div>
-
-          <div className="pt-3 border-t border-warm-stone flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="space-y-0.5 min-w-0">
-              <p className="text-title-md font-semibold text-light-on-surface">
-                Delete account
-              </p>
-              <p className="text-body-sm text-light-on-surface-muted">
-                Erase personal details, devices, and passkeys while preserving
-                co-member ledger math.
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="danger"
-              size="sm"
-              onClick={() =>
-                onOpenDeleteAccount
-                  ? onOpenDeleteAccount()
-                  : setLocalDeleteOpen(true)
-              }
-              className="shrink-0 !min-h-[40px] !px-3.5"
-            >
-              <Icon name="delete" size={15} />
-              <span>Delete account</span>
-            </Button>
-          </div>
-
-          <p className="pt-3 border-t border-warm-stone text-body-sm text-light-on-surface-muted">
-            <a
-              href="/privacy"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
-            >
-              Privacy Policy
-            </a>
-            <span aria-hidden="true"> · </span>
-            <a
-              href="/terms"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm"
-            >
-              Terms of Service
-            </a>
-          </p>
-        </Card>
-      </section>
-
-      {!onOpenDeleteAccount && localDeleteOpen && (
-        <Suspense fallback={null}>
-          <LazyDeleteAccountModal
-            isOpen={localDeleteOpen}
-            onClose={() => setLocalDeleteOpen(false)}
-          />
-        </Suspense>
-      )}
+            ) : undefined
+          }
+        />
+      </SettingsSection>
     </div>
   );
 }

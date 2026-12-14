@@ -25,7 +25,7 @@ export function SidebarNav({
     { id: "activity", label: "Activity", icon: "receipt_long" },
     { id: "friends", label: "Friends", icon: "group" },
     ...(hasTrustedAccountAccess
-      ? [{ id: "devices" as const, label: "Trusted devices", icon: "devices" as const }]
+      ? [{ id: "devices" as const, label: "Devices", icon: "devices" as const }]
       : []),
   ];
 

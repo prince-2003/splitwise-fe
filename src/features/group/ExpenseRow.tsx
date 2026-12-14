@@ -11,12 +11,12 @@ import {
   ExpenseConfirmationPanel,
   ExpenseStatusBadge,
 } from "@/features/group/ExpenseConfirmation";
-import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { rowMotionProps } from "@/ui/motion";
+import { StatusTag } from "@/ui/StatusTag";
 
 export interface ExpenseRowProps {
   expense: Expense;
@@ -94,8 +94,6 @@ export function ExpenseRow({
   const isCreator =
     Boolean(currentUserId) && (expense.createdBy || expense.paidBy) === currentUserId;
 
-  const memberCount = expense.splits.length;
-
   const handleDelete = async () => {
     if (deleting) return;
     setDeleting(true);
@@ -115,7 +113,7 @@ export function ExpenseRow({
         isRecentlySynced
           ? "bg-emerald-tint/25 border-emerald/50"
           : isInactive
-            ? `bg-alabaster border-dashed ${
+            ? `bg-light-surface-card border-dashed ${
                 isExpanded ? "border-obsidian" : "border-light-outline-strong"
               }`
             : isExpanded
@@ -127,72 +125,59 @@ export function ExpenseRow({
         type="button"
         aria-expanded={isExpanded}
         onClick={onToggle}
-        className="w-full text-left p-3 sm:p-4 rounded-xl flex items-center justify-between gap-2 sm:gap-3 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+        className="w-full text-left px-3.5 py-3 sm:px-4 rounded-xl flex items-center justify-between gap-3 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
-        <div className="flex flex-1 basis-0 items-center gap-2 sm:gap-3 min-w-0">
-          <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+        <div className="flex flex-1 basis-0 items-center gap-3 min-w-0">
+          <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0">
             <CategoryGlyph
               category={expense.category}
-              size={20}
+              size={18}
               className="text-light-on-surface"
             />
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2 flex-wrap min-w-0 max-w-full">
-              <h3 className="text-title-md font-semibold text-light-on-surface line-clamp-2 break-words min-w-0 max-w-full">
+            <div className="flex items-center gap-2 min-w-0">
+              <h3 className="text-title-md font-semibold text-light-on-surface truncate min-w-0">
                 {expense.title}
               </h3>
-              {isPendingSync && (
-                <Badge variant="amber" dot size="sm">
-                  Pending sync
-                </Badge>
+              {groupName && (
+                <span className="hidden sm:inline text-label-sm text-light-on-surface-muted truncate shrink">
+                  {groupName}
+                </span>
               )}
+            </div>
+            <p className="text-body-sm text-light-on-surface-muted truncate mt-0.5">
+              {formatShortDate(expense.date)} · {payerLabel} paid{" "}
+              <span className="tabular-mono">{formatINR(expense.amount)}</span>
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <div className="text-right whitespace-nowrap flex flex-col items-end gap-0.5">
+            {isPendingSync ? (
+              <StatusTag tone="amber">Syncing</StatusTag>
+            ) : isInactive ? (
               <ExpenseStatusBadge
                 expense={expense}
                 people={people}
                 currentUserId={currentUserId}
               />
-              {isDisputed && (
-                <Badge variant="coral" size="sm">
-                  Disputed
-                </Badge>
-              )}
-              {groupName && (
-                <Badge variant="outline" size="sm">
-                  {groupName}
-                </Badge>
-              )}
-            </div>
-            <p className="text-body-sm text-light-on-surface-muted sm:truncate mt-0.5">
-              {formatShortDate(expense.date)} • Paid by {payerLabel}
-              {creatorLabel ? ` • Added by ${creatorLabel}` : ""} •{" "}
-              {memberCount} {memberCount === 1 ? "member" : "members"}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="text-right whitespace-nowrap">
-            {isInactive ? (
-              <span className="text-label-sm font-semibold text-light-on-surface-muted block">
-                {status === "pending" ? "Not counted yet" : "Not counted"}
-              </span>
             ) : isSettled ? (
-              <span className="text-label-sm font-semibold text-light-success block">
-                Settled
+              <span className="text-mono-md text-light-on-surface-muted tabular-mono">
+                <span aria-hidden="true">—</span>
+                <span className="sr-only">No change for you</span>
               </span>
             ) : (
               <CurrencyText
                 amount={impact}
                 showSign
                 semantic
-                className="text-mono-md font-semibold block"
+                className="text-mono-md font-semibold"
               />
             )}
-            <span className="tabular-mono text-mono-sm text-light-on-surface-muted block mt-0.5">
-              Total {formatINR(expense.amount)}
-            </span>
+            {isDisputed && <StatusTag tone="coral">Disputed</StatusTag>}
           </div>
 
           <Icon
@@ -210,7 +195,7 @@ export function ExpenseRow({
         aria-hidden={!isExpanded}
       >
         <div className="min-h-0 overflow-hidden" inert={!isExpanded}>
-          <div className="px-3 sm:px-4 py-3 sm:py-4 border-t border-warm-stone flex flex-col gap-3">
+          <div className="px-3.5 sm:px-4 py-3 border-t border-warm-stone flex flex-col gap-3">
             <ExpenseConfirmationPanel
               expense={expense}
               people={people}
@@ -218,12 +203,18 @@ export function ExpenseRow({
               canAct={hasWriteAccess && !isArchived && !isPendingSync}
               isCreator={isCreator}
             />
-            {expense.notes && (
-              <div className="bg-alabaster border border-warm-stone rounded-lg px-3 py-2 text-body-sm text-light-on-surface whitespace-pre-wrap break-words">
-                <span className="text-label-sm font-semibold text-light-on-surface-muted mr-1.5">
-                  Note:
-                </span>
-                {expense.notes}
+            {(expense.notes || creatorLabel) && (
+              <div className="space-y-1">
+                {expense.notes && (
+                  <p className="text-body-sm text-light-on-surface whitespace-pre-wrap break-words">
+                    {expense.notes}
+                  </p>
+                )}
+                {creatorLabel && (
+                  <p className="text-label-sm text-light-on-surface-muted">
+                    Added by {creatorLabel}
+                  </p>
+                )}
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -239,7 +230,7 @@ export function ExpenseRow({
                   return (
                     <span
                       key={s.personId}
-                      className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-alabaster border border-warm-stone text-mono-sm text-light-on-surface tabular-mono shrink-0 max-w-full"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-subtle text-mono-sm text-light-on-surface tabular-mono shrink-0 max-w-full"
                     >
                       <span className="font-sans font-medium truncate max-w-[120px] sm:max-w-[160px]">
                         {displayName}

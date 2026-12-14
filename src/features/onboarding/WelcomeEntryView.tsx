@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useAppStore } from "@/core/store";
 import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
 import { startEmailCode } from "@/features/onboarding/emailCode";
@@ -15,6 +15,37 @@ import {
   isPasskeySupported,
   loginWithPasskey,
 } from "@/utils/accountRecovery";
+
+const QUIET_LINK =
+  "inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
+
+/** Card heading with a small back arrow inline at the top-left. */
+function CardHeading({
+  title,
+  onBack,
+  disabled,
+}: {
+  title: string;
+  onBack: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="flex items-center gap-1 -ml-2">
+      <button
+        type="button"
+        aria-label="Back"
+        disabled={disabled}
+        onClick={onBack}
+        className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+      >
+        <Icon name="arrow_back" size={20} />
+      </button>
+      <h2 className="text-headline-md font-semibold text-light-on-surface">
+        {title}
+      </h2>
+    </div>
+  );
+}
 
 export type WelcomeMode = "choose" | "new" | "existing";
 
@@ -245,19 +276,6 @@ export function WelcomeEntryView({
             </span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-light-surface-subtle border border-warm-stone font-mono text-mono-sm text-light-on-surface-muted tabular-mono">
-              INR ₹
-            </span>
-            <button
-              type="button"
-              onClick={handlePairTrigger}
-              disabled={submitting || passkeyLoading}
-              className="hidden md:inline-flex min-h-[48px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold items-center hover:bg-light-surface-subtle transition-colors cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-            >
-              Already have an account?
-            </button>
-          </div>
         </header>
 
         {/* Main Content: Centered on Mobile & Desktop; bottom-anchored recovery tray prevents vertical layout shifts */}
@@ -269,28 +287,12 @@ export function WelcomeEntryView({
             transition={{ duration: 0.24, ease: EASE_TACTILE }}
             className="md:col-span-7 flex flex-col items-start text-left gap-[clamp(0.375rem,1dvh,1rem)] mb-[clamp(0.75rem,1.8dvh,1.25rem)] md:mb-0"
           >
-            <div
-              role="status"
-              className="hidden md:inline-flex items-center gap-2 px-3 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted md:order-1"
-            >
-              <Icon
-                name="verified_user"
-                size={16}
-                filled
-                className="text-light-success"
-              />
-              <span className="text-label-sm font-semibold">
-                Automatic protection • No passwords needed
-              </span>
-            </div>
-
-            <h1 className="text-[clamp(1.625rem,3.4vw,3rem)] font-bold leading-[1.08] tracking-[-0.03em] text-light-on-surface text-balance max-w-xl md:order-2">
+            <h1 className="text-hero font-bold text-light-on-surface text-balance max-w-xl md:order-2">
               Split trips &amp; rent. Zero passwords.
             </h1>
 
-            <p className="text-[clamp(0.8125rem,1.5dvh,0.9375rem)] leading-[1.35] text-light-on-surface-muted text-pretty max-w-prose md:order-3">
-              Track flatmate bills and group trips cleanly — works offline, zero
-              passwords.
+            <p className="text-body-md text-light-on-surface-muted text-pretty max-w-prose md:order-3">
+              Track shared bills and trips — works offline.
             </p>
 
             {/* Itemized Ledger Specimen Card (Desktop) */}
@@ -378,17 +380,11 @@ export function WelcomeEntryView({
             >
               {recoveryMode ? (
                 <div className="space-y-[clamp(0.625rem,1.6dvh,1rem)]">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h2 className="text-headline-md font-semibold text-light-on-surface">
-                        Sign in on this browser
-                      </h2>
-                      <p className="text-body-sm text-light-on-surface-muted mt-1">
-                        Paste a sign-in link from your other device, or a group
-                        invite link.
-                      </p>
-                    </div>
-                  </div>
+                  <CardHeading
+                    title="Paste a sign-in link"
+                    onBack={() => setRecoveryMode(false)}
+                    disabled={unlocking}
+                  />
 
                   <form
                     onSubmit={handleUnlockSubmit}
@@ -399,7 +395,7 @@ export function WelcomeEntryView({
                         htmlFor="welcome-recovery-link"
                         className="text-label-sm font-semibold text-light-on-surface"
                       >
-                        Sign-in or invite link
+                        Sign-in link
                       </label>
                       <input
                         id="welcome-recovery-link"
@@ -429,16 +425,6 @@ export function WelcomeEntryView({
                     </Button>
                   </form>
 
-                  <div className="pt-2.5 border-t border-warm-stone text-center">
-                    <button
-                      type="button"
-                      disabled={unlocking}
-                      onClick={() => setRecoveryMode(false)}
-                      className="inline-flex items-center justify-center min-h-[40px] px-2 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                    >
-                      Back to name &amp; email sign in
-                    </button>
-                  </div>
                 </div>
               ) : step === "code" ? (
                 <EmailCodeFlow
@@ -453,25 +439,21 @@ export function WelcomeEntryView({
                 />
               ) : mode === "choose" ? (
                 <div className="space-y-[clamp(0.625rem,1.6dvh,1rem)]">
-                  <div>
-                    <h2 className="text-headline-md font-semibold text-light-on-surface">
-                      {inviteContext?.groupName
-                        ? `Sign in to join ${inviteContext.groupName}`
-                        : "Get started"}
-                    </h2>
-                    {inviteContext && (
+                  {inviteContext && (
+                    <div>
+                      <h2 className="text-headline-md font-semibold text-light-on-surface">
+                        {inviteContext.groupName
+                          ? `Sign in to join ${inviteContext.groupName}`
+                          : "Sign in to join"}
+                      </h2>
                       <p className="text-body-sm text-light-on-surface-muted mt-1">
-                        Sign up or sign in first, then you&apos;ll join this group
-                        automatically.
+                        You&apos;ll join automatically.
                       </p>
-                    )}
-                  </div>
+                    </div>
+                  )}
 
                   {rememberedList.length > 0 && (
                     <div className="space-y-1.5" data-testid="remembered-accounts">
-                      <p className="text-label-sm font-semibold text-light-on-surface-muted">
-                        Signed in on this device
-                      </p>
                       {rememberedList.map((acct) => (
                         <button
                           key={acct.id}
@@ -507,7 +489,7 @@ export function WelcomeEntryView({
                       onClick={() => chooseMode("new")}
                       className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                     >
-                      I&apos;m new to Splitr
+                      Create account
                     </Button>
                     <Button
                       type="button"
@@ -515,7 +497,7 @@ export function WelcomeEntryView({
                       onClick={() => chooseMode("existing")}
                       className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
                     >
-                      I already use Splitr
+                      Sign in
                     </Button>
                     {inviteContext?.onPreviewViewOnly && (
                       <button
@@ -523,7 +505,7 @@ export function WelcomeEntryView({
                         onClick={inviteContext.onPreviewViewOnly}
                         className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface-muted underline underline-offset-4"
                       >
-                        Just preview the group
+                        Preview group
                       </button>
                     )}
                   </div>
@@ -542,11 +524,11 @@ export function WelcomeEntryView({
                 </div>
               ) : mode === "new" ? (
                 <>
-                  <div>
-                    <h2 className="text-headline-md font-semibold text-light-on-surface">
-                      Create your account
-                    </h2>
-                  </div>
+                  <CardHeading
+                    title="Create account"
+                    onBack={() => chooseMode("choose")}
+                    disabled={submitting}
+                  />
 
                   <form
                     onSubmit={handleSubmit}
@@ -611,31 +593,17 @@ export function WelcomeEntryView({
                   </form>
 
                   <p className="text-center text-label-sm leading-snug text-light-on-surface-muted">
-                    We&apos;ll email you a 6-digit code to confirm it&apos;s you.
+                    We&apos;ll email you a 6-digit code.
                   </p>
 
-                  <div className="pt-2 border-t border-warm-stone text-center">
-                    <button
-                      type="button"
-                      disabled={submitting}
-                      onClick={() => chooseMode("choose")}
-                      className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface underline underline-offset-4"
-                    >
-                      Back
-                    </button>
-                  </div>
                 </>
               ) : (
                 <>
-                  <div>
-                    <h2 className="text-headline-md font-semibold text-light-on-surface">
-                      Welcome back
-                    </h2>
-                    <p className="text-body-sm text-light-on-surface-muted mt-1">
-                      Enter your email and we&apos;ll ask your other signed-in
-                      devices to approve this one.
-                    </p>
-                  </div>
+                  <CardHeading
+                    title="Sign in"
+                    onBack={() => chooseMode("choose")}
+                    disabled={submitting || passkeyLoading}
+                  />
 
                   <form
                     onSubmit={handleExistingSubmit}
@@ -679,7 +647,11 @@ export function WelcomeEntryView({
                     </Button>
                   </form>
 
-                  <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] pt-2 border-t border-warm-stone">
+                  <p className="text-center text-label-sm leading-snug text-light-on-surface-muted">
+                    We&apos;ll ask your signed-in devices to approve.
+                  </p>
+
+                  <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)]">
                     {passkeySupported && (
                       <Button
                         type="button"
@@ -701,63 +673,40 @@ export function WelcomeEntryView({
                         aria-expanded={showRecoverOptions}
                         disabled={submitting || passkeyLoading}
                         onClick={() => setShowRecoverOptions((prev) => !prev)}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                        className={`${QUIET_LINK} gap-1.5 no-underline text-light-on-surface-muted hover:text-light-on-surface`}
                       >
-                        <span>More ways to sign in</span>
+                        <span>More options</span>
                         <Icon
                           name={showRecoverOptions ? "expand_less" : "expand_more"}
                           size={16}
                         />
                       </button>
-                      <button
-                        type="button"
-                        disabled={submitting || passkeyLoading}
-                        onClick={() => chooseMode("choose")}
-                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface underline underline-offset-4"
-                      >
-                        Back
-                      </button>
+                      {showRecoverOptions && (
+                        <div className="flex flex-col items-center">
+                          <button
+                            type="button"
+                            disabled={submitting || passkeyLoading}
+                            onClick={() => setBackupCodeOpen(true)}
+                            className={QUIET_LINK}
+                          >
+                            Use a backup code
+                          </button>
+                          <button
+                            type="button"
+                            disabled={submitting || passkeyLoading}
+                            onClick={handlePairTrigger}
+                            className={QUIET_LINK}
+                          >
+                            Paste a sign-in link
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </>
               )}
             </Card>
 
-            <AnimatePresence>
-              {!recoveryMode && mode === "existing" && showRecoverOptions && (
-                <motion.div
-                  key="recover-tray"
-                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
-                  transition={{ duration: 0.16, ease: EASE_TACTILE }}
-                  className="absolute left-0 right-0 top-[calc(100%+8px)] z-10 rounded-xl bg-light-surface-card border border-warm-stone px-3 py-1 flex flex-row items-center justify-center gap-2 sm:gap-3 flex-nowrap"
-                >
-                  <button
-                    type="button"
-                    disabled={submitting || passkeyLoading}
-                    onClick={() => setBackupCodeOpen(true)}
-                    className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                  >
-                    Use a backup code
-                  </button>
-
-                  <span
-                    aria-hidden="true"
-                    className="h-3.5 w-px bg-warm-stone shrink-0"
-                  />
-
-                  <button
-                    type="button"
-                    disabled={submitting || passkeyLoading}
-                    onClick={handlePairTrigger}
-                    className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-1.5 rounded-md whitespace-nowrap text-[clamp(0.75rem,3.2vw,0.875rem)] font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                  >
-                    Sign in with a link
-                  </button>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </motion.section>
         </main>
 
@@ -769,10 +718,7 @@ export function WelcomeEntryView({
         />
 
         {/* Desktop Footer */}
-        <footer className="hidden md:flex items-center justify-between text-light-on-surface-muted border-t border-warm-stone pt-4 mt-auto shrink-0">
-          <span className="text-body-sm">
-            Works offline • Syncs securely across your devices
-          </span>
+        <footer className="hidden md:flex items-center justify-end text-light-on-surface-muted border-t border-warm-stone pt-4 mt-auto shrink-0">
           <span className="flex items-center gap-3">
             <a
               href="/privacy"
@@ -790,7 +736,6 @@ export function WelcomeEntryView({
             >
               Terms
             </a>
-            <span className="font-mono text-mono-sm tabular-mono">v1.0.0</span>
           </span>
         </footer>
       </div>

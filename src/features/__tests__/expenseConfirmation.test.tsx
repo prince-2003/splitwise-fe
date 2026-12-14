@@ -160,7 +160,9 @@ describe("payer-confirmed expenses (UI)", () => {
       />
     );
     expect(screen.getAllByText(/Pending — waiting for Bob to confirm/).length).toBeGreaterThan(0);
-    expect(screen.getByText("Not counted yet")).toBeInTheDocument();
+    // Collapsed row carries a short "Pending" marker (full sentence as tooltip).
+    expect(screen.getByTitle("Pending — waiting for Bob to confirm")).toHaveTextContent(/^Pending/);
+    expect(screen.getByText(/Not counted until then/)).toBeInTheDocument();
     // Creator is not a named payer: no Confirm/Reject, but Edit/Delete remain.
     expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
@@ -252,7 +254,7 @@ describe("payer-confirmed expenses (UI)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Paid by" }));
     fireEvent.click(screen.getByRole("option", { name: "Bob" }));
     expect(screen.getByTestId("pending-payer-note")).toHaveTextContent(
-      "This expense will wait for Bob to confirm before it affects balances."
+      "Bob confirms it before it counts."
     );
   });
 });

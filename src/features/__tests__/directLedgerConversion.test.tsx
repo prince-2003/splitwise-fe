@@ -198,7 +198,7 @@ describe("1:1 ledger -> group conversion UI", () => {
     );
     const { rerender } = render(renderLists([directGroup]));
     expect(screen.getByTitle("1:1 ledger")).toBeInTheDocument();
-    expect(screen.getByText(/1:1 ledger •/)).toBeInTheDocument();
+    expect(screen.getByText(/1:1 ledger ·/)).toBeInTheDocument();
 
     const converted: Group = {
       ...directGroup,
@@ -208,7 +208,7 @@ describe("1:1 ledger -> group conversion UI", () => {
     };
     rerender(renderLists([converted]));
     expect(screen.queryByTitle("1:1 ledger")).not.toBeInTheDocument();
-    expect(screen.queryByText(/1:1 ledger •/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/1:1 ledger ·/)).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Alice, Bob & Carol" })).toBeInTheDocument();
     expect(screen.getByText(/3 members/)).toBeInTheDocument();
   });

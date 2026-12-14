@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { formatINR, formatShortDate } from "@/core/ledger";
 import type { Group, RecurringTemplate } from "@/core/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
-import { Badge } from "@/ui/Badge";
+import { StatusTag } from "@/ui/StatusTag";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -66,26 +66,21 @@ export function RecurringTemplatesSection({
                 key={tpl.id}
                 variant="subtle"
                 padding="md"
-                className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-warm-stone"
+                className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 !border-transparent"
               >
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <div className="w-8 h-8 rounded-lg bg-light-surface-card border border-warm-stone flex items-center justify-center shrink-0 text-light-on-surface">
+                  <div className="w-8 h-8 rounded-full bg-light-surface-card flex items-center justify-center shrink-0 text-light-on-surface">
                     <Icon name="repeat" size={16} />
                   </div>
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <p className="text-body-sm font-semibold text-light-on-surface truncate">
-                        {tpl.title}
-                      </p>
-                      <Badge variant="neutral" size="sm">
-                        {tpl.cadence === "weekly" ? "Due weekly" : "Due monthly"}
-                      </Badge>
-                    </div>
+                    <p className="text-body-sm font-semibold text-light-on-surface truncate">
+                      {tpl.title}
+                    </p>
                     <p className="text-caption text-light-on-surface-muted">
                       {tpl.cadence === "weekly"
                         ? "Weekly"
                         : `Monthly on day ${tpl.dayOfMonth}`}{" "}
-                      •{" "}
+                      ·{" "}
                       <span className="tabular-mono font-semibold text-light-on-surface">
                         {formatINR(tpl.amount)}
                       </span>
@@ -109,7 +104,7 @@ export function RecurringTemplatesSection({
                   {onPrefillExpense && (
                     <Button
                       type="button"
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
                       disabled={busy}
                       onClick={() =>
@@ -192,12 +187,7 @@ export function RecurringTemplatesSection({
                         <span className="text-body-sm font-semibold text-light-on-surface truncate">
                           {tpl.title}
                         </span>
-                        <Badge
-                          variant={tpl.paused ? "neutral" : "emerald"}
-                          size="sm"
-                        >
-                          {tpl.paused ? "Paused" : "Active"}
-                        </Badge>
+                        {tpl.paused && <StatusTag tone="neutral">Paused</StatusTag>}
                       </div>
                       <p className="text-caption text-light-on-surface-muted">
                         {tpl.cadence === "weekly"
@@ -214,7 +204,7 @@ export function RecurringTemplatesSection({
                       <div className="flex items-center gap-1.5 shrink-0 ml-auto">
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="ghost"
                           size="sm"
                           disabled={rowBusy}
                           loading={togglingTemplateId === tpl.id}

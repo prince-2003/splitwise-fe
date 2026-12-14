@@ -54,12 +54,12 @@ export function KittyPoolCard({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-lg bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-full bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
             <Icon name="account_balance_wallet" size={18} />
           </div>
           <div className="min-w-0">
             <h2 className="text-title-md font-semibold text-light-on-surface">
-              Trip Kitty Pool
+              Kitty
             </h2>
             <p className="text-body-sm text-light-on-surface-muted truncate">
               Held by {kittyHolderName}
@@ -69,7 +69,7 @@ export function KittyPoolCard({
 
         <div className="text-right shrink-0">
           <span className="block text-label-sm text-light-on-surface-muted">
-            Remaining Pool
+            Left
           </span>
           <span
             className={`tabular-mono text-mono-md font-bold ${
@@ -86,14 +86,13 @@ export function KittyPoolCard({
       </div>
 
       {hasWriteAccess && !isArchived && onPrefillExpense && !kittyHolderId && (
-        <p className="pt-2 border-t border-warm-stone text-body-sm text-light-on-surface-muted">
-          No kitty holder yet — the group owner can choose one in group settings before
-          anyone tops up or spends from the kitty.
+        <p className="text-body-sm text-light-on-surface-muted">
+          No kitty holder yet. The owner can pick one in group settings.
         </p>
       )}
 
       {hasWriteAccess && !isArchived && onPrefillExpense && kittyHolderId && (
-        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-warm-stone">
+        <div className="flex flex-wrap items-center gap-2">
           {!isKittyHolder ? (
             <Button
               type="button"
@@ -116,7 +115,7 @@ export function KittyPoolCard({
             </Button>
           ) : (
             <p className="text-body-sm text-light-on-surface-muted basis-full sm:basis-auto">
-              Members top up by sending you money; you pay and refund from the pool.
+              Members top up by paying you.
             </p>
           )}
 

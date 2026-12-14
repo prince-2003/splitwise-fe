@@ -39,7 +39,6 @@ export function InviteLandingView({
   memberCount,
   inviterName,
   onPreviewViewOnly,
-  onUseRecoveryLink,
   onChooseSignIn,
 }: InviteLandingViewProps) {
   const setActiveNav = useAppStore((s) => s.setActiveNav);
@@ -53,7 +52,11 @@ export function InviteLandingView({
   };
 
   const subtitleParts: string[] = [];
-  if (inviterName) subtitleParts.push(`Invited by ${inviterName}`);
+  // Only a real display name; never a raw account id (24-hex).
+  const inviter = inviterName?.trim();
+  if (inviter && !/^[a-f0-9]{24}$/i.test(inviter)) {
+    subtitleParts.push(`${inviter} invited you`);
+  }
   if (typeof memberCount === "number" && memberCount > 0) {
     subtitleParts.push(
       `${memberCount} ${memberCount === 1 ? "member" : "members"}`
@@ -92,15 +95,12 @@ export function InviteLandingView({
                   />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <span className="text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
-                    Ledger Invitation Pass
-                  </span>
                   <h1 className="text-headline-md font-bold text-light-on-surface text-balance truncate">
                     {groupName}
                   </h1>
                   {subtitleParts.length > 0 && (
                     <p className="text-body-sm text-light-on-surface-muted truncate">
-                      {subtitleParts.join(" • ")}
+                      {subtitleParts.join(" · ")}
                     </p>
                   )}
                 </div>
@@ -108,8 +108,8 @@ export function InviteLandingView({
 
               <div className="p-4 sm:p-5 md:p-6 flex flex-col gap-4">
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Sign up or sign in to join this shared ledger. You&apos;ll
-                  join automatically right after.
+                  Sign in or create an account to join. You&apos;ll join
+                  automatically.
                 </p>
 
                 <div className="flex flex-col gap-2 pt-1">
@@ -119,7 +119,7 @@ export function InviteLandingView({
                     onClick={() => onChooseSignIn?.("new")}
                     className="w-full"
                   >
-                    I&apos;m new to Splitr
+                    Create account
                   </Button>
                   <Button
                     type="button"
@@ -127,42 +127,25 @@ export function InviteLandingView({
                     onClick={() => onChooseSignIn?.("existing")}
                     className="w-full"
                   >
-                    I already use Splitr
+                    Sign in
                   </Button>
                   <button
                     type="button"
                     onClick={handlePreview}
                     className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
-                    Preview View-Only
+                    Preview group
                   </button>
                 </div>
               </div>
             </Card>
 
-            <div className="text-center">
-              {onUseRecoveryLink ? (
-                <button
-                  type="button"
-                  onClick={onUseRecoveryLink}
-                  className="inline-flex items-center justify-center min-h-[48px] px-3 rounded-md text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                >
-                  Already have Splitr on another device? Sign in or paste your
-                  link
-                </button>
-              ) : (
-                <p className="text-body-sm text-light-on-surface-muted">
-                  Already have Splitr on another device? Sign in or paste your
-                  link
-                </p>
-              )}
-            </div>
           </div>
         </main>
 
         <footer className="hidden md:block text-center text-light-on-surface-muted">
           <span className="text-body-sm">
-            Private &amp; password-free • Ready in seconds
+            Private · No password
           </span>
         </footer>
       </div>

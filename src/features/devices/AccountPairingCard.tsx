@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { copyToClipboard } from "@/core/clipboard";
 import { useAppStore } from "@/core/store";
@@ -7,78 +6,15 @@ import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
 import { QR_BG, QR_FG } from "@/ui/qrColors";
 
-export function InfoToggleButton({
-  open,
-  onToggle,
-  label,
-  tone = "light",
-}: {
-  open: boolean;
-  onToggle: () => void;
-  label: string;
-  tone?: "light" | "dark";
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={open}
-      aria-label={label}
-      className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 ${
-        tone === "dark"
-          ? `focus-visible:outline-on-obsidian ${
-              open
-                ? "bg-light-secondary text-on-obsidian"
-                : "text-warm-stone hover:text-on-obsidian hover:bg-light-secondary/70"
-            }`
-          : `focus-visible:outline-obsidian ${
-              open
-                ? "bg-light-surface-subtle text-light-on-surface"
-                : "text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
-            }`
-      }`}
-    >
-      <Icon name="info" size={16} />
-    </button>
-  );
-}
-
-export function InfoDisclosure({
-  open,
-  tone = "light",
-  children,
-}: {
-  open: boolean;
-  tone?: "light" | "dark";
-  children: ReactNode;
-}) {
-  return (
-    <AnimatePresence initial={false}>
-      {open && (
-        <motion.div
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.15 }}
-          className={`rounded-lg px-3 py-2 text-body-sm border ${
-            tone === "dark"
-              ? "bg-light-secondary/70 border-on-obsidian/10 text-warm-stone"
-              : "bg-light-surface-subtle border-warm-stone text-light-on-surface-muted"
-          }`}
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
 export interface AccountPairingCardProps {
   refreshTrigger?: number;
+  /** Render as a row inside a settings list instead of a standalone card. */
+  embedded?: boolean;
 }
 
 export function AccountPairingCard({
   refreshTrigger = 0,
+  embedded = false,
 }: AccountPairingCardProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const fetchAccountPairingLink = useAppStore(
@@ -98,7 +34,6 @@ export function AccountPairingCard({
   const [linkError, setLinkError] = useState("");
   const [copied, setCopied] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(300);
-  const [infoOpen, setInfoOpen] = useState(false);
 
   const mountedRef = useRef(true);
   const requestIdRef = useRef(0);
@@ -214,29 +149,34 @@ export function AccountPairingCard({
   const mins = Math.floor(secondsLeft / 60);
   const secs = String(secondsLeft % 60).padStart(2, "0");
 
-  return (
-    <Card
-      variant="obsidian"
-      padding="lg"
-      className="p-[clamp(0.875rem,3vw,1.25rem)] flex flex-col gap-[clamp(0.75rem,2.5vw,1rem)]"
-    >
-      <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-[clamp(0.5rem,2.2vw,0.875rem)]">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <h2 className="text-title-md font-semibold text-on-obsidian">
-              Sign in on another device
-            </h2>
-            <InfoToggleButton
-              open={infoOpen}
-              onToggle={() => setInfoOpen((prev) => !prev)}
-              label="About device pairing"
-              tone="dark"
-            />
-          </div>
-          {shown && (
-          <div className="flex items-center gap-1.5 shrink-0">
-            <span className="px-3 py-1 rounded-full bg-light-secondary text-on-obsidian font-mono text-mono-sm tabular-mono">
-              {secondsLeft > 0 ? `Expires in ${mins}:${secs}` : "Expired"}
+  const body = (
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="w-9 h-9 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0 text-light-on-surface">
+          <Icon name="qr_code_2" size={18} />
+        </span>
+        <div className="min-w-0 flex-1 basis-[12rem]">
+          <h2 className="text-body-md font-semibold text-light-on-surface">
+            Sign in on another device
+          </h2>
+          <p className="text-body-sm text-light-on-surface-muted mt-0.5">
+            {shown
+              ? "Works once, for 5 minutes. Anyone who scans it gets into your account."
+              : "Show a one-time QR code. Don't show it on a screen share."}
+          </p>
+        </div>
+        {!shown ? (
+          <button
+            type="button"
+            onClick={handleShow}
+            className="ml-auto min-h-[44px] md:min-h-[40px] px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-light-surface-subtle transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          >
+            <span>Show QR code</span>
+          </button>
+        ) : (
+          <div className="ml-auto flex items-center gap-1 shrink-0">
+            <span className="px-1 text-label-sm text-light-on-surface-muted tabular-mono">
+              {secondsLeft > 0 ? `${mins}:${secs}` : "Expired"}
             </span>
             <button
               type="button"
@@ -244,11 +184,11 @@ export function AccountPairingCard({
               disabled={linkLoading}
               aria-label="Regenerate pairing link"
               title="Regenerate pairing link"
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 disabled:opacity-45 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center disabled:opacity-45 cursor-pointer transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon
                 name="refresh"
-                size={14}
+                size={15}
                 className={linkLoading ? "motion-safe:animate-spin" : ""}
               />
             </button>
@@ -257,67 +197,44 @@ export function AccountPairingCard({
               onClick={handleHide}
               aria-label="Hide QR and cancel link"
               title="Hide QR and cancel link"
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full bg-light-secondary text-on-obsidian flex items-center justify-center hover:opacity-85 cursor-pointer transition-opacity shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center cursor-pointer transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
-              <Icon name="close" size={14} />
+              <Icon name="close" size={15} />
             </button>
           </div>
-          )}
-        </div>
-        <InfoDisclosure open={infoOpen} tone="dark">
-          Scan this QR on your phone or tablet for instant sign-in — no
-          password needed. Anyone who scans it gets full access to your
-          account, so only show it when you&apos;re pairing your own device.
-          The link works once, for 5 minutes, and is cancelled when you hide
-          it or leave this screen.
-        </InfoDisclosure>
-      </header>
+        )}
+      </div>
 
-      {!shown ? (
-        <div className="flex flex-col items-center gap-3 py-2 text-center">
-          <p className="text-body-sm text-warm-stone max-w-[34ch]">
-            Show a one-time QR to sign in on your phone or another laptop.
-            Don&apos;t show it on a screen share.
-          </p>
-          <button
-            type="button"
-            onClick={handleShow}
-            className="min-h-[48px] px-5 rounded-full bg-on-obsidian text-obsidian text-label-lg font-semibold inline-flex items-center gap-2 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
-          >
-            <Icon name="qr_code_2" size={18} />
-            <span>Show QR code</span>
-          </button>
-        </div>
-      ) : (
+      {shown && (
       <>
       <div className="flex justify-center py-1">
         {linkLoading ? (
-          <div className="w-[clamp(132px,42vw,152px)] aspect-square rounded-lg bg-light-secondary flex items-center justify-center text-body-sm text-warm-stone">
+          <div className="w-[clamp(132px,42vw,152px)] aspect-square rounded-lg bg-light-surface-subtle flex items-center justify-center text-body-sm text-light-on-surface-muted">
             Generating QR...
           </div>
         ) : linkError || !url ? (
-          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-secondary flex flex-col items-center justify-center gap-3 text-center">
-            <span className="text-body-sm text-warm-stone">
+          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-surface-subtle flex flex-col items-center justify-center gap-3 text-center">
+            <span className="text-body-sm text-light-on-surface-muted">
               {linkError || "Pairing link unavailable"}
             </span>
             <button
               type="button"
               disabled={linkLoading}
               onClick={() => void loadAccountLink(true)}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
             </button>
           </div>
         ) : secondsLeft === 0 ? (
-          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-secondary flex flex-col items-center justify-center gap-3 text-center">
-            <span className="text-body-sm text-warm-stone">Link expired</span>
+          <div className="w-[220px] max-w-full py-6 px-4 rounded-lg bg-light-surface-subtle flex flex-col items-center justify-center gap-3 text-center">
+            <span className="text-body-sm text-light-on-surface-muted">Link expired</span>
             <button
               type="button"
               disabled={linkLoading}
               onClick={() => void loadAccountLink(true)}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
@@ -341,23 +258,23 @@ export function AccountPairingCard({
 
       <div className="min-h-[52px]">
         {linkLoading ? (
-          <div className="min-h-[52px] rounded-full bg-light-secondary/60 flex items-center px-4 text-body-sm text-warm-stone/70">
+          <div className="min-h-[52px] rounded-full bg-light-surface-subtle flex items-center px-4 text-body-sm text-light-on-surface-muted">
             Preparing pairing link...
           </div>
         ) : url && secondsLeft > 0 ? (
-          <div className="min-h-[52px] flex items-center gap-2 bg-light-secondary rounded-full py-1 pl-3.5 pr-1">
+          <div className="min-h-[52px] flex items-center gap-2 bg-light-surface-subtle rounded-full py-1 pl-3.5 pr-1">
             <input
               type="text"
               readOnly
               value={url}
               aria-label="Account pairing link"
               onClick={(e) => e.currentTarget.select()}
-              className="flex-1 min-w-0 bg-transparent rounded-full px-1.5 font-mono text-mono-sm text-on-obsidian focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian truncate"
+              className="flex-1 min-w-0 bg-transparent rounded-full px-1.5 font-mono text-mono-sm text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian truncate"
             />
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="min-h-[44px] px-4 rounded-full bg-on-obsidian text-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+              className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name={copied ? "check" : "content_copy"} size={14} />
               <span>{copied ? "Copied" : "Copy"}</span>
@@ -367,6 +284,15 @@ export function AccountPairingCard({
       </div>
       </>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return <div className="px-4 py-3.5 space-y-3">{body}</div>;
+  }
+  return (
+    <Card variant="elevated" padding="md" className="space-y-3">
+      {body}
     </Card>
   );
 }

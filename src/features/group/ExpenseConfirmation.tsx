@@ -7,11 +7,15 @@ import {
   pendingStatusLabel,
   rejectedStatusLabel,
 } from "@/features/group/expenseConfirmationLabels";
-import { Badge } from "@/ui/Badge";
+import { StatusTag } from "@/ui/StatusTag";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
 
-/** Header badge for pending / rejected expenses (renders nothing for active ones). */
+/**
+ * Short status marker for pending / rejected expenses (nothing for active ones).
+ * The full "waiting for …" sentence lives in the title tooltip and the
+ * expanded confirmation panel.
+ */
 export function ExpenseStatusBadge({
   expense,
   people,
@@ -23,17 +27,21 @@ export function ExpenseStatusBadge({
 }) {
   const status = expenseStatusOf(expense);
   if (status === "pending") {
+    const full = pendingStatusLabel(expense, people, currentUserId);
     return (
-      <Badge variant="amber" size="sm" dot>
-        {pendingStatusLabel(expense, people, currentUserId)}
-      </Badge>
+      <StatusTag tone="amber" title={full}>
+        {isAwaitingMyConfirmation(expense, currentUserId) ? "Awaiting you" : "Pending"}
+        <span className="sr-only">: {full}</span>
+      </StatusTag>
     );
   }
   if (status === "rejected") {
+    const full = rejectedStatusLabel(expense, people, currentUserId);
     return (
-      <Badge variant="coral" size="sm">
-        {rejectedStatusLabel(expense, people, currentUserId)}
-      </Badge>
+      <StatusTag tone="coral" title={full}>
+        Rejected
+        <span className="sr-only">: {full}</span>
+      </StatusTag>
     );
   }
   return null;
@@ -98,14 +106,14 @@ export function ExpenseConfirmationPanel({
     return (
       <div
         data-testid="expense-rejected-panel"
-        className="bg-coral-tint/60 border border-coral/25 rounded-lg px-3 py-2 text-body-sm text-on-coral-tint space-y-0.5"
+        className="bg-coral-tint rounded-lg px-3 py-2 text-body-sm text-on-coral-tint space-y-0.5"
       >
         <p className="font-semibold">
-          {rejectedStatusLabel(expense, people, currentUserId)} — it doesn't affect balances.
+          {rejectedStatusLabel(expense, people, currentUserId)}. Not counted.
         </p>
         {expense.rejectedReason && <p className="break-words">“{expense.rejectedReason}”</p>}
         {isCreator && (
-          <p>Edit it to fix the payer or amount, or delete it.</p>
+          <p>Edit or delete it.</p>
         )}
       </div>
     );
@@ -114,15 +122,13 @@ export function ExpenseConfirmationPanel({
   return (
     <div
       data-testid="expense-pending-panel"
-      className="bg-amber-tint border border-amber/30 rounded-lg px-3 py-2.5 space-y-2"
+      className="bg-amber-tint rounded-lg px-3 py-2.5 space-y-2"
     >
       <p className="text-body-sm text-light-on-surface">
         <span className="font-semibold">
           {pendingStatusLabel(expense, people, currentUserId)}.
         </span>{" "}
-        {awaitingMe
-          ? "You're listed as the payer — confirm if you paid this, or reject it."
-          : "It won't affect balances until then."}
+        {awaitingMe ? "Did you pay this?" : "Not counted until then."}
       </p>
 
       {awaitingMe && !rejectOpen && (

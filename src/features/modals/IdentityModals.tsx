@@ -118,8 +118,8 @@ export function IdentityModal({
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" disabled={submitting} onClick={onClose}>
+        <div className="flex items-center justify-end gap-2.5 pt-1">
+          <Button variant="ghost" disabled={submitting} onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -240,7 +240,7 @@ export function JoinGroupModal({
             </p>
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-body-sm text-light-on-surface-muted bg-light-surface-subtle rounded-xl px-3.5 py-2.5">
             <span>Not you, or joining with another email?</span>
             <button
               type="button"
@@ -252,7 +252,7 @@ export function JoinGroupModal({
             </button>
           </div>
 
-          <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
+          <div className="flex items-center justify-end gap-2.5 pt-1">
             <Button variant="secondary" disabled={submitting} onClick={onClose}>
               View Only
             </Button>

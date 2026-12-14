@@ -4,6 +4,8 @@ import { CATEGORY_META } from "@/core/categories";
 import { isDirectLedger } from "@/core/directLedger";
 import {
   computeGroupBalances,
+  expenseStatusOf,
+  formatINR,
   formatShortDate,
   getUserImpactOnExpense,
   isActiveExpense,
@@ -27,8 +29,9 @@ import { Card } from "@/ui/Card";
 import { AnimatedAmount } from "@/ui/AnimatedAmount";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
-import { LIST_SPRING, SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
+import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 import { SkeletonCard } from "@/ui/Skeleton";
+import { StatusTag } from "@/ui/StatusTag";
 
 
 const RECOVERY_NUDGE_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -77,12 +80,10 @@ export function DashboardView({
   const accountKeyTrusted = useAppStore((s) => s.accountKeyTrusted);
   const tokens = useAppStore((s) => s.tokens);
   const pendingQueue = useAppStore((s) => s.pendingQueue);
-  const simplifyDebts = useAppStore((s) => s.simplifyDebts);
   const pendingApprovalRequest = useAppStore((s) => s.pendingApprovalRequest);
   const approvalStatus = useAppStore((s) => s.approvalStatus);
   const setActiveNav = useAppStore((s) => s.setActiveNav);
   const openEmailSheet = useAppStore((s) => s.openEmailSheet);
-  const toggleSimplifyDebts = useAppStore((s) => s.toggleSimplifyDebts);
   const unlockWithLinkUrl = useAppStore((s) => s.unlockWithLinkUrl);
 
   const [pastedLink, setPastedLink] = useState("");
@@ -263,73 +264,26 @@ export function DashboardView({
         />
       </div>
 
-      {/* Desktop Workspace Header (>= 768px) + Shared Responsive Controls */}
-      <header className="flex flex-wrap items-center justify-between gap-3 md:gap-4">
-        <div className="hidden md:block">
-          <h1 className="text-headline-lg font-bold text-light-on-surface">
-            Dashboard
-          </h1>
-          <p className="text-body-sm text-light-on-surface-muted">
-            Your cross-group balances in INR ₹
-          </p>
-        </div>
+      {/* Desktop page title (mobile leads with the balance card instead). */}
+      <h1 className="hidden md:block text-headline-lg font-bold text-light-on-surface">
+        Dashboard
+      </h1>
 
-        <h2 className="md:hidden text-headline-md font-semibold text-light-on-surface">
-          Your groups ({activeDisplayGroups.length})
-        </h2>
-
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-1.5 md:gap-2.5">
-          <button
-            type="button"
-            role="switch"
-            aria-checked={simplifyDebts}
-            onClick={toggleSimplifyDebts}
-            className="min-h-[48px] md:min-h-[40px] px-2.5 sm:px-3 md:px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface inline-flex items-center gap-1.5 md:gap-2 hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-          >
-            <Icon
-              name="tune"
-              size={16}
-              className={
-                simplifyDebts ? "text-light-success" : "text-light-on-surface-muted"
-              }
-            />
-            <span>Simplify</span>
-            <span
-              aria-hidden="true"
-              className={`w-7 h-4 rounded-full p-0.5 transition-colors flex items-center justify-start ${
-                simplifyDebts ? "bg-obsidian" : "bg-light-on-surface-muted"
-              }`}
-            >
-              <motion.span
-                initial={false}
-                animate={{ x: simplifyDebts ? 12 : 0 }}
-                transition={SNAPPY_SPRING}
-                className="w-3 h-3 rounded-full bg-on-obsidian"
-              />
-            </span>
-          </button>
-
+      {/* Groups */}
+      <section aria-label="Your groups" className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-headline-md font-semibold text-light-on-surface">
+            Groups
+          </h2>
           <Button
-            variant="primary"
+            variant="ghost"
             size="sm"
             onClick={onNewGroup}
-            className="min-h-[48px] md:min-h-[40px] px-3 sm:px-3.5"
+            className="-mr-2 !px-3 gap-1.5"
           >
             <Icon name="add" size={16} />
             <span>New group</span>
           </Button>
-        </div>
-      </header>
-
-      {/* Groups Hub Section */}
-      <section
-        aria-label="Your groups"
-        className="space-y-3 -mt-3 md:mt-0"
-      >
-        <div className="hidden md:flex items-center justify-between gap-2">
-          <h2 className="text-headline-md font-semibold text-light-on-surface">
-            Your groups ({activeDisplayGroups.length})
-          </h2>
         </div>
 
         {error && groups.length === 0 ? (
@@ -365,12 +319,12 @@ export function DashboardView({
               <h3 className="text-title-md font-semibold text-light-on-surface">
                 {hasApprovalBanner
                   ? "Have an invite or sign-in link?"
-                  : "Confirm this device to view your groups"}
+                  : "Confirm this device"}
               </h3>
               <p className="text-body-sm text-light-on-surface-muted max-w-md mx-auto">
                 {hasApprovalBanner
-                  ? "Paste a Splitr invite or recovery link below to unlock a group immediately, or create a new group."
-                  : "Your existing groups stay locked until you approve this browser from a verified device or paste a Splitr invite or recovery link below."}
+                  ? "Paste an invite or sign-in link to unlock a group."
+                  : "Approve it from a signed-in device or paste a sign-in link."}
               </p>
             </div>
 
@@ -475,10 +429,10 @@ export function DashboardView({
                           ? openEmailSheet("verify")
                           : setActiveNav("group", g.id)
                       }
-                      className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 md:p-5 min-h-[48px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                      className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl px-3.5 py-3 sm:px-4 min-h-[64px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
+                        <div className="w-10 h-10 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
                           <Icon
                             name={getGroupIconName(g.category)}
                             size={20}
@@ -500,25 +454,24 @@ export function DashboardView({
                                     {g.memberIds.length === 1 ? "member" : "members"}
                                   </>
                                 )}{" "}
-                                •{" "}
+                                ·{" "}
                                 <span className="tabular-mono">
                                   <AnimatedAmount amount={totalSpend} />
                                 </span>{" "}
-                                • {gExp.length}{" "}
-                                {gExp.length === 1 ? "expense" : "expenses"}
+                                spent
                               </>
                             ) : needsEmailVerification ? (
                               `${g.memberIds.length} ${
                                 g.memberIds.length === 1 ? "member" : "members"
-                              } • Verify your email to open`
+                              } · Verify your email to open`
                             ) : isTrustedAccount ? (
                               `${g.memberIds.length} ${
                                 g.memberIds.length === 1 ? "member" : "members"
-                              } • Loading group access...`
+                              } · Loading…`
                             ) : (
                               `${g.memberIds.length} ${
                                 g.memberIds.length === 1 ? "member" : "members"
-                              } • Needs invite link to open`
+                              } · Needs an invite link`
                             )}
                           </p>
                         </div>
@@ -527,27 +480,28 @@ export function DashboardView({
                       <div className="flex items-center gap-2 shrink-0">
                         <div className="text-right">
                           {!hasAccess ? (
-                            <Badge variant="neutral" size="sm">
+                            <span className="text-label-sm font-semibold text-light-on-surface-muted">
                               {needsEmailVerification
                                 ? "Verify email to open"
                                 : isTrustedAccount
                                   ? "Loading"
                                   : "Locked"}
-                            </Badge>
+                            </span>
                           ) : Math.abs(net) < 0.01 ? (
-                            <Badge variant="emerald" size="sm">
+                            <span className="text-label-sm font-semibold text-light-on-surface-muted">
                               Settled
-                            </Badge>
+                            </span>
                           ) : (
                             <div>
-                              <Badge
-                                variant={net > 0 ? "emerald" : "coral"}
-                                size="sm"
+                              <span
+                                className={`block tabular-mono text-mono-md font-semibold ${
+                                  net > 0 ? "text-light-success" : "text-light-error"
+                                }`}
                               >
                                 <AnimatedAmount amount={net} showSign />
-                              </Badge>
-                              <span className="hidden md:block text-label-sm text-light-on-surface-muted mt-1">
-                                {net > 0 ? "Owed to you" : "You owe"}
+                              </span>
+                              <span className="block text-label-sm text-light-on-surface-muted">
+                                {net > 0 ? "owed to you" : "you owe"}
                               </span>
                             </div>
                           )}
@@ -570,7 +524,7 @@ export function DashboardView({
                   type="button"
                   aria-expanded={archivedOpen}
                   onClick={() => setArchivedOpen((prev) => !prev)}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer"
+                  className="min-h-[44px] md:min-h-[36px] -ml-1 px-1 inline-flex items-center gap-1.5 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="archive" size={14} />
                   <span>Archived ({archivedDisplayGroups.length})</span>
@@ -617,7 +571,7 @@ export function DashboardView({
                               <p className="text-body-sm text-light-on-surface-muted truncate">
                                 {g.memberIds.length}{" "}
                                 {g.memberIds.length === 1 ? "member" : "members"}{" "}
-                                •{" "}
+                                ·{" "}
                                 <span className="tabular-mono">
                                   <AnimatedAmount amount={totalSpend} />
                                 </span>
@@ -665,19 +619,16 @@ export function DashboardView({
             padding="md"
             className="p-4 flex flex-wrap items-center justify-between gap-3 border-warm-stone"
           >
-            <div className="flex items-start gap-3 min-w-0 flex-1">
-              <div className="w-10 h-10 rounded-lg bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
-                <Icon name="verified_user" size={19} />
+            <div className="flex items-start gap-3 min-w-0 flex-[1_1_16rem]">
+              <div className="w-9 h-9 rounded-full bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
+                <Icon name="verified_user" size={18} />
               </div>
               <div className="min-w-0 space-y-0.5">
                 <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Protect your account
+                  Back up your account
                 </h2>
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Right now this device is your only way in. Add Face ID / Touch
-                  ID (passkey) or save backup codes so you can sign out safely
-                  and never lose access if you switch phones or clear browser
-                  data.
+                  Add a passkey or backup codes so you never lose access.
                 </p>
               </div>
             </div>
@@ -687,15 +638,15 @@ export function DashboardView({
                 variant="ghost"
                 size="sm"
                 onClick={handleDismissRecoveryNudge}
-                className="min-h-[44px] md:min-h-[40px]"
+                className="md:min-h-[40px]"
               >
-                Later
+                Not now
               </Button>
               <Button
                 variant="primary"
                 size="sm"
                 onClick={() => setActiveNav("devices")}
-                className="min-h-[44px] md:min-h-[40px]"
+                className="md:min-h-[40px] min-w-[80px]"
               >
                 Set up
               </Button>
@@ -714,10 +665,10 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => setActiveNav("activity", null)}
-              className="min-h-[48px] md:min-h-[36px] px-2 rounded-md inline-flex items-center gap-1 text-label-lg font-semibold text-light-on-surface hover:opacity-80 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="-mr-2 min-h-[44px] md:min-h-[36px] px-2 rounded-md inline-flex items-center gap-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <span>View all</span>
-              <Icon name="arrow_forward" size={17} />
+              <Icon name="chevron_right" size={16} />
             </button>
           </div>
 
@@ -764,27 +715,28 @@ export function DashboardView({
                       />
                     </div>
                     <div className="min-w-0">
-                      <div className="flex items-center flex-wrap gap-x-2 gap-y-1">
-                        <p className="text-title-md font-semibold text-light-on-surface truncate">
-                          {e.title}
-                        </p>
-                        {isPendingSync && (
-                          <Badge variant="amber" size="sm" dot>
-                            Pending sync
-                          </Badge>
-                        )}
-                      </div>
+                      <p className="text-title-md font-semibold text-light-on-surface truncate">
+                        {e.title}
+                      </p>
                       <p className="text-body-sm text-light-on-surface-muted truncate">
-                        {formatShortDate(e.date)} •{" "}
-                        {grp?.name ? `${grp.name} • ` : ""}Paid by {payerLabel}
+                        {formatShortDate(e.date)} · {grp?.name ? `${grp.name} · ` : ""}
+                        {payerLabel} paid{" "}
+                        <span className="tabular-mono">{formatINR(e.amount)}</span>
                       </p>
                     </div>
                   </div>
 
                   <div className="text-right shrink-0">
-                    {Math.abs(impact) < 0.01 ? (
+                    {isPendingSync ? (
+                      <StatusTag tone="amber">Syncing</StatusTag>
+                    ) : !isActiveExpense(e) ? (
+                      <StatusTag tone={expenseStatusOf(e) === "rejected" ? "coral" : "amber"}>
+                        {expenseStatusOf(e) === "rejected" ? "Rejected" : "Pending"}
+                      </StatusTag>
+                    ) : Math.abs(impact) < 0.01 ? (
                       <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
-                        —
+                        <span aria-hidden="true">—</span>
+                        <span className="sr-only">No change for you</span>
                       </span>
                     ) : (
                       <CurrencyText
@@ -794,10 +746,6 @@ export function DashboardView({
                         className="text-mono-md font-semibold block"
                       />
                     )}
-                    <CurrencyText
-                      amount={e.amount}
-                      className="text-mono-sm text-light-on-surface-muted block"
-                    />
                   </div>
                 </motion.button>
               );

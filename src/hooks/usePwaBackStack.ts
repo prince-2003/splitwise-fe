@@ -17,6 +17,7 @@ const VALID_NAV_SECTIONS: ReadonlySet<string> = new Set<NavSection>([
   "friends",
   "group",
   "devices",
+  "account",
 ]);
 
 export function usePwaBackStack({

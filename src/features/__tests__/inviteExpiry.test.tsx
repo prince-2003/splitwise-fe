@@ -190,10 +190,28 @@ describe("invite link expiry", () => {
       <InviteLandingView groupId="g1" groupName="Trip" onChooseSignIn={onChoose} />
     );
     expect(container.querySelector("form")).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "I'm new to Splitr" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(onChoose).toHaveBeenLastCalledWith("new");
-    fireEvent.click(screen.getByRole("button", { name: "I already use Splitr" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(onChoose).toHaveBeenLastCalledWith("existing");
+  });
+
+  it("shows the inviter only when a real name is present", () => {
+    useAppStore.setState({ currentUser: null });
+    const { rerender } = render(
+      <InviteLandingView groupId="g1" groupName="Trip" inviterName="Asha" />
+    );
+    expect(screen.getByText("Asha invited you")).toBeInTheDocument();
+    rerender(
+      <InviteLandingView
+        groupId="g1"
+        groupName="Trip"
+        inviterName="64b7f0c2a1d3e4f5a6b7c8d9"
+      />
+    );
+    expect(screen.queryByText(/invited you/)).toBeNull();
+    rerender(<InviteLandingView groupId="g1" groupName="Trip" />);
+    expect(screen.queryByText(/invited you/)).toBeNull();
   });
 
 });

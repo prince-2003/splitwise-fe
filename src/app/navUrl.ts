@@ -10,6 +10,7 @@ const URL_VIEWS: ReadonlySet<NavSection> = new Set<NavSection>([
   "activity",
   "friends",
   "devices",
+  "account",
 ]);
 
 /** Params that mark an invite / sign-in link rather than a plain page URL. */

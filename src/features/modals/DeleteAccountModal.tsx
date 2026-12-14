@@ -129,7 +129,7 @@ export function DeleteAccountModal({
         if (!deleting) onClose();
       }}
       title="Delete account"
-      subtitle="Permanent erasure & ledger anonymization"
+      subtitle="This can't be undone"
       maxWidthClass="md:max-w-[480px]"
     >
       <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
@@ -226,10 +226,10 @@ export function DeleteAccountModal({
           </p>
         )}
 
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-warm-stone">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
           <Button
             type="button"
-            variant="secondary"
+            variant="ghost"
             disabled={deleting}
             onClick={onClose}
           >

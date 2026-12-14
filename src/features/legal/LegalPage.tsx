@@ -52,7 +52,7 @@ export function LegalPage({ doc }: { doc: LegalDoc }) {
             Last updated {LEGAL_LAST_UPDATED}
           </p>
 
-          <div className="mt-5 rounded-xl border border-warm-stone bg-light-surface-card p-4 text-body-md leading-relaxed">
+          <div className="mt-5 rounded-xl bg-light-surface-subtle p-4 text-body-md leading-relaxed">
             {withMailtoLinks(doc.summary)}
           </div>
 

@@ -25,8 +25,7 @@ export function NotFoundPage() {
         Page not found
       </h1>
       <p className="mt-2 max-w-sm text-body-md text-light-on-surface-muted">
-        This page doesn&apos;t exist. The link may be broken or the page may
-        have moved.
+        The link may be broken, or the page has moved.
       </p>
       <a
         href="/"

@@ -201,7 +201,7 @@ describe("creditor-confirmed settlements", () => {
         onSettleEdge={vi.fn()}
       />
     );
-    expect(screen.getByText("Pending confirmation")).toBeInTheDocument();
+    expect(screen.getByText("Pending")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Void settlement/i })).not.toBeInTheDocument();
 
     await act(async () => {

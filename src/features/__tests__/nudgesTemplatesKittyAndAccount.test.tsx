@@ -12,6 +12,7 @@ import type {
   Settlement,
 } from "@/core/types";
 import { ActivityView } from "@/features/activity/ActivityView";
+import { AccountView } from "@/features/account/AccountView";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
 import { GroupLedgerView } from "@/features/group/GroupLedgerView";
 import { DeleteAccountModal } from "@/features/modals/DeleteAccountModal";
@@ -333,7 +334,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
       />
     );
 
-    expect(screen.getByText("Due monthly")).toBeInTheDocument();
+    expect(screen.getByText(/Monthly on day/)).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Post ₹24,000/i }));
     });
@@ -452,7 +453,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
       />
     );
 
-    expect(screen.getByText("Trip Kitty Pool")).toBeInTheDocument();
+    expect(screen.getByLabelText("Trip Kitty Pool")).toBeInTheDocument();
     expect(screen.getByText("₹1,350")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Pay from Kitty" }));
     expect(onPrefillExpense).toHaveBeenCalledWith(
@@ -501,7 +502,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
       />
     );
     expect(
-      screen.getByText(/Add Splitr to Home Screen to enable push reminders/i)
+      screen.getByText(/Add Splitr to your Home Screen/i)
     ).toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "Enable push reminders" })
@@ -584,7 +585,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
     });
   });
 
-  it("handles GDPR data export in DevicesVaultView and 2-step 409 UNSETTLED_BALANCES confirmation in DeleteAccountModal", async () => {
+  it("handles GDPR data export on the Account page and 2-step 409 UNSETTLED_BALANCES confirmation in DeleteAccountModal", async () => {
     const exportMyData = vi.fn(async () => {});
     const onOpenDeleteAccount = vi.fn();
     const deleteMyAccount = vi
@@ -601,12 +602,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
     useAppStore.setState({ exportMyData, deleteMyAccount });
 
     const { unmount } = renderWithQuery(
-      <DevicesVaultView
-        hasTrustedAccountAccess={true}
-        devices={[]}
-        loading={false}
-        onOpenDeleteAccount={onOpenDeleteAccount}
-      />
+      <AccountView onOpenDeleteAccount={onOpenDeleteAccount} />
     );
 
     await act(async () => {

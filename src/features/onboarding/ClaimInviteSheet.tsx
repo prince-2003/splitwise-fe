@@ -8,7 +8,7 @@ import { Button } from "@/ui/Button";
 type Phase = "intro" | "claiming" | "code" | "verify" | "mismatch";
 
 const INPUT_CLASS =
-  "min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-[16px] md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian";
+  "min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-base md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian";
 
 /** "as***@gmail.com" -> does a full address plausibly match the hint? (The server decides for real.) */
 function matchesMaskedEmail(email: string, masked: string): boolean {

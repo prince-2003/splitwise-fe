@@ -7,7 +7,7 @@ import {
   PendingSettlementActions,
   SettlementStatusBadge,
 } from "@/features/settlements/PendingSettlements";
-import { Badge } from "@/ui/Badge";
+import { StatusTag } from "@/ui/StatusTag";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
@@ -103,14 +103,15 @@ export function SettlementsSection({
   return (
     <section aria-label="Recorded settlements" className="space-y-3">
       <div className="flex items-center justify-between gap-2 px-0.5">
-        <h2 className="text-title-md font-semibold text-light-on-surface">
-          Recorded settlements
+        <h2 className="text-headline-md font-semibold text-light-on-surface">
+          Settlements
         </h2>
+        {allGroupSettlements.length > 10 && (
         <div className="flex items-center gap-2">
-          <span className="text-mono-sm text-light-on-surface-muted tabular-mono">
+          <span className="text-label-sm text-light-on-surface-muted tabular-mono">
             {groupSettlements.length} of {allGroupSettlements.length} shown
           </span>
-          {allGroupSettlements.length > 10 && (
+          {(
             <button
               type="button"
               onClick={() => setShowAllSettlements((prev) => !prev)}
@@ -122,6 +123,7 @@ export function SettlementsSection({
             </button>
           )}
         </div>
+        )}
       </div>
 
       <Card
@@ -148,52 +150,48 @@ export function SettlementsSection({
             <motion.div
               key={s.id}
               {...rowMotionProps(idx, listReady, animateLayout)}
-              className="p-4 flex flex-wrap items-center justify-between gap-3"
+              className="px-3.5 py-3 sm:px-4 space-y-2"
             >
-              <div className="flex items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)]">
-                <div className="w-9 h-9 rounded-lg bg-emerald-tint flex items-center justify-center shrink-0">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-tint flex items-center justify-center shrink-0">
                   <Icon
-                    name="check_circle"
+                    name="payments"
                     size={18}
-                    className="text-light-success"
+                    className="text-on-emerald-tint"
                   />
                 </div>
 
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <p className="text-body-sm text-light-on-surface truncate">
-                      <span className="font-semibold">{fromName}</span>{" "}
-                      {isApplied ? "settled with" : "paid"}{" "}
-                      <span className="font-semibold">{toName}</span>
-                    </p>
-                    {!isPending && <SettlementStatusBadge settlement={s} />}
-                    {isPending && (
-                      <Badge variant="amber" dot size="sm">
-                        Pending sync
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-label-sm text-light-on-surface-muted truncate mt-0.5">
-                    <span className="tabular-mono">
-                      {formatShortDate(s.date)}
+                <div className="min-w-0 flex-1">
+                  <p className="text-title-md text-light-on-surface truncate">
+                    <span className="font-semibold">{fromName}</span>{" "}
+                    {isApplied ? "settled with" : "paid"}{" "}
+                    <span className="font-semibold">
+                      {toName === "You" ? "you" : toName}
                     </span>
+                  </p>
+                  <p className="text-body-sm text-light-on-surface-muted truncate mt-0.5">
+                    {formatShortDate(s.date)}
                     {s.note ? ` · ${s.note}` : ""}
                   </p>
                 </div>
+
+                <div className="shrink-0 flex flex-col items-end gap-0.5">
+                  <CurrencyText
+                    amount={s.amount}
+                    className={`text-mono-md font-semibold ${
+                      isApplied
+                        ? "text-light-success"
+                        : stlStatus === "pending"
+                          ? "text-light-on-surface"
+                          : "text-light-on-surface-muted line-through"
+                    }`}
+                  />
+                  {!isPending && <SettlementStatusBadge settlement={s} />}
+                  {isPending && <StatusTag tone="amber">Syncing</StatusTag>}
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 ml-auto">
-                <CurrencyText
-                  amount={s.amount}
-                  className={`text-mono-md font-semibold ${
-                    isApplied
-                      ? "text-light-success"
-                      : stlStatus === "pending"
-                        ? "text-light-on-surface"
-                        : "text-light-on-surface-muted line-through"
-                  }`}
-                />
-
+              <div className="flex items-center justify-end gap-1.5 empty:hidden">
                 <PendingSettlementActions
                   settlement={s}
                   counterpartyName={
@@ -213,6 +211,7 @@ export function SettlementsSection({
                     confirmLabel="Confirm void"
                     cancelLabel="Cancel"
                     variant="danger"
+                    compact
                     busy={voidingId === s.id}
                     busyLabel="Voiding..."
                     ariaLabel={`Void settlement from ${fromName} to ${toName}`}

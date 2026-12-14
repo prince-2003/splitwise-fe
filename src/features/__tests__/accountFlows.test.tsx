@@ -72,14 +72,14 @@ afterEach(() => {
 describe("welcome: two buttons", () => {
   it("offers 'I'm new' and 'I already use Splitr' first", () => {
     render(<WelcomeEntryView />);
-    expect(screen.getByRole("button", { name: "I'm new to Splitr" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "I already use Splitr" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
   });
 
   it("'I'm new' asks for name + email", () => {
     render(<WelcomeEntryView />);
-    fireEvent.click(screen.getByRole("button", { name: "I'm new to Splitr" }));
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
   });
@@ -94,7 +94,7 @@ describe("welcome: two buttons", () => {
     });
     const onSuccess = vi.fn();
     render(<WelcomeEntryView onSuccess={onSuccess} />);
-    fireEvent.click(screen.getByRole("button", { name: "I already use Splitr" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     expect(screen.queryByLabelText("Your name")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Email address"), {
       target: { value: "alice@example.com" },
@@ -121,8 +121,13 @@ describe("approval waiting screen and fallbacks", () => {
   it("shows the 6-digit code and lists passkey, recovery code and, last, an email code", () => {
     render(<DeviceVerifyView />);
     expect(document.body.textContent).toMatch(/1\s*2\s*3\s*4\s*5\s*6/);
+    expect(screen.getByText("Waiting for approval…")).toBeInTheDocument();
+    expect(screen.queryByText("New device")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Live|Polling/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Use a backup code/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
     expect(screen.getByRole("button", { name: /Use a backup code/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Email me a code instead/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Email me a code/i })).toBeInTheDocument();
   });
 
   it("a verified account answers 'needs approval' to the email code and says so", async () => {
@@ -138,7 +143,8 @@ describe("approval waiting screen and fallbacks", () => {
       pollToken: "poll",
     });
     render(<DeviceVerifyView />);
-    fireEvent.click(screen.getByRole("button", { name: /Email me a code instead/i }));
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Email me a code/i }));
     const input = await screen.findByLabelText("6-digit code");
     fireEvent.change(input, { target: { value: "482916" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
@@ -336,8 +342,12 @@ describe("claim links", () => {
       target: { value: "482916" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
-    const confirm = await screen.findByRole("button", { name: /Sign out my other devices|Replace|Continue/i });
-    fireEvent.click(confirm);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Sign out other devices instead" })
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out others and continue" })
+    );
     await waitFor(() => expect(claim).toHaveBeenCalledTimes(2));
     const opts = claim.mock.calls[1][5] as Record<string, unknown>;
     expect(opts.replaceExistingDevices).toBe(true);

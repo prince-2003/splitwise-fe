@@ -232,6 +232,8 @@ export default function App() {
     !viewOnlyGroupIds[activeGroupId]
   ) {
     const ownerName = activeGroup?.owner
+      ? people.find((p) => p.id === activeGroup.owner)?.name?.trim() || undefined
+      : undefined;
     return renderStandalone(
       <InviteLandingView
         groupId={activeGroupId}
@@ -315,6 +317,7 @@ export default function App() {
         !verifiedGroupId &&
         !verifyDismissed &&
         (activeNav === "devices" ||
+          activeNav === "account" ||
           (!!pendingApprovalRequest && activeNav !== "group") ||
           approvalStatus === "expired" ||
           approvalStatus === "denied")));
@@ -327,7 +330,10 @@ export default function App() {
         onDismiss={() => {
           setVerifyScreenMode(false);
           setVerifyDismissed(true);
-          if (activeNav === "devices" && !hasTrustedAccountAccess) {
+          if (
+            (activeNav === "devices" || activeNav === "account") &&
+            !hasTrustedAccountAccess
+          ) {
             setActiveNav("dashboard");
           }
         }}

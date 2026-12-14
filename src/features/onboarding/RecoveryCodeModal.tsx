@@ -73,7 +73,7 @@ export function RecoveryCodeModal({
       isOpen={isOpen}
       onClose={onClose}
       title="Sign in with a backup code"
-      subtitle="Enter your email and one of your 8 single-use codes."
+      subtitle="Use your email and one of your backup codes."
       maxWidthClass="md:max-w-[440px]"
     >
       <form onSubmit={handleSubmit} className="p-4 sm:p-5 space-y-4">
@@ -93,7 +93,7 @@ export function RecoveryCodeModal({
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ananya@example.in"
             required
-            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-[16px] md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-base md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -116,10 +116,10 @@ export function RecoveryCodeModal({
             onChange={(e) => setCode(formatRecoveryCodeInput(e.target.value))}
             placeholder="XXXX-XXXX-XXXX"
             required
-            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 font-mono text-[16px] md:text-mono-sm tabular-mono uppercase tracking-wider text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 font-mono text-base md:text-mono-sm tabular-mono uppercase tracking-wider text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
           <span className="text-body-sm text-light-on-surface-muted">
-            Each code can only be used once.
+            Each code works once.
           </span>
         </div>
 

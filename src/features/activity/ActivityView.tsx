@@ -20,11 +20,11 @@ import type {
   Person,
   Settlement,
 } from "@/core/types";
-import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
+import { StatusTag } from "@/ui/StatusTag";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
 import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/ui/motion";
@@ -291,20 +291,10 @@ export function ActivityView({
   return (
     <div className="space-y-5">
       {/* Header + Filter Pills */}
-      <header className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-        <div className="flex items-center justify-between md:block">
-          <div>
-            <h1 className="text-headline-lg font-bold text-light-on-surface">
-              Activity
-            </h1>
-            <p className="hidden md:block text-body-sm text-light-on-surface-muted">
-              Unified chronological stream across all groups
-            </p>
-          </div>
-          <span className="md:hidden text-label-sm font-semibold text-light-on-surface-muted">
-            All groups
-          </span>
-        </div>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h1 className="text-headline-lg font-bold text-light-on-surface">
+          Activity
+        </h1>
 
         <div
           role="group"
@@ -319,10 +309,10 @@ export function ActivityView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(opt.id)}
-                className={`min-h-[48px] md:min-h-[40px] px-3.5 sm:px-4 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`min-h-[44px] md:min-h-[36px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   active
-                    ? "bg-obsidian text-on-obsidian border border-transparent"
-                    : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                    ? "bg-obsidian text-on-obsidian"
+                    : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
                 }`}
               >
                 {opt.label}
@@ -337,7 +327,7 @@ export function ActivityView({
         <section aria-label="Payment reminders" className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
-              Reminders ({incomingReminders.length})
+              Reminders
             </h2>
           </div>
           <div className="space-y-2">
@@ -359,10 +349,10 @@ export function ActivityView({
                   key={nudge.id}
                   variant="amber"
                   padding="md"
-                  className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="!border-transparent p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-start gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-lg bg-light-surface-card border border-amber/30 flex items-center justify-center shrink-0 text-on-amber-tint">
+                    <div className="w-9 h-9 rounded-full bg-light-surface-card flex items-center justify-center shrink-0 text-on-amber-tint">
                       <Icon name="notifications" size={18} />
                     </div>
                     <div className="min-w-0 space-y-0.5">
@@ -407,16 +397,16 @@ export function ActivityView({
                             nudge.groupId
                           )
                         }
-                        className="!min-h-[44px] md:!min-h-[36px] !px-3.5"
+                        className="md:!min-h-[36px] !px-3.5"
                       >
                         Settle
                       </Button>
                     )}
                     <Button
-                      variant="secondary"
+                      variant="ghost"
                       size="sm"
                       onClick={() => void markNudgeRead(nudge.id)}
-                      className="!min-h-[44px] md:!min-h-[36px] !px-3"
+                      className="md:!min-h-[36px] !px-3"
                     >
                       Dismiss
                     </Button>
@@ -437,19 +427,18 @@ export function ActivityView({
           padding="lg"
           className="py-12 px-5 text-center space-y-3"
         >
-          <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+          <div className="w-11 h-11 rounded-full bg-light-surface-subtle flex items-center justify-center mx-auto text-light-on-surface-muted">
             <Icon name="receipt_long" size={20} />
           </div>
           <p className="text-title-md font-semibold text-light-on-surface">
             {filter === "expenses"
-              ? "No expenses recorded yet"
+              ? "No expenses yet"
               : filter === "settlements"
-                ? "No settlements recorded yet"
-                : "No activity recorded yet"}
+                ? "No settlements yet"
+                : "No activity yet"}
           </p>
           <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
-            Expenses and settlements across your groups will appear here in
-            chronological order.
+            Expenses and payments from your groups show up here.
           </p>
         </Card>
       ) : (
@@ -502,82 +491,61 @@ export function ActivityView({
                       <motion.div
                         key={`stl-${s.id}`}
                         {...rowMotionProps(idx, listReady, animateLayout)}
-                        className="p-3 sm:p-4 flex flex-wrap sm:flex-nowrap items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors"
+                        className="px-3.5 py-3 sm:px-4 space-y-2 hover:bg-alabaster/60 transition-colors"
                       >
                         <button
                           type="button"
                           onClick={() => setActiveNav("group", s.groupId)}
-                          className="flex items-start md:items-center gap-3 flex-1 min-w-0 basis-[clamp(11rem,55vw,16rem)] rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          className="w-full flex items-center gap-3 min-w-0 rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           <div
-                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center shrink-0 ${
-                              isApplied
-                                ? "bg-emerald-tint"
-                                : stlStatus === "pending"
-                                  ? "bg-amber-tint"
-                                  : "bg-light-surface-subtle"
+                            className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 ${
+                              isClosed ? "bg-light-surface-subtle" : "bg-emerald-tint"
                             }`}
                           >
                             <Icon
-                              name={
-                                isApplied
-                                  ? "check_circle"
-                                  : stlStatus === "pending"
-                                    ? "payments"
-                                    : "close"
-                              }
-                              size={20}
-                              filled={isApplied}
+                              name={isClosed ? "close" : "payments"}
+                              size={18}
                               className={
-                                isApplied
-                                  ? "text-on-emerald-tint"
-                                  : stlStatus === "pending"
-                                    ? "text-on-amber-tint"
-                                    : "text-light-on-surface-muted"
+                                isClosed
+                                  ? "text-light-on-surface-muted"
+                                  : "text-on-emerald-tint"
                               }
                             />
                           </div>
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <p className="text-title-md font-semibold text-light-on-surface">
-                                {isApplied
-                                  ? `${fromName} settled with ${toName}`
-                                  : `${fromName} paid ${toName}`}
-                              </p>
-                              {!isPendingSync && (
-                                <SettlementStatusBadge settlement={s} />
-                              )}
-                              {s.note && (
-                                <Badge variant="emerald" size="sm">
-                                  {s.note}
-                                </Badge>
-                              )}
-                              {isPendingSync && (
-                                <Badge variant="amber" size="sm" dot>
-                                  Pending sync
-                                </Badge>
-                              )}
-                            </div>
-                            {grp && (
-                              <p className="text-body-sm text-light-on-surface-muted truncate">
-                                {grp.name}
-                              </p>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-title-md text-light-on-surface truncate">
+                              <span className="font-semibold">{fromName}</span>{" "}
+                              {isApplied ? "settled with" : "paid"}{" "}
+                              <span className="font-semibold">
+                                {toName === "You" ? "you" : toName}
+                              </span>
+                            </p>
+                            <p className="text-body-sm text-light-on-surface-muted truncate">
+                              {[grp?.name, s.note].filter(Boolean).join(" · ")}
+                            </p>
+                          </div>
+                          <div className="shrink-0 flex flex-col items-end gap-0.5">
+                            <CurrencyText
+                              amount={s.amount}
+                              className={`text-mono-md font-semibold ${
+                                isApplied
+                                  ? "text-light-success"
+                                  : isClosed
+                                    ? "text-light-on-surface-muted line-through"
+                                    : "text-light-on-surface"
+                              }`}
+                            />
+                            {!isPendingSync && (
+                              <SettlementStatusBadge settlement={s} />
+                            )}
+                            {isPendingSync && (
+                              <StatusTag tone="amber">Syncing</StatusTag>
                             )}
                           </div>
                         </button>
 
-                        <div className="flex items-center gap-2 shrink-0 ml-auto">
-                          <CurrencyText
-                            amount={s.amount}
-                            className={`text-mono-md font-semibold shrink-0 ${
-                              isApplied
-                                ? "text-light-success"
-                                : isClosed
-                                  ? "text-light-on-surface-muted line-through"
-                                  : "text-light-on-surface"
-                            }`}
-                          />
-
+                        <div className="flex items-center justify-end gap-1.5 empty:hidden">
                           <PendingSettlementActions
                             settlement={s}
                             counterpartyName={counterpartyName}
@@ -595,6 +563,7 @@ export function ActivityView({
                               confirmLabel="Confirm void"
                               cancelLabel="Cancel"
                               variant="danger"
+                              compact
                               busy={voidingId === s.id}
                               busyLabel="Voiding..."
                               ariaLabel={`Void settlement from ${fromName} to ${toName}`}
@@ -633,51 +602,41 @@ export function ActivityView({
                           ? onInspectExpense(e)
                           : setActiveNav("group", e.groupId)
                       }
-                      className="w-full text-left p-3 sm:p-4 flex items-start md:items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-obsidian"
+                      className="w-full text-left px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 hover:bg-alabaster/60 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-obsidian"
                     >
-                      <div className="flex items-start md:items-center gap-3 min-w-0">
-                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center shrink-0">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0">
                           <CategoryGlyph
                             category={e.category}
-                            size={19}
+                            size={18}
                             className="text-light-on-surface"
                           />
                         </div>
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <p className="text-title-md font-semibold text-light-on-surface truncate">
-                              {e.title}
-                            </p>
-                            {grp && (
-                              <Badge variant="neutral" size="sm">
-                                {grp.name}
-                              </Badge>
-                            )}
-                            {isPendingSync && (
-                              <Badge variant="amber" size="sm" dot>
-                                Pending sync
-                              </Badge>
-                            )}
-                            <ExpenseStatusBadge
-                              expense={e}
-                              people={people}
-                              currentUserId={currentUserId}
-                            />
-                          </div>
-                          <p className="text-body-sm text-light-on-surface-muted">
-                            Paid by {payerName}
+                        <div className="min-w-0">
+                          <p className="text-title-md font-semibold text-light-on-surface truncate">
+                            {e.title}
+                          </p>
+                          <p className="text-body-sm text-light-on-surface-muted truncate">
+                            {grp ? `${grp.name} · ` : ""}
+                            {payerName} paid{" "}
+                            <span className="tabular-mono">{formatINR(e.amount)}</span>
                           </p>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        {!expenseIsActive ? (
-                          <span className="text-label-sm font-semibold text-light-on-surface-muted block">
-                            Not counted
-                          </span>
+                        {isPendingSync ? (
+                          <StatusTag tone="amber">Syncing</StatusTag>
+                        ) : !expenseIsActive ? (
+                          <ExpenseStatusBadge
+                            expense={e}
+                            people={people}
+                            currentUserId={currentUserId}
+                          />
                         ) : Math.abs(impact) < 0.01 ? (
                           <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
-                            —
+                            <span aria-hidden="true">—</span>
+                            <span className="sr-only">No change for you</span>
                           </span>
                         ) : (
                           <CurrencyText
@@ -687,9 +646,6 @@ export function ActivityView({
                             className="text-mono-md font-semibold block"
                           />
                         )}
-                        <span className="text-mono-sm font-mono text-light-on-surface-muted tabular-mono block">
-                          Total <CurrencyText amount={e.amount} />
-                        </span>
                       </div>
                     </motion.button>
                   );

@@ -171,7 +171,7 @@ export function SidebarGroups({
                   <span className="truncate">{group.name}</span>
                   {isDirectLedger(group) && (
                     <span
-                      className="shrink-0 rounded-full border border-warm-stone px-1.5 text-[0.625rem] leading-4 font-semibold text-light-on-surface-muted"
+                      className="shrink-0 rounded-full border border-warm-stone px-1.5 text-micro leading-4 font-semibold text-light-on-surface-muted"
                       title="1:1 ledger"
                     >
                       1:1

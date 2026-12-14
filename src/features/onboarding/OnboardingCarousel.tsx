@@ -485,10 +485,10 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
               </div>
 
               <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)] text-center max-w-md mx-auto">
-                <h1 className="text-[clamp(1.375rem,3.5vw,2.25rem)] font-bold leading-[1.1] tracking-[-0.025em] text-obsidian text-balance">
+                <h1 className="text-display-lg-mobile font-bold text-obsidian text-balance">
                   {activeSlide.title}
                 </h1>
-                <p className="text-[clamp(0.875rem,1.8dvh,0.9375rem)] leading-[1.4] text-light-on-surface-muted text-pretty">
+                <p className="text-body-md text-light-on-surface-muted text-pretty">
                   {activeSlide.description}
                 </p>
               </div>

@@ -27,16 +27,15 @@ export function ExportMenu({ isOpen, onClose, exporter }: ExportMenuProps) {
         if (!busy) onClose();
       }}
       title="Export"
-      subtitle="Choose a format for this group's ledger."
     >
-      <div className="p-4 space-y-3">
+      <div className="p-2 pb-4">
         <ExportOption
           icon="description"
           title="PDF statement"
           description={
             isTouchDevice()
-              ? "Branded summary: who owes whom, balances, spending by category and every expense. Opens the share sheet so you can send it on WhatsApp."
-              : "Branded summary: who owes whom, balances, spending by category and every expense."
+              ? "Balances and every expense, ready to share"
+              : "Balances and every expense"
           }
           busy={exportingPdf}
           disabled={busy}
@@ -45,7 +44,7 @@ export function ExportMenu({ isOpen, onClose, exporter }: ExportMenuProps) {
         <ExportOption
           icon="table_chart"
           title="Spreadsheet (CSV)"
-          description="Every expense and payment with a column per member. Opens in Excel or Google Sheets."
+          description="Every expense and payment"
           busy={exportingCsv}
           disabled={busy}
           onClick={() => void run(handleExportCsv)}

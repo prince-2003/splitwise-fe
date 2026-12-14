@@ -215,7 +215,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                   className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-label-sm transition-colors cursor-pointer ${
                     selected
                       ? "bg-obsidian text-on-obsidian"
-                      : "bg-alabaster border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
+                      : "bg-light-surface-subtle text-light-on-surface hover:bg-warm-stone"
                   }`}
                 >
                   <Icon name={cat.icon} size={15} />
@@ -226,9 +226,8 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
           </div>
         </div>
 
-        <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-2.5">
-          You&apos;ll be added as the group creator. Share the invite link
-          afterward so friends can join.
+        <p className="text-body-sm text-light-on-surface-muted">
+          You can invite people once it&apos;s created.
         </p>
 
         {error && (
@@ -240,8 +239,8 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
           </p>
         )}
 
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
-          <Button variant="secondary" disabled={submitting} onClick={handleClose}>
+        <div className="flex items-center justify-end gap-2.5 pt-1">
+          <Button variant="ghost" disabled={submitting} onClick={handleClose}>
             Cancel
           </Button>
           <Button

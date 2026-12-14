@@ -189,7 +189,7 @@ export function ConflictDetailModal({
       isOpen={!!conflict}
       onClose={onClose}
       title="Sync conflict"
-      subtitle={group ? `${group.name} • Review local change` : "Review local change"}
+      subtitle={group ? `${group.name} · Review change` : "Review change"}
       maxWidthClass="md:max-w-[520px]"
     >
       {conflict && (
@@ -246,7 +246,7 @@ export function ConflictDetailModal({
         )}
 
         {/* Resolution Buttons */}
-        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-3 border-t border-warm-stone">
+        <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 pt-1">
           <ConfirmAction
             idleLabel="Discard my change"
             confirmLabel="Discard"

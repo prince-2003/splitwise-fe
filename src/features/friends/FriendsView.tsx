@@ -139,14 +139,9 @@ export function FriendsView({
     <div className="space-y-5">
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-headline-lg font-bold text-light-on-surface">
-            Friends
-          </h1>
-          <p className="hidden md:block text-body-sm text-light-on-surface-muted">
-            Cross-group balances &amp; 1-on-1 splits
-          </p>
-        </div>
+        <h1 className="text-headline-lg font-bold text-light-on-surface">
+          Friends
+        </h1>
 
         <Button
           variant="primary"
@@ -190,15 +185,14 @@ export function FriendsView({
           padding="lg"
           className="py-12 px-5 text-center space-y-3"
         >
-          <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
+          <div className="w-11 h-11 rounded-full bg-light-surface-subtle flex items-center justify-center mx-auto text-light-on-surface-muted">
             <Icon name="group" size={20} />
           </div>
           <p className="text-title-md font-semibold text-light-on-surface">
-            No friends added yet
+            No friends yet
           </p>
           <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
-            Add a friend or create a group to track 1-on-1 splits across trips
-            and bills.
+            Add a friend to split 1-on-1.
           </p>
           <div>
             <Button variant="primary" size="sm" onClick={onAddFriend}>
@@ -227,9 +221,10 @@ export function FriendsView({
                     ? { ...LIST_SPRING, delay: staggerDelay(idx) }
                     : { duration: 0 }
                 }
+                className="flex flex-col"
               >
                 <article
-                  className={`h-full overflow-hidden bg-light-surface-card rounded-xl p-3.5 sm:p-4 md:p-5 flex items-center justify-between gap-3 transition-colors ${
+                  className={`flex-1 overflow-hidden bg-light-surface-card rounded-xl px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 transition-colors ${
                     isSelected
                       ? "border border-obsidian ring-1 ring-obsidian/15"
                       : "border border-warm-stone hover:border-light-outline-strong"
@@ -241,7 +236,7 @@ export function FriendsView({
                     aria-pressed={isSelected}
                     className="flex items-center gap-3 min-w-0 flex-1 rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
-                    <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0">
                       <span className="text-label-lg font-semibold text-light-on-surface">
                         {getInitials(friend.name)}
                       </span>
@@ -250,28 +245,23 @@ export function FriendsView({
                       <h2 className="text-title-md font-semibold text-light-on-surface truncate">
                         {friend.name}
                       </h2>
-                      {friend.email && (
-                        <p className="text-body-sm text-light-on-surface-muted truncate">
-                          {friend.email}
-                        </p>
-                      )}
-                      <p className="mt-0.5">
+                      <p>
                         {net > 0.01 ? (
-                          <span className="font-mono text-mono-sm text-light-success tabular-mono">
-                            owes you{" "}
-                            <span className="whitespace-nowrap">
+                          <span className="text-body-sm text-light-success">
+                            Owes you{" "}
+                            <span className="font-mono tabular-mono font-semibold whitespace-nowrap">
                               {formatINR(net)}
                             </span>
                           </span>
                         ) : net < -0.01 ? (
-                          <span className="font-mono text-mono-sm text-light-error tabular-mono">
-                            you owe{" "}
-                            <span className="whitespace-nowrap">
+                          <span className="text-body-sm text-light-error">
+                            You owe{" "}
+                            <span className="font-mono tabular-mono font-semibold whitespace-nowrap">
                               {formatINR(Math.abs(net))}
                             </span>
                           </span>
                         ) : (
-                          <span className="text-label-sm font-semibold text-light-success">
+                          <span className="text-body-sm text-light-on-surface-muted">
                             Settled up
                           </span>
                         )}
@@ -290,7 +280,7 @@ export function FriendsView({
                   <div className="flex items-center gap-2 shrink-0">
                     {onAddPeopleWithFriend && (
                       <Button
-                        variant="secondary"
+                        variant="ghost"
                         size="sm"
                         aria-label={`Add people with ${friend.name}`}
                         title="Add people"
@@ -300,7 +290,7 @@ export function FriendsView({
                             cur === friend.id ? null : friend.id
                           )
                         }
-                        className="min-h-[48px] md:min-h-[40px] px-3 bg-alabaster"
+                        className="min-h-[48px] md:min-h-[40px] px-3"
                       >
                         <Icon name="person_add" size={16} />
                       </Button>
@@ -312,7 +302,7 @@ export function FriendsView({
                       loading={splittingFriendId === friend.id}
                       loadingText="Opening..."
                       onClick={() => onSplitWithFriend(friend)}
-                      className="min-h-[48px] md:min-h-[40px] px-4 bg-alabaster"
+                      className="min-h-[48px] md:min-h-[40px] px-4"
                     >
                       Split
                     </Button>
@@ -322,7 +312,7 @@ export function FriendsView({
                   <div
                     role="alertdialog"
                     aria-label={`Turn your 1:1 with ${friend.name} into a group`}
-                    className="mt-2 bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3"
+                    className="mt-2 bg-light-surface-subtle rounded-xl p-3.5 space-y-3"
                   >
                     <p className="text-body-sm text-light-on-surface">
                       {directLedgerConversionMessage(friend.name)}
@@ -330,7 +320,7 @@ export function FriendsView({
                     <div className="flex items-center justify-end gap-2">
                       <Button
                         size="sm"
-                        variant="secondary"
+                        variant="ghost"
                         onClick={() => setConfirmAddForId(null)}
                       >
                         Cancel

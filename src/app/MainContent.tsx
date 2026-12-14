@@ -10,6 +10,7 @@ import type {
   useSplitrData,
 } from "@/hooks/useSplitrData";
 import {
+  AccountView,
   ActivityView,
   DevicesVaultView,
   FriendsView,
@@ -178,6 +179,13 @@ function SectionView({
               ]);
             }}
             groups={groups}
+          />
+        </Suspense>
+      );
+    case "account":
+      return (
+        <Suspense fallback={<WorkspaceSuspenseFallback />}>
+          <AccountView
             onOpenDeleteAccount={() => setDeleteAccountModalOpen(true)}
           />
         </Suspense>

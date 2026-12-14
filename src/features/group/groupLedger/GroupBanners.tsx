@@ -33,7 +33,7 @@ export function GroupBanners({
             className="text-light-on-surface-muted shrink-0"
           />
           <p className="text-body-sm font-medium text-light-on-surface-muted">
-            This group is archived — read-only
+            Archived · read-only
           </p>
         </Card>
       )}
@@ -48,8 +48,8 @@ export function GroupBanners({
           />
           <p className="text-body-sm text-light-on-surface-muted">
             {currentUserId && activeGroup.memberIds.includes(currentUserId)
-              ? "View-only on this device. Approve this sign-in on your other device, or scan a pairing QR from your other device to add expenses."
-              : "View-only mode. Ask a group member for the invite link to join or add expenses."}
+              ? "View-only on this device. Approve it from your other device to add expenses."
+              : "View-only. Ask a member for the invite link to join."}
           </p>
         </Card>
       )}
@@ -62,7 +62,7 @@ export function GroupBanners({
         >
           <p className="text-body-sm text-light-on-surface">
             Join <strong className="font-semibold">{activeGroup.name}</strong>{" "}
-            to add expenses and track your balance.
+            to add expenses.
           </p>
           <Button
             variant="primary"

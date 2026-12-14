@@ -150,37 +150,28 @@ export function FriendDetailModal({
       {friend && (
         <div className="p-4 sm:p-5 space-y-4">
           {/* Friend Identity & 1-on-1 Net Hero Card */}
-          <div className="bg-alabaster border border-warm-stone rounded-xl p-4 space-y-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded-full bg-light-surface-card border border-warm-stone flex items-center justify-center text-label-lg font-semibold text-light-on-surface shrink-0">
-                {getInitials(friend.name)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="text-title-md font-semibold text-light-on-surface truncate">
-                  {friend.name}
-                </p>
-                {friend.email && (
-                  <p className="text-body-sm text-light-on-surface-muted truncate">
-                    {friend.email}
-                  </p>
-                )}
-              </div>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-full bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold text-light-on-surface shrink-0">
+              {getInitials(friend.name)}
             </div>
-
-            <div className="bg-light-surface-card border border-warm-stone rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-2">
-              <span className="text-label-sm text-light-on-surface-muted">
-                1-on-1 Net
+            <div className="min-w-0 flex-1">
+              <span className="block text-label-sm text-light-on-surface-muted">
+                {Math.abs(totalFriendNet) < 0.01
+                  ? "Balance"
+                  : totalFriendNet > 0
+                    ? "Owes you"
+                    : "You owe"}
               </span>
               {Math.abs(totalFriendNet) < 0.01 ? (
-                <span className="text-label-sm font-semibold text-light-success">
+                <span className="block text-title-md font-semibold text-light-on-surface">
                   Settled up
                 </span>
               ) : (
                 <CurrencyText
-                  amount={totalFriendNet}
-                  showSign
-                  semantic
-                  className="text-mono-lg font-semibold"
+                  amount={Math.abs(totalFriendNet)}
+                  className={`block text-mono-lg font-semibold ${
+                    totalFriendNet > 0 ? "text-light-success" : "text-light-error"
+                  }`}
                 />
               )}
             </div>
@@ -197,14 +188,14 @@ export function FriendDetailModal({
 
           <section aria-label="Balances by group" className="space-y-2">
             <h3 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
-              Balances by group ({groupRows.length})
+              By group
             </h3>
             {groupRows.length === 0 ? (
-              <p className="text-body-sm text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-xl px-3.5 py-3">
+              <p className="text-body-sm text-light-on-surface-muted bg-light-surface-subtle rounded-xl px-3.5 py-3">
                 No shared groups yet.
               </p>
             ) : (
-              <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
+              <div className="bg-light-surface-subtle rounded-xl divide-y divide-warm-stone">
                 {groupRows.map(({ group, net, pending, settleAmount, canSettle }) => (
                   <div
                     key={group.id}
@@ -306,7 +297,7 @@ export function FriendDetailModal({
                           </p>
                           <p className="text-caption text-light-on-surface-muted truncate">
                             {formatShortDate(e.date)}
-                            {grp?.name ? ` • ${grp.name}` : ""}
+                            {grp?.name ? ` · ${grp.name}` : ""}
                           </p>
                         </div>
                       </div>
@@ -362,7 +353,7 @@ export function FriendDetailModal({
               <div
                 role="alertdialog"
                 aria-label="Turn this 1:1 into a group"
-                className="mt-2 bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3"
+                className="mt-2 bg-light-surface-subtle rounded-xl p-3.5 space-y-3"
               >
                 <p className="text-body-sm text-light-on-surface">
                   {directLedgerConversionMessage(friend.name)}
@@ -370,7 +361,7 @@ export function FriendDetailModal({
                 <div className="flex items-center justify-end gap-2">
                   <Button
                     size="sm"
-                    variant="secondary"
+                    variant="ghost"
                     onClick={() => setConfirmingAddPeople(false)}
                   >
                     Cancel

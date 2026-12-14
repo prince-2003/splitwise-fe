@@ -107,7 +107,7 @@ export function IncomingApprovalCard({
             disabled={!!busy}
             aria-invalid={Boolean(codeError)}
             aria-describedby={codeError ? `approval-code-err-${req._id}` : undefined}
-            className="mt-2 w-36 min-h-[44px] rounded-lg bg-light-secondary border border-warm-stone/40 px-3 text-[16px] tabular-mono tracking-wider text-on-obsidian placeholder:text-warm-stone/60 focus:outline-none focus:ring-2 focus:ring-emerald"
+            className="mt-2 w-36 min-h-[44px] rounded-lg bg-light-secondary border border-warm-stone/40 px-3 text-base tabular-mono tracking-wider text-on-obsidian placeholder:text-warm-stone/60 focus:outline-none focus:ring-2 focus:ring-emerald"
           />
           {codeError && (
             <p

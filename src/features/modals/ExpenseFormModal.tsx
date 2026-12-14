@@ -258,16 +258,16 @@ export function ExpenseFormModal({
             />
           </div>
 
-          {/* Metadata Strip: Category, Date, Notes toggle */}
-          <div className="flex flex-wrap items-center gap-1.5">
+          {/* Metadata strip: one scrollable row (category, date, note, repeat) */}
+          <div className="-mx-4 sm:-mx-5 px-4 sm:px-5 flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar overscroll-x-contain">
             <button
               type="button"
               aria-expanded={categoryRowOpen}
               onClick={() => setCategoryRowOpen((prev) => !prev)}
-              className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 categoryRowOpen
                   ? "bg-obsidian text-on-obsidian border-obsidian"
-                  : "bg-alabaster border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
+                  : "bg-light-surface-subtle border-transparent text-light-on-surface hover:bg-warm-stone/60"
               }`}
             >
               <CategoryGlyph category={form.category} size={14} />
@@ -278,7 +278,7 @@ export function ExpenseFormModal({
               />
             </button>
 
-            <label className="relative min-h-[44px] md:min-h-[36px] px-3 rounded-full bg-alabaster border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer focus-within:ring-2 focus-within:ring-obsidian/20 focus-within:border-obsidian">
+            <label className="relative min-h-[44px] md:min-h-[36px] px-3 rounded-full border border-transparent bg-light-surface-subtle text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/60 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer focus-within:ring-2 focus-within:ring-obsidian/20 focus-within:border-obsidian">
               <Icon
                 name="calendar"
                 size={14}
@@ -303,14 +303,14 @@ export function ExpenseFormModal({
               type="button"
               aria-expanded={showNotesInput}
               onClick={() => setNotesExpanded((prev) => !prev)}
-              className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 form.notes.trim()
                   ? "bg-light-surface-subtle border-obsidian/40 text-light-on-surface"
-                  : "bg-alabaster border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
+                  : "bg-light-surface-subtle border-transparent text-light-on-surface hover:bg-warm-stone/60"
               }`}
             >
               <Icon name="edit" size={13} />
-              <span>{form.notes.trim() ? "Note" : "+ Add note"}</span>
+              <span>{form.notes.trim() ? "Note" : "Add note"}</span>
             </button>
 
             {canRepeatMonthly && (
@@ -318,10 +318,10 @@ export function ExpenseFormModal({
                 type="button"
                 aria-pressed={form.repeatMonthly}
                 onClick={() => form.setRepeatMonthly(!form.repeatMonthly)}
-                className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   form.repeatMonthly
                     ? "bg-obsidian text-on-obsidian border-obsidian"
-                    : "bg-alabaster border-warm-stone text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"
+                    : "bg-light-surface-subtle border-transparent text-light-on-surface hover:bg-warm-stone/60"
                 }`}
               >
                 <Icon name="repeat" size={13} />
@@ -329,7 +329,7 @@ export function ExpenseFormModal({
                   {form.repeatMonthly
                     ? form.cadence === "weekly"
                       ? "Repeat weekly"
-                      : `Repeat monthly (Day ${repeatDay})`
+                      : `Repeat monthly · day ${repeatDay}`
                     : "Repeat monthly"}
                 </span>
               </button>
@@ -457,10 +457,10 @@ export function ExpenseFormModal({
                       form.setCategory(catKey);
                       setCategoryRowOpen(false);
                     }}
-                    className={`min-h-[40px] px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                    className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                       selected
-                        ? "bg-obsidian text-on-obsidian border border-transparent"
-                        : "bg-light-surface-card border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
+                        ? "bg-obsidian text-on-obsidian"
+                        : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
                     }`}
                   >
                     <Icon name={meta.iconName} size={14} />
@@ -482,7 +482,7 @@ export function ExpenseFormModal({
                 maxLength={500}
                 value={form.notes}
                 onChange={(e) => form.setNotes(e.target.value)}
-                placeholder="Optional note (e.g. shared cab from airport, split itemised)"
+                placeholder="Add a note"
                 className="w-full px-3.5 py-2 rounded-lg bg-alabaster border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 resize-none"
               />
               <p className="text-right text-caption font-mono tabular-mono text-light-on-surface-muted">
@@ -552,8 +552,7 @@ export function ExpenseFormModal({
                 className="text-caption text-light-on-surface-muted"
                 data-testid="pending-payer-note"
               >
-                This expense will wait for {payerName} to confirm before it affects
-                balances. Only you can edit or delete it.
+                {payerName} confirms it before it counts.
               </p>
             )}
           </div>
@@ -588,7 +587,7 @@ export function ExpenseFormModal({
           <div
             role="group"
             aria-label="Split method"
-            className="grid grid-cols-4 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+            className="grid grid-cols-4 gap-1 p-1 rounded-full bg-light-surface-subtle"
           >
             {SPLIT_TABS.map((tab) => {
               const active = form.splitMethod === tab.id;
@@ -598,7 +597,7 @@ export function ExpenseFormModal({
                   type="button"
                   aria-pressed={active}
                   onClick={() => form.handleTabChange(tab.id)}
-                  className={`min-h-[48px] md:min-h-[40px] px-1 sm:px-2 whitespace-nowrap rounded-full text-[clamp(0.6875rem,0.625rem+0.3vw,0.75rem)] leading-4 tracking-[0.3px] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                  className={`min-h-[44px] md:min-h-[36px] px-1 sm:px-2 whitespace-nowrap rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
                       ? "bg-obsidian text-on-obsidian"
                       : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -764,12 +763,12 @@ export function ExpenseFormModal({
 
         {/* Live Share & Impact Bar */}
         <div
-          className={`min-h-[46px] px-3 sm:px-4 py-3 rounded-xl border flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-[color,background-color,border-color,opacity] duration-150 ${
+          className={`min-h-[44px] px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-[color,background-color,opacity] duration-150 ${
             form.amountNum > 0 && form.splitPreview.isValid && currentUserId
               ? form.splitPreview.remainingOk
-                ? "bg-alabaster border-warm-stone opacity-100"
-                : "bg-coral-tint/40 border-coral/25 opacity-95"
-              : "bg-alabaster border-warm-stone opacity-85"
+                ? "bg-light-surface-subtle"
+                : "bg-coral-tint"
+              : "bg-light-surface-subtle opacity-85"
           }`}
         >
           {form.amountNum > 0 && form.splitPreview.isValid && currentUserId ? (
@@ -800,8 +799,8 @@ export function ExpenseFormModal({
           ) : (
             <span className="text-light-on-surface-muted">
               {form.amountNum <= 0
-                ? "Enter an amount above to preview your share"
-                : "Complete the split above to preview your share"}
+                ? "Your share appears here"
+                : "Finish the split to see your share"}
             </span>
           )}
         </div>
@@ -821,7 +820,7 @@ export function ExpenseFormModal({
             role="alertdialog"
             aria-labelledby="expense-discard-title"
             ref={(el) => el?.scrollIntoView?.({ block: "nearest" })}
-            className="pt-3 border-t border-warm-stone space-y-2.5"
+            className="pt-1 space-y-2.5"
           >
             <p
               id="expense-discard-title"
@@ -841,9 +840,9 @@ export function ExpenseFormModal({
             </div>
           </div>
         ) : (
-        <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-warm-stone">
+        <div className="flex items-center justify-end gap-2 pt-1">
           <Button
-            variant="secondary"
+            variant="ghost"
             disabled={form.submitting}
             onClick={form.handleClose}
           >

@@ -122,7 +122,8 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
       expect(screen.getByText("iPhone Face ID")).toBeInTheDocument();
     });
 
-    expect(screen.getByText("2/10")).toBeInTheDocument();
+    // The passkey counter is hidden until the limit is near (2 of 10 here).
+    expect(screen.queryByText("2/10")).not.toBeInTheDocument();
     expect(screen.getByText("Synced")).toBeInTheDocument();
     expect(screen.getByText("Device-only")).toBeInTheDocument();
     expect(screen.getByText("2 of 8 remaining")).toBeInTheDocument();
@@ -191,13 +192,13 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Protect your account")
+        screen.getByText("Back up your account")
       ).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(
-      screen.queryByText("Protect your account")
+      screen.queryByText("Back up your account")
     ).not.toBeInTheDocument();
     // "Later" snoozes (timestamp), it doesn't hide the reminder forever
     expect(
@@ -222,13 +223,13 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
       screen.getByRole("button", { name: /Use a passkey/i })
     ).toBeInTheDocument();
     fireEvent.click(
-      screen.getByRole("button", { name: /More ways to sign in/i })
+      screen.getByRole("button", { name: /More options/i })
     );
     expect(
       screen.getByRole("button", { name: /Use a backup code/i })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: /Sign in with a link/i })
+      screen.getByRole("button", { name: /Paste a sign-in link/i })
     ).toBeInTheDocument();
     unmount();
 
@@ -240,6 +241,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     const onUnlocked = vi.fn();
 
     render(<DeviceVerifyView onUnlocked={onUnlocked} />);
+    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
     fireEvent.click(
       screen.getByRole("button", { name: /Use a backup code/i })
     );

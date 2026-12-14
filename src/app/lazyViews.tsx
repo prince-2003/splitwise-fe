@@ -5,6 +5,11 @@ export const ActivityView = lazy(() =>
     default: m.ActivityView,
   }))
 );
+export const AccountView = lazy(() =>
+  import("@/features/account/AccountView").then((m) => ({
+    default: m.AccountView,
+  }))
+);
 export const DevicesVaultView = lazy(() =>
   import("@/features/devices/DevicesVaultView").then((m) => ({
     default: m.DevicesVaultView,

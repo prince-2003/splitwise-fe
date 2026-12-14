@@ -324,7 +324,7 @@ export function GroupShareMembersModal({
       isOpen={!!(groupId && group)}
       onClose={onClose}
       title={group?.name ?? ""}
-      subtitle="Invite link & member access"
+      subtitle="Invite & members"
       maxWidthClass="md:max-w-[780px]"
     >
       {groupId && group && (
@@ -335,7 +335,7 @@ export function GroupShareMembersModal({
             aria-label="Share, manage members, or group settings"
             className={`md:hidden grid ${
               showSettingsTab ? "grid-cols-3" : "grid-cols-2"
-            } gap-1 p-1 rounded-full bg-alabaster border border-warm-stone`}
+            } gap-1 p-1 rounded-full bg-light-surface-subtle`}
           >
             <button
               type="button"
@@ -382,7 +382,7 @@ export function GroupShareMembersModal({
             <div
               role="group"
               aria-label="Group modal sections"
-              className="hidden md:inline-grid grid-cols-2 gap-1 p-1 rounded-full bg-alabaster border border-warm-stone"
+              className="hidden md:inline-grid grid-cols-2 gap-1 p-1 rounded-full bg-light-surface-subtle"
             >
               <button
                 type="button"
@@ -417,7 +417,7 @@ export function GroupShareMembersModal({
               <>
                 <form
                   onSubmit={(e) => void handleSaveSettings(e)}
-                  className="bg-alabaster border border-warm-stone rounded-xl p-4 space-y-4"
+                  className="bg-light-surface-subtle rounded-xl p-4 space-y-4"
                 >
                   <div className="space-y-1.5">
                     <label
@@ -466,7 +466,7 @@ export function GroupShareMembersModal({
                   </div>
 
                   {/* Trip Kitty Pool Toggle & Holder */}
-                  <div className="pt-3 border-t border-warm-stone space-y-3">
+                  <div className="pt-1 space-y-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="space-y-0.5 min-w-0">
                         <label
@@ -536,7 +536,7 @@ export function GroupShareMembersModal({
                   </div>
                 </form>
 
-                <div className="bg-alabaster border border-warm-stone rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="bg-light-surface-subtle rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-0.5">
                     <h3 className="text-title-md font-semibold text-light-on-surface">
                       {isArchived ? "Restore group" : "Archive group"}
@@ -565,7 +565,7 @@ export function GroupShareMembersModal({
                 </div>
               </>
             ) : (
-              <div className="bg-alabaster border border-warm-stone rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="bg-light-surface-subtle rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-0.5">
                   <h3 className="text-title-md font-semibold text-light-on-surface">
                     Leave group
@@ -609,7 +609,7 @@ export function GroupShareMembersModal({
           <div
             className={`${
               activeTab === "share" ? "flex" : "hidden md:flex"
-            } md:col-span-5 bg-alabaster border border-warm-stone rounded-xl p-4 flex-col items-center justify-between gap-4`}
+            } md:col-span-5 bg-light-surface-subtle rounded-xl p-4 flex-col items-center justify-between gap-4`}
           >
             <div className="w-full flex flex-col items-center gap-3">
               <p className="text-body-sm text-light-on-surface-muted text-center">
@@ -669,7 +669,7 @@ export function GroupShareMembersModal({
 
             {/* Write-Access-Gated Reset link */}
             {hasWriteAccess && (
-              <div className="w-full pt-3 border-t border-warm-stone flex flex-col items-center gap-2 text-center">
+              <div className="w-full pt-1 flex flex-col items-center gap-2 text-center">
                 <ConfirmAction
                   idleLabel={
                     <>
@@ -724,7 +724,7 @@ export function GroupShareMembersModal({
               <div
                 role="alertdialog"
                 aria-label="Turn this 1:1 into a group"
-                className="bg-alabaster border border-warm-stone rounded-xl p-3.5 space-y-3"
+                className="bg-light-surface-subtle rounded-xl p-3.5 space-y-3"
               >
                 <p className="text-body-sm text-light-on-surface">
                   {directLedgerConversionMessage(directFriendName)}
@@ -732,7 +732,7 @@ export function GroupShareMembersModal({
                 <div className="flex items-center justify-end gap-2">
                   <Button
                     size="sm"
-                    variant="secondary"
+                    variant="ghost"
                     onClick={() => setConfirmingConversion(false)}
                   >
                     Cancel
@@ -752,7 +752,7 @@ export function GroupShareMembersModal({
               </div>
             )}
 
-            <div className="bg-alabaster border border-warm-stone rounded-xl divide-y divide-warm-stone max-h-[380px] overflow-y-auto">
+            <div className="bg-light-surface-subtle rounded-xl divide-y divide-warm-stone max-h-[380px] overflow-y-auto">
               {memberRows.map((m) => {
                 const isSelf = m.id === currentUserId;
                 const settled = Math.abs(m.net) < 0.01;

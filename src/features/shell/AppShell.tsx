@@ -190,7 +190,7 @@ export function AppShell({
           <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
             <span className="truncate">
-              Offline{pendingQueue.length > 0 ? ` • ${pendingQueue.length} pending` : ""}
+              Offline{pendingQueue.length > 0 ? ` · ${pendingQueue.length} pending` : ""}
             </span>
           </span>
         </span>
@@ -244,25 +244,9 @@ export function AppShell({
       );
     }
 
-    return (
-      <button
-        type="button"
-        onClick={() => (onRefresh ? void onRefresh() : undefined)}
-        disabled={isFetching}
-        aria-label={isFetching ? "Refreshing" : "Synced. Tap to refresh"}
-        className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer disabled:cursor-default focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-      >
-        <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface-muted text-label-sm font-semibold">
-          <span
-            className={`w-2 h-2 rounded-full shrink-0 ${
-              isFetching ? "bg-light-outline-strong motion-safe:animate-pulse" : "bg-emerald"
-            }`}
-            aria-hidden="true"
-          />
-          <span className="truncate">{isFetching ? "Refreshing" : "Synced"}</span>
-        </span>
-      </button>
-    );
+    // In sync: say nothing. Pull-to-refresh (and the account sheet) still
+    // refresh on demand; a permanent "Synced" pill is just noise.
+    return null;
   };
 
   return (
@@ -322,13 +306,13 @@ export function AppShell({
       {/* Center Main Feed */}
       <main
         ref={mainRef}
-        className={`min-w-0 w-full max-w-[480px] mx-auto pl-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-right,0px))] pt-4 pb-[calc(7.75rem+env(safe-area-inset-bottom,0px))] md:max-w-[920px] md:pt-5 md:pb-5 ${
+        className={`min-w-0 w-full max-w-[480px] mx-auto pl-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-left,0px))] pr-[max(clamp(0.75rem,3.5vw,1rem),env(safe-area-inset-right,0px))] pt-3 pb-[calc(7.75rem+env(safe-area-inset-bottom,0px))] md:max-w-[920px] md:pt-5 md:pb-5 ${
           sidebarCollapsed
             ? "md:pl-12 md:pr-4 lg:pl-14 lg:pr-6"
             : "md:px-4 lg:px-6"
         }`}
       >
-        {banners && <div className="mb-5 space-y-3 min-w-0">{banners}</div>}
+        {banners && <div className="mb-5 space-y-3 min-w-0 empty:hidden">{banners}</div>}
         {children}
       </main>
 
@@ -420,7 +404,7 @@ export function AppShell({
                 }`}
               />
               <Icon name="grid_view" size={22} />
-              <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+              <span className="whitespace-nowrap text-micro font-semibold">
                 Dashboard
               </span>
             </button>
@@ -458,7 +442,7 @@ export function AppShell({
                   />
                 )}
               </span>
-              <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+              <span className="whitespace-nowrap text-micro font-semibold">
                 Activity
               </span>
             </button>
@@ -486,7 +470,7 @@ export function AppShell({
                 }`}
               />
               <Icon name="group" size={22} />
-              <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+              <span className="whitespace-nowrap text-micro font-semibold">
                 Friends
               </span>
             </button>
@@ -512,7 +496,7 @@ export function AppShell({
                   }`}
                 />
                 <Icon name="devices" size={22} />
-                <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                <span className="whitespace-nowrap text-micro font-semibold">
                   Devices
                 </span>
               </button>
@@ -538,7 +522,7 @@ export function AppShell({
                   }`}
                 />
                 <Icon name="lock" size={22} />
-                <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                <span className="whitespace-nowrap text-micro font-semibold">
                   Verify
                 </span>
               </button>
@@ -550,7 +534,7 @@ export function AppShell({
                 className="relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
               >
                 <Icon name="devices" size={22} />
-                <span className="whitespace-nowrap leading-none text-[clamp(0.625rem,0.58rem+0.25vw,0.6875rem)] font-semibold">
+                <span className="whitespace-nowrap text-micro font-semibold">
                   Devices
                 </span>
               </button>

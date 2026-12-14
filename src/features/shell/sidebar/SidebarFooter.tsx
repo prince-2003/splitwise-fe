@@ -6,7 +6,7 @@ import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION } from "@/ui/motion";
 import { getInitials } from "./sidebarUtils";
 import { SyncPill } from "./SyncPill";
-import { useDisplayNameEditor } from "./useDisplayNameEditor";
+import { useSyncNeedsAttention } from "./useSyncNeedsAttention";
 
 interface SidebarFooterProps {
   collapsed: boolean;
@@ -17,36 +17,30 @@ interface SidebarFooterProps {
   onOpenIdentity: () => void;
 }
 
-/** Sync status plus the profile card (inline rename) or sign-in button. */
+/** Sync status plus the profile card (opens Account) or sign-in button. */
 export function SidebarFooter({
   collapsed,
   hasTrustedAccountAccess,
-  isFetching,
-  onRefresh,
   onToggleCollapse,
   onOpenIdentity,
 }: SidebarFooterProps) {
-  const { currentUser, pendingQueue, isSyncingQueue, isOnline } = useAppStore();
   const {
-    editingName,
-    setEditingName,
-    nameInput,
-    setNameInput,
-    savingName,
-    handleRenameSubmit,
-  } = useDisplayNameEditor();
+    currentUser,
+    pendingQueue,
+    isSyncingQueue,
+    isOnline,
+    activeNav,
+    setActiveNav,
+  } = useAppStore();
+  const showSync = useSyncNeedsAttention();
 
-  const syncDotClass = !isOnline || isSyncingQueue || pendingQueue.length > 0
-    ? `bg-amber ${isSyncingQueue ? "motion-safe:animate-pulse" : ""}`
-    : `bg-emerald ${isFetching ? "motion-safe:animate-pulse" : ""}`;
+  const syncDotClass = `bg-amber ${isSyncingQueue ? "motion-safe:animate-pulse" : ""}`;
 
   const syncTitle = !isOnline
     ? "Offline"
     : isSyncingQueue
     ? "Syncing changes..."
-    : pendingQueue.length > 0
-    ? `${pendingQueue.length} pending — click to sync`
-    : "Synced — click to refresh";
+    : `${pendingQueue.length} pending`;
 
 
   return (
@@ -62,7 +56,7 @@ export function SidebarFooter({
         transition={FADE_TRANSITION}
         className={collapsed ? "flex flex-col items-center gap-2" : "space-y-2"}
       >
-        {collapsed ? (
+        {!showSync ? null : collapsed ? (
           <span
             title={syncTitle}
             aria-label={syncTitle}
@@ -75,7 +69,7 @@ export function SidebarFooter({
           </span>
         ) : (
           <div className="flex items-center justify-between px-0.5">
-            <SyncPill isFetching={isFetching} onRefresh={onRefresh} />
+            <SyncPill />
           </div>
         )}
 
@@ -92,73 +86,36 @@ export function SidebarFooter({
             </button>
           ) : (
             <div className="bg-light-surface-card border border-warm-stone rounded-xl p-3 space-y-2">
-              <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!hasTrustedAccountAccess}
+                onClick={() => setActiveNav("account", null)}
+                aria-label={`Account: ${currentUser.name}`}
+                aria-current={activeNav === "account" ? "page" : undefined}
+                title="Account"
+                className="w-full flex items-center gap-2 text-left rounded-lg -m-1 p-1 enabled:hover:bg-light-surface-subtle enabled:cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              >
                 <div className="w-8 h-8 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-caption leading-4 font-semibold shrink-0">
                   {getInitials(currentUser.name)}
                 </div>
                 <div className="min-w-0 flex-1">
-                  {editingName ? (
-                    <form
-                      onSubmit={(e) => void handleRenameSubmit(e)}
-                      className="flex items-center gap-1"
-                    >
-                      <input
-                        type="text"
-                        autoFocus
-                        disabled={savingName}
-                        value={nameInput}
-                        onChange={(e) => setNameInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Escape" && !savingName) {
-                            // Close only the editor, not the sheet/popover around it.
-                            e.preventDefault();
-                            e.stopPropagation();
-                            setEditingName(false);
-                          }
-                        }}
-                        aria-label="Display name"
-                        className="w-full min-w-0 px-2 py-1 rounded-md bg-alabaster border border-light-outline-input text-label-sm text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
-                      />
-                      <button
-                        type="submit"
-                        disabled={savingName}
-                        aria-label="Save display name"
-                        title={savingName ? "Saving..." : "Save"}
-                        className="w-7 h-7 rounded-full flex items-center justify-center text-light-success hover:bg-emerald-tint shrink-0 cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                      >
-                        <Icon
-                          name="check"
-                          size={13}
-                          className={savingName ? "motion-safe:animate-pulse" : undefined}
-                        />
-                      </button>
-                    </form>
-                  ) : (
-                    <div className="flex items-center justify-between gap-1">
-                      <p className="text-body-sm font-semibold text-light-on-surface truncate">
-                        {currentUser.name}
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNameInput(currentUser.name);
-                          setEditingName(true);
-                        }}
-                        aria-label="Edit your display name"
-                        title="Edit your display name"
-                        className="w-6 h-6 rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle shrink-0 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                      >
-                        <Icon name="edit" size={12} />
-                      </button>
-                    </div>
-                  )}
+                  <p className="text-body-sm font-semibold text-light-on-surface truncate">
+                    {currentUser.name}
+                  </p>
                   <p className="text-caption leading-4 text-light-on-surface-muted truncate">
                     {hasTrustedAccountAccess
                       ? "Trusted device"
                       : "Limited access"}
                   </p>
                 </div>
-              </div>
+                {hasTrustedAccountAccess && (
+                  <Icon
+                    name="chevron_right"
+                    size={16}
+                    className="text-light-on-surface-muted shrink-0"
+                  />
+                )}
+              </button>
 
               <div className="pt-2 border-t border-warm-stone">
                 <SwitchAccountControl variant="compact" />

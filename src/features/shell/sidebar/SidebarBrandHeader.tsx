@@ -39,9 +39,6 @@ export function SidebarBrandHeader({
             <span className="font-semibold text-title-md tracking-tight text-light-on-surface whitespace-nowrap">
               Splitr
             </span>
-            <span className="hidden xl:inline-flex text-caption leading-4 font-mono font-medium px-1.5 py-0.5 rounded bg-light-surface-card border border-warm-stone text-light-on-surface-muted shrink-0">
-              INR
-            </span>
           </div>
 
           {onToggleCollapse && (

@@ -110,7 +110,7 @@ describe("sign-up / sign-in with an emailed code", () => {
       "sign_in"
     );
     expect(
-      screen.getByText(/Enter the 6-digit code we emailed to/i)
+      screen.getByText(/Code sent to/i)
     ).toBeInTheDocument();
     expect(screen.getByText("alice@example.com")).toBeInTheDocument();
     const input = screen.getByLabelText("6-digit code");
@@ -221,21 +221,24 @@ describe("sign-up / sign-in with an emailed code", () => {
     enterCode();
 
     const confirm = await screen.findByTestId("email-other-devices");
-    expect(confirm).toHaveTextContent("signed in on 2 other devices");
-    expect(confirm).toHaveTextContent("passkeys and backup codes");
-    expect(confirm).toHaveTextContent(
-      "passkeys and backup codes stop working"
-    );
-    expect(confirm).toHaveTextContent("UPI ID is cleared");
+    expect(confirm).toHaveTextContent("is active on 2 other devices");
+    // The destructive option stays hidden until explicitly chosen.
+    expect(confirm).not.toHaveTextContent("UPI ID is cleared");
+    expect(
+      screen.queryByRole("button", { name: "Sign out others and continue" })
+    ).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: /Approve from another device/ })
     ).toBeInTheDocument();
     expect(onSuccess).not.toHaveBeenCalled();
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: "Sign out all other devices and continue",
-      })
+      screen.getByRole("button", { name: "Sign out other devices instead" })
+    );
+    expect(screen.getByText(/UPI ID is cleared/)).toBeInTheDocument();
+    expect(screen.getByText(/passkeys and backup codes stop working/)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole("button", { name: "Sign out others and continue" })
     );
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     expect(createSpy).toHaveBeenCalledTimes(2);
@@ -350,13 +353,13 @@ describe("sign-up / sign-in with an emailed code", () => {
     );
     await reachCodeStep();
     expect(
-      screen.getByRole("button", { name: "Resend code in 42s" })
+      screen.getByRole("button", { name: "Resend (42s)" })
     ).toBeDisabled();
   });
 
-  it("'Use a different email' returns to the details form", async () => {
+  it("'Change email' returns to the details form", async () => {
     await reachCodeStep();
-    fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
+    fireEvent.click(screen.getByRole("button", { name: "Change email" }));
     expect(screen.getByLabelText("Email address")).toHaveValue("alice@example.com");
     expect(screen.queryByLabelText("6-digit code")).not.toBeInTheDocument();
   });
@@ -376,20 +379,20 @@ describe("resend countdown", () => {
       />
     );
     expect(
-      screen.getByRole("button", { name: "Resend code in 60s" })
+      screen.getByRole("button", { name: "Resend (60s)" })
     ).toBeDisabled();
 
     await act(async () => {
       vi.advanceTimersByTime(30_000);
     });
     expect(
-      screen.getByRole("button", { name: "Resend code in 30s" })
+      screen.getByRole("button", { name: "Resend (30s)" })
     ).toBeDisabled();
 
     await act(async () => {
       vi.advanceTimersByTime(30_000);
     });
-    const resend = screen.getByRole("button", { name: "Resend code" });
+    const resend = screen.getByRole("button", { name: "Resend" });
     expect(resend).toBeEnabled();
 
     vi.mocked(api.requestEmailCode).mockResolvedValueOnce({
@@ -406,7 +409,7 @@ describe("resend countdown", () => {
     );
     expect(screen.getByText("We sent you a new code.")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Resend code in 45s" })
+      screen.getByRole("button", { name: "Resend (45s)" })
     ).toBeDisabled();
   });
 });
@@ -456,7 +459,7 @@ describe("verify-email banner for signed-in accounts", () => {
     );
     // The email belongs to the account: no "different email" escape hatch.
     expect(
-      screen.queryByRole("button", { name: "Use a different email" })
+      screen.queryByRole("button", { name: "Change email" })
     ).not.toBeInTheDocument();
 
     enterCode();

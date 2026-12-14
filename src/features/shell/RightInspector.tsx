@@ -16,11 +16,11 @@ import type {
   Person,
   Settlement,
 } from "@/core/types";
-import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
 import { Icon } from "@/ui/Icon";
-import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
+import { FADE_TRANSITION } from "@/ui/motion";
+import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
 import { PendingSettlementsList } from "@/features/settlements/PendingSettlements";
 
@@ -117,139 +117,98 @@ export function NetPositionAndSettlementsPanel({
   totalYouOwe = Math.round(totalYouOwe * 100) / 100;
   const netTotal = Math.round((totalOwedToYou - totalYouOwe) * 100) / 100;
   const sumVolume = totalOwedToYou + totalYouOwe;
-  const owedPct = sumVolume > 0 ? (totalOwedToYou / sumVolume) * 100 : 50;
 
   const isGuestGroupView =
     !currentUser && activeNav === "group" && !!activeGroupId;
 
   const showList =
     showSettlementsList || (compactTransfersToggle && transfersExpanded);
+  const modeTitle = simplifyDebts ? "Simplified settlements" : "Direct balances";
+  const transferCount = `${actionableDebts.length} ${
+    actionableDebts.length === 1 ? "transfer" : "transfers"
+  }`;
+  const isSettled = Math.abs(netTotal) < 0.01;
 
   return (
     <div>
       {isGuestGroupView ? (
-        <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
-          <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
-            Your Balance
+        <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3">
+          <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
+            Your balance
           </h2>
           <p className="text-body-sm text-light-on-surface-muted">
-            Join this group to see your personal balance and settle up.
+            Join this group to see your balance and settle up.
           </p>
           {activeGroupId &&
             (tokens[activeGroupId]?.groupSecret ||
               readGuestSecret(activeGroupId)) &&
             onJoinGroup && (
-            <button
-              type="button"
+            <Button
+              variant="primary"
               onClick={() => onJoinGroup(activeGroupId)}
-              className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="w-full"
             >
-              Join Group
-            </button>
+              Join group
+            </Button>
           )}
         </article>
       ) : (
-        <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
-          <div className="min-w-0">
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <h2 className="text-label-sm font-semibold text-light-on-surface-muted truncate">
-                {activeNav === "group" ? "Group balance" : "Net balance"}
-              </h2>
-              {netTotal > 0.01 ? (
-                <Badge variant="emerald" size="sm" className="shrink-0">
-                  In your favour
-                </Badge>
-              ) : netTotal < -0.01 ? (
-                <Badge variant="coral" size="sm" className="shrink-0">
-                  You owe overall
-                </Badge>
-              ) : sumVolume < 0.01 ? (
-                <Badge variant="emerald" dot size="sm" className="shrink-0">
-                  All settled
-                </Badge>
-              ) : (
-                <Badge variant="neutral" size="sm" className="shrink-0">
-                  Balanced net
-                </Badge>
+        <article className="bg-light-surface-card border border-warm-stone rounded-xl px-4 pt-4 pb-3 md:px-5 md:pt-5 md:pb-4">
+          <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
+            {activeNav === "group" ? "Group balance" : "Net balance"}
+          </h2>
+          <CurrencyText
+            amount={isSettled ? 0 : netTotal}
+            showSign={!isSettled}
+            semantic={!isSettled}
+            className="text-mono-xl font-bold block mt-1"
+          />
+          {sumVolume < 0.01 ? (
+            <p className="mt-1 text-body-sm text-light-on-surface-muted">
+              All settled up
+            </p>
+          ) : (
+            <p className="mt-1 text-body-sm text-light-on-surface-muted flex flex-wrap items-baseline gap-x-4 gap-y-0.5">
+              {(totalOwedToYou >= 0.01 || totalYouOwe < 0.01) && (
+              <span className="whitespace-nowrap">
+                <span>Owed to you</span>{" "}
+                <CurrencyText
+                  amount={totalOwedToYou}
+                  className="font-semibold text-light-success"
+                />
+              </span>
               )}
-            </div>
-            <CurrencyText
-              amount={Math.abs(netTotal) < 0.01 ? 0 : netTotal}
-              showSign={Math.abs(netTotal) >= 0.01}
-              semantic={Math.abs(netTotal) >= 0.01}
-              className="text-[clamp(1.375rem,1.02rem+1.786vw,1.75rem)] leading-[1.2] font-bold tracking-tight block mt-1.5"
-            />
-          </div>
-
-          {/* Segmented Emerald / Coral Bar */}
-          <div
-            className="relative w-full h-2 rounded-full bg-light-surface-subtle overflow-hidden"
-            aria-hidden="true"
-          >
-            {sumVolume > 0 ? (
-              <>
-                <motion.div
-                  className="absolute inset-0 bg-emerald"
-                  style={{ transformOrigin: "left" }}
-                  initial={false}
-                  animate={{ scaleX: owedPct / 100 }}
-                  transition={SNAPPY_SPRING}
+              {totalYouOwe >= 0.01 && (
+              <span className="whitespace-nowrap">
+                <span>You owe</span>{" "}
+                <CurrencyText
+                  amount={totalYouOwe}
+                  className="font-semibold text-light-error"
                 />
-                <motion.div
-                  className="absolute inset-0 bg-coral"
-                  style={{ transformOrigin: "right" }}
-                  initial={false}
-                  animate={{ scaleX: (100 - owedPct) / 100 }}
-                  transition={SNAPPY_SPRING}
-                />
-              </>
-            ) : (
-              <div className="h-full w-full bg-warm-stone rounded-full" />
-            )}
-          </div>
-
-          {/* Owed / Owe Tiles */}
-          <div className="grid grid-cols-2 gap-2">
-            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-3">
-              <span className="text-label-sm text-light-on-surface-muted block">
-                Owed to you
               </span>
-              <CurrencyText
-                amount={totalOwedToYou}
-                className="text-[clamp(0.8125rem,0.72rem+0.45vw,0.9375rem)] font-semibold text-light-success mt-0.5 block"
-              />
-            </div>
-            <div className="min-w-0 bg-alabaster border border-warm-stone rounded-lg p-3">
-              <span className="text-label-sm text-light-on-surface-muted block">
-                You owe
-              </span>
-              <CurrencyText
-                amount={totalYouOwe}
-                className="text-[clamp(0.8125rem,0.72rem+0.45vw,0.9375rem)] font-semibold text-light-error mt-0.5 block"
-              />
-            </div>
-          </div>
+              )}
+            </p>
+          )}
 
-          {compactTransfersToggle && !showSettlementsList && (
+          {compactTransfersToggle && !showSettlementsList && actionableDebts.length > 0 && (
             <button
               type="button"
               aria-expanded={transfersExpanded}
               onClick={() => setTransfersExpanded((prev) => !prev)}
-              className="w-full min-h-[44px] pt-3 border-t border-warm-stone flex items-center justify-between gap-2 text-left rounded-lg cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="mt-2 -ml-1 min-h-[44px] px-1 inline-flex items-center gap-1.5 rounded-md text-label-sm font-semibold text-light-on-surface cursor-pointer hover:opacity-80 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
-              <span className="text-label-sm font-semibold text-light-on-surface">
-                {simplifyDebts ? "Simplified settlements" : "Direct balances"}
+              <span>{modeTitle}</span>
+              <span aria-hidden="true" className="font-normal text-light-on-surface-muted">
+                ·
               </span>
-              <span className="inline-flex items-center gap-1.5 text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
-                <span>
-                  {actionableDebts.length}{" "}
-                  {actionableDebts.length === 1 ? "transfer" : "transfers"}
-                </span>
-                <Icon
-                  name={transfersExpanded ? "expand_less" : "expand_more"}
-                  size={16}
-                />
+              <span className="font-normal text-light-on-surface-muted">
+                {transferCount}
               </span>
+              <Icon
+                name={transfersExpanded ? "expand_less" : "expand_more"}
+                size={16}
+                className="text-light-on-surface-muted"
+              />
             </button>
           )}
         </article>
@@ -262,14 +221,14 @@ export function NetPositionAndSettlementsPanel({
           groups={groups}
           groupIds={new Set(scopedGroups.map((g) => g.id))}
           showGroupName={activeNav !== "group"}
-          className="mt-4"
+          className="mt-5"
         />
       )}
 
       <div
         className={`grid ${
           showList
-            ? "grid-rows-[1fr] opacity-100 mt-4"
+            ? "grid-rows-[1fr] opacity-100 mt-5"
             : "grid-rows-[0fr] opacity-0 pointer-events-none"
         } transition-[grid-template-rows,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)]`}
       >
@@ -277,45 +236,30 @@ export function NetPositionAndSettlementsPanel({
           <section
             aria-label="Actionable transfers"
             aria-hidden={!showList}
-            className="space-y-3"
+            className="space-y-2"
           >
-            {compactTransfersToggle ? (
-              <p className="text-label-sm text-light-on-surface-muted px-0.5">
-                {simplifyDebts
-                  ? "Fewest payments to settle everyone up"
-                  : "Individual balances from each expense"}
-              </p>
-            ) : (
-              <div className="flex items-start justify-between gap-2 px-0.5">
-                <div>
-                  <h2 className="text-label-lg font-semibold text-light-on-surface">
-                    {simplifyDebts ? "Simplified settlements" : "Direct balances"}
-                  </h2>
-                  <p className="text-caption leading-4 text-light-on-surface-muted mt-0.5">
-                    {simplifyDebts
-                      ? "Fewest payments to settle everyone up"
-                      : "Individual balances from each expense"}
-                  </p>
-                </div>
-                <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted shrink-0">
-                  {actionableDebts.length}{" "}
-                  {actionableDebts.length === 1 ? "transfer" : "transfers"}
-                </span>
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              {compactTransfersToggle ? (
+                <p className="text-label-sm text-light-on-surface-muted">
+                  {simplifyDebts
+                    ? "Fewest payments to settle everyone up"
+                    : "Individual balances from each expense"}
+                </p>
+              ) : (
+                <h2 className="text-label-lg font-semibold text-light-on-surface">
+                  {modeTitle}
+                </h2>
+              )}
+              <SimplifySwitch />
+            </div>
 
             {actionableDebts.length === 0 ? (
-              <div className="bg-light-surface-card border border-dashed border-warm-stone rounded-xl py-8 px-4 text-center space-y-2">
-                <Icon name="check_circle" size={22} className="mx-auto text-light-success" />
-                <p className="text-label-lg font-semibold text-light-on-surface">
-                  All settled up
-                </p>
-                <p className="text-label-sm text-light-on-surface-muted">
-                  No pending balances to clear.
-                </p>
-              </div>
+              <p className="px-0.5 py-2 text-body-sm text-light-on-surface-muted inline-flex items-center gap-1.5">
+                <Icon name="check_circle" size={16} className="text-light-success" />
+                All settled up
+              </p>
             ) : (
-              <div className="space-y-2">
+              <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
                 <AnimatePresence initial={false}>
                   {actionableDebts.map(({ edge, groupId, groupName }) => {
                     const fromPerson = personById(edge.from);
@@ -384,6 +328,8 @@ export function NetPositionAndSettlementsPanel({
                       Date.now() - cooldownAt < NUDGE_COOLDOWN_MS;
                     const isReminding = remindingKey === nudgeKey;
 
+                    const hasActions = canSettle || showRecordReceived || canRemind;
+
                     return (
                       <motion.div
                         key={`${groupId}-${edge.from}-${edge.to}`}
@@ -391,16 +337,17 @@ export function NetPositionAndSettlementsPanel({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         transition={FADE_TRANSITION}
-                        className="bg-light-surface-card border border-warm-stone rounded-xl p-4 space-y-2"
+                        className="px-3.5 py-3 space-y-2"
                       >
-                        <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-baseline justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="text-label-lg font-semibold text-light-on-surface flex items-center gap-1.5 flex-wrap">
-                              <span>{fromLabel}</span>
-                              <span aria-hidden="true" className="text-light-on-surface-muted">
-                                →
+                            <p className="text-label-lg font-semibold text-light-on-surface truncate">
+                              {fromLabel}
+                              <span aria-hidden="true" className="text-light-on-surface-muted font-normal">
+                                {" → "}
                               </span>
-                              <span>{toLabel}</span>
+                              <span className="sr-only"> to </span>
+                              {toLabel}
                             </p>
                             {activeNav !== "group" && (
                               <p className="text-label-sm text-light-on-surface-muted mt-0.5 truncate">
@@ -421,54 +368,27 @@ export function NetPositionAndSettlementsPanel({
                         </div>
 
                         {pendingAmt >= 0.01 && (
-                          <p className="text-caption text-on-amber-tint bg-amber-tint border border-amber/30 rounded-lg px-2.5 py-1.5">
-                            <span className="tabular-mono">{formatINR(pendingAmt)}</span>{" "}
-                            pending confirmation
-                            {toYou ? " — confirm it above" : ""}
+                          <p className="text-label-sm text-on-amber-tint inline-flex items-center gap-1.5">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber shrink-0" aria-hidden="true" />
+                            <span>
+                              <span className="tabular-mono">{formatINR(pendingAmt)}</span>{" "}
+                              pending confirmation
+                            </span>
                           </p>
                         )}
 
-                        {canSettle && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onSettleEdge(
-                                remainingToSettle < edge.amount
-                                  ? { ...edge, amount: remainingToSettle }
-                                  : edge,
-                                groupId
-                              )
-                            }
-                            className="w-full min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:opacity-90 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                          >
-                            {remainingToSettle < edge.amount
-                              ? `Settle up (${formatINR(remainingToSettle)})`
-                              : "Settle up"}
-                          </button>
+                        {hasAccess && !canSettle && pendingAmt < 0.01 && (
+                          <p className="text-label-sm text-light-on-surface-muted">
+                            Covered by net balances. Turn on Simplify to settle.
+                          </p>
                         )}
 
-                        {/* Record + Remind share one row so the card stays compact on phones. */}
-                        {(showRecordReceived || canRemind) && (
-                          <div className="flex items-center justify-end gap-2">
-                            {showRecordReceived && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onSettleEdge(
-                                    maxReceivable < edge.amount
-                                      ? { ...edge, amount: maxReceivable }
-                                      : edge,
-                                    groupId
-                                  )
-                                }
-                                className="flex-1 min-w-0 min-h-[48px] md:min-h-[40px] px-4 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold transition-transform duration-100 active:scale-[0.98] hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                              >
-                                Record payment received
-                              </button>
-                            )}
+                        {hasActions && (
+                          <div className="flex flex-wrap items-center justify-end gap-1.5">
                             {canRemind && (
-                              <button
-                                type="button"
+                              <Button
+                                variant="ghost"
+                                size="sm"
                                 disabled={isReminded || isReminding}
                                 onClick={async () => {
                                   setRemindingKey(nudgeKey);
@@ -480,26 +400,55 @@ export function NetPositionAndSettlementsPanel({
                                     );
                                   }
                                 }}
-                                className="shrink-0 min-h-[48px] md:min-h-[40px] px-3.5 rounded-full bg-light-surface-subtle border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/40 disabled:opacity-55 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                                className="md:!min-h-[36px] !px-3 gap-1.5"
                               >
                                 <Icon name="notifications" size={14} />
                                 <span>
                                   {isReminding
                                     ? "Sending..."
                                     : isReminded
-                                      ? "Reminded (24h)"
+                                      ? "Reminded"
                                       : "Remind"}
                                 </span>
-                              </button>
+                              </Button>
+                            )}
+                            {showRecordReceived && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                onClick={() =>
+                                  onSettleEdge(
+                                    maxReceivable < edge.amount
+                                      ? { ...edge, amount: maxReceivable }
+                                      : edge,
+                                    groupId
+                                  )
+                                }
+                                className="md:!min-h-[36px] !px-3"
+                              >
+                                Mark received
+                              </Button>
+                            )}
+                            {canSettle && (
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={() =>
+                                  onSettleEdge(
+                                    remainingToSettle < edge.amount
+                                      ? { ...edge, amount: remainingToSettle }
+                                      : edge,
+                                    groupId
+                                  )
+                                }
+                                className="md:!min-h-[36px] !px-3.5"
+                              >
+                                {remainingToSettle < edge.amount
+                                  ? `Settle up (${formatINR(remainingToSettle)})`
+                                  : "Settle up"}
+                              </Button>
                             )}
                           </div>
-                        )}
-
-                        {hasAccess && !canSettle && pendingAmt < 0.01 && (
-                          <p className="text-caption leading-4 text-light-on-surface-muted bg-alabaster border border-warm-stone rounded-lg px-2.5 py-2">
-                            Covered by group net balance — enable Simplified Debts to
-                            settle net totals.
-                          </p>
                         )}
                       </motion.div>
                     );
@@ -567,22 +516,22 @@ export function RightInspector({
       return (
         <div className="space-y-4">
           {(!isOnline || pendingQueue.length > 0) && (
-            <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
+            <article className="bg-amber-tint text-on-amber-tint rounded-xl p-4 space-y-3">
               <div className="flex items-center gap-2">
                 <span
                   className="w-2 h-2 rounded-full bg-amber shrink-0"
                   aria-hidden="true"
                 />
-                <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Saved Offline
+                <h2 className="text-label-lg font-semibold">
+                  {isOnline ? "Not synced yet" : "Offline"}
                 </h2>
               </div>
-              <p className="text-body-sm text-light-on-surface-muted">
+              <p className="text-body-sm">
                 {pendingQueue.length > 0
-                  ? `${pendingQueue.length} local ${
-                      pendingQueue.length === 1 ? "change is" : "changes are"
-                    } saved on this device and will sync automatically once you're back online.`
-                  : "You're offline right now. Any changes you make will be saved on this device and sync automatically once you're back online."}
+                  ? `${pendingQueue.length} ${
+                      pendingQueue.length === 1 ? "change" : "changes"
+                    } saved here. They sync automatically.`
+                  : "Changes are saved here and sync when you're back."}
               </p>
               {pendingQueue.length > 0 && (
                 <Button
@@ -591,9 +540,9 @@ export function RightInspector({
                   disabled={!isOnline}
                   loading={isSyncingQueue}
                   loadingText="Syncing..."
-                  className="w-full min-h-[44px]"
+                  className="w-full"
                 >
-                  Sync Now
+                  Sync now
                 </Button>
               )}
             </article>
@@ -615,14 +564,9 @@ export function RightInspector({
     if (activeNav === "friends") {
       if (!selectedFriend) {
         return (
-          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-2">
-            <h2 className="text-title-md font-semibold text-light-on-surface">
-              1-on-1 Balances
-            </h2>
-            <p className="text-body-sm text-light-on-surface-muted">
-              Select any friend to inspect shared group balances.
-            </p>
-          </article>
+          <p className="px-1 pt-2 text-body-sm text-light-on-surface-muted">
+            Select a friend to see your balances with them.
+          </p>
         );
       }
 
@@ -655,9 +599,9 @@ export function RightInspector({
 
       return (
         <div className="space-y-4">
-          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-3 md:space-y-4">
+          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-4 md:p-5 space-y-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-light-surface-subtle border border-warm-stone flex items-center justify-center text-body-sm font-semibold text-light-on-surface shrink-0">
+              <div className="w-10 h-10 rounded-full bg-light-surface-subtle flex items-center justify-center text-body-sm font-semibold text-light-on-surface shrink-0">
                 {getInitials(selectedFriend.name)}
               </div>
               <div className="min-w-0">
@@ -670,20 +614,24 @@ export function RightInspector({
               </div>
             </div>
 
-            <div className="bg-alabaster border border-warm-stone rounded-lg p-3 flex items-center justify-between gap-2">
-              <span className="text-label-sm text-light-on-surface-muted">
-                1-on-1 Net
-              </span>
+            <div>
+              <p className="text-label-sm text-light-on-surface-muted">
+                {Math.abs(totalFriendNet) < 0.01
+                  ? "Balance"
+                  : totalFriendNet > 0
+                    ? "Owes you"
+                    : "You owe"}
+              </p>
               {Math.abs(totalFriendNet) < 0.01 ? (
-                <span className="text-label-sm font-semibold text-light-success">
+                <p className="text-title-md font-semibold text-light-success">
                   Settled up
-                </span>
+                </p>
               ) : (
                 <CurrencyText
-                  amount={totalFriendNet}
-                  showSign
-                  semantic
-                  className="text-mono-md font-semibold"
+                  amount={Math.abs(totalFriendNet)}
+                  className={`text-mono-lg font-bold block ${
+                    totalFriendNet > 0 ? "text-light-success" : "text-light-error"
+                  }`}
                 />
               )}
             </div>
@@ -695,23 +643,23 @@ export function RightInspector({
                 disabled={!!splittingFriendId}
                 loading={splittingFriendId === selectedFriend.id}
                 loadingText="Opening..."
-                className="w-full min-h-[44px]"
+                className="w-full"
               >
                 Split expense
               </Button>
             )}
           </article>
 
-          <article className="bg-light-surface-card border border-warm-stone rounded-xl p-5 space-y-3">
-            <h3 className="text-body-sm font-semibold text-light-on-surface">
-              Balances by group
+          <section aria-label="Balances by group" className="space-y-2">
+            <h3 className="px-1 text-label-sm font-semibold text-light-on-surface-muted">
+              By group
             </h3>
             {groupRows.length === 0 ? (
-              <p className="text-label-sm text-light-on-surface-muted">
+              <p className="px-1 text-label-sm text-light-on-surface-muted">
                 No shared groups yet.
               </p>
             ) : (
-              <div className="divide-y divide-warm-stone">
+              <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
                 {groupRows.map(({ group, net }) => {
                   const canSettle =
                     net < -0.01 &&
@@ -735,7 +683,7 @@ export function RightInspector({
                   return (
                     <div
                       key={group.id}
-                      className="py-2.5 first:pt-0 last:pb-0 space-y-2"
+                      className="px-3.5 py-3 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-body-sm font-medium text-light-on-surface truncate">
@@ -775,9 +723,9 @@ export function RightInspector({
                                 );
                               }
                             }}
-                            className="!min-h-[44px] md:!min-h-[32px] !px-2.5 text-caption"
+                            className="md:!min-h-[36px] !px-3"
                           >
-                            {friendReminded ? "Reminded (24h)" : "Remind"}
+                            {friendReminded ? "Reminded" : "Remind"}
                           </Button>
                         )}
                         {canSettle && (
@@ -794,16 +742,16 @@ export function RightInspector({
                                 group.id
                               )
                             }
-                            className="!min-h-[44px] md:!min-h-[32px] !px-2.5 text-caption"
+                            className="md:!min-h-[36px] !px-3.5"
                           >
                             Settle
                           </Button>
                         )}
                         <Button
-                          variant="secondary"
+                          variant="ghost"
                           size="sm"
                           onClick={openGroup}
-                          className="!min-h-[44px] md:!min-h-[32px] !px-2.5 text-caption"
+                          className="md:!min-h-[36px] !px-3"
                         >
                           Open
                         </Button>
@@ -813,7 +761,7 @@ export function RightInspector({
                 })}
               </div>
             )}
-          </article>
+          </section>
         </div>
       );
     }
@@ -832,6 +780,8 @@ export function RightInspector({
         </article>
       );
     }
+
+    if (activeNav === "account") return null;
 
     return (
       <NetPositionAndSettlementsPanel

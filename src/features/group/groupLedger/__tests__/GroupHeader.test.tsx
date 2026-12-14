@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
@@ -48,16 +48,18 @@ describe("GroupHeader overflow sheet", () => {
     });
   });
 
-  it("lists exports and settings for the owner of a regular group", () => {
+  it("lists one Export row that opens the export menu, plus settings, for the owner", async () => {
     const ex = exporter();
     const onSettings = vi.fn();
     renderHeader({ hasWriteAccess: true, onGroupSettings: onSettings, exporter: ex });
     fireEvent.click(screen.getByRole("button", { name: "More group options" }));
+    expect(screen.getByText("PDF statement or spreadsheet")).toBeTruthy();
+    expect(screen.queryByText("Spreadsheet (CSV)")).toBeNull();
+    fireEvent.click(screen.getByText("Export"));
+    expect(await screen.findByText("Spreadsheet (CSV)")).toBeTruthy();
     expect(ex.prewarmPdf).toHaveBeenCalled();
-    expect(screen.getByText("PDF statement")).toBeTruthy();
-    expect(screen.getByText("Spreadsheet (CSV)")).toBeTruthy();
     fireEvent.click(screen.getByText("Spreadsheet (CSV)"));
-    expect(ex.handleExportCsv).toHaveBeenCalled();
+    await waitFor(() => expect(ex.handleExportCsv).toHaveBeenCalled());
   });
 
   it("shows Group settings only when settings are allowed", () => {
@@ -68,12 +70,15 @@ describe("GroupHeader overflow sheet", () => {
 
     renderHeader({ hasWriteAccess: true });
     fireEvent.click(screen.getByRole("button", { name: "More group options" }));
-    expect(screen.getByText("PDF statement")).toBeTruthy();
+    expect(screen.getByText("Export")).toBeTruthy();
     expect(screen.queryByText("Group settings")).toBeNull();
   });
 
-  it("hides the menu button when there is nothing to show", () => {
+  it("read-only viewers get only the Simplify switch in the menu", () => {
     renderHeader({ hasWriteAccess: false, onGroupSettings: vi.fn() });
-    expect(screen.queryByRole("button", { name: "More group options" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "More group options" }));
+    expect(screen.getByRole("switch", { name: /Simplify debts/i })).toBeTruthy();
+    expect(screen.queryByText("Export")).toBeNull();
+    expect(screen.queryByText("Group settings")).toBeNull();
   });
 });

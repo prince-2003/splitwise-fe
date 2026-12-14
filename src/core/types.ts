@@ -9,7 +9,7 @@ export type ExpenseCategory =
 
 export type SplitMethod = "equal" | "exact" | "percentage" | "shares";
 
-export type NavSection = "dashboard" | "activity" | "friends" | "group" | "devices";
+export type NavSection = "dashboard" | "activity" | "friends" | "group" | "devices" | "account";
 
 export interface Person {
   id: string;
