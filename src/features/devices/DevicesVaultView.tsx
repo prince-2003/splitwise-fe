@@ -18,7 +18,6 @@ import {
   InfoToggleButton,
 } from "@/features/devices/AccountPairingCard";
 import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
-import { PendingSignInRequests } from "@/features/devices/PendingSignInRequests";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
 import { Badge } from "@/ui/Badge";
 import { Button } from "@/ui/Button";
@@ -452,8 +451,6 @@ export function DevicesVaultView({
       </div>
 
       <EmailVerificationBanner placement="settings" />
-
-      <PendingSignInRequests />
 
       {/* UPI ID Settings */}
       <section aria-labelledby="upi-settings-heading" className="space-y-2.5">

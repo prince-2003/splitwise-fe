@@ -3,18 +3,17 @@ import { queryClient } from "@/core/queryClient";
 import { useAppStore } from "@/core/store";
 
 /**
- * Tapping a "sign-in request" push opens the app on the Devices page, where
- * pending approvals are listed. The service worker either posts a message to
- * an open window or opens "/?approvals=1". The URL carries no secret.
+ * Tapping a "sign-in request" push opens the app and refreshes pending
+ * approvals so the approval banner shows right away (on whatever page is
+ * open). The service worker either posts a message to an open window or opens
+ * "/?approvals=1". The URL carries no secret.
  */
 export function useApprovalDeepLink() {
   const userId = useAppStore((s) => s.currentUser?.id ?? "");
-  const setActiveNav = useAppStore((s) => s.setActiveNav);
 
   useEffect(() => {
     if (!userId) return;
     const surface = () => {
-      setActiveNav("devices", null);
       void queryClient.invalidateQueries({ queryKey: ["account", userId, "approvals"] });
     };
     const params = new URLSearchParams(window.location.search);
@@ -34,5 +33,5 @@ export function useApprovalDeepLink() {
     };
     navigator.serviceWorker.addEventListener("message", onMessage);
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
-  }, [userId, setActiveNav]);
+  }, [userId]);
 }

@@ -75,11 +75,9 @@ export function ApprovalBanners({
         !verifiedGroupId &&
         activeNav !== "devices"));
 
-  // The Devices page lists pending requests itself.
+  // Incoming sign-in requests show on every page, the Devices page included.
   const showIncomingBanners =
-    hasTrustedAccountAccess &&
-    incomingApprovals.length > 0 &&
-    activeNav !== "devices";
+    hasTrustedAccountAccess && incomingApprovals.length > 0;
 
   const handleResend = async () => {
     if (resending || !isOnline) return;

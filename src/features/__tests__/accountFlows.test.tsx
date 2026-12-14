@@ -148,37 +148,17 @@ describe("approval waiting screen and fallbacks", () => {
   });
 });
 
-describe("Devices page: pending sign-in requests", () => {
-  it("lists pending requests from GET /pending with label and expiry, and denies one", async () => {
+describe("Devices page", () => {
+  it("has no separate pending sign-in list (requests show as the global banner)", async () => {
     resetStore({
       currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
       accountKeyTrusted: true,
     });
     await exportAccountPublicKeyJwk();
-    vi.spyOn(api, "listPendingDeviceApprovals").mockResolvedValue([
-      {
-        _id: "r1",
-        deviceLabel: "Pixel 8 · Chrome",
-        createdAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(),
-      },
-    ] as never);
-    const respond = vi.spyOn(api, "respondToDeviceApproval").mockResolvedValue(undefined as never);
     vi.spyOn(api, "getRecoveryCodesStatus").mockResolvedValue({ remaining: 0 } as never);
     render(<DevicesVaultView hasTrustedAccountAccess devices={[]} loading={false} />);
-    expect(await screen.findByText("Pending sign-in requests")).toBeInTheDocument();
-    expect(await screen.findByText("Pixel 8 · Chrome")).toBeInTheDocument();
-    expect(screen.getByText(/Expires in/)).toBeInTheDocument();
-    const approve = screen.getByRole("button", { name: /Approve/ });
-    expect(approve).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/6-digit code shown/i), {
-      target: { value: "123456" },
-    });
-    expect(approve).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
-    await waitFor(() => expect(respond).toHaveBeenCalled());
-    expect(respond.mock.calls[0][0]).toBe("r1");
-    expect(respond.mock.calls[0][1]).toBe("deny");
+    await waitFor(() => expect(api.getRecoveryCodesStatus).toHaveBeenCalled());
+    expect(screen.queryByText("Pending sign-in requests")).not.toBeInTheDocument();
   });
 });
 
