@@ -247,8 +247,10 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
       createdAt: "2026-11-10T09:00:00Z",
     };
 
+    const onInspect = vi.fn();
     render(
       <ExpenseRow
+        onInspect={onInspect}
         expense={expByBobCreatedByBobPaidByAlice}
         people={[alice, bob]}
         currentUserId="u1"
@@ -266,6 +268,9 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     expect(screen.getByText(/Paid via UPI at check-in/i)).toBeInTheDocument();
     // Alice paid, but Bob created -> Alice cannot mutate!
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
+    // Non-creator reaches the flag / resolve sheet from the group row.
+    fireEvent.click(screen.getByRole("button", { name: "Review flags" }));
+    expect(onInspect).toHaveBeenCalledWith(expByBobCreatedByBobPaidByAlice);
 
     renderWithQuery(
       <ExpenseDetailModal
@@ -423,6 +428,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
 
     render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         groups={[archivedGroup]}
         people={[alice, bob]}
         expenses={expenses}

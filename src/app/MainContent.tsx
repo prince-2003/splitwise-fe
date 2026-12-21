@@ -209,6 +209,7 @@ function SectionView({
             onLoadOlderExpenses={loadOlderExpenses}
             onLoadOlderSettlements={loadOlderSettlements}
             onNewExpense={handleOpenNewExpense}
+            onInspectExpense={(exp) => setInspectingExpense(exp)}
             onEditExpense={(exp) => {
               setExpensePrefill(null);
               setEditingExpense(exp);

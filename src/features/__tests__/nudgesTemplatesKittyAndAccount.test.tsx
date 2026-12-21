@@ -312,6 +312,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
 
     render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         groups={mockHookState.groups}
         people={[alice, bob, charlie]}
         expenses={[]}
@@ -432,6 +433,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
     const onPrefillExpense = vi.fn();
     render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         groups={mockHookState.groups}
         people={[alice, bob, charlie]}
         expenses={kittyExpenses}

@@ -41,6 +41,7 @@ export interface GroupLedgerViewProps {
   onLoadOlderSettlements?: (groupId: string) => Promise<void>;
   onNewExpense: () => void;
   onEditExpense: (expense: Expense) => void;
+  onInspectExpense: (expense: Expense) => void;
   onNewGroup: () => void;
   onAddMemberToGroup: (groupId: string) => void;
   onShareGroup: (groupId: string) => void;
@@ -73,6 +74,7 @@ export function GroupLedgerView({
   onLoadOlderExpenses,
   onLoadOlderSettlements,
   onEditExpense,
+  onInspectExpense,
   onNewExpense,
   onNewGroup,
   onShareGroup,
@@ -262,6 +264,7 @@ export function GroupLedgerView({
           }}
           onNewExpense={onNewExpense}
           onEditExpense={onEditExpense}
+          onInspectExpense={onInspectExpense}
         />
 
         <SettlementsSection

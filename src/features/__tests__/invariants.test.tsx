@@ -423,6 +423,7 @@ describe("UI safety invariants", () => {
 
     render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         groups={groups}
         people={people}
         expenses={expenses}

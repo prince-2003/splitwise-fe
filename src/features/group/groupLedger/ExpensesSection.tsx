@@ -29,6 +29,7 @@ interface ExpensesSectionProps {
   };
   onNewExpense: () => void;
   onEditExpense: (expense: Expense) => void;
+  onInspectExpense: (expense: Expense) => void;
 }
 
 /** Filtered expense cards, empty states and "load older" pagination. */
@@ -44,6 +45,7 @@ export function ExpensesSection({
   paging: { hasMore, loadingOlder, onLoadOlder },
   onNewExpense,
   onEditExpense,
+  onInspectExpense,
 }: ExpensesSectionProps) {
   const { currentUser, pendingQueue, deleteExpense } = useAppStore();
   const currentUserId = currentUser?.id ?? "";
@@ -138,6 +140,7 @@ export function ExpensesSection({
               hasWriteAccess={hasWriteAccess}
               isArchived={isArchived}
               onEdit={onEditExpense}
+              onInspect={onInspectExpense}
               onDelete={handleDeleteExpense}
             />
           ))}

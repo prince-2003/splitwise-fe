@@ -36,6 +36,8 @@ export interface ExpenseRowProps {
   groupName?: string;
   onEdit: (expense: Expense) => void;
   onDelete: (groupId: string, expenseId: string) => void | Promise<void>;
+  /** Opens the expense detail sheet (flag / resolve disputes). */
+  onInspect: (expense: Expense) => void;
 }
 
 /**
@@ -58,6 +60,7 @@ export function ExpenseRow({
   groupName,
   onEdit,
   onDelete,
+  onInspect,
 }: ExpenseRowProps) {
   const [deleting, setDeleting] = useState(false);
 
@@ -93,6 +96,9 @@ export function ExpenseRow({
   const isInactive = status !== "active";
   const isCreator =
     Boolean(currentUserId) && (expense.createdBy || expense.paidBy) === currentUserId;
+  // Same rule as ExpenseDetailModal, which holds the flag form and the Resolve button.
+  const canFlag =
+    !isCreator && !isInactive && hasWriteAccess && !isArchived && !isPendingSync;
 
   const handleDelete = async () => {
     if (deleting) return;
@@ -274,6 +280,16 @@ export function ExpenseRow({
                     onConfirm={handleDelete}
                   />
                 </div>
+              )}
+              {(canFlag || isDisputed) && (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onInspect(expense)}
+                >
+                  <Icon name="flag" size={14} />
+                  <span>{isDisputed ? "Review flags" : "Flag / Dispute"}</span>
+                </Button>
               )}
             </div>
           </div>

@@ -148,6 +148,7 @@ describe("payer-confirmed expenses (UI)", () => {
     const pending = baseExpense({ status: "pending", pendingPayerIds: ["u2"] });
     render(
       <ExpenseRow
+        onInspect={() => {}}
         expense={pending}
         people={[alice, bob, charlie]}
         currentUserId="u1"
@@ -182,6 +183,7 @@ describe("payer-confirmed expenses (UI)", () => {
 
     const { unmount } = render(
       <ExpenseRow
+        onInspect={() => {}}
         expense={pending}
         people={[alice, bob, charlie]}
         currentUserId="u2"
@@ -231,6 +233,7 @@ describe("payer-confirmed expenses (UI)", () => {
     });
     render(
       <ExpenseRow
+        onInspect={() => {}}
         expense={rejected}
         people={[alice, bob, charlie]}
         currentUserId="u1"
@@ -300,6 +303,7 @@ describe("trip kitty rules (UI)", () => {
     setUser(bob);
     const { unmount } = render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         {...ledgerProps}
         groups={mockHookState.groups}
         expenses={[topup, pendingTopup]}
@@ -319,6 +323,7 @@ describe("trip kitty rules (UI)", () => {
     setUser(alice);
     render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         {...ledgerProps}
         groups={mockHookState.groups}
         expenses={[topup, pendingTopup]}
@@ -335,6 +340,7 @@ describe("trip kitty rules (UI)", () => {
     setUser(alice);
     render(
       <GroupLedgerView
+        onInspectExpense={() => {}}
         {...ledgerProps}
         groups={mockHookState.groups}
         expenses={[]}
