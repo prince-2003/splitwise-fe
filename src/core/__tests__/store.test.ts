@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError, isDeviceRevokedError } from "@/core/apiClient";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey, hasStashedAccountKey } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
@@ -315,6 +315,81 @@ describe("useAppStore critical contracts", () => {
     expect(settleSpy).toHaveBeenCalledTimes(2);
     expect(settleSpy.mock.calls[0]?.[3]).toBe("n_stl");
     expect(settleSpy.mock.calls[1]?.[3]).toBe("n_stl");
+  });
+
+  const settleItem = (extra: Record<string, unknown> = {}) =>
+    ({
+      id: "q_stl",
+      nonce: "n_stl",
+      type: "RECORD_SETTLEMENT" as const,
+      tempId: "offline_stl_1",
+      groupId: "g1",
+      from: "u1",
+      payload: { to: "u2", amount: 500 },
+      createdAt: "2026-01-01T00:00:00.000Z",
+      ...extra,
+    });
+
+  it.each([
+    ["403 without a code", new ApiError(403, "Not a member", {})],
+    ["413 payload too large", new ApiError(413, "Too large", {})],
+    ["422 unprocessable", new ApiError(422, "Nope", {})],
+  ])("moves a queued item to conflicts (payload kept) on %s", async (_l, error) => {
+    vi.spyOn(api, "recordSettlement").mockRejectedValueOnce(error);
+    useAppStore.setState({ pendingQueue: [settleItem()] });
+    await useAppStore.getState().flushQueue();
+    const st = useAppStore.getState();
+    expect(st.pendingQueue).toHaveLength(0);
+    expect(st.conflicts).toHaveLength(1);
+    expect(st.conflicts[0].reason).toBe("validation_rejected");
+    expect(st.tokens.g1.keyRegistered).toBe(true);
+  });
+
+  it("marks the group key unregistered only for 403 DEVICE_REVOKED", async () => {
+    vi.spyOn(api, "recordSettlement").mockRejectedValueOnce(
+      new ApiError(403, "Device revoked", { code: "DEVICE_REVOKED" })
+    );
+    useAppStore.setState({ pendingQueue: [settleItem()] });
+    await useAppStore.getState().flushQueue();
+    expect(useAppStore.getState().tokens.g1.keyRegistered).toBe(false);
+    expect(useAppStore.getState().conflicts).toHaveLength(1);
+  });
+
+  it("keeps the item and stops on a non-API error (e.g. IndexedDB DOMException)", async () => {
+    vi.spyOn(api, "recordSettlement").mockRejectedValueOnce(new Error("QuotaExceeded"));
+    useAppStore.setState({ pendingQueue: [settleItem()] });
+    await useAppStore.getState().flushQueue();
+    expect(useAppStore.getState().pendingQueue).toHaveLength(1);
+    expect(useAppStore.getState().conflicts).toHaveLength(0);
+  });
+
+  it("moves an item to conflicts after 3 consecutive 401s and unblocks the queue", async () => {
+    const spy = vi
+      .spyOn(api, "recordSettlement")
+      .mockRejectedValueOnce(new ApiError(401, "skew"))
+      .mockRejectedValueOnce(new ApiError(401, "skew"))
+      .mockRejectedValueOnce(new ApiError(401, "skew"))
+      .mockResolvedValue({} as never);
+    useAppStore.setState({
+      pendingQueue: [settleItem(), settleItem({ id: "q2", nonce: "n2" })],
+    });
+    await useAppStore.getState().flushQueue();
+    await useAppStore.getState().flushQueue();
+    expect(useAppStore.getState().pendingQueue).toHaveLength(2);
+    expect(useAppStore.getState().pendingQueue[0].authFailures).toBe(2);
+    await useAppStore.getState().flushQueue();
+    const st = useAppStore.getState();
+    expect(st.conflicts).toHaveLength(1);
+    expect(st.pendingQueue).toHaveLength(0);
+    expect(spy).toHaveBeenCalledTimes(4);
+  });
+
+  it("isDeviceRevokedError requires status 403 and code DEVICE_REVOKED", () => {
+    expect(isDeviceRevokedError(new ApiError(403, "x", { code: "DEVICE_REVOKED" }))).toBe(true);
+    expect(isDeviceRevokedError(new ApiError(403, "x", { code: "INVALID_SIGNATURE" }))).toBe(false);
+    expect(isDeviceRevokedError(new ApiError(403, "x", {}))).toBe(false);
+    expect(isDeviceRevokedError(new ApiError(401, "x", { code: "DEVICE_REVOKED" }))).toBe(false);
+    expect(isDeviceRevokedError(new Error("x"))).toBe(false);
   });
 
   it("reuses the original nonce when retrying a rejected offline ADD_EXPENSE conflict", async () => {

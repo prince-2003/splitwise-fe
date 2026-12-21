@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
-  computeGroupBalances,
+  computeGroupBalancesWithKitty,
   computeSimplifiedDebts,
   expenseStatusOf,
   formatINR,
@@ -168,7 +168,7 @@ export function ActivityView({
         );
         edges = simplifyDebts
           ? computeSimplifiedDebts(
-              computeGroupBalances(group.memberIds, groupExpenses, groupSettlements)
+              computeGroupBalancesWithKitty(group, groupExpenses, groupSettlements).balances
             )
           : computeDirectDebts(groupExpenses, groupSettlements);
         edgesByGroup.set(nudge.groupId, edges);

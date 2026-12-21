@@ -3,6 +3,7 @@ import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query
 import {
   api,
   ApiError,
+  isDeviceRevokedError,
   unwrapPaginated,
   type PaginatedResponse,
   type RawExpense,
@@ -265,8 +266,7 @@ export function useUserGroupsQuery() {
   useEffect(() => {
     if (
       isTrusted &&
-      query.error instanceof ApiError &&
-      query.error.status === 403
+      isDeviceRevokedError(query.error)
     ) {
       void useAppStore.getState().handleDeviceRevoked(undefined, true);
     }
@@ -432,8 +432,7 @@ export function useAccountDevicesQuery(enabled: boolean) {
   useEffect(() => {
     if (
       isTrusted &&
-      query.error instanceof ApiError &&
-      query.error.status === 403
+      isDeviceRevokedError(query.error)
     ) {
       void useAppStore.getState().handleDeviceRevoked(undefined, true);
     }
@@ -466,8 +465,7 @@ export function useIncomingApprovalsQuery(enabled: boolean) {
   useEffect(() => {
     if (
       isTrusted &&
-      query.error instanceof ApiError &&
-      query.error.status === 403
+      isDeviceRevokedError(query.error)
     ) {
       void useAppStore.getState().handleDeviceRevoked(undefined, true);
     }
@@ -590,7 +588,7 @@ export function useSplitrData() {
         }
       } catch (err) {
         settled = true;
-        if (err instanceof ApiError && err.status === 403) {
+        if (isDeviceRevokedError(err)) {
           void useAppStore.getState().handleDeviceRevoked(undefined, true);
           return;
         }
@@ -823,6 +821,7 @@ export function useSplitrData() {
         ...(g.isDirect !== undefined ? { isDirect: g.isDirect } : {}),
         ...(g.kittyEnabled !== undefined ? { kittyEnabled: g.kittyEnabled } : {}),
         ...(g.kittyHolder !== undefined ? { kittyHolder: g.kittyHolder } : {}),
+        ...(g.kittyLog ? { kittyLog: g.kittyLog } : {}),
         ...(g.emailVerificationRequired
           ? { emailVerificationRequired: true }
           : {}),
@@ -845,6 +844,7 @@ export function useSplitrData() {
         ...(d.isDirect !== undefined ? { isDirect: d.isDirect } : {}),
         ...(d.kittyEnabled !== undefined ? { kittyEnabled: d.kittyEnabled } : {}),
         ...(d.kittyHolder !== undefined ? { kittyHolder: d.kittyHolder } : {}),
+        ...(d.kittyLog ? { kittyLog: d.kittyLog } : {}),
       });
     }
 
@@ -871,6 +871,7 @@ export function useSplitrData() {
         ...(activeDetail.kittyHolder !== undefined
           ? { kittyHolder: activeDetail.kittyHolder }
           : {}),
+        ...(activeDetail.kittyLog ? { kittyLog: activeDetail.kittyLog } : {}),
       });
     }
 

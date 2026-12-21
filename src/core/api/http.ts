@@ -201,6 +201,11 @@ export class ApiError extends Error {
   }
 }
 
+/** True only for the backend's device-auth failure (403 + code DEVICE_REVOKED); other 403s must not wipe the account. */
+export function isDeviceRevokedError(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 403 && err.data?.code === "DEVICE_REVOKED";
+}
+
 export function sanitizeApiMessage(status: number, rawMessage?: string): string {
   const msg = rawMessage || "";
   const isTechnical =

@@ -432,6 +432,33 @@ describe("switch account / shared device", () => {
     expect(useAppStore.getState().rememberedAccounts.u1.accountKeyTrusted).toBe(true);
   });
 
+  it("tries to sync unsynced items first and needs a second tap to discard what remains", async () => {
+    await signedInAlice();
+    useAppStore.setState({
+      pendingQueue: [
+        {
+          id: "q1",
+          nonce: "n1",
+          type: "RECORD_SETTLEMENT",
+          tempId: "t1",
+          groupId: "g1",
+          payload: { to: "u2", amount: 5 },
+          createdAt: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+    const flush = vi.spyOn(useAppStore.getState(), "flushQueue").mockResolvedValue(undefined);
+    useAppStore.setState({ flushQueue: flush });
+    render(<SwitchAccountControl variant="sheet" />);
+    fireEvent.click(screen.getByRole("button", { name: "Switch account" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(flush).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText(/Tap again to discard it/)).toBeInTheDocument();
+    expect(useAppStore.getState().currentUser).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await waitFor(() => expect(useAppStore.getState().currentUser).toBeNull());
+  });
+
   it("'shared device' DELETEs this device's own key id, then clears the account locally", async () => {
     await signedInAlice();
     const kid = await getAccountKeyKid();

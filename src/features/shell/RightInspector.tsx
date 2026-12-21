@@ -2,11 +2,13 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
-  computeGroupBalances,
+  computeGroupBalancesWithKitty,
   computeSimplifiedDebts,
   formatINR,
+  kittyNoteFor,
   pendingSettlementAmount,
 } from "@/core/ledger";
+import type { KittySetAside } from "@/core/ledger";
 import { readGuestSecret } from "@/core/storageConstants";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
@@ -88,11 +90,13 @@ export function NetPositionAndSettlementsPanel({
     groupName: string;
   }[] = [];
   const groupBalancesById = new Map<string, Record<string, number>>();
+  const kittyNotes: { groupName: string; kitty: KittySetAside }[] = [];
 
   for (const g of scopedGroups) {
     const gExp = expenses.filter((e) => e.groupId === g.id);
     const gSet = settlements.filter((s) => s.groupId === g.id);
-    const balances = computeGroupBalances(g.memberIds, gExp, gSet);
+    const { balances, kitty } = computeGroupBalancesWithKitty(g, gExp, gSet);
+    if (kitty.setAsidePaise > 0) kittyNotes.push({ groupName: g.name, kitty });
     if (g.archivedAt) {
       balances["__archived__"] = 1;
     }
@@ -456,6 +460,15 @@ export function NetPositionAndSettlementsPanel({
                 </AnimatePresence>
               </div>
             )}
+            {kittyNotes.map(({ groupName, kitty }) => {
+              const note = kittyNoteFor(kitty, currentUserId);
+              return note ? (
+                <p key={groupName} className="px-0.5 text-label-sm text-light-on-surface-muted">
+                  {scopedGroups.length > 1 ? `${groupName}: ` : ""}
+                  {note}
+                </p>
+              ) : null;
+            })}
           </section>
         </div>
       </div>

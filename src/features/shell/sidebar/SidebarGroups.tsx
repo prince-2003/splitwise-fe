@@ -2,7 +2,7 @@ import { useState } from "react";
 import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
 import { isDirectLedger } from "@/core/directLedger";
-import { computeGroupBalances, formatINR } from "@/core/ledger";
+import { computeGroupBalancesWithKitty, formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Settlement } from "@/core/types";
 import { Icon } from "@/ui/Icon";
@@ -109,8 +109,8 @@ export function SidebarGroups({
             const gSettlements = settlements.filter(
               (s) => s.groupId === group.id
             );
-            const balances = computeGroupBalances(
-              group.memberIds,
+            const { balances } = computeGroupBalancesWithKitty(
+              group,
               gExpenses,
               gSettlements
             );

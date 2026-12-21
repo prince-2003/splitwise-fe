@@ -326,7 +326,7 @@ describe("trip kitty rules (UI)", () => {
       />
     );
     expect(screen.getByRole("button", { name: "Pay from Kitty" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Refund Kitty \(₹1,000\)/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Return leftover \(₹1,000\)/ })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Top up Kitty" })).not.toBeInTheDocument();
   });
 

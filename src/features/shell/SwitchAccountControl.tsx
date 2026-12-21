@@ -25,6 +25,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
   const getSignOutOptions = useAppStore((s) => s.getSignOutOptions);
   const signOutDevice = useAppStore((s) => s.signOutDevice);
   const logoutUser = useAppStore((s) => s.logoutUser);
+  const flushQueue = useAppStore((s) => s.flushQueue);
   const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
   const switchToRememberedAccount = useAppStore(
     (s) => s.switchToRememberedAccount
@@ -40,6 +41,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
 
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState("");
+  const [discardOk, setDiscardOk] = useState(false);
   const mountedRef = useRef(true);
   const panelRef = useRef<HTMLDivElement>(null);
   const unsyncedCount = pendingQueue.length + conflicts.length;
@@ -68,6 +70,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
 
   const cancel = () => {
     setError("");
+    setDiscardOk(false);
     setSharedDevice(false);
     setPhase("idle");
   };
@@ -102,6 +105,17 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
     setPhase("working");
     setError("");
     try {
+      // Try to sync first; if items remain, require a second tap to discard them.
+      await flushQueue();
+      const left = useAppStore.getState().pendingQueue.length;
+      if (left > 0 && !discardOk) {
+        setDiscardOk(true);
+        setError(
+          `${left} unsynced ${left === 1 ? "item" : "items"} could not be sent. Tap again to discard ${left === 1 ? "it" : "them"} and sign out.`
+        );
+        setPhase("confirm");
+        return;
+      }
       if (!sharedDevice) {
         await logoutUser();
       } else {

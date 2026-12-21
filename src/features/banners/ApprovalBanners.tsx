@@ -47,9 +47,24 @@ export function ApprovalBanners({
     dismissOutgoingApproval,
     resendOutgoingApproval,
     logoutUser,
+    flushQueue,
   } = useAppStore();
 
   const [resending, setResending] = useState(false);
+  const [discardLeft, setDiscardLeft] = useState(0);
+
+  // Sync first; if items remain, the button turns into an explicit discard confirmation.
+  const handleSwitchAccount = async () => {
+    if (discardLeft === 0) {
+      await flushQueue();
+      const left = useAppStore.getState().pendingQueue.length;
+      if (left > 0) {
+        setDiscardLeft(left);
+        return;
+      }
+    }
+    await logoutUser();
+  };
 
   const approvalsQuery = useIncomingApprovalsQuery(
     hasTrustedAccountAccess && incomingApprovalsProp === undefined
@@ -176,9 +191,11 @@ export function ApprovalBanners({
                 variant="secondary"
                 size="sm"
                 disabled={resending}
-                onClick={() => void logoutUser()}
+                onClick={() => void handleSwitchAccount()}
               >
-                Switch account
+                {discardLeft > 0
+                  ? `Discard ${discardLeft} unsynced and switch`
+                  : "Switch account"}
               </Button>
 
               {pendingApprovalRequest && (

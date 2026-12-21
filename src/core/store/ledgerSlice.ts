@@ -1,6 +1,7 @@
-import { api, ApiError, unwrapPaginated, type PaginatedResponse, type RawExpense } from "@/core/apiClient";
+import { api, unwrapPaginated, type PaginatedResponse, type RawExpense } from "@/core/apiClient";
 import { resolveTemplateInrSplits } from "@/core/ledger";
 import { generateNonce } from "@/core/deviceAuth";
+import { isDeviceRevokedError } from "@/core/api";
 import { invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import type { StateCreator } from "zustand";
@@ -82,7 +83,7 @@ export const createLedgerSlice: StateCreator<
         queueOffline();
         return;
       }
-      if (err instanceof ApiError && err.status === 403) {
+      if (isDeviceRevokedError(err)) {
         get().setGroupTokens(groupId, { keyRegistered: false });
         void invalidateUserGroups(get().currentUser?.id);
       }
@@ -164,7 +165,7 @@ export const createLedgerSlice: StateCreator<
         queueOffline();
         return;
       }
-      if (err instanceof ApiError && err.status === 403) {
+      if (isDeviceRevokedError(err)) {
         get().setGroupTokens(groupId, { keyRegistered: false });
         void invalidateUserGroups(get().currentUser?.id);
       }
@@ -247,7 +248,7 @@ export const createLedgerSlice: StateCreator<
         queueOffline();
         return;
       }
-      if (err instanceof ApiError && err.status === 403) {
+      if (isDeviceRevokedError(err)) {
         get().setGroupTokens(groupId, { keyRegistered: false });
         void invalidateUserGroups(get().currentUser?.id);
       }
@@ -441,7 +442,7 @@ export const createLedgerSlice: StateCreator<
         queueOffline();
         return "queued";
       }
-      if (err instanceof ApiError && err.status === 403) {
+      if (isDeviceRevokedError(err)) {
         get().setGroupTokens(groupId, { keyRegistered: false });
         void invalidateUserGroups(get().currentUser?.id);
       }

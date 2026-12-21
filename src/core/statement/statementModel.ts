@@ -2,6 +2,7 @@ import { CATEGORY_META, inferCategory } from "@/core/categories";
 import {
   computeDirectDebts,
   computeGroupBalances,
+  computeGroupBalancesWithKitty,
   computeSimplifiedDebts,
   computeKittyPoolBalance,
   expenseStatusOf,
@@ -254,7 +255,7 @@ export function buildGroupStatement({
     .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
 
   const edges = simplify
-    ? computeSimplifiedDebts(balances)
+    ? computeSimplifiedDebts(computeGroupBalancesWithKitty(group, active, applied).balances)
     : computeDirectDebts(active, applied);
   const transfers: StatementTransfer[] = edges.map((d) => ({
     from: d.from,

@@ -1,4 +1,4 @@
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError, isDeviceRevokedError } from "@/core/apiClient";
 import { generateNonce } from "@/core/deviceAuth";
 import { invalidateGroupQueries, invalidateUserGroups } from "@/core/queryClient";
 import type { SyncConflict } from "@/core/types";
@@ -137,25 +137,52 @@ export const createQueueSlice: StateCreator<
           if (isNetworkError(err)) {
             break;
           }
-          // Transient/auth-recoverable failures: keep the item (and every
-          // item after it, preserving FIFO order) and retry on the next
-          // flush with the SAME nonce, so nothing is lost or duplicated.
+          // Transient failures: keep the item (and every item after it,
+          // preserving FIFO order) and retry on the next flush with the SAME
+          // nonce, so nothing is lost or duplicated.
           //  - 429: rate limited
-          //  - 401: e.g. clock skew outside the signature window
+          //  - 401: e.g. clock skew outside the signature window; after 3
+          //    consecutive 401s the item goes to conflicts so it can't block
+          //    the queue forever
           //  - 409 "already in progress": another tab/request holds the
           //    idempotency lock for this nonce
-          if (
-            err instanceof ApiError &&
-            (err.status === 429 ||
-              err.status === 401 ||
-              (err.status === 409 && isIdempotencyInProgress(err)))
-          ) {
-            if (err.status === 401) {
+          if (err instanceof ApiError && err.status === 401) {
+            const failures = (item.authFailures ?? 0) + 1;
+            if (failures < 3) {
+              set((s) => ({
+                pendingQueue: s.pendingQueue.map((q) =>
+                  q.id === item.id ? { ...q, authFailures: failures } : q
+                ),
+              }));
               get().pushToast(
                 "Sync paused: request was rejected. Check your device clock — changes are kept and will retry.",
                 "error"
               );
-            } else if (err.status === 429) {
+              break;
+            }
+            set((s) => ({
+              pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+              conflicts: [
+                ...s.conflicts,
+                buildSyncConflictFromMutation(
+                  item,
+                  "validation_rejected",
+                  err.message,
+                  personId,
+                  undefined,
+                  resolvedExpenseId
+                ),
+              ],
+            }));
+            get().pushToast("Sync conflict needs your review", "error");
+            continue;
+          }
+          if (
+            err instanceof ApiError &&
+            (err.status === 429 ||
+              (err.status === 409 && isIdempotencyInProgress(err)))
+          ) {
+            if (err.status === 429) {
               get().pushToast(
                 "Sync paused: too many requests. Changes are kept and will retry shortly.",
                 "info"
@@ -206,17 +233,31 @@ export const createQueueSlice: StateCreator<
           if (err instanceof ApiError && err.status >= 500) {
             break;
           }
-          if (err instanceof ApiError && err.status === 403) {
+          if (isDeviceRevokedError(err)) {
             get().setGroupTokens(item.groupId, { keyRegistered: false });
             void invalidateUserGroups(get().currentUser?.id);
           }
-          set((s) => ({
-            pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
-          }));
-          get().pushToast(
-            err instanceof Error ? `Sync skipped: ${err.message}` : "Sync error",
-            "error"
-          );
+          // Unknown failure: never drop the user's data. 4xx -> review in
+          // conflicts; anything else (e.g. IndexedDB DOMException) -> retry later.
+          if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+            set((s) => ({
+              pendingQueue: s.pendingQueue.filter((q) => q.id !== item.id),
+              conflicts: [
+                ...s.conflicts,
+                buildSyncConflictFromMutation(
+                  item,
+                  "validation_rejected",
+                  err.message,
+                  personId,
+                  undefined,
+                  resolvedExpenseId
+                ),
+              ],
+            }));
+            get().pushToast("Sync conflict needs your review", "error");
+            continue;
+          }
+          break;
         }
       }
     } finally {

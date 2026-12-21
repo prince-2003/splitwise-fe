@@ -3,6 +3,7 @@ import type {
   DebtEdge,
   Expense,
   ExpenseStatus,
+  Group,
   Person,
   RecurringTemplate,
   Settlement,
@@ -84,6 +85,17 @@ export function buildEvenPctMap(memberIds: string[]): Record<string, string> {
   return map;
 }
 
+/** Strict decimal parse of a typed split entry: blank is 0, junk ("12abc") is NaN. */
+function parseSplitEntry(raw: string | undefined): number {
+  const t = (raw ?? "").trim();
+  if (!t) return 0;
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(t) ? Number(t) : NaN;
+}
+
+function invalidSplitResult(statusLabel: string): SplitPreviewResult {
+  return { splits: [], isValid: false, remainingOk: false, statusLabel };
+}
+
 /**
  * Pure split allocation calculator supporting equal, exact, percentage, and shares
  * modes with integer-cent precision and remainder cent assignment.
@@ -118,10 +130,17 @@ export function computeSplitPreview({
     };
   }
 
+  const entries = splitMethod === "exact" ? exactValues : splitMethod === "percentage" ? pctValues : shareValues;
+  const parsed = activeMemberIds.map((id) => parseSplitEntry(entries[id]));
+  if (parsed.some((n) => !Number.isFinite(n))) return invalidSplitResult("Enter valid numbers");
+  if (parsed.some((n) => n < 0)) return invalidSplitResult("Amounts can't be negative");
+  const parsedById = new Map(activeMemberIds.map((id, i) => [id, parsed[i]]));
+  const num = (id: string) => parsedById.get(id) ?? 0;
+
   if (splitMethod === "exact") {
     let sumCents = 0;
     for (const id of activeMemberIds) {
-      const cents = Math.round((parseFloat(exactValues[id] || "0") || 0) * 100);
+      const cents = Math.round(num(id) * 100);
       const val = cents / 100;
       sumCents += cents;
       if (val > 0) result.push({ personId: id, share: val });
@@ -143,19 +162,17 @@ export function computeSplitPreview({
 
   if (splitMethod === "percentage") {
     let pctSum = 0;
-    const positiveIds = activeMemberIds.filter(
-      (id) => (parseFloat(pctValues[id] || "0") || 0) > 0
-    );
+    const positiveIds = activeMemberIds.filter((id) => num(id) > 0);
     for (const id of activeMemberIds) {
-      const pct = parseFloat(pctValues[id] || "0") || 0;
+      const pct = num(id);
       pctSum = Math.round((pctSum + pct) * 100) / 100;
     }
     let allocatedCents = 0;
     positiveIds.forEach((id, idx) => {
-      const pct = parseFloat(pctValues[id] || "0") || 0;
+      const pct = num(id);
       const isLast = idx === positiveIds.length - 1;
       const shareCents = isLast
-        ? Math.max(0, amountCents - allocatedCents)
+        ? amountCents - allocatedCents
         : Math.round((amountCents * pct) / 100);
       allocatedCents += shareCents;
       result.push({ personId: id, share: shareCents / 100 });
@@ -165,6 +182,7 @@ export function computeSplitPreview({
       amountCents > 0 &&
       Math.abs(diffPct) <= 0.01 &&
       allocatedCents === amountCents &&
+      result.every((r) => r.share >= 0) &&
       result.length > 0;
     return {
       splits: result,
@@ -179,28 +197,30 @@ export function computeSplitPreview({
     };
   }
 
-  const positiveShareIds = activeMemberIds.filter(
-    (id) => (parseFloat(shareValues[id] || "0") || 0) > 0
-  );
+  const positiveShareIds = activeMemberIds.filter((id) => num(id) > 0);
   let totalShares = 0;
   for (const id of positiveShareIds) {
-    totalShares += parseFloat(shareValues[id] || "0") || 0;
+    totalShares += num(id);
   }
   if (totalShares > 0 && amountCents > 0) {
     let allocatedCents = 0;
     positiveShareIds.forEach((id, idx) => {
-      const sh = parseFloat(shareValues[id] || "0") || 0;
+      const sh = num(id);
       const isLast = idx === positiveShareIds.length - 1;
       const shareCents = isLast
-        ? Math.max(0, amountCents - allocatedCents)
-        : Math.round((amountCents * sh) / totalShares);
+        ? amountCents - allocatedCents
+        : Math.floor((amountCents * sh) / totalShares);
       allocatedCents += shareCents;
       result.push({ personId: id, share: shareCents / 100 });
     });
   }
   return {
     splits: result,
-    isValid: totalShares > 0 && amountCents > 0 && result.length > 0,
+    isValid:
+      totalShares > 0 &&
+      amountCents > 0 &&
+      result.length > 0 &&
+      result.every((r) => r.share >= 0),
     remainingOk: totalShares > 0,
     statusLabel: totalShares > 0 ? `${totalShares} total shares` : "Enter shares",
   };
@@ -423,6 +443,90 @@ export function computeKittyRemainingPaise(expenses: Expense[]): number {
     }
   }
   return remainingPaise;
+}
+
+export interface KittySetAside {
+  setAsidePaise: number;
+  holderId: string;
+  stakes: { personId: string; paise: number }[];
+}
+
+/**
+ * Settle-up must not make the holder pay out money still in the kitty: the pool is set aside,
+ * credited to the holder and debited from contributors pro rata to their net contributions.
+ * Mirrors the server's settlements endpoint exactly (same floor + largest-remainder rounding).
+ */
+export function applyKittySetAside(
+  balancesPaise: Record<string, number>,
+  group: Pick<Group, "memberIds" | "kittyEnabled" | "kittyHolder">,
+  expenses: Expense[]
+): { adjusted: Record<string, number>; setAsidePaise: number; stakes: { personId: string; paise: number }[] } {
+  const none = { adjusted: balancesPaise, setAsidePaise: 0, stakes: [] };
+  const holder = group.kittyHolder || "";
+  if (!group.kittyEnabled || !holder) return none;
+  const setAside = Math.max(computeKittyRemainingPaise(expenses), 0);
+  if (setAside === 0) return none;
+
+  const contrib: Record<string, number> = {};
+  for (const exp of expenses) {
+    if (!isActiveExpense(exp)) continue;
+    if (exp.kind === "kitty_topup") {
+      contrib[exp.paidBy] = (contrib[exp.paidBy] ?? 0) + toPaise(exp.amount);
+    } else if (exp.kind === "kitty_refund") {
+      for (const s of exp.splits) contrib[s.personId] = (contrib[s.personId] ?? 0) - toPaise(s.share);
+    }
+  }
+  const rows = group.memberIds
+    .filter((id) => id !== holder)
+    .map((id) => ({ id, c: Math.max(contrib[id] ?? 0, 0) }))
+    .filter((r) => r.c > 0);
+  const total = rows.reduce((sum, r) => sum + r.c, 0);
+  if (total === 0) return none;
+
+  const alloc = rows.map((r) => ({
+    id: r.id,
+    paise: Math.floor((setAside * r.c) / total),
+    rem: (setAside * r.c) % total,
+  }));
+  let left = setAside - alloc.reduce((sum, a) => sum + a.paise, 0);
+  const byRemainder = [...alloc].sort((a, b) => b.rem - a.rem || (a.id < b.id ? -1 : 1));
+  for (const a of byRemainder) {
+    if (left <= 0) break;
+    a.paise += 1;
+    left -= 1;
+  }
+
+  const adjusted = { ...balancesPaise, [holder]: (balancesPaise[holder] ?? 0) + setAside };
+  for (const a of alloc) adjusted[a.id] = (adjusted[a.id] ?? 0) - a.paise;
+  return {
+    adjusted,
+    setAsidePaise: setAside,
+    stakes: alloc.filter((a) => a.paise > 0).map((a) => ({ personId: a.id, paise: a.paise })),
+  };
+}
+
+/** One muted line about the user's part in the set-aside kitty, or null. */
+export function kittyNoteFor(kitty: KittySetAside | undefined, userId: string): string | null {
+  if (!kitty || kitty.setAsidePaise <= 0 || !userId) return null;
+  if (kitty.holderId === userId) return `You're holding ${formatINR(kitty.setAsidePaise / 100)} of kitty money`;
+  const mine = kitty.stakes.find((s) => s.personId === userId)?.paise;
+  return mine ? `${formatINR(mine / 100)} of yours is in the kitty` : null;
+}
+
+/** computeGroupBalances (rupees) with the kitty set aside, plus the kitty breakdown. */
+export function computeGroupBalancesWithKitty(
+  group: Pick<Group, "memberIds" | "kittyEnabled" | "kittyHolder">,
+  expenses: Expense[],
+  settlements: Settlement[]
+): { balances: Record<string, number>; kitty: KittySetAside } {
+  const raw = computeGroupBalances(group.memberIds, expenses, settlements);
+  const paise: Record<string, number> = {};
+  for (const [id, v] of Object.entries(raw)) paise[id] = toPaise(v);
+  const { adjusted, setAsidePaise, stakes } = applyKittySetAside(paise, group, expenses);
+  if (setAsidePaise === 0) return { balances: raw, kitty: { setAsidePaise: 0, holderId: "", stakes: [] } };
+  const balances: Record<string, number> = {};
+  for (const [id, v] of Object.entries(adjusted)) balances[id] = v === 0 ? 0 : v / 100;
+  return { balances, kitty: { setAsidePaise, holderId: group.kittyHolder || "", stakes } };
 }
 
 export interface KittyExpenseCheckInput {

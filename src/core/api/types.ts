@@ -22,6 +22,7 @@ export interface RawUserGroup {
   isDirect?: boolean;
   kittyEnabled?: boolean;
   kittyHolder?: string | null;
+  kittyLog?: import("@/core/types").KittyLogEntry[];
   /** Locked until the account verifies its email; members' UPI IDs are omitted. */
   emailVerificationRequired?: boolean;
 }
@@ -37,6 +38,7 @@ export interface RawGroupDetail {
   isDirect?: boolean;
   kittyEnabled?: boolean;
   kittyHolder?: string | null;
+  kittyLog?: import("@/core/types").KittyLogEntry[];
 }
 
 export interface RawExpenseDispute {

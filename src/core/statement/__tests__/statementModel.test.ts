@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { buildGroupCsvContent } from "@/core/exportLedger";
-import { computeGroupBalances, isActiveExpense, isAppliedSettlement } from "@/core/ledger";
+import {
+  computeGroupBalances,
+  computeGroupBalancesWithKitty,
+  isActiveExpense,
+  isAppliedSettlement,
+} from "@/core/ledger";
 import { buildGroupStatement } from "../statementModel";
 import { GROUP, PEOPLE, smallLedger } from "./fixtures";
 
@@ -76,8 +81,14 @@ describe("buildGroupStatement", () => {
 
   it("transfers settle every net (simplified and direct)", () => {
     for (const simplify of [true, false]) {
-      const { st } = build(simplify);
-      const nets = new Map(st.members.map((m) => [m.id, Math.round(m.net * 100)]));
+      const { st, expenses, settlements } = build(simplify);
+      // Simplified transfers settle nets after the kitty set-aside (money still in the kitty stays put).
+      const adjusted = computeGroupBalancesWithKitty(
+        GROUP,
+        expenses.filter(isActiveExpense),
+        settlements.filter(isAppliedSettlement)
+      ).balances;
+      const nets = new Map(st.members.map((m) => [m.id, Math.round((adjusted[m.id] ?? 0) * 100)]));
       if (simplify) {
         for (const t of st.transfers) {
           nets.set(t.from, (nets.get(t.from) ?? 0) + Math.round(t.amount * 100));

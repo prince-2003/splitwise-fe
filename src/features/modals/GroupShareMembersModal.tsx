@@ -6,7 +6,7 @@ import {
   isDirectLedger,
 } from "@/core/directLedger";
 import { formatLinkExpiry } from "@/core/inviteExpiry";
-import { computeGroupBalances } from "@/core/ledger";
+import { computeGroupBalancesWithKitty, computeKittyRemainingPaise, formatINR } from "@/core/ledger";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import { Badge } from "@/ui/Badge";
 import { BottomSheet } from "@/ui/BottomSheet";
@@ -140,8 +140,8 @@ export function GroupShareMembersModal({
     if (!group) return [];
     const groupExpenses = expenses.filter((e) => e.groupId === group.id);
     const groupSettlements = settlements.filter((s) => s.groupId === group.id);
-    const netMap = computeGroupBalances(
-      group.memberIds,
+    const { balances: netMap } = computeGroupBalancesWithKitty(
+      group,
       groupExpenses,
       groupSettlements
     );
@@ -177,6 +177,25 @@ export function GroupShareMembersModal({
     memberRows.find((r) => r.id === currentUserId)?.net ?? 0;
   const isMyBalanceSettled = Math.abs(myNet) < 0.01;
   const isArchived = Boolean(group?.archivedAt);
+
+  const kittyPoolPaise = useMemo(
+    () =>
+      group?.kittyEnabled
+        ? computeKittyRemainingPaise(expenses.filter((e) => e.groupId === group.id))
+        : 0,
+    [group, expenses]
+  );
+  const oldHolderId = group?.kittyHolder || "";
+  const nextHolderId = kittyHolderInput || ownerId;
+  const nameOf = (id: string) => people.find((p) => p.id === id)?.name.split(" ")[0] ?? "the holder";
+  const kittyNotice =
+    kittyPoolPaise <= 0
+      ? null
+      : !kittyEnabledInput
+        ? `${formatINR(kittyPoolPaise / 100)} left in the kitty will be paid back to contributors through Settle up.`
+        : oldHolderId && nextHolderId !== oldHolderId
+          ? `${formatINR(kittyPoolPaise / 100)} is currently with ${nameOf(oldHolderId)}. Settle up will ask them to pass it to ${nameOf(nextHolderId)}.`
+          : null;
 
   const handleCopy = async () => {
     if (!link) return;
@@ -519,6 +538,11 @@ export function GroupShareMembersModal({
                           }))}
                         />
                       </div>
+                    )}
+                    {kittyNotice && (
+                      <p role="status" className="text-caption text-light-on-surface-muted">
+                        {kittyNotice}
+                      </p>
                     )}
                   </div>
 

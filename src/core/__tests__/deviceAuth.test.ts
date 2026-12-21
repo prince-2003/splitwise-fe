@@ -222,3 +222,17 @@ describe("deviceAuth", () => {
     expect(await getCurrentGroupKeyKid("grp-kid-1")).toBeNull();
   });
 });
+
+describe("getOrCreateGroupKeyPair concurrency", () => {
+  it("concurrent callers share one generated keypair", async () => {
+    await clearAllDeviceKeys();
+    const [a, b] = await Promise.all([
+      getOrCreateGroupKeyPair("race-slot"),
+      getOrCreateGroupKeyPair("race-slot"),
+    ]);
+    expect(a).toBe(b);
+    const jwkA = await crypto.subtle.exportKey("jwk", a.publicKey);
+    const jwkC = await crypto.subtle.exportKey("jwk", (await getOrCreateGroupKeyPair("race-slot")).publicKey);
+    expect(jwkC).toEqual(jwkA);
+  });
+});

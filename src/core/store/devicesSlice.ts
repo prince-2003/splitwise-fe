@@ -1,4 +1,4 @@
-import { api, ApiError } from "@/core/apiClient";
+import { api } from "@/core/apiClient";
 import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
@@ -333,16 +333,10 @@ export const createDevicesSlice: StateCreator<
   checkIncomingApprovals: async () => {
     const user = get().currentUser;
     if (!user || !navigator.onLine) return;
-    try {
-      await queryClient.invalidateQueries({
-        queryKey: queryKeys.accountApprovals(user.id),
-        exact: true,
-      });
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        void get().handleDeviceRevoked();
-      }
-    }
+    await queryClient.invalidateQueries({
+      queryKey: queryKeys.accountApprovals(user.id),
+      exact: true,
+    });
   },
 
   handleDeviceRevoked: async (revokedKid, force = false) => {

@@ -478,3 +478,70 @@ describe("Wave D ledger helpers (Trip Kitty & Recurring Templates)", () => {
     ]);
   });
 });
+
+describe("computeSplitPreview validation", () => {
+  const ids = ["a", "b"];
+  const sum = (r: ReturnType<typeof computeSplitPreview>) =>
+    Math.round(r.splits.reduce((t, s) => t + s.share, 0) * 100);
+
+  it.each([
+    ["exact negative", { splitMethod: "exact", exactValues: { a: "-5", b: "15" } }],
+    ["pct negative", { splitMethod: "percentage", pctValues: { a: "-50", b: "150" } }],
+    ["shares negative", { splitMethod: "shares", shareValues: { a: "-1", b: "3" } }],
+    ["exact abc", { splitMethod: "exact", exactValues: { a: "abc", b: "10" } }],
+    ["exact 12abc", { splitMethod: "exact", exactValues: { a: "12abc", b: "-2" } }],
+    ["pct 12abc", { splitMethod: "percentage", pctValues: { a: "12abc", b: "88" } }],
+    ["shares 1e", { splitMethod: "shares", shareValues: { a: "1e", b: "1" } }],
+  ] as const)("rejects %s", (_n, input) => {
+    const r = computeSplitPreview({ activeMemberIds: ids, amount: 10, ...input });
+    expect(r.isValid).toBe(false);
+    expect(r.splits).toEqual([]);
+  });
+
+  it("splits 3 people equally over 100 to the cent", () => {
+    const r = computeSplitPreview({ splitMethod: "equal", activeMemberIds: ["a", "b", "c"], amount: 100 });
+    expect(r.isValid).toBe(true);
+    expect(sum(r)).toBe(10000);
+  });
+
+  it("allocates 7 equal shares of 0.05 exactly", () => {
+    const m = Object.fromEntries(Array.from({ length: 7 }, (_, i) => [`p${i}`, "1"]));
+    const r = computeSplitPreview({ splitMethod: "shares", activeMemberIds: Object.keys(m), amount: 0.05, shareValues: m });
+    expect(r.isValid).toBe(true);
+    expect(sum(r)).toBe(5);
+  });
+
+  it.each([
+    ["99.99", ["33.33", "33.33", "33.33"], true],
+    ["100", ["33.33", "33.33", "33.34"], true],
+    ["100.01", ["33.34", "33.34", "33.33"], true],
+    ["99.98", ["33.33", "33.33", "33.32"], false],
+    ["100.02", ["33.34", "33.34", "33.34"], false],
+  ])("percentages summing to %s", (_n, vals, valid) => {
+    const r = computeSplitPreview({
+      splitMethod: "percentage",
+      activeMemberIds: ["a", "b", "c"],
+      amount: 100,
+      pctValues: { a: vals[0], b: vals[1], c: vals[2] },
+    });
+    expect(r.isValid).toBe(valid);
+    if (valid) expect(sum(r)).toBe(10000);
+  });
+
+  it("rejects many tiny percentages whose rounding overshoots a small amount", () => {
+    const m = Object.fromEntries(Array.from({ length: 100 }, (_, i) => [`p${i}`, "1"]));
+    const r = computeSplitPreview({ splitMethod: "percentage", activeMemberIds: Object.keys(m), amount: 0.5, pctValues: m });
+    expect(r.isValid).toBe(false);
+  });
+
+  it("gives the last percentage member the plain remainder", () => {
+    const r = computeSplitPreview({
+      splitMethod: "percentage",
+      activeMemberIds: ["a", "b", "c"],
+      amount: 0.1,
+      pctValues: { a: "33.33", b: "33.33", c: "33.34" },
+    });
+    expect(r.isValid).toBe(true);
+    expect(sum(r)).toBe(10);
+  });
+});

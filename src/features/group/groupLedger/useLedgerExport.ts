@@ -131,9 +131,10 @@ export function useLedgerExport({
     if (!activeGroup || exportingCsv) return;
     setExportingCsv(true);
     try {
-      await exportGroupCsv(exportOptions(activeGroup));
-      haptic("success");
-      pushToast("CSV exported", "success");
+      const complete = await exportGroupCsv(exportOptions(activeGroup));
+      haptic(complete ? "success" : "error");
+      if (complete) pushToast("CSV exported", "success");
+      else pushToast("CSV exported, but the ledger is partial. Check the first line.", "error");
     } catch (err) {
       haptic("error");
       pushToast(
@@ -167,9 +168,12 @@ export function useLedgerExport({
         haptic("success");
         pushToast("Statement shared", "success");
       }
-    } catch {
+    } catch (err) {
       haptic("error");
-      pushToast("Could not create the statement", "error");
+      pushToast(
+        err instanceof Error ? err.message : "Could not create the statement",
+        "error"
+      );
     } finally {
       exportingPdfRef.current = false;
       setExportingPdf(false);

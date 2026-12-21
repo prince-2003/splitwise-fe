@@ -7,8 +7,11 @@ const DB_VERSION = STORAGE_KEYS.AUTH_IDB_VERSION;
 
 export const ACCOUNT_KEY_SLOT = STORAGE_KEYS.ACCOUNT_KEY_SLOT;
 
+let dbPromise: Promise<IDBDatabase> | null = null;
+
 function openAuthDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
+  if (dbPromise) return dbPromise;
+  const p = new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -16,9 +19,25 @@ function openAuthDb(): Promise<IDBDatabase> {
         db.createObjectStore(STORE_NAME);
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // Let deleteDatabase / upgrades proceed; the next call reopens.
+      db.onversionchange = () => {
+        db.close();
+        if (dbPromise === p) dbPromise = null;
+      };
+      db.onclose = () => {
+        if (dbPromise === p) dbPromise = null;
+      };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
+  dbPromise = p;
+  p.catch(() => {
+    if (dbPromise === p) dbPromise = null;
+  });
+  return p;
 }
 
 async function idbGet<T>(key: string): Promise<T | undefined> {
@@ -83,9 +102,21 @@ export async function sha256Hex(input: string): Promise<string> {
  * Retrieves or generates a non-extractable ECDSA P-256 keypair for a slot,
  * persisted securely in IndexedDB.
  */
-export async function getOrCreateGroupKeyPair(
+export function getOrCreateGroupKeyPair(
   groupId: string
 ): Promise<CryptoKeyPair> {
+  // Concurrent callers share one creation so they cannot generate different keys.
+  let p = inFlightKeyPairs.get(groupId);
+  if (!p) {
+    p = loadOrCreateKeyPair(groupId).finally(() => inFlightKeyPairs.delete(groupId));
+    inFlightKeyPairs.set(groupId, p);
+  }
+  return p;
+}
+
+const inFlightKeyPairs = new Map<string, Promise<CryptoKeyPair>>();
+
+async function loadOrCreateKeyPair(groupId: string): Promise<CryptoKeyPair> {
   const existing = await idbGet<CryptoKeyPair>(groupId);
   if (existing?.privateKey && existing?.publicKey) {
     return existing;

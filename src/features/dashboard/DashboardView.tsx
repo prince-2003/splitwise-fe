@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import { CATEGORY_META } from "@/core/categories";
 import { isDirectLedger } from "@/core/directLedger";
 import {
-  computeGroupBalances,
+  computeGroupBalancesWithKitty,
   expenseStatusOf,
   formatINR,
   formatShortDate,
@@ -399,7 +399,7 @@ export function DashboardView({
                 {activeDisplayGroups.map((g, idx) => {
                   const gExp = expenses.filter((e) => e.groupId === g.id);
                   const gSet = settlements.filter((s) => s.groupId === g.id);
-                  const bal = computeGroupBalances(g.memberIds, gExp, gSet);
+                  const bal = computeGroupBalancesWithKitty(g, gExp, gSet).balances;
                   const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
                   const totalSpend = gExp
                     .filter(isActiveExpense)
@@ -539,7 +539,7 @@ export function DashboardView({
                     {archivedDisplayGroups.map((g) => {
                       const gExp = expenses.filter((e) => e.groupId === g.id);
                       const gSet = settlements.filter((s) => s.groupId === g.id);
-                      const bal = computeGroupBalances(g.memberIds, gExp, gSet);
+                      const bal = computeGroupBalancesWithKitty(g, gExp, gSet).balances;
                       const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
                       const totalSpend = gExp
                         .filter(isActiveExpense)

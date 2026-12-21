@@ -26,6 +26,13 @@ export type ExpenseKind = "standard" | "kitty_topup" | "kitty_refund";
 
 export type ExpenseSource = "personal" | "kitty";
 
+export interface KittyLogEntry {
+  type: "enabled" | "disabled" | "holder_changed" | "holder_cleared";
+  holderId: string | null;
+  by: string | null;
+  at: string;
+}
+
 export interface Group {
   id: string;
   name: string;
@@ -37,6 +44,7 @@ export interface Group {
   isDirect?: boolean;
   kittyEnabled?: boolean;
   kittyHolder?: string | null;
+  kittyLog?: KittyLogEntry[];
   /**
    * The account's email isn't verified yet, so this group (which only invited
    * the email) stays locked until the user verifies it.
@@ -246,7 +254,7 @@ export interface IncomingApprovalRequest {
   expiresAt?: string;
 }
 
-export type QueuedMutation =
+export type QueuedMutation = (
   | {
       id: string;
       nonce: string;
@@ -306,7 +314,11 @@ export type QueuedMutation =
       /** `from` is only sent when the receiver records a payment they got (confirmed at once). */
       payload: { to: string; amount: number; note?: string; from?: string };
       createdAt: string;
-    };
+    }
+) & {
+  /** Consecutive 401s for this item; absent = 0. Optional, so no persist migration. */
+  authFailures?: number;
+};
 
 export interface SyncConflict {
   id: string;

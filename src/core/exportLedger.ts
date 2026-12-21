@@ -45,11 +45,11 @@ function formatLocalYmd(): string {
  * Fetches any unloaded pagination pages for a group's expenses and settlements
  * when online, updating the React Query cache so offline/cached fallback works seamlessly.
  */
-export async function ensureFullGroupLedgerLoaded(groupId: string): Promise<void> {
-  if (typeof navigator === "undefined" || !navigator.onLine) return;
+export async function ensureFullGroupLedgerLoaded(groupId: string): Promise<boolean> {
+  if (typeof navigator === "undefined" || !navigator.onLine) return false;
   const st = useAppStore.getState();
   const personId = st.tokens[groupId]?.personId || st.currentUser?.id;
-  if (!personId || !st.tokens[groupId]?.keyRegistered) return;
+  if (!personId || !st.tokens[groupId]?.keyRegistered) return false;
 
   // Fetch remaining expense pages (capped at 50 extra pages for safety)
   for (let page = 0; page < 50; page++) {
@@ -100,6 +100,13 @@ export async function ensureFullGroupLedgerLoaded(groupId: string): Promise<void
     );
     if (!older.hasMore || !older.nextCursor) break;
   }
+
+  // Complete only if neither cache still has pages (e.g. the 50-page cap was hit).
+  const more = (raw: unknown) => unwrapPaginated(raw as RawExpense[] | PaginatedResponse<RawExpense>).hasMore;
+  return (
+    !more(queryClient.getQueryData(queryKeys.groupExpenses(groupId))) &&
+    !more(queryClient.getQueryData(queryKeys.groupSettlementsHistory(groupId)))
+  );
 }
 
 export interface BuildGroupCsvOptions {
@@ -243,9 +250,15 @@ export async function loadFullGroupLedger({
   settlements,
   hasMoreExpenses = false,
   hasMoreSettlements = false,
-}: LoadFullLedgerOptions): Promise<{ expenses: Expense[]; settlements: Settlement[] }> {
+}: LoadFullLedgerOptions): Promise<{
+  expenses: Expense[];
+  settlements: Settlement[];
+  /** False when older pages were needed but could not all be loaded. */
+  complete: boolean;
+}> {
   let finalExpenses = expenses;
   let finalSettlements = settlements;
+  let complete = !(hasMoreExpenses || hasMoreSettlements);
 
   if (
     (hasMoreExpenses || hasMoreSettlements) &&
@@ -253,7 +266,7 @@ export async function loadFullGroupLedger({
     navigator.onLine
   ) {
     try {
-      await ensureFullGroupLedgerLoaded(group.id);
+      complete = await ensureFullGroupLedgerLoaded(group.id);
       const rawExp = unwrapPaginated(
         queryClient.getQueryData<RawExpense[] | PaginatedResponse<RawExpense>>(
           queryKeys.groupExpenses(group.id)
@@ -322,11 +335,11 @@ export async function loadFullGroupLedger({
         finalSettlements = mergedStl;
       }
     } catch {
-      // Fall back cleanly to cached items
+      complete = false; // fall back to cached items, flagged as partial
     }
   }
 
-  return { expenses: finalExpenses, settlements: finalSettlements };
+  return { expenses: finalExpenses, settlements: finalSettlements, complete };
 }
 
 export interface ExportGroupCsvOptions extends BuildGroupCsvOptions {
@@ -346,7 +359,12 @@ function triggerDownload(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Downloads the full group ledger as a UTF-8 BOM CSV file. */
+export const PARTIAL_WARNING = "Partial ledger - some entries could not be loaded";
+
+/**
+ * Downloads the full group ledger as a UTF-8 BOM CSV file. Resolves to false
+ * when the ledger was partial (the file then starts with a warning line).
+ */
 export async function exportGroupCsv({
   group,
   people,
@@ -356,7 +374,7 @@ export async function exportGroupCsv({
   simplify,
   hasMoreExpenses = false,
   hasMoreSettlements = false,
-}: ExportGroupCsvOptions): Promise<void> {
+}: ExportGroupCsvOptions): Promise<boolean> {
   const full = await loadFullGroupLedger({
     group,
     expenses,
@@ -373,11 +391,13 @@ export async function exportGroupCsv({
     currentUserId,
     simplify,
   });
+  const body = full.complete ? csv : `${csv.slice(0, 1)}${PARTIAL_WARNING}\r\n${csv.slice(1)}`; // slice(0,1) is the BOM
 
   triggerDownload(
-    new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+    new Blob([body], { type: "text/csv;charset=utf-8;" }),
     `splitr-${slugifyGroupName(group.name)}-${formatLocalYmd()}.csv`
   );
+  return full.complete;
 }
 
 export type StatementDelivery = "shared" | "downloaded" | "cancelled";
@@ -421,6 +441,10 @@ export async function prepareGroupStatementPdf({
     hasMoreExpenses,
     hasMoreSettlements,
   });
+  // Statement totals would be wrong, so refuse rather than render a partial PDF.
+  if (!full.complete) {
+    throw new Error("Couldn't load the full ledger. Go online and try again.");
+  }
 
   const statement = buildGroupStatement({
     group,

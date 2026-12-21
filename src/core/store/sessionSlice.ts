@@ -712,7 +712,7 @@ export const createSessionSlice: StateCreator<
       anchor.click();
       document.body.removeChild(anchor);
     } finally {
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
     get().pushToast("Data export downloaded", "success");
   },

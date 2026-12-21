@@ -15,3 +15,5 @@ dev-dist
 
 .DS_Store
 .vercel
+
+graphify-out/
