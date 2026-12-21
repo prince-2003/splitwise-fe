@@ -12,6 +12,7 @@ import { LedgerSkeletonRows } from "@/ui/Skeleton";
 interface ExpensesSectionProps {
   expenses: Expense[];
   people: Person[];
+  memberIds: string[];
   isLoading: boolean;
   hasWriteAccess: boolean;
   isArchived: boolean;
@@ -36,6 +37,7 @@ interface ExpensesSectionProps {
 export function ExpensesSection({
   expenses: filteredExpenses,
   people,
+  memberIds,
   isLoading,
   hasWriteAccess,
   isArchived,
@@ -125,6 +127,7 @@ export function ExpensesSection({
               animateLayout={animateLayout}
               expense={expense}
               people={people}
+              memberIds={memberIds}
               currentUserId={currentUserId}
               isExpanded={expandedId === expense.id}
               onToggle={() =>

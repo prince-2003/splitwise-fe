@@ -194,6 +194,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
     ? fromPerson?.name.split(" ")[0] || "Member"
     : toPerson?.name.split(" ")[0] || "Member";
 
+  // A deleted account can never confirm a payment, so it would wait forever.
+  const payeeDeleted = !receiverMode && Boolean(toPerson?.deleted);
   const amt = parseFloat(customAmt) || 0;
   const maxAmount = edge?.amount ?? 0;
   const recipientUpiId =
@@ -537,9 +539,16 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           </p>
         )}
 
+        {payeeDeleted && (
+          <p className="text-label-sm text-light-on-surface-muted">
+            This person deleted their account, so they can&apos;t confirm a payment.
+          </p>
+        )}
+
         {/* Full-Width Primary CTA */}
         <Button
           type="submit"
+          disabled={payeeDeleted}
           variant={settledSuccess ? "emerald" : "primary"}
           loading={submitting && !settledSuccess}
           loadingText="Recording..."

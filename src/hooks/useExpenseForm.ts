@@ -240,7 +240,8 @@ export function useExpenseForm({
     () =>
       (selectedGroup?.memberIds ?? [])
         .map((id) => people.find((p) => p.id === id))
-        .filter((p): p is Person => Boolean(p)),
+        // Deleted accounts can't be payer or split participant (server rejects it).
+        .filter((p): p is Person => Boolean(p) && !p?.deleted),
     [selectedGroup, people]
   );
 

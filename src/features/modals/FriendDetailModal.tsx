@@ -111,7 +111,7 @@ export function FriendDetailModal({
         net,
         pending,
         settleAmount,
-        canSettle: net < -0.01 && settleAmount >= 0.01 && hasWrite,
+        canSettle: !friend.deleted && net < -0.01 && settleAmount >= 0.01 && hasWrite,
       };
     });
 

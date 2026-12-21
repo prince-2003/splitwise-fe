@@ -5,6 +5,7 @@ import {
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
+  isExpenseLocked,
 } from "@/core/ledger";
 import type { Expense, Person } from "@/core/types";
 import {
@@ -21,6 +22,8 @@ import { StatusTag } from "@/ui/StatusTag";
 export interface ExpenseRowProps {
   expense: Expense;
   people: Person[];
+  /** The group's current members; used to lock expenses involving someone who left. */
+  memberIds: string[];
   currentUserId: string;
   isExpanded: boolean;
   onToggle: () => void;
@@ -47,6 +50,7 @@ export interface ExpenseRowProps {
 export function ExpenseRow({
   expense,
   people,
+  memberIds,
   currentUserId,
   isExpanded,
   onToggle,
@@ -74,7 +78,9 @@ export function ExpenseRow({
     ? getUserImpactOnExpense(expense, currentUserId)
     : 0;
   const isSettled = Math.abs(impact) < 0.01;
+  const locked = isExpenseLocked(expense, memberIds, people);
   const canMutate =
+    !locked &&
     Boolean(currentUserId) &&
     (expense.createdBy || expense.paidBy) === currentUserId &&
     hasWriteAccess &&
@@ -98,7 +104,7 @@ export function ExpenseRow({
     Boolean(currentUserId) && (expense.createdBy || expense.paidBy) === currentUserId;
   // Same rule as ExpenseDetailModal, which holds the flag form and the Resolve button.
   const canFlag =
-    !isCreator && !isInactive && hasWriteAccess && !isArchived && !isPendingSync;
+    !locked && !isCreator && !isInactive && hasWriteAccess && !isArchived && !isPendingSync;
 
   const handleDelete = async () => {
     if (deleting) return;
@@ -280,6 +286,11 @@ export function ExpenseRow({
                     onConfirm={handleDelete}
                   />
                 </div>
+              )}
+              {locked && (
+                <p className="w-full text-label-sm text-light-on-surface-muted">
+                  Locked — involves someone who left or deleted their account.
+                </p>
               )}
               {(canFlag || isDisputed) && (
                 <Button

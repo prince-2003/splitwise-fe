@@ -251,6 +251,7 @@ export function GroupLedgerView({
         <ExpensesSection
           expenses={filteredExpenses}
           people={people}
+          memberIds={activeGroup.memberIds}
           isLoading={isLoading}
           hasWriteAccess={hasWriteAccess}
           isArchived={isArchived}

@@ -277,6 +277,18 @@ export function isActiveExpense(exp: Pick<Expense, "status">): boolean {
   return expenseStatusOf(exp) === "active";
 }
 
+/** Active expense whose payer or a participant left the group or deleted their account: server rejects edit/delete/flag. */
+export function isExpenseLocked(
+  exp: Pick<Expense, "status" | "paidBy" | "splits">,
+  memberIds: string[],
+  people: Pick<Person, "id" | "deleted">[]
+): boolean {
+  if (!isActiveExpense(exp)) return false;
+  const gone = (id: string) =>
+    !memberIds.includes(id) || people.some((p) => p.id === id && p.deleted);
+  return gone(exp.paidBy) || exp.splits.some((s) => gone(s.personId));
+}
+
 /**
  * Computes net balance for every member in a group using integer paise.
  * Positive = owed money; Negative = owes money.

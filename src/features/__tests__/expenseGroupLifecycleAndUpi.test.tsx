@@ -250,6 +250,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     const onInspect = vi.fn();
     render(
       <ExpenseRow
+        memberIds={["u1", "u2"]}
         onInspect={onInspect}
         expense={expByBobCreatedByBobPaidByAlice}
         people={[alice, bob]}

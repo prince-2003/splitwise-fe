@@ -148,6 +148,7 @@ describe("payer-confirmed expenses (UI)", () => {
     const pending = baseExpense({ status: "pending", pendingPayerIds: ["u2"] });
     render(
       <ExpenseRow
+        memberIds={["u1", "u2", "u3"]}
         onInspect={() => {}}
         expense={pending}
         people={[alice, bob, charlie]}
@@ -183,6 +184,7 @@ describe("payer-confirmed expenses (UI)", () => {
 
     const { unmount } = render(
       <ExpenseRow
+        memberIds={["u1", "u2", "u3"]}
         onInspect={() => {}}
         expense={pending}
         people={[alice, bob, charlie]}
@@ -233,6 +235,7 @@ describe("payer-confirmed expenses (UI)", () => {
     });
     render(
       <ExpenseRow
+        memberIds={["u1", "u2", "u3"]}
         onInspect={() => {}}
         expense={rejected}
         people={[alice, bob, charlie]}

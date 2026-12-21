@@ -5,6 +5,7 @@ import {
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
+  isExpenseLocked,
 } from "@/core/ledger";
 import {
   ExpenseConfirmationPanel,
@@ -83,13 +84,17 @@ export function ExpenseDetailModal({
       isTokenForUser(tokens[expense.groupId], currentUserId, true)
   );
   const isArchived = Boolean(group?.archivedAt);
-  const canMutate = Boolean(
+  const isOwner = Boolean(
     expense &&
       currentUserId &&
       (expense.createdBy || expense.paidBy) === currentUserId &&
       hasWriteAccess &&
       !isArchived
   );
+  const locked = Boolean(
+    expense && group && isExpenseLocked(expense, group.memberIds, people)
+  );
+  const canMutate = isOwner && !locked;
   // Disputes are for confirmed (active) expenses; named payers reject pending ones instead.
   const status = expense ? expenseStatusOf(expense) : "active";
   const isInactive = status !== "active";
@@ -97,6 +102,7 @@ export function ExpenseDetailModal({
     expense &&
       currentUserId &&
       !isInactive &&
+      !locked &&
       !canMutate &&
       hasWriteAccess &&
       !isArchived &&
@@ -124,7 +130,7 @@ export function ExpenseDetailModal({
     hasDisputes &&
       hasWriteAccess &&
       !isArchived &&
-      (canMutate || myDispute)
+      (isOwner || myDispute)
   );
 
   const impact =
@@ -444,6 +450,10 @@ export function ExpenseDetailModal({
                 <Icon name="flag" size={14} />
                 <span>{disputeOpen ? "Hide flag" : "Flag / Dispute"}</span>
               </Button>
+            ) : locked ? (
+              <p className="text-label-sm text-light-on-surface-muted min-w-0 flex-1">
+                Locked — involves someone who left or deleted their account.
+              </p>
             ) : (
               <div />
             )}

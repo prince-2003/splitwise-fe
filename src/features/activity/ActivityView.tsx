@@ -381,7 +381,7 @@ export function ActivityView({
                   </div>
 
                   <div className="flex items-center gap-2 shrink-0 ml-auto">
-                    {onSettleEdge && currentUserId && !alreadySettled && (
+                    {onSettleEdge && currentUserId && !alreadySettled && !personById(nudge.from)?.deleted && (
                       <Button
                         variant="primary"
                         size="sm"

@@ -304,7 +304,10 @@ export function NetPositionAndSettlementsPanel({
                       0,
                       Math.round((maxNetSettle - pendingAmt) * 100) / 100
                     );
-                    const canSettle = hasAccess && remainingToSettle >= 0.01;
+                    // A deleted account can never confirm a payment.
+                    const payeeDeleted = fromYou && Boolean(toPerson?.deleted);
+                    const canSettle =
+                      hasAccess && !payeeDeleted && remainingToSettle >= 0.01;
                     // Receiver can record a payment they got outside Splitr (confirmed at once).
                     const canRecordReceived =
                       toYou &&
@@ -322,6 +325,7 @@ export function NetPositionAndSettlementsPanel({
                     const showRecordReceived = canRecordReceived && maxReceivable >= 0.01;
                     const canRemind =
                       toYou &&
+                      !fromPerson?.deleted &&
                       Math.round(edge.amount * 100) >= 100 &&
                       !groupBalancesById.get(groupId)?.["__archived__"] &&
                       isTokenForUser(tokens[groupId], currentUserId, true);
@@ -371,6 +375,12 @@ export function NetPositionAndSettlementsPanel({
                           />
                         </div>
 
+                        {payeeDeleted && (
+                          <p className="text-label-sm text-light-on-surface-muted">
+                            This person deleted their account, so they can&apos;t confirm a payment.
+                          </p>
+                        )}
+
                         {pendingAmt >= 0.01 && (
                           <p className="text-label-sm text-on-amber-tint inline-flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber shrink-0" aria-hidden="true" />
@@ -381,7 +391,7 @@ export function NetPositionAndSettlementsPanel({
                           </p>
                         )}
 
-                        {hasAccess && !canSettle && pendingAmt < 0.01 && (
+                        {hasAccess && !payeeDeleted && !canSettle && pendingAmt < 0.01 && (
                           <p className="text-label-sm text-light-on-surface-muted">
                             Covered by net balances. Turn on Simplify to settle.
                           </p>
@@ -676,10 +686,12 @@ export function RightInspector({
                 {groupRows.map(({ group, net }) => {
                   const canSettle =
                     net < -0.01 &&
+                    !selectedFriend.deleted &&
                     !group.archivedAt &&
                     isTokenForUser(tokens[group.id], currentUserId, true);
                   const canRemindFriend =
                     Math.round(net * 100) >= 100 &&
+                    !selectedFriend.deleted &&
                     !group.archivedAt &&
                     isTokenForUser(tokens[group.id], currentUserId, true);
                   const friendNudgeKey = `${group.id}:${selectedFriend.id}`;
@@ -715,6 +727,12 @@ export function RightInspector({
                           />
                         )}
                       </div>
+
+                      {net < -0.01 && selectedFriend.deleted && (
+                        <p className="text-label-sm text-light-on-surface-muted">
+                          This person deleted their account, so they can&apos;t confirm a payment.
+                        </p>
+                      )}
 
                       <div className="flex items-center justify-end gap-1.5">
                         {canRemindFriend && (
