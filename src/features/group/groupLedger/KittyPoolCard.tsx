@@ -144,31 +144,25 @@ export function KittyPoolCard({
 
       {hasWriteAccess && !isArchived && onPrefillExpense && kittyHolderId && (
         <div className="flex flex-wrap items-center gap-2">
-          {!isKittyHolder ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              onClick={() =>
-                onPrefillExpense({
-                  key: `kitty-topup-${activeGroup.id}-${Date.now()}`,
-                  groupId: activeGroup.id,
-                  title: "Kitty Contribution",
-                  paidBy: currentUserId,
-                  category: "other",
-                  kind: "kitty_topup",
-                  split100ToPersonId: kittyHolderId,
-                })
-              }
-              className="!min-h-[44px] md:!min-h-[36px] !px-3"
-            >
-              Top up Kitty
-            </Button>
-          ) : (
-            <p className="text-body-sm text-light-on-surface-muted basis-full sm:basis-auto">
-              Members top up by paying you.
-            </p>
-          )}
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            onClick={() =>
+              onPrefillExpense({
+                key: `kitty-topup-${activeGroup.id}-${Date.now()}`,
+                groupId: activeGroup.id,
+                title: "Kitty Contribution",
+                paidBy: currentUserId,
+                category: "other",
+                kind: "kitty_topup",
+                split100ToPersonId: kittyHolderId,
+              })
+            }
+            className="!min-h-[44px] md:!min-h-[36px] !px-3"
+          >
+            Top up Kitty
+          </Button>
 
           {isKittyHolder && (
             <Button

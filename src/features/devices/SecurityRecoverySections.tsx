@@ -203,7 +203,7 @@ export function SecurityRecoverySections({
               <LedgerSkeletonRows count={1} />
             </div>
           ) : passkeys.length > 0 ? (
-            <ul className="pl-16 pr-4 pb-2 divide-y divide-warm-stone">
+            <ul className="pl-4 sm:pl-16 pr-4 pb-2 divide-y divide-warm-stone">
               <AnimatePresence initial={false}>
                 {passkeys.map((pk, idx) => {
                   const dateParts: string[] = [];

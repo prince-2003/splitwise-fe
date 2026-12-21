@@ -151,11 +151,11 @@ export function AccountPairingCard({
 
   const body = (
     <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex items-center gap-3">
         <span className="w-9 h-9 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0 text-light-on-surface">
           <Icon name="qr_code_2" size={18} />
         </span>
-        <div className="min-w-0 flex-1 basis-[12rem]">
+        <div className="min-w-0 flex-1">
           <h2 className="text-body-md font-semibold text-light-on-surface">
             Sign in on another device
           </h2>
@@ -169,9 +169,10 @@ export function AccountPairingCard({
           <button
             type="button"
             onClick={handleShow}
+            aria-label="Show QR code"
             className="ml-auto min-h-[44px] md:min-h-[40px] px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-light-surface-subtle transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
-            <span>Show QR code</span>
+            <span className="whitespace-nowrap">Show QR<span className="hidden sm:inline"> code</span></span>
           </button>
         ) : (
           <div className="ml-auto flex items-center gap-1 shrink-0">

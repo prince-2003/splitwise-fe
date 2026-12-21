@@ -59,13 +59,13 @@ export function SettingsRow({
 }) {
   return (
     <div className="px-4 py-3.5 space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="flex items-center gap-3">
         {icon && (
           <span className="w-9 h-9 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0 text-light-on-surface">
             {icon}
           </span>
         )}
-        <div className="min-w-0 flex-1 basis-[12rem]">
+        <div className="min-w-0 flex-1">
           <div
             className={`text-body-md font-semibold ${
               tone === "danger" ? "text-light-error" : "text-light-on-surface"
@@ -79,7 +79,7 @@ export function SettingsRow({
             </div>
           )}
         </div>
-        {trailing && <div className="shrink-0 ml-auto">{trailing}</div>}
+        {trailing && <div className="shrink-0 whitespace-nowrap">{trailing}</div>}
       </div>
       {children}
     </div>

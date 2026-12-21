@@ -476,8 +476,8 @@ export function applyKittySetAside(
       for (const s of exp.splits) contrib[s.personId] = (contrib[s.personId] ?? 0) - toPaise(s.share);
     }
   }
+  // The holder counts as a contributor too: their own top-ups are their stake.
   const rows = group.memberIds
-    .filter((id) => id !== holder)
     .map((id) => ({ id, c: Math.max(contrib[id] ?? 0, 0) }))
     .filter((r) => r.c > 0);
   const total = rows.reduce((sum, r) => sum + r.c, 0);

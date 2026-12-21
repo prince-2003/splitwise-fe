@@ -379,7 +379,7 @@ export function ExpenseFormModal({
                       id: "personal",
                       label: "Personal",
                       active: form.kind === "standard" && form.source === "personal",
-                      // Only the holder spends from or refunds the pool; only others top it up.
+                      // Only the holder spends from or refunds the pool; anyone, holder included, tops it up.
                       visible: true,
                     },
                     {
@@ -392,7 +392,7 @@ export function ExpenseFormModal({
                       id: "kitty_topup",
                       label: "Top up Kitty",
                       active: form.kind === "kitty_topup",
-                      visible: Boolean(form.kittyHolderId) && !form.isKittyHolder,
+                      visible: Boolean(form.kittyHolderId),
                     },
                     {
                       id: "kitty_refund",
@@ -423,7 +423,9 @@ export function ExpenseFormModal({
                 {!form.kittyHolderId
                   ? "Choose a kitty holder in group settings to use the trip kitty."
                   : form.kind === "kitty_topup"
-                    ? `Your own money into the kitty — split 100% to ${kittyHolderName}.`
+                    ? form.isKittyHolder
+                      ? "Your own money into the kitty you hold. It counts as your share."
+                      : `Your own money into the kitty — split 100% to ${kittyHolderName}.`
                     : form.kind === "kitty_refund"
                       ? "Returns what's left in the kitty to members. Can't exceed the remaining pool."
                       : form.source === "kitty"

@@ -298,7 +298,7 @@ describe("trip kitty rules (UI)", () => {
     ).toBe(75000);
   });
 
-  it("only the holder sees Pay from Kitty / Refund; others see Top up", () => {
+  it("only the holder sees Pay from Kitty / Refund; everyone sees Top up", () => {
     mockHookState.groups = [kittyGroup("u1")];
     setUser(bob);
     const { unmount } = render(
@@ -332,7 +332,7 @@ describe("trip kitty rules (UI)", () => {
     );
     expect(screen.getByRole("button", { name: "Pay from Kitty" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Return leftover \(₹1,000\)/ })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Top up Kitty" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Top up Kitty" })).toBeInTheDocument();
   });
 
   it("hides kitty actions until a holder is chosen", () => {

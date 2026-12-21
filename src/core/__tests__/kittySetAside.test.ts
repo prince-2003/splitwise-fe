@@ -46,6 +46,12 @@ describe("applyKittySetAside", () => {
     expect(kittyNoteFor(kitty, "A")).toContain("You're holding");
   });
 
+  it("counts the holder's own top-ups as their stake", () => {
+    const { balances, kitty } = bal(group, [topup("A", 3000), topup("B", 3000), topup("C", 3000), spend(4500, { A: 1500, B: 1500, C: 1500 })]);
+    expect(balances).toEqual({ A: 0, B: 0, C: 0 });
+    expect(kitty.stakes.find((s) => s.personId === "A")?.paise).toBe(150000);
+  });
+
   it("does nothing when kitty is disabled or has no holder", () => {
     expect(bal({ ...group, kittyEnabled: false }, base).balances.A).toBe(-3000);
     expect(bal({ ...group, kittyHolder: "" }, base).balances.A).toBe(-3000);
