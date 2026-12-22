@@ -38,7 +38,7 @@ export function SidebarNewExpenseButton({
           aria-disabled={!canCreateExpense || undefined}
           whileTap={canCreateExpense ? { scale: 0.96 } : undefined}
           transition={SNAPPY_SPRING}
-          className="w-full min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold flex items-center justify-between hover:opacity-90 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          className="w-full min-h-tap px-4 rounded-full bg-obsidian text-on-obsidian text-body-sm font-semibold flex items-center justify-between hover:opacity-90 aria-disabled:opacity-40 aria-disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <span className="inline-flex items-center gap-2">
             <Icon name="add" size={16} />

@@ -83,7 +83,7 @@ export function IdentityModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Prince"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -105,7 +105,7 @@ export function IdentityModal({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="prince@example.com"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -140,7 +140,7 @@ export function IdentityModal({
                 onClose();
                 onUseRecoveryLink();
               }}
-              className="inline-flex items-center justify-center min-h-[48px] md:min-h-[40px] px-3 rounded-md text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="inline-flex items-center justify-center min-h-tap-lg md:min-h-control px-3 rounded-md text-body-sm text-light-on-surface-muted hover:text-light-on-surface underline decoration-warm-stone underline-offset-4 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Sign in with a link from another device
             </button>

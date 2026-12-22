@@ -12,7 +12,7 @@ interface LedgerFiltersProps {
 }
 
 const CHIP =
-  "min-h-[44px] md:min-h-[36px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
+  "min-h-tap md:min-h-control-sm px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
 const CHIP_ON = "bg-obsidian text-on-obsidian";
 const CHIP_OFF =
   "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface";
@@ -56,7 +56,7 @@ export function LedgerFilters({
             onChange={(e) => setSearch(e.target.value)}
             aria-label={`Search expenses in ${groupName}`}
             placeholder="Search expenses"
-            className="min-h-[44px] md:min-h-[40px] w-full rounded-full bg-light-surface-card border border-light-outline-input pl-10 pr-4 text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-tap md:min-h-control w-full rounded-full bg-light-surface-card border border-light-outline-input pl-10 pr-4 text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
         </div>
 
@@ -65,7 +65,7 @@ export function LedgerFilters({
           aria-expanded={showPanel}
           aria-controls={panelId}
           onClick={() => setOpen((v) => !v)}
-          className={`min-h-[44px] md:min-h-[40px] px-3.5 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+          className={`min-h-tap md:min-h-control px-3.5 rounded-full border text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
             activeCount > 0
               ? "bg-obsidian text-on-obsidian border-transparent"
               : "bg-light-surface-card border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
@@ -74,7 +74,7 @@ export function LedgerFilters({
           <Icon name="tune" size={16} />
           <span>Filter</span>
           {activeCount > 0 && (
-            <span className="tabular-mono text-label-sm">{activeCount}</span>
+            <span className="text-label-sm">{activeCount}</span>
           )}
         </button>
       </div>

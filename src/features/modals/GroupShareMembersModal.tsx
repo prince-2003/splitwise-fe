@@ -360,7 +360,7 @@ export function GroupShareMembersModal({
               type="button"
               aria-pressed={activeTab === "share"}
               onClick={() => setActiveTab("share")}
-              className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
+              className={`min-h-tap-lg md:min-h-control rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                 activeTab === "share"
                   ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -372,7 +372,7 @@ export function GroupShareMembersModal({
               type="button"
               aria-pressed={activeTab === "members"}
               onClick={() => setActiveTab("members")}
-              className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
+              className={`min-h-tap-lg md:min-h-control rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                 activeTab === "members"
                   ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -385,7 +385,7 @@ export function GroupShareMembersModal({
                 type="button"
                 aria-pressed={activeTab === "settings"}
                 onClick={() => setActiveTab("settings")}
-                className={`min-h-[48px] md:min-h-[40px] rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
+                className={`min-h-tap-lg md:min-h-control rounded-full text-label-sm transition-colors duration-150 cursor-pointer ${
                   activeTab === "settings"
                     ? "bg-obsidian text-on-obsidian"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -407,7 +407,7 @@ export function GroupShareMembersModal({
                 type="button"
                 aria-pressed={activeTab !== "settings"}
                 onClick={() => setActiveTab("share")}
-                className={`min-h-[44px] md:min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                className={`min-h-tap md:min-h-control-sm px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
                   activeTab !== "settings"
                     ? "bg-obsidian text-on-obsidian"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -419,7 +419,7 @@ export function GroupShareMembersModal({
                 type="button"
                 aria-pressed={activeTab === "settings"}
                 onClick={() => setActiveTab("settings")}
-                className={`min-h-[44px] md:min-h-[36px] px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
+                className={`min-h-tap md:min-h-control-sm px-4 rounded-full text-label-sm font-semibold transition-colors cursor-pointer ${
                   activeTab === "settings"
                     ? "bg-obsidian text-on-obsidian"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -452,7 +452,7 @@ export function GroupShareMembersModal({
                       disabled={isArchived || savingSettings}
                       value={groupNameInput}
                       onChange={(e) => setGroupNameInput(e.target.value)}
-                      className="min-h-[44px] w-full px-3.5 rounded-lg bg-light-surface-card border border-warm-stone text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-60"
+                      className="min-h-tap w-full px-3.5 rounded-lg bg-light-surface-card border border-warm-stone text-body-md text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-60"
                     />
                   </div>
 
@@ -470,7 +470,7 @@ export function GroupShareMembersModal({
                             disabled={isArchived || savingSettings}
                             onClick={() => setGroupCategoryInput(cat.id)}
                             aria-pressed={selected}
-                            className={`min-h-[40px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-label-sm transition-colors cursor-pointer disabled:opacity-60 ${
+                            className={`min-h-control px-3.5 rounded-full inline-flex items-center gap-1.5 text-label-sm transition-colors cursor-pointer disabled:opacity-60 ${
                               selected
                                 ? "bg-obsidian text-on-obsidian"
                                 : "bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle"
@@ -668,7 +668,7 @@ export function GroupShareMembersModal({
                 value={loadingLink ? "Loading invite link..." : link}
                 onClick={(e) => e.currentTarget.select()}
                 aria-label="Group invite URL"
-                className="flex-1 min-w-0 bg-transparent border-0 p-0 tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                className="flex-1 min-w-0 bg-transparent border-0 p-0 font-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
               />
               <Button
                 size="sm"
@@ -848,7 +848,7 @@ export function GroupShareMembersModal({
                         disabled={invitingId === m.id}
                         aria-label={`Send new invite link to ${m.name}`}
                         onClick={() => void handleSendInvite(m.id, m.name)}
-                        className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+                        className="min-h-tap-lg md:min-h-control px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
                       >
                         {invitingId === m.id ? "Sending..." : "Send new invite link"}
                       </button>
@@ -862,7 +862,7 @@ export function GroupShareMembersModal({
                             disabled={kickingId === m.id || transferringId === m.id}
                             aria-label={`Send access link for ${m.name}`}
                             onClick={() => onRecoverMember(m.id, m.name)}
-                            className="min-h-[48px] md:min-h-[40px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                            className="min-h-tap-lg md:min-h-control px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
                           >
                             Send link
                           </button>

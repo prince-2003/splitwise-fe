@@ -99,8 +99,8 @@ export function ConfirmAction({
 
   const useAriaDisabled = disabled && !!onDisabledClick;
   const buttonSizeClasses = compact
-    ? "min-h-[44px] md:min-h-[36px] px-2.5"
-    : "min-h-[48px] md:min-h-[36px] px-3";
+    ? "min-h-tap md:min-h-control-sm px-2.5"
+    : "min-h-tap-lg md:min-h-control-sm px-3";
 
   if (confirming) {
     return (

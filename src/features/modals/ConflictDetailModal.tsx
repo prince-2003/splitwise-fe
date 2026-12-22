@@ -27,12 +27,11 @@ interface CompareRowProps {
   label: string;
   server: string;
   local: string;
-  mono?: boolean;
   same?: boolean;
 }
 
-function CompareRow({ label, server, local, mono, same }: CompareRowProps) {
-  const valueCls = `text-body-sm break-words ${mono ? "tabular-mono" : ""}`;
+function CompareRow({ label, server, local, same }: CompareRowProps) {
+  const valueCls = "text-body-sm break-words";
   return (
     <div className="grid grid-cols-[minmax(0,5.5rem)_1fr_1fr] gap-x-3 py-1.5 items-start">
       <span className="text-label-sm text-light-on-surface-muted pt-0.5">
@@ -139,7 +138,6 @@ export function ConflictDetailModal({
           label: "Amount",
           server: serverExpense ? formatINR(serverExpense.amount) : "—",
           local: formatINR(conflict.localPayload.amount),
-          mono: true,
         },
         {
           label: "Paid by",
@@ -202,7 +200,7 @@ export function ConflictDetailModal({
               <span>{REASON_LABELS[conflict.reason]}</span>
             </span>
             {typeof conflict.currentVersion === "number" && (
-              <Badge variant="outline" size="sm" className="tabular-mono">
+              <Badge variant="outline" size="sm">
                 Server v{conflict.currentVersion}
               </Badge>
             )}

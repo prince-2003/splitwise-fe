@@ -171,7 +171,7 @@ export function ExpenseConfirmationPanel({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="e.g. I didn't pay for this"
-            className="min-h-[40px] w-full px-3 rounded-lg bg-light-surface-card border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
+            className="min-h-control w-full px-3 rounded-lg bg-light-surface-card border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
           />
           <div className="flex items-center justify-end gap-2">
             <Button

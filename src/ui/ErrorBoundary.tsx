@@ -111,7 +111,7 @@ export class ErrorBoundary extends Component<
                 this.setState((prev) => ({ showDetails: !prev.showDetails }))
               }
               aria-expanded={showDetails}
-              className="min-h-[44px] px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <span>
                 {showDetails ? "Hide diagnostic details" : "Diagnostic details"}
@@ -125,7 +125,7 @@ export class ErrorBoundary extends Component<
             <button
               type="button"
               onClick={() => void this.handleCopyDiagnostics()}
-              className="min-h-[44px] px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle inline-flex items-center gap-1.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="content_copy" size={16} />
               <span>Copy diagnostics</span>

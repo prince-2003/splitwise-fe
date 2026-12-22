@@ -249,14 +249,14 @@ export function FriendsView({
                         {net > 0.01 ? (
                           <span className="text-body-sm text-light-success">
                             Owes you{" "}
-                            <span className="font-mono tabular-mono font-semibold whitespace-nowrap">
+                            <span className="font-mono font-semibold whitespace-nowrap">
                               {formatINR(net)}
                             </span>
                           </span>
                         ) : net < -0.01 ? (
                           <span className="text-body-sm text-light-error">
                             You owe{" "}
-                            <span className="font-mono tabular-mono font-semibold whitespace-nowrap">
+                            <span className="font-mono font-semibold whitespace-nowrap">
                               {formatINR(Math.abs(net))}
                             </span>
                           </span>
@@ -268,7 +268,7 @@ export function FriendsView({
                       </p>
                       {(pendingByFriend[friend.id] ?? 0) > 0 && (
                         <p className="text-caption text-on-amber-tint mt-0.5">
-                          <span className="tabular-mono">
+                          <span>
                             {formatINR(fromPaise(pendingByFriend[friend.id]))}
                           </span>{" "}
                           pending confirmation
@@ -290,7 +290,7 @@ export function FriendsView({
                             cur === friend.id ? null : friend.id
                           )
                         }
-                        className="min-h-[48px] md:min-h-[40px] px-3"
+                        className="min-h-tap-lg md:min-h-control px-3"
                       >
                         <Icon name="person_add" size={16} />
                       </Button>
@@ -302,7 +302,7 @@ export function FriendsView({
                       loading={splittingFriendId === friend.id}
                       loadingText="Opening..."
                       onClick={() => onSplitWithFriend(friend)}
-                      className="min-h-[48px] md:min-h-[40px] px-4"
+                      className="min-h-tap-lg md:min-h-control px-4"
                     >
                       Split
                     </Button>

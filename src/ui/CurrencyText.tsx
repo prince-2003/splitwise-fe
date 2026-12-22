@@ -24,7 +24,7 @@ export function CurrencyText({
 
   return (
     <span
-      className={`tabular-mono ${semanticClass} ${className}`.trim()}
+      className={`${semanticClass} ${className}`.trim()}
       {...rest}
     >
       {formatINR(amount, showSign)}

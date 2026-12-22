@@ -17,7 +17,7 @@ import {
 } from "@/utils/accountRecovery";
 
 const QUIET_LINK =
-  "inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
+  "inline-flex items-center justify-center min-h-tap md:min-h-control-sm px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
 
 /** Card heading with a small back arrow inline at the top-left. */
 function CardHeading({
@@ -358,7 +358,7 @@ export function WelcomeEntryView({
 
               <div className="px-4 py-2.5 border-t border-warm-stone bg-light-surface-subtle/60 flex items-center justify-between gap-2 text-label-sm">
                 <span className="text-light-on-surface-muted">Simplified net</span>
-                <span className="font-mono text-mono-sm font-semibold text-light-on-surface tabular-mono">
+                <span className="font-mono text-mono-sm font-semibold text-light-on-surface">
                   1 transfer settles all
                 </span>
               </div>
@@ -403,7 +403,7 @@ export function WelcomeEntryView({
                         value={recoveryLink}
                         onChange={(e) => setRecoveryLink(e.target.value)}
                         placeholder="Paste your Splitr link here"
-                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-control w-full rounded-lg bg-alabaster border border-light-outline-input px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -460,7 +460,7 @@ export function WelcomeEntryView({
                           type="button"
                           disabled={!!switchingId}
                           onClick={() => void handleSwitchRemembered(acct.id)}
-                          className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-left flex items-center justify-between gap-2 hover:bg-light-surface-subtle cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          className="w-full min-h-tap-lg px-4 rounded-xl bg-light-surface-card border border-warm-stone text-left flex items-center justify-between gap-2 hover:bg-light-surface-subtle cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           <span className="min-w-0">
                             <span className="block text-label-lg font-semibold text-light-on-surface truncate">
@@ -503,7 +503,7 @@ export function WelcomeEntryView({
                       <button
                         type="button"
                         onClick={inviteContext.onPreviewViewOnly}
-                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface-muted underline underline-offset-4"
+                        className="inline-flex items-center justify-center min-h-tap md:min-h-control-sm px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian text-light-on-surface-muted underline underline-offset-4"
                       >
                         Preview group
                       </button>
@@ -550,7 +550,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setName(e.target.value)}
                         placeholder="e.g. Ananya Sharma"
                         required
-                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-control w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -570,7 +570,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="ananya@example.in"
                         required
-                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-control w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 
@@ -625,7 +625,7 @@ export function WelcomeEntryView({
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="ananya@example.in"
                         required
-                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-[40px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                        className="h-[clamp(2.5rem,5.2dvh,3rem)] min-h-control w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                       />
                     </div>
 

@@ -171,7 +171,7 @@ export function DeleteAccountModal({
               setConfirmUnsettledChecked(false);
             }}
             placeholder={accountEmail || "you@example.com"}
-            className="min-h-[44px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-60"
+            className="min-h-tap w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-60"
           />
         </div>
 
@@ -197,7 +197,7 @@ export function DeleteAccountModal({
                 <li key={g.id}>
                   <span className="font-semibold">{g.name}</span>
                   {typeof g.balance === "number" && (
-                    <span className="tabular-mono ml-1.5">
+                    <span className="ml-1.5">
                       ({formatINR(g.balance, true)})
                     </span>
                   )}

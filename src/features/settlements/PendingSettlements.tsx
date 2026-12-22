@@ -78,7 +78,7 @@ export function PendingSettlementActions({
           disabled={busy !== null}
           onClick={() => void run("confirm")}
           aria-label={`Confirm payment${who}`}
-          className="md:!min-h-[36px] !px-3.5"
+          className="md:!min-h-control-sm !px-3.5"
         >
           <Icon name="check" size={14} />
           <span>Confirm</span>

@@ -76,7 +76,7 @@ export function MobileAccountSheet({
               <button
                 type="button"
                 onClick={() => void flushQueue()}
-                className="min-h-[44px] md:min-h-[36px] px-3 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="min-h-tap md:min-h-control-sm px-3 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 Sync now
               </button>
@@ -86,7 +86,7 @@ export function MobileAccountSheet({
                 type="button"
                 onClick={() => void onRefresh()}
                 disabled={isFetching}
-                className="min-h-[44px] md:min-h-[36px] px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="min-h-tap md:min-h-control-sm px-3 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle disabled:opacity-40 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 {isFetching ? "Refreshing..." : "Refresh"}
               </button>
@@ -105,7 +105,7 @@ export function MobileAccountSheet({
                   onClose();
                   setActiveNav("account", null);
                 }}
-                className="w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between gap-3 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="w-full min-h-tap-lg px-4 rounded-xl bg-light-surface-card border border-warm-stone flex items-center justify-between gap-3 text-label-lg font-semibold text-light-on-surface hover:bg-light-surface-subtle cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 <span>Account</span>
                 <span className="flex items-center gap-1 min-w-0 text-label-sm text-light-on-surface-muted font-normal">
@@ -126,7 +126,7 @@ export function MobileAccountSheet({
                     onClose();
                     onOpenAccountLink();
                   }}
-                  className="w-full min-h-[48px] px-4 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center gap-2 text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  className="w-full min-h-tap-lg px-4 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center gap-2 text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <span>Link another device</span>
                 </button>
@@ -141,7 +141,7 @@ export function MobileAccountSheet({
               onClose();
               onOpenIdentity();
             }}
-            className="w-full min-h-[48px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            className="w-full min-h-tap-lg px-4 rounded-full bg-obsidian text-on-obsidian text-label-lg font-semibold cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             Sign in
           </button>

@@ -81,7 +81,7 @@ export function RecurringTemplatesSection({
                         ? "Weekly"
                         : `Monthly on day ${tpl.dayOfMonth}`}{" "}
                       ·{" "}
-                      <span className="tabular-mono font-semibold text-light-on-surface">
+                      <span className="font-semibold text-light-on-surface">
                         {formatINR(tpl.amount)}
                       </span>
                     </p>
@@ -97,7 +97,7 @@ export function RecurringTemplatesSection({
                     loading={postingTemplateId === tpl.id}
                     loadingText="Posting..."
                     onClick={() => void handlePostTemplate(tpl)}
-                    className="!min-h-[44px] md:!min-h-[34px] !px-3"
+                    className="!min-h-tap md:!min-h-[34px] !px-3"
                   >
                     Post {formatINR(tpl.amount)}
                   </Button>
@@ -121,7 +121,7 @@ export function RecurringTemplatesSection({
                           templateIdToAdvance: tpl.id,
                         })
                       }
-                      className="!min-h-[44px] md:!min-h-[34px] !px-3"
+                      className="!min-h-tap md:!min-h-[34px] !px-3"
                     >
                       Edit &amp; Post
                     </Button>
@@ -134,7 +134,7 @@ export function RecurringTemplatesSection({
                     loading={skippingTemplateId === tpl.id}
                     loadingText="Skipping..."
                     onClick={() => void handleSkipTemplate(tpl)}
-                    className="!min-h-[44px] md:!min-h-[34px] !px-2.5"
+                    className="!min-h-tap md:!min-h-[34px] !px-2.5"
                   >
                     Skip
                   </Button>
@@ -194,7 +194,7 @@ export function RecurringTemplatesSection({
                           ? "Weekly"
                           : `Monthly (Day ${tpl.dayOfMonth})`}{" "}
                         · Next: {formatShortDate(tpl.nextDueDate)} ·{" "}
-                        <span className="tabular-mono font-semibold text-light-on-surface">
+                        <span className="font-semibold text-light-on-surface">
                           {formatINR(tpl.amount)}
                         </span>
                       </p>
@@ -210,7 +210,7 @@ export function RecurringTemplatesSection({
                           loading={togglingTemplateId === tpl.id}
                           loadingText="Updating..."
                           onClick={() => void handleTogglePauseTemplate(tpl)}
-                          className="!min-h-[44px] md:!min-h-[32px] !px-2.5"
+                          className="!min-h-tap md:!min-h-[32px] !px-2.5"
                         >
                           {tpl.paused ? "Resume" : "Pause"}
                         </Button>

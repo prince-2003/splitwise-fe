@@ -79,7 +79,7 @@ export function ThemeSwitch({ variant = "compact" }: ThemeSwitchProps) {
               tabIndex={active ? 0 : -1}
               onClick={() => setThemePreference(opt.value)}
               onKeyDown={(e) => onKeyDown(e, i)}
-              className={`min-w-0 ${isSheet ? "min-h-[44px] px-2" : "min-h-[30px] px-1"} rounded-full inline-flex items-center justify-center gap-1.5 text-label-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`min-w-0 ${isSheet ? "min-h-tap px-2" : "min-h-[30px] px-1"} rounded-full inline-flex items-center justify-center gap-1.5 text-label-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 active
                   ? "bg-obsidian text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle"

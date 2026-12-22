@@ -315,7 +315,7 @@ export function DevicesVaultView({
         titleId="devices-heading"
         action={
           devices.length >= 4 ? (
-            <span className="text-label-sm text-light-on-surface-muted tabular-mono">
+            <span className="text-label-sm text-light-on-surface-muted">
               {devices.length} of 5
             </span>
           ) : undefined

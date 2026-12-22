@@ -249,7 +249,7 @@ export function ExpenseDetailModal({
                 Your net impact
               </span>
               <span
-                className={`block mt-0.5 tabular-mono text-mono-md font-semibold ${
+                className={`block mt-0.5 text-mono-md font-semibold ${
                   isInactive || isSettled
                     ? "text-light-on-surface-muted"
                     : impact > 0
@@ -294,7 +294,7 @@ export function ExpenseDetailModal({
                 return (
                   <span
                     key={s.personId}
-                    className="flex items-center justify-between gap-3 py-2 text-mono-sm text-light-on-surface tabular-mono"
+                    className="flex items-center justify-between gap-3 py-2 text-mono-sm text-light-on-surface"
                   >
                     <span className="font-sans text-body-sm font-medium truncate min-w-0">
                       {displayName}
@@ -340,7 +340,7 @@ export function ExpenseDetailModal({
                     loading={clearingDispute}
                     loadingText="Clearing..."
                     onClick={() => void handleClearDispute()}
-                    className="!min-h-[44px] md:!min-h-[32px] !px-2.5"
+                    className="!min-h-tap md:!min-h-[32px] !px-2.5"
                   >
                     Resolve
                   </Button>
@@ -384,7 +384,7 @@ export function ExpenseDetailModal({
                 value={disputeReason}
                 onChange={(e) => setDisputeReason(e.target.value)}
                 placeholder="e.g. Wrong amount or split"
-                className="min-h-[40px] w-full px-3 rounded-lg bg-light-surface-card border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
+                className="min-h-control w-full px-3 rounded-lg bg-light-surface-card border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian"
               />
               <div className="flex items-center justify-end gap-2">
                 <Button

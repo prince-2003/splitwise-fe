@@ -141,7 +141,7 @@ export function ApprovalBanners({
                       <span>
                         Enter this code on your other device:{" "}
                       </span>
-                      <span className="tabular-mono font-semibold tracking-wider text-obsidian">
+                      <span className="font-mono font-semibold tracking-wider text-obsidian">
                         {formatCode(pendingApprovalRequest.code)}
                       </span>
                       <span className="ml-2 text-label-sm text-light-on-surface-muted">
@@ -204,7 +204,7 @@ export function ApprovalBanners({
                   onClick={dismissOutgoingApproval}
                   aria-label="Dismiss approval banner"
                   title="Dismiss"
-                  className="min-h-[48px] min-w-[48px] md:min-h-[40px] md:min-w-[40px] rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                  className="min-h-tap-lg min-w-tap-lg md:min-h-control md:min-w-control rounded-full flex items-center justify-center text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
                 >
                   <Icon name="close" size={16} />
                 </button>

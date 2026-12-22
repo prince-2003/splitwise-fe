@@ -156,7 +156,7 @@ export function SidebarGroups({
                 type="button"
                 aria-current={isSelected ? "page" : undefined}
                 onClick={() => openGroup(group)}
-                className={`w-full min-h-[40px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`w-full min-h-control px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   isSelected
                     ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
                     : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -180,7 +180,7 @@ export function SidebarGroups({
                 </span>
 
                 <span
-                  className={`text-caption leading-4 font-mono tabular-mono font-medium shrink-0 ${
+                  className={`text-caption leading-4 font-medium shrink-0 ${
                     net > 0.01
                       ? "text-light-success"
                       : net < -0.01
@@ -200,7 +200,7 @@ export function SidebarGroups({
                 type="button"
                 aria-expanded={archivedOpen}
                 onClick={() => setArchivedOpen((prev) => !prev)}
-                className="w-full min-h-[44px] md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                className="w-full min-h-tap md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
               >
                 <span>Archived ({archivedVisibleGroups.length})</span>
                 <Icon
@@ -222,7 +222,7 @@ export function SidebarGroups({
                         type="button"
                         aria-current={isSelected ? "page" : undefined}
                         onClick={() => openGroup(group)}
-                        className={`w-full min-h-[44px] md:min-h-[38px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer opacity-80 hover:opacity-100 ${
+                        className={`w-full min-h-tap md:min-h-[38px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-body-sm transition-colors cursor-pointer opacity-80 hover:opacity-100 ${
                           isSelected
                             ? "bg-light-surface-card border border-warm-stone text-light-on-surface font-semibold"
                             : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"

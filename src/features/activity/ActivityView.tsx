@@ -309,7 +309,7 @@ export function ActivityView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(opt.id)}
-                className={`min-h-[44px] md:min-h-[36px] px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`min-h-tap md:min-h-control-sm px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   active
                     ? "bg-obsidian text-on-obsidian"
                     : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
@@ -397,7 +397,7 @@ export function ActivityView({
                             nudge.groupId
                           )
                         }
-                        className="md:!min-h-[36px] !px-3.5"
+                        className="md:!min-h-control-sm !px-3.5"
                       >
                         Settle
                       </Button>
@@ -406,7 +406,7 @@ export function ActivityView({
                       variant="ghost"
                       size="sm"
                       onClick={() => void markNudgeRead(nudge.id)}
-                      className="md:!min-h-[36px] !px-3"
+                      className="md:!min-h-control-sm !px-3"
                     >
                       Dismiss
                     </Button>
@@ -619,7 +619,7 @@ export function ActivityView({
                           <p className="text-body-sm text-light-on-surface-muted truncate">
                             {grp ? `${grp.name} · ` : ""}
                             {payerName} paid{" "}
-                            <span className="tabular-mono">{formatINR(e.amount)}</span>
+                            <span>{formatINR(e.amount)}</span>
                           </p>
                         </div>
                       </div>
@@ -634,7 +634,7 @@ export function ActivityView({
                             currentUserId={currentUserId}
                           />
                         ) : Math.abs(impact) < 0.01 ? (
-                          <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
+                          <span className="font-mono text-mono-md text-light-on-surface-muted block">
                             <span aria-hidden="true">—</span>
                             <span className="sr-only">No change for you</span>
                           </span>

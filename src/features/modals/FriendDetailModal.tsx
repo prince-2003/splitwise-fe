@@ -241,7 +241,7 @@ export function FriendDetailModal({
                               group.id
                             );
                           }}
-                          className="!min-h-[44px] md:!min-h-[36px] !px-3"
+                          className="!min-h-tap md:!min-h-control-sm !px-3"
                         >
                           Settle
                         </Button>
@@ -253,7 +253,7 @@ export function FriendDetailModal({
                           onClose();
                           onOpenGroup(group.id);
                         }}
-                        className="!min-h-[44px] md:!min-h-[36px] !px-3"
+                        className="!min-h-tap md:!min-h-control-sm !px-3"
                       >
                         Open
                       </Button>
@@ -333,7 +333,7 @@ export function FriendDetailModal({
               disabled={!!splittingFriendId}
               loading={splittingFriendId === friend.id}
               loadingText="Opening..."
-              className="w-full min-h-[48px]"
+              className="w-full min-h-tap-lg"
             >
               <Icon name="add" size={17} />
               <span>Split expense</span>
@@ -343,7 +343,7 @@ export function FriendDetailModal({
                 variant="secondary"
                 onClick={() => setConfirmingAddPeople(true)}
                 disabled={!!splittingFriendId}
-                className="w-full min-h-[48px] mt-2"
+                className="w-full min-h-tap-lg mt-2"
               >
                 <Icon name="person_add" size={17} />
                 <span>Add people</span>

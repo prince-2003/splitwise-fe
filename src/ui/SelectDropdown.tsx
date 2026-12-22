@@ -162,8 +162,8 @@ export function SelectDropdown({
 
   const triggerClass =
     variant === "pill"
-      ? "min-h-[48px] md:min-h-[40px] w-full px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle"
-      : "min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface hover:border-light-outline-strong";
+      ? "min-h-tap-lg md:min-h-control w-full px-4 rounded-full bg-light-surface-card border border-warm-stone text-label-sm font-semibold text-light-on-surface hover:bg-light-surface-subtle"
+      : "min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-warm-stone text-body-md text-light-on-surface hover:border-light-outline-strong";
 
   return (
     <div
@@ -226,7 +226,7 @@ export function SelectDropdown({
                     setOpen(false);
                     triggerRef.current?.focus();
                   }}
-                  className={`w-full min-h-[44px] md:min-h-[38px] px-3.5 py-1.5 text-left flex items-center justify-between gap-2 text-body-sm transition-colors ${
+                  className={`w-full min-h-tap md:min-h-[38px] px-3.5 py-1.5 text-left flex items-center justify-between gap-2 text-body-sm transition-colors ${
                     opt.disabled
                       ? "opacity-45 cursor-not-allowed text-light-on-surface-muted"
                       : isSelected || isActive

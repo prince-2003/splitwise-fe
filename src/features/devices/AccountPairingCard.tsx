@@ -170,13 +170,13 @@ export function AccountPairingCard({
             type="button"
             onClick={handleShow}
             aria-label="Show QR code"
-            className="ml-auto min-h-[44px] md:min-h-[40px] px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-light-surface-subtle transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            className="ml-auto min-h-tap md:min-h-control px-3.5 rounded-full bg-light-surface-card border border-warm-stone text-light-on-surface text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer hover:bg-light-surface-subtle transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             <span className="whitespace-nowrap">Show QR<span className="hidden sm:inline"> code</span></span>
           </button>
         ) : (
           <div className="ml-auto flex items-center gap-1 shrink-0">
-            <span className="px-1 text-label-sm text-light-on-surface-muted tabular-mono">
+            <span className="px-1 text-label-sm text-light-on-surface-muted">
               {secondsLeft > 0 ? `${mins}:${secs}` : "Expired"}
             </span>
             <button
@@ -185,7 +185,7 @@ export function AccountPairingCard({
               disabled={linkLoading}
               aria-label="Regenerate pairing link"
               title="Regenerate pairing link"
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center disabled:opacity-45 cursor-pointer transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap min-w-tap md:min-h-control-sm md:min-w-control-sm rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center disabled:opacity-45 cursor-pointer transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon
                 name="refresh"
@@ -198,7 +198,7 @@ export function AccountPairingCard({
               onClick={handleHide}
               aria-label="Hide QR and cancel link"
               title="Hide QR and cancel link"
-              className="min-h-[44px] min-w-[44px] md:min-h-[36px] md:min-w-[36px] rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center cursor-pointer transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap min-w-tap md:min-h-control-sm md:min-w-control-sm rounded-full text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center cursor-pointer transition-colors shrink-0 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="close" size={15} />
             </button>
@@ -222,7 +222,7 @@ export function AccountPairingCard({
               type="button"
               disabled={linkLoading}
               onClick={() => void loadAccountLink(true)}
-              className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
@@ -235,7 +235,7 @@ export function AccountPairingCard({
               type="button"
               disabled={linkLoading}
               onClick={() => void loadAccountLink(true)}
-              className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name="refresh" size={14} />
               <span>Generate new</span>
@@ -275,7 +275,7 @@ export function AccountPairingCard({
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="min-h-[44px] px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap px-4 rounded-full bg-obsidian text-on-obsidian text-label-sm font-semibold inline-flex items-center gap-1.5 shrink-0 cursor-pointer hover:opacity-90 transition-opacity focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <Icon name={copied ? "check" : "content_copy"} size={14} />
               <span>{copied ? "Copied" : "Copy"}</span>

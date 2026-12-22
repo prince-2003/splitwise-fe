@@ -100,7 +100,7 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
         type="button"
         onClick={() => onDismiss(t.id)}
         aria-label={`Dismiss notification: ${t.message}`}
-        className="relative min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian focus-visible:outline-on-obsidian -mr-2 shrink-0 cursor-pointer transition-colors"
+        className="relative min-w-tap min-h-tap flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian focus-visible:outline-on-obsidian -mr-2 shrink-0 cursor-pointer transition-colors"
       >
         <Icon name="close" size={14} />
       </button>

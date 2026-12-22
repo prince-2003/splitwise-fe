@@ -199,7 +199,7 @@ export function NetPositionAndSettlementsPanel({
               type="button"
               aria-expanded={transfersExpanded}
               onClick={() => setTransfersExpanded((prev) => !prev)}
-              className="mt-2 -ml-1 min-h-[44px] px-1 inline-flex items-center gap-1.5 rounded-md text-label-sm font-semibold text-light-on-surface cursor-pointer hover:opacity-80 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="mt-2 -ml-1 min-h-tap px-1 inline-flex items-center gap-1.5 rounded-md text-label-sm font-semibold text-light-on-surface cursor-pointer hover:opacity-80 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <span>{modeTitle}</span>
               <span aria-hidden="true" className="font-normal text-light-on-surface-muted">
@@ -385,7 +385,7 @@ export function NetPositionAndSettlementsPanel({
                           <p className="text-label-sm text-on-amber-tint inline-flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber shrink-0" aria-hidden="true" />
                             <span>
-                              <span className="tabular-mono">{formatINR(pendingAmt)}</span>{" "}
+                              <span>{formatINR(pendingAmt)}</span>{" "}
                               pending confirmation
                             </span>
                           </p>
@@ -414,7 +414,7 @@ export function NetPositionAndSettlementsPanel({
                                     );
                                   }
                                 }}
-                                className="md:!min-h-[36px] !px-3 gap-1.5"
+                                className="md:!min-h-control-sm !px-3 gap-1.5"
                               >
                                 <Icon name="notifications" size={14} />
                                 <span>
@@ -438,7 +438,7 @@ export function NetPositionAndSettlementsPanel({
                                     groupId
                                   )
                                 }
-                                className="md:!min-h-[36px] !px-3"
+                                className="md:!min-h-control-sm !px-3"
                               >
                                 Mark received
                               </Button>
@@ -455,7 +455,7 @@ export function NetPositionAndSettlementsPanel({
                                     groupId
                                   )
                                 }
-                                className="md:!min-h-[36px] !px-3.5"
+                                className="md:!min-h-control-sm !px-3.5"
                               >
                                 {remainingToSettle < edge.amount
                                   ? `Settle up (${formatINR(remainingToSettle)})`
@@ -754,7 +754,7 @@ export function RightInspector({
                                 );
                               }
                             }}
-                            className="md:!min-h-[36px] !px-3"
+                            className="md:!min-h-control-sm !px-3"
                           >
                             {friendReminded ? "Reminded" : "Remind"}
                           </Button>
@@ -773,7 +773,7 @@ export function RightInspector({
                                 group.id
                               )
                             }
-                            className="md:!min-h-[36px] !px-3.5"
+                            className="md:!min-h-control-sm !px-3.5"
                           >
                             Settle
                           </Button>
@@ -782,7 +782,7 @@ export function RightInspector({
                           variant="ghost"
                           size="sm"
                           onClick={openGroup}
-                          className="md:!min-h-[36px] !px-3"
+                          className="md:!min-h-control-sm !px-3"
                         >
                           Open
                         </Button>

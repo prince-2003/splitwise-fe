@@ -8,7 +8,7 @@ import { Button } from "@/ui/Button";
 type Phase = "intro" | "claiming" | "code" | "verify" | "mismatch";
 
 const INPUT_CLASS =
-  "min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-base md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian";
+  "min-h-tap-lg w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-base md:text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian";
 
 /** "as***@gmail.com" -> does a full address plausibly match the hint? (The server decides for real.) */
 function matchesMaskedEmail(email: string, masked: string): boolean {
@@ -185,7 +185,7 @@ export function ClaimInviteSheet() {
                 type="button"
                 variant="primary"
                 onClick={() => void claimSigned()}
-                className="w-full min-h-[48px]"
+                className="w-full min-h-tap-lg"
               >
                 Accept invite
               </Button>
@@ -220,7 +220,7 @@ export function ClaimInviteSheet() {
                   {error}
                 </p>
               )}
-              <Button type="submit" variant="primary" className="w-full min-h-[48px]">
+              <Button type="submit" variant="primary" className="w-full min-h-tap-lg">
                 Email me a code
               </Button>
             </form>
@@ -274,7 +274,7 @@ export function ClaimInviteSheet() {
                 type="button"
                 variant="primary"
                 onClick={() => void handleSwitchAccount()}
-                className="w-full min-h-[48px]"
+                className="w-full min-h-tap-lg"
               >
                 Switch account
               </Button>
@@ -285,7 +285,7 @@ export function ClaimInviteSheet() {
             <button
               type="button"
               onClick={() => setPendingClaim(null)}
-              className="min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               Not now
             </button>

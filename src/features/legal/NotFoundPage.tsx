@@ -29,7 +29,7 @@ export function NotFoundPage() {
       </p>
       <a
         href="/"
-        className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-obsidian px-6 min-h-[44px] font-semibold text-on-obsidian hover:bg-obsidian/90 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+        className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-obsidian px-6 min-h-tap font-semibold text-on-obsidian hover:bg-obsidian/90 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
       >
         Go to Splitr
       </a>

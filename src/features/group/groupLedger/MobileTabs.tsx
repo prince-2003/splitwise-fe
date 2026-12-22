@@ -25,7 +25,7 @@ export function MobileTabs({ mobileTab, onChange }: MobileTabsProps) {
             type="button"
             aria-pressed={active}
             onClick={() => onChange(tab.id)}
-            className={`min-h-[44px] rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+            className={`min-h-tap rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
               active
                 ? "bg-obsidian text-on-obsidian"
                 : "text-light-on-surface-muted hover:text-light-on-surface"

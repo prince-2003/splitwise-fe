@@ -65,7 +65,7 @@ export function SidebarNav({
                       ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                       : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                   }`
-                : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                : `w-full min-h-control px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
                       ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                       : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
@@ -114,7 +114,7 @@ export function SidebarNav({
                     ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                     : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                 }`
-              : `w-full min-h-[40px] px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              : `w-full min-h-control px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
                     ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
                     : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"

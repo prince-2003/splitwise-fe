@@ -63,6 +63,12 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
+  /* Tap-size tokens */
+  --spacing-tap: 44px;
+  --spacing-tap-lg: 48px;
+  --spacing-control: 40px;
+  --spacing-control-sm: 36px;
+
   --text-editorial-xl: clamp(2.25rem, 4.2vw, 3.25rem);
   --text-editorial-xl--line-height: 1.08;
   --text-editorial-xl--letter-spacing: -0.03em;
@@ -263,18 +269,6 @@
 
 .bg-ledger-paper {
   background-color: var(--color-alabaster);
-}
-
-.tabular-mono {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1, "zero" 1;
-}
-
-.font-mono-nums {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  font-feature-settings: "tnum" 1, "zero" 1;
 }
 
 @utility no-scrollbar {

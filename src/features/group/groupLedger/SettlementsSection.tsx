@@ -108,7 +108,7 @@ export function SettlementsSection({
         </h2>
         {allGroupSettlements.length > 10 && (
         <div className="flex items-center gap-2">
-          <span className="text-label-sm text-light-on-surface-muted tabular-mono">
+          <span className="text-label-sm text-light-on-surface-muted">
             {groupSettlements.length} of {allGroupSettlements.length} shown
           </span>
           {(

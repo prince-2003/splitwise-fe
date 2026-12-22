@@ -186,7 +186,7 @@ export function AppShell({
   const renderMobileStatusPill = () => {
     if (!isOnline) {
       return (
-        <span className="min-h-[48px] min-w-0 inline-flex items-center">
+        <span className="min-h-tap-lg min-w-0 inline-flex items-center">
           <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
             <span className="truncate">
@@ -199,7 +199,7 @@ export function AppShell({
 
     if (isSyncingQueue) {
       return (
-        <span className="min-h-[48px] min-w-0 inline-flex items-center">
+        <span className="min-h-tap-lg min-w-0 inline-flex items-center">
           <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span
               className="w-2 h-2 rounded-full bg-amber motion-safe:animate-pulse shrink-0"
@@ -216,7 +216,7 @@ export function AppShell({
         <button
           type="button"
           onClick={() => void flushQueue()}
-          className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          className="min-h-tap-lg min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
@@ -234,7 +234,7 @@ export function AppShell({
           onClick={() => (onRefresh ? void onRefresh() : undefined)}
           aria-label="Couldn't refresh. Tap to retry"
           title={syncError}
-          className="min-h-[48px] min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          className="min-h-tap-lg min-w-0 inline-flex items-center rounded-full cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <span className="inline-flex items-center gap-1.5 max-w-[140px] truncate px-2.5 py-1 rounded-full bg-amber-tint text-on-amber-tint text-label-sm font-semibold">
             <span className="w-2 h-2 rounded-full bg-amber shrink-0" aria-hidden="true" />
@@ -279,7 +279,7 @@ export function AppShell({
               }
             }}
             aria-label={currentUser ? `${currentUser.name} account menu` : "Sign in"}
-            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-label-sm font-semibold shrink-0 cursor-pointer transition-transform duration-100 active:scale-95 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            className="w-11 h-11 min-w-tap min-h-tap rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-label-sm font-semibold shrink-0 cursor-pointer transition-transform duration-100 active:scale-[0.96] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             {currentUser ? getInitials(currentUser.name) : "?"}
           </button>
@@ -372,7 +372,7 @@ export function AppShell({
             onClick={onNewExpense}
             aria-disabled={!canCreateExpense || undefined}
             aria-label="New expense"
-            whileTap={canCreateExpense ? { scale: 0.92 } : undefined}
+            whileTap={canCreateExpense ? { scale: 0.96 } : undefined}
             transition={SNAPPY_SPRING}
             className="absolute -top-7 left-1/2 -translate-x-1/2 z-20 w-14 h-14 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center shadow-md ring-1 ring-obsidian/10 aria-disabled:bg-light-outline-strong aria-disabled:text-light-on-surface-muted aria-disabled:shadow-none aria-disabled:ring-0 aria-disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
@@ -389,7 +389,7 @@ export function AppShell({
                   : undefined
               }
               onClick={() => setActiveNav("dashboard", null)}
-              className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`relative min-w-0 min-h-tap-lg rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "dashboard" || activeNav === "group"
                   ? "text-light-on-surface"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -419,7 +419,7 @@ export function AppShell({
                   : "Activity"
               }
               onClick={() => setActiveNav("activity", null)}
-              className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`relative min-w-0 min-h-tap-lg rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "activity"
                   ? "text-light-on-surface"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -448,14 +448,14 @@ export function AppShell({
             </button>
 
             {/* Slot 3: Spacer under the concentric cradled + FAB */}
-            <div aria-hidden="true" className="h-[48px]" />
+            <div aria-hidden="true" className="h-tap-lg" />
 
             {/* Slot 4: Friends */}
             <button
               type="button"
               aria-current={activeNav === "friends" ? "page" : undefined}
               onClick={() => setActiveNav("friends", null)}
-              className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`relative min-w-0 min-h-tap-lg rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 activeNav === "friends"
                   ? "text-light-on-surface"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -481,7 +481,7 @@ export function AppShell({
                 type="button"
                 aria-current={activeNav === "devices" ? "page" : undefined}
                 onClick={() => setActiveNav("devices", null)}
-                className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`relative min-w-0 min-h-tap-lg rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
                     ? "text-light-on-surface"
                     : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -507,7 +507,7 @@ export function AppShell({
                 onClick={() =>
                   onOpenVerify ? onOpenVerify() : setActiveNav("devices", null)
                 }
-                className={`relative min-w-0 min-h-[48px] rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`relative min-w-0 min-h-tap-lg rounded-lg flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
                     ? "text-light-on-surface"
                     : "text-on-amber-tint hover:text-light-on-surface"
@@ -531,7 +531,7 @@ export function AppShell({
                 type="button"
                 disabled
                 aria-disabled="true"
-                className="relative min-w-0 min-h-[48px] flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
+                className="relative min-w-0 min-h-tap-lg flex flex-col items-center justify-center gap-0.5 text-light-on-surface-muted opacity-35 cursor-not-allowed"
               >
                 <Icon name="devices" size={22} />
                 <span className="whitespace-nowrap text-micro font-semibold">

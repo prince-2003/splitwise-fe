@@ -83,9 +83,9 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
 const HAPTIC_VARIANTS: ReadonlySet<ButtonVariant> = new Set(["primary", "danger"]);
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  md: "min-h-[48px] px-5 text-label-lg",
-  sm: "min-h-[48px] md:min-h-[40px] px-3.5 text-label-sm",
-  icon: "min-h-[48px] min-w-[48px] p-0",
+  md: "min-h-tap-lg px-5 text-label-lg",
+  sm: "min-h-tap-lg md:min-h-control px-3.5 text-label-sm",
+  icon: "min-h-tap-lg min-w-tap-lg p-0",
 };
 
 export function Button({

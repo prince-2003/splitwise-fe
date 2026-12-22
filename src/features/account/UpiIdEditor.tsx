@@ -56,7 +56,7 @@ export function UpiIdEditor() {
             value={upiInput}
             onChange={(e) => setUpiInput(e.target.value)}
             placeholder="name@okaxis"
-            className="min-h-[44px] flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-light-outline-input font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+            className="min-h-tap flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-light-outline-input font-mono text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
           />
           <Button
             type="submit"
@@ -65,7 +65,7 @@ export function UpiIdEditor() {
             loading={savingUpi}
             loadingText="Saving..."
             aria-label="Save UPI ID"
-            className="!min-h-[44px] shrink-0"
+            className="!min-h-tap shrink-0"
           >
             Save
           </Button>
@@ -93,7 +93,7 @@ export function UpiIdEditor() {
                   setSavingUpi(false);
                 }
               }}
-              className="!min-h-[44px] shrink-0 !px-3"
+              className="!min-h-tap shrink-0 !px-3"
             >
               Clear
             </Button>

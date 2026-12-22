@@ -132,7 +132,7 @@ export function InviteLandingView({
                   <button
                     type="button"
                     onClick={handlePreview}
-                    className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                    className="inline-flex items-center justify-center min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
                     Preview group
                   </button>

@@ -355,7 +355,7 @@ export function DashboardView({
                 aria-invalid={linkError ? true : undefined}
                 aria-describedby={linkError ? "dashboard-unlock-error" : undefined}
                 placeholder="Paste your Splitr invite or device link"
-                className="min-h-[48px] flex-1 min-w-0 px-4 rounded-full border border-light-outline-input bg-alabaster font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                className="min-h-tap-lg flex-1 min-w-0 px-4 rounded-full border border-light-outline-input bg-alabaster font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
               />
               <Button
                 type="submit"
@@ -441,7 +441,7 @@ export function DashboardView({
                           ? openEmailSheet("verify")
                           : setActiveNav("group", g.id)
                       }
-                      className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl px-3.5 py-3 sm:px-4 min-h-[64px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.98] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                      className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl px-3.5 py-3 sm:px-4 min-h-[64px] flex items-center justify-between gap-3 transition-transform duration-100 active:scale-[0.96] hover:border-light-outline-strong cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="w-10 h-10 rounded-xl bg-obsidian text-on-obsidian flex items-center justify-center shrink-0">
@@ -467,7 +467,7 @@ export function DashboardView({
                                   </>
                                 )}{" "}
                                 ·{" "}
-                                <span className="tabular-mono">
+                                <span>
                                   <AnimatedAmount amount={totalSpend} />
                                 </span>{" "}
                                 spent
@@ -506,7 +506,7 @@ export function DashboardView({
                           ) : (
                             <div>
                               <span
-                                className={`block tabular-mono text-mono-md font-semibold ${
+                                className={`block text-mono-md font-semibold ${
                                   net > 0 ? "text-light-success" : "text-light-error"
                                 }`}
                               >
@@ -536,7 +536,7 @@ export function DashboardView({
                   type="button"
                   aria-expanded={archivedOpen}
                   onClick={() => setArchivedOpen((prev) => !prev)}
-                  className="min-h-[44px] md:min-h-[36px] -ml-1 px-1 inline-flex items-center gap-1.5 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                  className="min-h-tap md:min-h-control-sm -ml-1 px-1 inline-flex items-center gap-1.5 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                 >
                   <Icon name="archive" size={14} />
                   <span>Archived ({archivedDisplayGroups.length})</span>
@@ -562,7 +562,7 @@ export function DashboardView({
                           key={g.id}
                           type="button"
                           onClick={() => setActiveNav("group", g.id)}
-                          className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 min-h-[48px] flex items-center justify-between gap-3 opacity-80 hover:opacity-100 hover:border-light-outline-strong transition cursor-pointer"
+                          className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 min-h-tap-lg flex items-center justify-between gap-3 opacity-80 hover:opacity-100 hover:border-light-outline-strong transition cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-10 h-10 rounded-xl bg-light-surface-subtle border border-warm-stone text-light-on-surface-muted flex items-center justify-center shrink-0">
@@ -584,7 +584,7 @@ export function DashboardView({
                                 {g.memberIds.length}{" "}
                                 {g.memberIds.length === 1 ? "member" : "members"}{" "}
                                 ·{" "}
-                                <span className="tabular-mono">
+                                <span>
                                   <AnimatedAmount amount={totalSpend} />
                                 </span>
                               </p>
@@ -650,7 +650,7 @@ export function DashboardView({
                 variant="ghost"
                 size="sm"
                 onClick={handleDismissRecoveryNudge}
-                className="md:min-h-[40px]"
+                className="md:min-h-control"
               >
                 Not now
               </Button>
@@ -658,7 +658,7 @@ export function DashboardView({
                 variant="primary"
                 size="sm"
                 onClick={() => setActiveNav("devices")}
-                className="md:min-h-[40px] min-w-[80px]"
+                className="md:min-h-control min-w-[80px]"
               >
                 Set up
               </Button>
@@ -677,7 +677,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={() => setActiveNav("activity", null)}
-              className="-mr-2 min-h-[44px] md:min-h-[36px] px-2 rounded-md inline-flex items-center gap-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              className="-mr-2 min-h-tap md:min-h-control-sm px-2 rounded-md inline-flex items-center gap-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               <span>View all</span>
               <Icon name="chevron_right" size={16} />
@@ -733,7 +733,7 @@ export function DashboardView({
                       <p className="text-body-sm text-light-on-surface-muted truncate">
                         {formatShortDate(e.date)} · {grp?.name ? `${grp.name} · ` : ""}
                         {payerLabel} paid{" "}
-                        <span className="tabular-mono">{formatINR(e.amount)}</span>
+                        <span>{formatINR(e.amount)}</span>
                       </p>
                     </div>
                   </div>
@@ -746,7 +746,7 @@ export function DashboardView({
                         {expenseStatusOf(e) === "rejected" ? "Rejected" : "Pending"}
                       </StatusTag>
                     ) : Math.abs(impact) < 0.01 ? (
-                      <span className="font-mono text-mono-md text-light-on-surface-muted tabular-mono block">
+                      <span className="font-mono text-mono-md text-light-on-surface-muted block">
                         <span aria-hidden="true">—</span>
                         <span className="sr-only">No change for you</span>
                       </span>

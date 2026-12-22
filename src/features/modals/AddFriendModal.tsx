@@ -88,7 +88,7 @@ export function AddFriendModal({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Kabir Mehta"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -110,7 +110,7 @@ export function AddFriendModal({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="kabir@example.com"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 

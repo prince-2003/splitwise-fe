@@ -275,7 +275,7 @@ export function SecurityRecoverySections({
                       isLowRemainingCodes ? "text-on-amber-tint font-semibold" : ""
                     }`}
                   >
-                    <span className="tabular-mono">
+                    <span>
                       {recoveryStatus.remainingCount} of {recoveryStatus.totalCount}{" "}
                       remaining
                     </span>
@@ -343,7 +343,7 @@ export function SecurityRecoverySections({
               {revealedCodes.map((code, index) => (
                 <div
                   key={`${index}-${code}`}
-                  className="min-w-0 px-2 py-2.5 rounded-lg bg-light-surface-subtle font-mono text-mono-md tracking-tight font-semibold text-light-on-surface tabular-mono text-center select-all"
+                  className="min-w-0 px-2 py-2.5 rounded-lg bg-light-surface-subtle font-mono text-mono-md tracking-tight font-semibold text-light-on-surface text-center select-all"
                 >
                   {code}
                 </div>

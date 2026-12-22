@@ -48,7 +48,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
           <span className="text-caption font-semibold uppercase tracking-wider text-light-on-surface-muted block">
             Ledger Receipt
           </span>
-          <p className="text-title-md font-semibold text-obsidian truncate tabular-mono">
+          <p className="text-title-md font-semibold text-obsidian truncate">
             Sunday House Dinner · ₹1,800
           </p>
         </div>
@@ -67,7 +67,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
               setSplitMode("equal");
               onInteract?.();
             }}
-            className={`min-h-[44px] md:min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
+            className={`min-h-tap md:min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
               splitMode === "equal"
                 ? "bg-obsidian text-on-obsidian"
                 : "text-light-on-surface-muted hover:text-obsidian"
@@ -82,7 +82,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
               setSplitMode("shares");
               onInteract?.();
             }}
-            className={`min-h-[44px] md:min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
+            className={`min-h-tap md:min-h-[30px] px-2.5 rounded-md text-caption font-semibold transition-colors cursor-pointer whitespace-nowrap focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-obsidian ${
               splitMode === "shares"
                 ? "bg-obsidian text-on-obsidian"
                 : "text-light-on-surface-muted hover:text-obsidian"
@@ -108,7 +108,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
                 {row.name}
               </span>
               {row.shareMultiplier && (
-                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-light-surface-subtle border border-warm-stone font-mono text-caption font-semibold text-light-on-surface-muted tabular-mono">
+                <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-light-surface-subtle border border-warm-stone text-caption font-semibold text-light-on-surface-muted">
                   {row.shareMultiplier}
                 </span>
               )}
@@ -167,7 +167,7 @@ function SlideObsidianSettlement() {
         className="flex items-center px-4 py-1.5 bg-obsidian"
       >
         <div className="flex-1 border-t border-on-obsidian/12" aria-hidden="true" />
-        <span className="mx-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-obsidian-inset border border-on-obsidian/12 text-caption font-mono text-on-obsidian/75 shrink-0">
+        <span className="mx-3 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-obsidian-inset border border-on-obsidian/12 text-caption text-on-obsidian/75 shrink-0">
           <Icon
             name="arrow_downward"
             size={12}
@@ -194,7 +194,7 @@ function SlideObsidianSettlement() {
             1 transfer settles all
           </span>
         </div>
-        <span className="tabular-mono text-mono-sm font-semibold text-emerald shrink-0">
+        <span className="text-mono-sm font-semibold text-emerald shrink-0">
           Arjun → You · ₹900
         </span>
       </motion.div>
@@ -224,7 +224,7 @@ function SlideOfflineVault() {
             />
             <span>Device vault</span>
           </span>
-          <span className="text-caption font-mono text-light-on-surface-muted tabular-mono">
+          <span className="text-caption text-light-on-surface-muted">
             Local-first
           </span>
         </div>
@@ -245,7 +245,7 @@ function SlideOfflineVault() {
               initial={{ opacity: 0.6 }}
               animate={{ opacity: 1 }}
               transition={{ duration: 0.16, ease: EASE_TACTILE }}
-              className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-tint border border-amber/35 font-mono text-caption font-semibold text-on-amber-tint"
+              className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-tint border border-amber/35 text-caption font-semibold text-on-amber-tint"
             >
               Pending offline
             </motion.span>
@@ -265,7 +265,7 @@ function SlideOfflineVault() {
               initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.2, delay: 0.14, ease: EASE_TACTILE }}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-tint border border-emerald/35 font-mono text-caption font-semibold text-on-emerald-tint"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-tint border border-emerald/35 text-caption font-semibold text-on-emerald-tint"
             >
               <Icon
                 name="check_circle"
@@ -284,15 +284,15 @@ function SlideOfflineVault() {
           transition={{ duration: 0.2, delay: 0.18, ease: EASE_TACTILE }}
           className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] bg-light-surface-card flex flex-wrap items-center gap-1.5"
         >
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon name="key" size={12} className="text-obsidian shrink-0" />
             <span>Passkey</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon name="shield" size={12} className="text-obsidian shrink-0" />
             <span>8 Backup codes</span>
           </span>
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone font-mono text-caption font-semibold text-obsidian whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-alabaster border border-warm-stone text-caption font-semibold text-obsidian whitespace-nowrap">
             <Icon
               name="qr_code_2"
               size={12}
@@ -443,7 +443,7 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
           <button
             type="button"
             onClick={onComplete}
-            className="min-h-[40px] px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-obsidian hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+            className="min-h-control px-3 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-obsidian hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           >
             Skip
           </button>
@@ -570,7 +570,7 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
                       variant="secondary"
                       onClick={handlePrev}
                       aria-label="Previous"
-                      className="px-4 min-h-[44px]!"
+                      className="px-4 min-h-tap!"
                     >
                       <Icon name="arrow_back" size={18} />
                       <span className="hidden sm:inline">Previous</span>
@@ -588,7 +588,7 @@ export function OnboardingCarousel({ onComplete }: OnboardingCarouselProps) {
                   type="button"
                   variant="primary"
                   onClick={handleNext}
-                  className="w-full min-h-[44px]!"
+                  className="w-full min-h-tap!"
                 >
                   <span>{isLast ? "Get started" : "Next"}</span>
                   {!isLast && <Icon name="arrow_forward" size={18} />}

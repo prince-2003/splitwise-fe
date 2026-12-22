@@ -44,7 +44,7 @@ export function GroupHeader({
         <button
           type="button"
           onClick={() => setActiveNav("dashboard", null)}
-          className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer min-h-[44px] md:min-h-[32px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          className="-ml-1 inline-flex items-center gap-1 rounded-md px-1 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer min-h-tap md:min-h-[32px] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           <Icon name="arrow_back" size={16} />
           <span>All groups</span>
@@ -62,7 +62,7 @@ export function GroupHeader({
           </h1>
           <p className="text-body-sm text-light-on-surface-muted truncate">
             {memberCount} {memberCount === 1 ? "member" : "members"} ·{" "}
-            <span className="tabular-mono">
+            <span>
               <AnimatedAmount amount={totalSpend} />
             </span>{" "}
             spent
@@ -75,7 +75,7 @@ export function GroupHeader({
             size="sm"
             aria-label="Share & members"
             onClick={() => onShareGroup(activeGroup.id)}
-            className="!min-w-[44px] !px-0 md:!px-3.5 gap-1.5"
+            className="!min-w-tap !px-0 md:!px-3.5 gap-1.5"
           >
             <Icon name="person_add" size={17} />
             <span className="hidden md:inline">Share</span>
@@ -86,7 +86,7 @@ export function GroupHeader({
             aria-label="More group options"
             aria-haspopup="dialog"
             onClick={() => setOptionsOpen(true)}
-            className="!min-w-[44px] !px-0"
+            className="!min-w-tap !px-0"
           >
             <Icon name="more_horiz" size={18} />
           </Button>

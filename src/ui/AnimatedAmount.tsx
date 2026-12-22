@@ -51,7 +51,7 @@ export function AnimatedAmount({
   const shown = display === amount ? amount : Math.round(display * 100) / 100;
 
   return (
-    <span className={`tabular-mono ${className}`.trim()}>
+    <span className={className}>
       <span aria-hidden="true">{formatINR(shown, showSign)}</span>
       <span className="sr-only">{final}</span>
     </span>

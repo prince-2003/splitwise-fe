@@ -145,7 +145,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
 
   const isSheet = variant === "sheet";
   const btnBase = `${
-    isSheet ? "min-h-[44px] px-4" : "min-h-[44px] md:min-h-[34px] px-2.5"
+    isSheet ? "min-h-tap px-4" : "min-h-tap md:min-h-[34px] px-2.5"
   } rounded-full text-label-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian`;
   const dangerBtn = `${btnBase} bg-light-error text-on-obsidian hover:opacity-90`;
   const secondaryBtn = `${btnBase} bg-alabaster border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle`;
@@ -164,8 +164,8 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
           onClick={start}
           className={
             isSheet
-              ? "w-full min-h-[48px] px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center gap-2 text-label-lg font-semibold cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-              : "w-full min-h-[44px] md:min-h-0 flex items-center gap-2 px-1.5 py-1 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              ? "w-full min-h-tap-lg px-4 rounded-xl bg-light-surface-card border border-warm-stone text-light-on-surface hover:bg-light-surface-subtle flex items-center justify-center gap-2 text-label-lg font-semibold cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+              : "w-full min-h-tap md:min-h-0 flex items-center gap-2 px-1.5 py-1 rounded-md text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer disabled:opacity-60 focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
           }
         >
           {!isSheet && <Icon name="swap_horiz" size={14} />}

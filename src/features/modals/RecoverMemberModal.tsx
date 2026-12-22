@@ -104,7 +104,7 @@ export function RecoverMemberModal({
               value={loading ? "Generating sign-in link..." : url}
               onClick={(e) => e.currentTarget.select()}
               aria-label="Sign-in link URL"
-              className="flex-1 min-w-0 bg-transparent border-0 p-0 tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+              className="flex-1 min-w-0 bg-transparent border-0 p-0 font-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
             />
             <Button
               size="sm"

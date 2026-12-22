@@ -195,7 +195,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Goa Trip"
-            className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
         </div>
 
@@ -212,7 +212,7 @@ export function CreateGroupModal({ isOpen, onClose }: CreateGroupModalProps) {
                   type="button"
                   onClick={() => setCategory(cat.id)}
                   aria-pressed={selected}
-                  className={`min-h-[48px] md:min-h-[40px] px-3.5 rounded-full inline-flex items-center gap-1.5 text-label-sm transition-colors cursor-pointer ${
+                  className={`min-h-tap-lg md:min-h-control px-3.5 rounded-full inline-flex items-center gap-1.5 text-label-sm transition-colors cursor-pointer ${
                     selected
                       ? "bg-obsidian text-on-obsidian"
                       : "bg-light-surface-subtle text-light-on-surface hover:bg-warm-stone"

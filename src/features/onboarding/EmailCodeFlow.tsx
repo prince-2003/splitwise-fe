@@ -48,10 +48,10 @@ type Phase = "code" | "finishing" | "otherDevices";
 const CODE_LENGTH = 6;
 
 const INPUT_CLASS =
-  "min-h-[56px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-center font-mono text-mono-xl leading-none tracking-[0.5em] tabular-mono text-light-on-surface placeholder:text-light-on-surface-muted placeholder:tracking-[0.5em] focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20";
+  "min-h-[56px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-center font-mono text-mono-xl leading-none tracking-[0.5em] text-light-on-surface placeholder:text-light-on-surface-muted placeholder:tracking-[0.5em] focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20";
 
 const LINK_BUTTON_CLASS =
-  "inline-flex items-center justify-center min-h-[44px] md:min-h-[36px] px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
+  "inline-flex items-center justify-center min-h-tap md:min-h-control-sm px-3 rounded-md text-body-sm font-semibold cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
 
 function digitsOnly(value: string): string {
   return value.replace(/\D/g, "").slice(0, CODE_LENGTH);
@@ -247,7 +247,7 @@ export function EmailCodeFlow({
               type="button"
               variant="primary"
               onClick={() => void runFinish(lastReplaceRef.current)}
-              className="w-full min-h-[48px]"
+              className="w-full min-h-tap-lg"
             >
               Try again
             </Button>
@@ -310,7 +310,7 @@ export function EmailCodeFlow({
             loadingText="Requesting approval..."
             disabled={busyAction !== null}
             onClick={() => void handleApproveElsewhere()}
-            className="w-full min-h-[48px]"
+            className="w-full min-h-tap-lg"
           >
             <Icon name="devices" size={16} />
             <span>Approve from another device</span>
@@ -342,7 +342,7 @@ export function EmailCodeFlow({
               loadingText="Signing out other devices..."
               disabled={busyAction !== null}
               onClick={() => void handleReplace()}
-              className="w-full min-h-[48px]"
+              className="w-full min-h-tap-lg"
             >
               Sign out others and continue
             </Button>

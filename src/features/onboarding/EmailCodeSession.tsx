@@ -56,7 +56,7 @@ export function EmailCodeSession({
         <button
           type="button"
           onClick={() => setAttempt((n) => n + 1)}
-          className="min-h-[44px] px-3 rounded-md text-body-sm font-semibold underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+          className="min-h-tap px-3 rounded-md text-body-sm font-semibold underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
         >
           Try again
         </button>

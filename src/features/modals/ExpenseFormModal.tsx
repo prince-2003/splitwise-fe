@@ -212,7 +212,7 @@ export function ExpenseFormModal({
           <div className="bg-alabaster border border-light-outline-input rounded-xl px-4 py-3 flex items-center gap-2 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
             <span
               aria-hidden="true"
-              className="tabular-mono text-mono-xl text-light-on-surface-muted select-none"
+              className="text-mono-xl text-light-on-surface-muted select-none"
             >
               ₹
             </span>
@@ -229,7 +229,7 @@ export function ExpenseFormModal({
               value={form.amountStr}
               onChange={(e) => form.handleAmountChange(e.target.value)}
               placeholder="0.00"
-              className="w-full bg-transparent border-0 p-0 tabular-mono text-mono-xl text-light-on-surface placeholder:text-light-on-surface-muted/50 focus:outline-none focus:ring-0"
+              className="w-full bg-transparent border-0 p-0 text-mono-xl text-light-on-surface placeholder:text-light-on-surface-muted/50 focus:outline-none focus:ring-0"
             />
           </div>
         </div>
@@ -254,7 +254,7 @@ export function ExpenseFormModal({
               value={form.title}
               onChange={(e) => form.setTitle(e.target.value)}
               placeholder="e.g. Groceries, Electricity bill, Cab fare"
-              className="min-h-[48px] w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+              className="min-h-tap-lg w-full px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
             />
           </div>
 
@@ -264,7 +264,7 @@ export function ExpenseFormModal({
               type="button"
               aria-expanded={categoryRowOpen}
               onClick={() => setCategoryRowOpen((prev) => !prev)}
-              className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`min-h-tap md:min-h-control-sm px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 categoryRowOpen
                   ? "bg-obsidian text-on-obsidian border-obsidian"
                   : "bg-light-surface-subtle border-transparent text-light-on-surface hover:bg-warm-stone/60"
@@ -278,7 +278,7 @@ export function ExpenseFormModal({
               />
             </button>
 
-            <label className="relative min-h-[44px] md:min-h-[36px] px-3 rounded-full border border-transparent bg-light-surface-subtle text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/60 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer focus-within:ring-2 focus-within:ring-obsidian/20 focus-within:border-obsidian">
+            <label className="relative min-h-tap md:min-h-control-sm px-3 rounded-full border border-transparent bg-light-surface-subtle text-label-sm font-semibold text-light-on-surface hover:bg-warm-stone/60 whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 cursor-pointer focus-within:ring-2 focus-within:ring-obsidian/20 focus-within:border-obsidian">
               <Icon
                 name="calendar"
                 size={14}
@@ -303,7 +303,7 @@ export function ExpenseFormModal({
               type="button"
               aria-expanded={showNotesInput}
               onClick={() => setNotesExpanded((prev) => !prev)}
-              className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`min-h-tap md:min-h-control-sm px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 form.notes.trim()
                   ? "bg-light-surface-subtle border-obsidian/40 text-light-on-surface"
                   : "bg-light-surface-subtle border-transparent text-light-on-surface hover:bg-warm-stone/60"
@@ -318,7 +318,7 @@ export function ExpenseFormModal({
                 type="button"
                 aria-pressed={form.repeatMonthly}
                 onClick={() => form.setRepeatMonthly(!form.repeatMonthly)}
-                className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`min-h-tap md:min-h-control-sm px-3 rounded-full border text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   form.repeatMonthly
                     ? "bg-obsidian text-on-obsidian border-obsidian"
                     : "bg-light-surface-subtle border-transparent text-light-on-surface hover:bg-warm-stone/60"
@@ -353,7 +353,7 @@ export function ExpenseFormModal({
                     type="button"
                     aria-pressed={selected}
                     onClick={() => form.setCadence(cad)}
-                    className={`min-h-[44px] md:min-h-[30px] px-2.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
+                    className={`min-h-tap md:min-h-[30px] px-2.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
                       selected
                         ? "bg-obsidian text-on-obsidian"
                         : "bg-alabaster border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
@@ -409,7 +409,7 @@ export function ExpenseFormModal({
                       type="button"
                       aria-pressed={opt.active}
                       onClick={() => form.selectKittyMode(opt.id)}
-                      className={`min-h-[44px] md:min-h-[30px] px-2.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
+                      className={`min-h-tap md:min-h-[30px] px-2.5 rounded-full text-caption font-semibold transition-colors cursor-pointer ${
                         opt.active
                           ? "bg-emerald-tint text-on-emerald-tint border border-emerald/35"
                           : "bg-alabaster border border-warm-stone text-light-on-surface-muted hover:text-light-on-surface"
@@ -459,7 +459,7 @@ export function ExpenseFormModal({
                       form.setCategory(catKey);
                       setCategoryRowOpen(false);
                     }}
-                    className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                    className={`min-h-tap md:min-h-control-sm px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-1.5 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                       selected
                         ? "bg-obsidian text-on-obsidian"
                         : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
@@ -487,7 +487,7 @@ export function ExpenseFormModal({
                 placeholder="Add a note"
                 className="w-full px-3.5 py-2 rounded-lg bg-alabaster border border-light-outline-input text-body-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 resize-none"
               />
-              <p className="text-right text-caption font-mono tabular-mono text-light-on-surface-muted">
+              <p className="text-right text-caption text-light-on-surface-muted">
                 {form.notes.length}/500
               </p>
             </div>
@@ -599,7 +599,7 @@ export function ExpenseFormModal({
                   type="button"
                   aria-pressed={active}
                   onClick={() => form.handleTabChange(tab.id)}
-                  className={`min-h-[44px] md:min-h-[36px] px-1 sm:px-2 whitespace-nowrap rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                  className={`min-h-tap md:min-h-control-sm px-1 sm:px-2 whitespace-nowrap rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
                       ? "bg-obsidian text-on-obsidian"
                       : "text-light-on-surface-muted hover:text-light-on-surface"
@@ -630,7 +630,7 @@ export function ExpenseFormModal({
                     type="button"
                     onClick={() => form.handleToggleMember(m.id)}
                     aria-pressed={isInc}
-                    className="flex items-center gap-2 min-w-0 min-h-[48px] md:min-h-[40px] rounded-md cursor-pointer text-left focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                    className="flex items-center gap-2 min-w-0 min-h-tap-lg md:min-h-control rounded-md cursor-pointer text-left focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
                     <span
                       className={`w-5 h-5 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${
@@ -657,7 +657,7 @@ export function ExpenseFormModal({
 
                       {form.splitMethod === "exact" && (
                         <div className="flex items-center gap-1 bg-alabaster border border-light-outline-input rounded-lg px-2 sm:px-2.5 py-1.5 focus-within:border-obsidian focus-within:ring-2 focus-within:ring-obsidian/20">
-                          <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
+                          <span className="text-mono-sm text-light-on-surface-muted">
                             ₹
                           </span>
                           <input
@@ -672,7 +672,7 @@ export function ExpenseFormModal({
                             }
                             placeholder="0"
                             aria-label={`Exact amount for ${m.name}`}
-                            className="w-16 sm:w-20 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                            className="w-16 sm:w-20 bg-transparent border-0 p-0 text-right text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
                           />
                         </div>
                       )}
@@ -697,9 +697,9 @@ export function ExpenseFormModal({
                               }
                               placeholder="0"
                               aria-label={`Percentage for ${m.name}`}
-                              className="w-11 sm:w-14 bg-transparent border-0 p-0 text-right tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                              className="w-11 sm:w-14 bg-transparent border-0 p-0 text-right text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
                             />
-                            <span className="text-mono-sm font-mono tabular-mono text-light-on-surface-muted">
+                            <span className="text-mono-sm text-light-on-surface-muted">
                               %
                             </span>
                           </div>
@@ -726,7 +726,7 @@ export function ExpenseFormModal({
                                 onClick={() => stepShare(-1)}
                                 disabled={currentShare <= 0}
                                 aria-label={`Decrease shares for ${m.name}`}
-                                className="w-11 h-11 md:w-8 md:h-8 min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-md flex items-center justify-center text-body-md font-semibold text-light-on-surface hover:bg-warm-stone/60 transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
+                                className="w-11 h-11 md:w-8 md:h-8 min-w-tap min-h-tap md:min-w-[32px] md:min-h-[32px] rounded-md flex items-center justify-center text-body-md font-semibold text-light-on-surface hover:bg-warm-stone/60 transition-colors cursor-pointer disabled:opacity-35 disabled:pointer-events-none focus:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
                               >
                                 -
                               </button>
@@ -741,13 +741,13 @@ export function ExpenseFormModal({
                                   form.handleShareChange(m.id, e.target.value)
                                 }
                                 aria-label={`Shares for ${m.name}`}
-                                className="w-10 sm:w-11 bg-transparent border-0 p-0 text-center tabular-mono text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                                className="w-10 sm:w-11 bg-transparent border-0 p-0 text-center text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
                               />
                               <button
                                 type="button"
                                 onClick={() => stepShare(1)}
                                 aria-label={`Increase shares for ${m.name}`}
-                                className="w-11 h-11 md:w-8 md:h-8 min-w-[44px] min-h-[44px] md:min-w-[32px] md:min-h-[32px] rounded-md flex items-center justify-center text-body-md font-semibold text-light-on-surface hover:bg-warm-stone/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
+                                className="w-11 h-11 md:w-8 md:h-8 min-w-tap min-h-tap md:min-w-[32px] md:min-h-[32px] rounded-md flex items-center justify-center text-body-md font-semibold text-light-on-surface hover:bg-warm-stone/60 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-obsidian"
                               >
                                 +
                               </button>
@@ -765,7 +765,7 @@ export function ExpenseFormModal({
 
         {/* Live Share & Impact Bar */}
         <div
-          className={`min-h-[44px] px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-[color,background-color,opacity] duration-150 ${
+          className={`min-h-tap px-3.5 py-2.5 rounded-xl flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-body-sm transition-[color,background-color,opacity] duration-150 ${
             form.amountNum > 0 && form.splitPreview.isValid && currentUserId
               ? form.splitPreview.remainingOk
                 ? "bg-light-surface-subtle"
@@ -783,7 +783,7 @@ export function ExpenseFormModal({
                 />
               </span>
               <span
-                className={`tabular-mono font-semibold ${
+                className={`font-semibold ${
                   form.myNetImpact > 0.01
                     ? "text-light-success"
                     : form.myNetImpact < -0.01

@@ -161,7 +161,7 @@ export function ExpenseRow({
             </div>
             <p className="text-body-sm text-light-on-surface-muted truncate mt-0.5">
               {formatShortDate(expense.date)} · {payerLabel} paid{" "}
-              <span className="tabular-mono">{formatINR(expense.amount)}</span>
+              <span>{formatINR(expense.amount)}</span>
             </p>
           </div>
         </div>
@@ -177,7 +177,7 @@ export function ExpenseRow({
                 currentUserId={currentUserId}
               />
             ) : isSettled ? (
-              <span className="text-mono-md text-light-on-surface-muted tabular-mono">
+              <span className="text-mono-md text-light-on-surface-muted">
                 <span aria-hidden="true">—</span>
                 <span className="sr-only">No change for you</span>
               </span>
@@ -242,7 +242,7 @@ export function ExpenseRow({
                   return (
                     <span
                       key={s.personId}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-subtle text-mono-sm text-light-on-surface tabular-mono shrink-0 max-w-full"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-subtle text-mono-sm text-light-on-surface shrink-0 max-w-full"
                     >
                       <span className="font-sans font-medium truncate max-w-[120px] sm:max-w-[160px]">
                         {displayName}

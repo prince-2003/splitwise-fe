@@ -187,7 +187,7 @@ export function DeviceVerifyView({
 
   const showMore = moreOpen || approvalStatus === "no_device";
   const ROW =
-    "min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
+    "min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
 
   return (
     <div className="min-h-screen bg-alabaster bg-ledger-paper text-light-on-surface">
@@ -213,7 +213,7 @@ export function DeviceVerifyView({
                 Enter this code on a device where you&apos;re signed in.
               </p>
               {currentUser?.email && (
-                <p className="text-body-sm text-light-on-surface-muted font-mono tabular-mono mt-0.5">
+                <p className="text-body-sm text-light-on-surface-muted mt-0.5">
                   {currentUser.email}
                 </p>
               )}
@@ -250,7 +250,7 @@ export function DeviceVerifyView({
                 {hasSixDigitCode ? (
                   <span
                     key={cleanedCode}
-                    className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest tabular-mono select-all inline-flex items-center whitespace-pre"
+                    className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest select-all inline-flex items-center whitespace-pre"
                   >
                     <motion.span
                       initial={{ opacity: 0, y: 6 }}
@@ -269,13 +269,13 @@ export function DeviceVerifyView({
                     </motion.span>
                   </span>
                 ) : (
-                  <span className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest tabular-mono select-all">
+                  <span className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest select-all">
                     {formattedCode}
                   </span>
                 )}
               </div>
 
-              <div className="min-h-[40px] flex flex-col justify-center">
+              <div className="min-h-control flex flex-col justify-center">
                 {renderApprovalStatus()}
               </div>
 
@@ -284,7 +284,7 @@ export function DeviceVerifyView({
                   type="button"
                   onClick={() => void handleResend()}
                   disabled={!isOnline || resending}
-                  className="min-h-[48px] px-2 rounded-md text-label-lg font-semibold text-on-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
+                  className="min-h-tap-lg px-2 rounded-md text-label-lg font-semibold text-on-obsidian underline decoration-warm-stone underline-offset-4 hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-on-obsidian"
                 >
                   {resending ? "Sending..." : "Resend"}
                 </button>
@@ -299,7 +299,7 @@ export function DeviceVerifyView({
                 loadingText="Checking passkey..."
                 disabled={!isOnline || passkeyLoading || unlocking}
                 onClick={() => void handlePasskeySignIn()}
-                className="w-full min-h-[48px]"
+                className="w-full min-h-tap-lg"
               >
                 <Icon name="key" size={16} />
                 <span>Use a passkey</span>
@@ -316,7 +316,7 @@ export function DeviceVerifyView({
                 type="button"
                 aria-expanded={showMore}
                 onClick={() => setMoreOpen((v) => !v)}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="inline-flex items-center justify-center gap-1.5 min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 <span>More options</span>
                 <Icon name={showMore ? "expand_less" : "expand_more"} size={16} />
@@ -351,7 +351,7 @@ export function DeviceVerifyView({
                         <button
                           type="button"
                           onClick={() => setEmailCodeOpen(false)}
-                          className="min-h-[44px] px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          className="min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted underline underline-offset-4 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           Back to approval
                         </button>
@@ -387,7 +387,7 @@ export function DeviceVerifyView({
                           value={linkInput}
                           onChange={(e) => setLinkInput(e.target.value)}
                           placeholder="Paste a sign-in link"
-                          className="min-h-[48px] flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                          className="min-h-tap-lg flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
                         />
                         <Button
                           type="submit"
@@ -427,7 +427,7 @@ export function DeviceVerifyView({
                     type="button"
                     disabled={passkeyLoading || unlocking}
                     onClick={onDismiss}
-                    className="min-h-[44px] px-3 rounded-md font-semibold hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                    className="min-h-tap px-3 rounded-md font-semibold hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                   >
                     {currentUser ? "Browse read-only" : "Back"}
                   </button>
@@ -438,7 +438,7 @@ export function DeviceVerifyView({
                 type="button"
                 disabled={passkeyLoading || unlocking}
                 onClick={handleSwitchAccount}
-                className="min-h-[44px] px-3 rounded-md font-semibold hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                className="min-h-tap px-3 rounded-md font-semibold hover:text-light-on-surface cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
                 Switch account
               </button>

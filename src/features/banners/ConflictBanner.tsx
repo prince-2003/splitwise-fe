@@ -88,7 +88,7 @@ export function ConflictBanner({
                       <div className="min-w-0 space-y-0.5">
                         <p className="text-body-sm font-semibold text-on-amber-tint truncate">
                           {c.localPayload.description}{" "}
-                          <span className="tabular-mono font-medium">
+                          <span className="font-medium">
                             ({formatINR(c.localPayload.amount)})
                           </span>
                           {grp ? (

@@ -57,7 +57,7 @@ export function AccountView({ onOpenDeleteAccount }: AccountViewProps) {
                       }
                     }}
                     aria-label="Display name"
-                    className="min-h-[44px] flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md font-normal text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
+                    className="min-h-tap flex-1 min-w-0 px-3.5 rounded-lg bg-alabaster border border-light-outline-input text-body-md font-normal text-light-on-surface focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20 disabled:opacity-50"
                   />
                   <Button
                     type="submit"
@@ -65,7 +65,7 @@ export function AccountView({ onOpenDeleteAccount }: AccountViewProps) {
                     size="sm"
                     loading={savingName}
                     loadingText="Saving..."
-                    className="!min-h-[44px] shrink-0"
+                    className="!min-h-tap shrink-0"
                   >
                     Save
                   </Button>
@@ -75,7 +75,7 @@ export function AccountView({ onOpenDeleteAccount }: AccountViewProps) {
                     size="sm"
                     disabled={savingName}
                     onClick={() => setEditingName(false)}
-                    className="!min-h-[44px] shrink-0 !px-3"
+                    className="!min-h-tap shrink-0 !px-3"
                   >
                     Cancel
                   </Button>

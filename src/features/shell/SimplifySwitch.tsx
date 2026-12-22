@@ -63,7 +63,7 @@ export function SimplifySwitch({
       role="switch"
       aria-checked={simplifyDebts}
       onClick={toggleSimplifyDebts}
-      className={`min-h-[44px] md:min-h-[32px] -mr-1 px-1 inline-flex items-center gap-2 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${className}`.trim()}
+      className={`min-h-tap md:min-h-[32px] -mr-1 px-1 inline-flex items-center gap-2 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${className}`.trim()}
     >
       <span>Simplify</span>
       {track}

@@ -65,12 +65,12 @@ export const ROW_EXIT = {
 export const MAX_LAYOUT_ROWS = 60;
 
 export const MICRO_PRESS = {
-  scale: 0.975,
+  scale: 0.96,
   transition: { duration: 0.1, ease: EASE_TACTILE },
 } as const;
 
 export const CARD_TAP_SCALE = {
-  scale: 0.985,
+  scale: 0.96,
   transition: { duration: 0.1, ease: EASE_TACTILE },
 } as const;
 

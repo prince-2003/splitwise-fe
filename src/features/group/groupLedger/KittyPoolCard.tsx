@@ -123,7 +123,7 @@ export function KittyPoolCard({
             Left
           </span>
           <span
-            className={`tabular-mono text-mono-md font-bold ${
+            className={`text-mono-md font-bold ${
               kittyRemainingPaise > 0
                 ? "text-light-success"
                 : kittyRemainingPaise < 0
@@ -159,7 +159,7 @@ export function KittyPoolCard({
                 split100ToPersonId: kittyHolderId,
               })
             }
-            className="!min-h-[44px] md:!min-h-[36px] !px-3"
+            className="!min-h-tap md:!min-h-control-sm !px-3"
           >
             Top up Kitty
           </Button>
@@ -178,7 +178,7 @@ export function KittyPoolCard({
                   source: "kitty",
                 })
               }
-              className="!min-h-[44px] md:!min-h-[36px] !px-3"
+              className="!min-h-tap md:!min-h-control-sm !px-3"
             >
               Pay from Kitty
             </Button>
@@ -205,7 +205,7 @@ export function KittyPoolCard({
                   }),
                 })
               }
-              className="!min-h-[44px] md:!min-h-[36px] !px-3 ml-auto"
+              className="!min-h-tap md:!min-h-control-sm !px-3 ml-auto"
             >
               Return leftover ({formatINR(kittyRemaining)})
             </Button>

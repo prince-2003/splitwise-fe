@@ -342,7 +342,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           <div className="flex items-center bg-alabaster border border-light-outline-input rounded-xl px-4 py-3 focus-within:border-obsidian focus-within:ring-1 focus-within:ring-obsidian">
             <span
               aria-hidden="true"
-              className="tabular-mono text-mono-xl text-light-on-surface-muted mr-2 select-none"
+              className="text-mono-xl text-light-on-surface-muted mr-2 select-none"
             >
               ₹
             </span>
@@ -359,13 +359,13 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
               value={customAmt}
               onChange={(e) => setCustomAmt(e.target.value)}
               placeholder="0.00"
-              className="w-full bg-transparent border-0 p-0 tabular-mono text-mono-xl text-light-on-surface placeholder:text-light-on-surface-muted/50 focus:outline-none focus:ring-0"
+              className="w-full bg-transparent border-0 p-0 text-mono-xl text-light-on-surface placeholder:text-light-on-surface-muted/50 focus:outline-none focus:ring-0"
             />
           </div>
           {maxAmount > 0 && (
             <p className="text-body-sm text-light-on-surface-muted">
               Up to{" "}
-              <span className="tabular-mono">{formatINR(maxAmount)}</span>
+              <span>{formatINR(maxAmount)}</span>
               {" "}· partial payments are fine
             </p>
           )}
@@ -389,7 +389,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                 variant="secondary"
                 size="sm"
                 onClick={() => void handleCopyUpi()}
-                className="flex-1 min-h-[40px] gap-1.5"
+                className="flex-1 min-h-control gap-1.5"
               >
                 <Icon
                   name={copiedField === "upi" ? "check" : "content_copy"}
@@ -405,7 +405,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                 size="sm"
                 disabled={amt <= 0}
                 onClick={() => void handleCopyAmount()}
-                className="flex-1 min-h-[40px] gap-1.5"
+                className="flex-1 min-h-control gap-1.5"
               >
                 <Icon
                   name={copiedField === "amount" ? "check" : "content_copy"}
@@ -488,7 +488,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="UPI ref or a note"
-            className="min-h-[48px] w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
+            className="min-h-tap-lg w-full rounded-lg bg-alabaster border border-light-outline-input px-4 text-body-md text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus:border-obsidian focus:ring-1 focus:ring-obsidian"
           />
           <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto no-scrollbar">
             {NOTE_CHIPS.map((chip) => {
@@ -498,7 +498,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                   key={chip}
                   type="button"
                   onClick={() => setNote(selected ? "" : chip)}
-                  className={`min-h-[44px] md:min-h-[36px] px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                  className={`min-h-tap md:min-h-control-sm px-3 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     selected
                       ? "bg-obsidian text-on-obsidian"
                       : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
