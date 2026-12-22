@@ -11,6 +11,8 @@ import type {
   Settlement,
 } from "@/core/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
+import { AttentionCard } from "@/features/attention/AttentionCard";
+import { flaggedForMe } from "@/features/attention/attentionItems";
 import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
 import { ExpensesSection } from "./groupLedger/ExpensesSection";
 import { GroupBanners } from "./groupLedger/GroupBanners";
@@ -196,6 +198,13 @@ export function GroupLedgerView({
         isArchived={isArchived}
         groupError={groupErrors[activeGroup.id]}
         onJoinGroup={onJoinGroup}
+      />
+
+      <AttentionCard
+        items={flaggedForMe(groupExpenses, currentUserId)}
+        people={people}
+        currentUserId={currentUserId}
+        onReview={onInspectExpense}
       />
 
       {/* Mobile Segmented Tabs (Expenses vs Balances & settle) */}

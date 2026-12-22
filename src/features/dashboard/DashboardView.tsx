@@ -17,6 +17,8 @@ import {
   useAppStore,
 } from "@/core/store";
 import type { DebtEdge, Expense, Group, Person, Settlement } from "@/core/types";
+import { AttentionCard } from "@/features/attention/AttentionCard";
+import { flaggedForMe } from "@/features/attention/attentionItems";
 import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
 import {
   useAccountPasskeysQuery,
@@ -249,6 +251,16 @@ export function DashboardView({
     <div className="flex flex-col gap-6">
       {/* Mobile page title for assistive tech; the desktop h1 is in the header. */}
       <h1 className="sr-only md:hidden">Dashboard</h1>
+
+      {onInspectExpense && (
+        <AttentionCard
+          items={flaggedForMe(expenses, currentUserId)}
+          groups={groups}
+          people={people}
+          currentUserId={currentUserId}
+          onReview={onInspectExpense}
+        />
+      )}
 
       {/* Mobile Net Position Hero (< 768px) — compact to keep Your groups visible above the fold */}
       <div className="md:hidden">
