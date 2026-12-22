@@ -3,11 +3,17 @@ name: "Splitr — Tactile Precision Fintech"
 description: "An offline-first, zero-password expense-splitting PWA design system blending editorial calm with cryptographic precision for friends and flatmates in India."
 ---
 
+> **Decisions log (do not revert):**
+> - 2026-12-22: Amounts use Plus Jakarta Sans with ordinary numerals; JetBrains Mono is only for codes people copy or type.
+> - 2026-12-22: Press feedback is exactly `scale(0.96)`.
+> - 2026-12-22: Touch sizes use the `tap` / `tap-lg` / `control` / `control-sm` tokens; 44px is the touch minimum.
+> - 2026-12-22: Interface copy avoids em-dash cadence. Use a full stop, a colon or a middle dot (`·`) instead.
+
 ## Overview
 
 Splitr is an offline-first, zero-password expense-splitting PWA built for friends and flatmates in India (default currency: INR ₹). Its visual language — **Tactile Precision Fintech** — pairs the editorial calm of Wise and Monzo with the crisp, hardware-inspired craft of Nothing and Linear.
 
-The interface rejects generic SaaS dashboards, heavy gray tables, and cluttered cards in favor of warm alabaster paper surfaces, razor-sharp hairline borders, and tabular monospace figures that make every rupee balance effortless to scan. Deep obsidian charcoal surfaces are reserved exclusively for primary actions and cryptographic trust moments — such as the Device Vault, Incoming 6-Digit Approval banners, and QR pairing cards — so security feels intentional, tactile, and calm rather than intimidating.
+The interface rejects generic SaaS dashboards, heavy gray tables, and cluttered cards in favor of warm alabaster paper surfaces, razor-sharp hairline borders, and clear, calm figures that make every rupee balance effortless to scan. Deep obsidian charcoal surfaces are reserved exclusively for primary actions and cryptographic trust moments — such as the Device Vault, Incoming 6-Digit Approval banners, and QR pairing cards — so security feels intentional, tactile, and calm rather than intimidating.
 
 ## Colors
 
@@ -59,7 +65,9 @@ colors:
 Splitr uses a two-family typographic system designed for rapid financial scanning on mobile:
 
 - **Plus Jakarta Sans** handles all headings, navigation labels, and body copy. Its geometric clarity and generous x-height keep dense group lists and split breakdowns airy and legible.
-- **JetBrains Mono** is mandatory for **every `₹` currency value, percentage, split ratio, and 6-digit verification code**, with `tabular-nums` (`tnum`) and slashed zeros (`zero`) enabled so columns of rupee amounts and OTP digits align vertically to the pixel.
+- **Plus Jakarta Sans also sets every `₹` amount, balance, percentage and split ratio**, with the font's ordinary (proportional) numerals. No `tabular-nums`, no slashed zero, no monospace for numbers.
+- **JetBrains Mono is only for strings a person copies or types character by character:** 6-digit approval and verification codes, recovery codes, pairing codes and links, UPI IDs, and developer-facing text such as stack traces. Never for amounts, labels or headings.
+- The `mono-*` size tokens below keep their names for code compatibility (`text-mono-xl` and so on), but they are **sizes only**. The font family comes from the element: Sans for amounts, Mono for codes.
 
 ```yaml
 typography:
@@ -118,40 +126,36 @@ typography:
     lineHeight: 16px
     letterSpacing: 0.3px
   mono-xl:
-    fontFamily: "JetBrains Mono"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 32px
     fontWeight: 700
     lineHeight: 38px
     letterSpacing: -0.5px
-    fontFeature: '"tnum" 1, "zero" 1'
   mono-lg:
-    fontFamily: "JetBrains Mono"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 22px
     fontWeight: 600
     lineHeight: 28px
     letterSpacing: -0.25px
-    fontFeature: '"tnum" 1, "zero" 1'
   mono-md:
-    fontFamily: "JetBrains Mono"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 15px
     fontWeight: 600
     lineHeight: 20px
     letterSpacing: 0px
-    fontFeature: '"tnum" 1, "zero" 1'
   mono-sm:
-    fontFamily: "JetBrains Mono"
+    fontFamily: "Plus Jakarta Sans"
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
     letterSpacing: 0.2px
-    fontFeature: '"tnum" 1, "zero" 1'
 ```
 
 ## Layout & Spacing
 
 Splitr is engineered as a **mobile-first PWA** (390px baseline viewport) using a fluid single-column layout with `16px` horizontal page margins and a strict `4px`/`8px` spacing scale. On tablet and desktop viewports (`>= 768px`), content centers inside a `480px` max-width mobile column on the `#F6F5F0` alabaster canvas to preserve thumb-zone ergonomics.
 
-- **Touch Targets:** Every interactive control — buttons, pill chips, list rows, and bottom-dock items — enforces a **48px minimum touch target** (`min-h-[48px]`).
+- **Touch Targets:** Use the named size tokens, never raw pixel values like `min-h-[44px]`: `tap` (44px) is the minimum for every interactive control on touch screens; `tap-lg` (48px) is for primary buttons, list rows and bottom-dock items; `control` (40px) and `control-sm` (36px) are allowed **only behind `md:`** (desktop, pointer input). Defined in `src/index.css` as `--spacing-tap`, `--spacing-tap-lg`, `--spacing-control`, `--spacing-control-sm`.
 - **Bottom Navigation Dock:** Anchored to the bottom of the viewport with safe-area bottom padding (`pb-[env(safe-area-inset-bottom,16px)]`), separated from scrolling content by a `1px` warm-stone hairline border.
 - **Draggable Bottom Sheets:** All secondary flows (Add Expense, Settle Up, Device Pairing QR, Conflict Resolution) open as draggable bottom sheets with a centered `36px x 4px` grab handle and a dimmed backdrop (`rgba(18, 19, 22, 0.45)`), never centered desktop modals.
 
@@ -165,7 +169,10 @@ spacing:
   unit-2xl: 24px
   section-gap: 32px
   page-margin: 16px
-  touch-min: 48px
+  tap: 44px          # touch minimum
+  tap-lg: 48px       # primary buttons, rows, dock
+  control: 40px      # desktop (md:) only
+  control-sm: 36px   # desktop (md:) only
 ```
 
 ## Elevation & Depth
@@ -200,7 +207,7 @@ rounded:
 
 Motion feels **crisp, tactile, and mechanical** — like a precision click-detent rather than a bouncy toy.
 
-- **Tactile Feedback:** Buttons and pill chips respond within `100ms` with a subtle `scale(0.98)` press state.
+- **Tactile Feedback:** Buttons and pill chips respond within `100ms` with a `scale(0.96)` press state, exactly 0.96 everywhere (buttons, chips, cards, the new-expense button). The shared presets are `MICRO_PRESS` and `CARD_TAP_SCALE` in `src/ui/motion.ts`; use them instead of inline values.
 - **Bottom Sheets:** Slide up over `260ms` with a decisive deceleration curve (`cubic-bezier(0.2, 0, 0, 1)`) and dismiss faster (`180ms`) with acceleration.
 - **Sync & Conflict States:** Status badges cross-fade smoothly (`200ms`) without shifting surrounding layout. Respect `prefers-reduced-motion` by reducing transitions to instant opacity changes.
 

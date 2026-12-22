@@ -167,7 +167,7 @@ In `src/index.css`, the Google Fonts `@import url(...)` **MUST appear before** `
 ```
 
 Additional utility rules in `src/index.css`:
-- `.tabular-mono`: `font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-feature-settings: "tnum" 1, "zero" 1;`
+- ~~`.tabular-mono`~~: removed 2026-12-22. Amounts use Plus Jakarta Sans with ordinary numerals; see `splitr_design_system/splitr_design_system.md`.
 - `.material-symbols-outlined`: `display: inline-block; width: 1em; height: 1em; line-height: 1 !important; overflow: hidden;`
 - `@media (prefers-reduced-motion: reduce)` override collapsing sheet/button transitions to instant opacity fades.
 - Workbox `runtimeCaching` caches `https://fonts.googleapis.com/*` and `https://fonts.gstatic.com/*` with `CacheFirst` (1-year TTL) so fonts and Material Symbols work 100% offline.
@@ -215,10 +215,10 @@ Splitr-fe/
     ├── ui/                             # Pure Stitch design primitives (DESIGN.md tokens)
     │   ├── BrandLogo.tsx               # Tactile Splitr SVG mark
     │   ├── Icon.tsx                    # Typed Material Symbols Outlined wrapper (aria-hidden support)
-    │   ├── Button.tsx                  # Primary obsidian, secondary stone, coral destructive, 48px touch targets
+    │   ├── Button.tsx                  # Primary obsidian, secondary stone, coral destructive, tap-size tokens (44px min)
     │   ├── Badge.tsx                   # Emerald/Coral/Amber/Obsidian status pills (Pending sync, Settled, Owner)
     │   ├── Card.tsx                    # Alabaster-elevated white hairline cards + Obsidian security cards
-    │   ├── CurrencyText.tsx            # Mandatory JetBrains Mono tabular-nums + slashed-zero INR renderer
+    │   ├── CurrencyText.tsx            # INR renderer in Plus Jakarta Sans, ordinary numerals
     │   ├── ConfirmAction.tsx           # Reusable 2-step inline destructive confirmation control
     │   ├── BottomSheet.tsx             # Responsive modal: <640px draggable bottom sheet, >=640px centered dialog
     │   ├── Skeleton.tsx                # Alabaster/Warm-stone loading skeleton primitives
