@@ -132,7 +132,7 @@ describe("creditor-confirmed settlements", () => {
       expect.objectContaining({ from: "u1", to: "u2", amount: 200, counterpartyName: "Bob" })
     );
     expect(screen.getByRole("status")).toHaveTextContent(
-      "Payment recorded — waiting for Bob to confirm."
+      "Payment recorded. Waiting for Bob to confirm."
     );
     expect(screen.getByRole("button", { name: /Sent for confirmation/i })).toBeInTheDocument();
   });
@@ -171,7 +171,7 @@ describe("creditor-confirmed settlements", () => {
     expect(status).toBe("pending");
     expect(spy.mock.calls[0][1]).toEqual({ to: "u2", amount: 200, note: undefined });
     expect(useAppStore.getState().toasts.map((t) => t.message)).toContain(
-      "Payment recorded — waiting for Bob to confirm"
+      "Payment recorded. Waiting for Bob to confirm"
     );
 
     loginAs("u2");

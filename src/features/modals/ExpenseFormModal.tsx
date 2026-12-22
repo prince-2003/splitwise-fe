@@ -102,7 +102,7 @@ export function ExpenseFormModal({
           !navigator.onLine
         ) {
           throw new Error(
-            "You are offline — reconnect before posting or scheduling recurring expenses."
+            "You're offline. Reconnect before posting or scheduling recurring expenses."
           );
         }
         await addExpense({
@@ -425,14 +425,14 @@ export function ExpenseFormModal({
                   : form.kind === "kitty_topup"
                     ? form.isKittyHolder
                       ? "Your own money into the kitty you hold. It counts as your share."
-                      : `Your own money into the kitty — split 100% to ${kittyHolderName}.`
+                      : `Your own money into the kitty. Split 100% to ${kittyHolderName}.`
                     : form.kind === "kitty_refund"
                       ? "Returns what's left in the kitty to members. Can't exceed the remaining pool."
                       : form.source === "kitty"
-                        ? "Paid out of the kitty you hold. Going over the pool is fine — it just turns negative."
+                        ? "Paid out of the kitty you hold. Going over the pool is fine. It just turns negative."
                         : form.isKittyHolder
                           ? "You hold the kitty: pay from it or refund what's left."
-                          : `${kittyHolderName} holds the kitty — only they can pay from or refund it.`}
+                          : `${kittyHolderName} holds the kitty. Only they can pay from or refund it.`}
               </p>
             </div>
           )}

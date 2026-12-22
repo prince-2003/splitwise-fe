@@ -106,7 +106,7 @@ export function DeviceVerifyView({
     if (passkeyLoading) return;
     setPasskeyError("");
     if (!isOnline) {
-      setPasskeyError("You are offline — reconnect to sign in with a passkey.");
+      setPasskeyError("You're offline. Reconnect to sign in with a passkey.");
       return;
     }
     setPasskeyLoading(true);

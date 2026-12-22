@@ -318,7 +318,7 @@ const SLIDES: SlideSpec[] = [
     id: "ledger",
     title: "Every shared bill, crystal clear",
     description:
-      "Log rent, dinners, or trips once — everyone's share updates instantly.",
+      "Log rent, dinners, or trips once. Everyone's share updates instantly.",
     renderSpecimen: (onInteract) => (
       <SlideSplitReceipt onInteract={onInteract} />
     ),

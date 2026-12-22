@@ -48,7 +48,7 @@ export function RecoveryCodeModal({
       return;
     }
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setError("You are offline — reconnect to unlock with a recovery code.");
+      setError("You're offline. Reconnect to unlock with a recovery code.");
       return;
     }
 

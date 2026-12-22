@@ -46,7 +46,7 @@ export function useDraftRestore(
           draftRestoredRef.current = true;
           setEditingExpense(targetExpense);
           setExpenseModalOpen(true);
-          pushToast("App updated — unsaved draft restored", "info");
+          pushToast("App updated. Unsaved draft restored", "info");
           return;
         }
         if (isLoading) return;
@@ -57,7 +57,7 @@ export function useDraftRestore(
           draftRestoredRef.current = true;
           setEditingExpense(null);
           setExpenseModalOpen(true);
-          pushToast("App updated — unsaved draft restored", "info");
+          pushToast("App updated. Unsaved draft restored", "info");
           return;
         }
         clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
@@ -79,7 +79,7 @@ export function useDraftRestore(
         },
         groupId: settleDraft.groupId,
       });
-      pushToast("App updated — unsaved draft restored", "info");
+      pushToast("App updated. Unsaved draft restored", "info");
       return;
     }
 
@@ -90,7 +90,7 @@ export function useDraftRestore(
     if (groupDraft) {
       draftRestoredRef.current = true;
       setGroupModalOpen(true);
-      pushToast("App updated — unsaved draft restored", "info");
+      pushToast("App updated. Unsaved draft restored", "info");
       return;
     }
 

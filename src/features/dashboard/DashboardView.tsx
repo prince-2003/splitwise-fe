@@ -562,7 +562,7 @@ export function DashboardView({
                           key={g.id}
                           type="button"
                           onClick={() => setActiveNav("group", g.id)}
-                          className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 min-h-[48px] flex items-center justify-between gap-3 opacity-80 hover:opacity-100 hover:border-light-outline-strong transition-all cursor-pointer"
+                          className="w-full text-left bg-light-surface-card border border-warm-stone rounded-xl p-3.5 sm:p-4 min-h-[48px] flex items-center justify-between gap-3 opacity-80 hover:opacity-100 hover:border-light-outline-strong transition cursor-pointer"
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <div className="w-10 h-10 rounded-xl bg-light-surface-subtle border border-warm-stone text-light-on-surface-muted flex items-center justify-center shrink-0">

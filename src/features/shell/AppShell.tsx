@@ -152,7 +152,7 @@ export function AppShell({
         return;
       }
       const label = heading?.textContent?.trim();
-      document.title = label ? `${label} · Splitr` : "Splitr — Expense Ledger";
+      document.title = label ? `${label} · Splitr` : "Splitr · Expense Ledger";
       if (isFirst || !heading) return;
       if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
       if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");

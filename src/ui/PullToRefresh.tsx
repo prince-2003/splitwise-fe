@@ -176,7 +176,7 @@ export function PullToRefresh({ onRefresh, disabled = false }: PullToRefreshProp
         return;
       }
       if (!navigator.onLine) {
-        useAppStore.getState().pushToast("You're offline — showing saved data", "info");
+        useAppStore.getState().pushToast("You're offline. Showing saved data", "info");
         springBack();
         return;
       }

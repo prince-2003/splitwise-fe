@@ -297,7 +297,7 @@ export function GroupShareMembersModal({
       const status = (err as { status?: number } | null)?.status;
       pushToast(
         status === 409
-          ? `${targetName} has already joined — no invite link needed.`
+          ? `${targetName} has already joined. No invite link needed.`
           : err instanceof Error
             ? err.message
             : "Failed to send invite link",

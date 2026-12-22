@@ -241,7 +241,7 @@ export function WelcomeEntryView({
     if (passkeyLoading) return;
     setError("");
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setError("You are offline — reconnect to sign in with a passkey.");
+      setError("You're offline. Reconnect to sign in with a passkey.");
       return;
     }
     setPasskeyLoading(true);
@@ -292,7 +292,7 @@ export function WelcomeEntryView({
             </h1>
 
             <p className="text-body-md text-light-on-surface-muted text-pretty max-w-prose md:order-3">
-              Track shared bills and trips — works offline.
+              Track shared bills and trips. Works offline.
             </p>
 
             {/* Itemized Ledger Specimen Card (Desktop) */}

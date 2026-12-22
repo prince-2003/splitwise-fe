@@ -604,7 +604,7 @@ export const createSessionSlice: StateCreator<
     const user = get().currentUser;
     if (!user) return;
     if (!navigator.onLine) {
-      throw new Error("You're offline — reconnect to sign out of this device.");
+      throw new Error("You're offline. Reconnect to sign out of this device.");
     }
     const kid = await getAccountKeyKid();
     if (!kid) {
@@ -662,7 +662,7 @@ export const createSessionSlice: StateCreator<
 
   updateMyUpiId: async (upiId) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to save your UPI ID.");
+      throw new Error("You're offline. Reconnect to save your UPI ID.");
     }
     const user = get().currentUser;
     if (!user) {
@@ -691,7 +691,7 @@ export const createSessionSlice: StateCreator<
 
   exportMyData: async () => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to download your data.");
+      throw new Error("You're offline. Reconnect to download your data.");
     }
     const user = get().currentUser;
     if (!user) {
@@ -719,7 +719,7 @@ export const createSessionSlice: StateCreator<
 
   deleteMyAccount: async ({ confirmEmail, confirmUnsettled }) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to delete your account.");
+      throw new Error("You're offline. Reconnect to delete your account.");
     }
     const user = get().currentUser;
     if (!user) {

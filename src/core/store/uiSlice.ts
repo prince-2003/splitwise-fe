@@ -26,13 +26,13 @@ export const createUiSlice: StateCreator<
     set({ isOnline: online });
     if (online) {
       if (wasOffline) {
-        get().pushToast("Back online — syncing changes...", "info");
+        get().pushToast("Back online. Syncing changes...", "info");
       }
       if (wasOffline || get().pendingQueue.length > 0) {
         void get().flushQueue();
       }
     } else if (!wasOffline) {
-      get().pushToast("You are offline — changes will queue locally", "info");
+      get().pushToast("You are offline. Changes will queue locally", "info");
     }
   },
 

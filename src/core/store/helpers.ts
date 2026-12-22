@@ -145,7 +145,7 @@ export async function respondToSettlement(
   const verb =
     action === "confirm" ? "confirm" : action === "reject" ? "reject" : "cancel";
   if (!navigator.onLine) {
-    st.pushToast(`You're offline — reconnect to ${verb} this payment.`, "error");
+    st.pushToast(`You're offline. Reconnect to ${verb} this payment.`, "error");
     return false;
   }
   const t = st.tokens[groupId];
@@ -193,7 +193,7 @@ export async function respondToSettlement(
     }
     get().pushToast(
       isNetworkError(err)
-        ? `You're offline — reconnect to ${verb} this payment.`
+        ? `You're offline. Reconnect to ${verb} this payment.`
         : message,
       "error"
     );

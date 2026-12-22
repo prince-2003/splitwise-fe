@@ -79,7 +79,7 @@ export function SidebarFooter({
               type="button"
               onClick={onToggleCollapse}
               title={`${currentUser.name} · Expand sidebar`}
-              aria-label={`${currentUser.name} — Expand sidebar`}
+              aria-label={`${currentUser.name}: Expand sidebar`}
               className="w-10 h-10 rounded-full bg-obsidian text-on-obsidian flex items-center justify-center text-label-sm font-semibold hover:opacity-90 transition-opacity cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
             >
               {getInitials(currentUser.name)}

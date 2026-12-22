@@ -452,7 +452,7 @@ export function ExpenseDetailModal({
               </Button>
             ) : locked ? (
               <p className="text-label-sm text-light-on-surface-muted min-w-0 flex-1">
-                Locked — involves someone who left or deleted their account.
+                Locked. Involves someone who left or deleted their account.
               </p>
             ) : (
               <div />

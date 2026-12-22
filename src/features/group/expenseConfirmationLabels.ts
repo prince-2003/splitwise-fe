@@ -34,7 +34,7 @@ export function pendingStatusLabel(
   currentUserId: string
 ): string {
   const names = pendingPayerIdsOf(expense).map((id) => firstName(id, people, currentUserId));
-  return `Pending — waiting for ${joinNames(names)} to confirm`;
+  return `Pending: waiting for ${joinNames(names)} to confirm`;
 }
 
 export function rejectedStatusLabel(

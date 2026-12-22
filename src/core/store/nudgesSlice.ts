@@ -20,7 +20,7 @@ export const createNudgesSlice: StateCreator<
   sendNudge: async (groupId, { to, message }) => {
     if (!navigator.onLine) {
       get().pushToast(
-        "You are offline — reconnect to send a payment reminder.",
+        "You're offline. Reconnect to send a payment reminder.",
         "error"
       );
       return false;
@@ -61,7 +61,7 @@ export const createNudgesSlice: StateCreator<
         const rawServerMsg =
           typeof err.data?.message === "string" && /24/i.test(err.data.message)
             ? err.data.message
-            : "Reminder already sent — you can remind once every 24 hours.";
+            : "Reminder already sent. You can remind once every 24 hours.";
         get().pushToast(rawServerMsg, "error");
         return false;
       }

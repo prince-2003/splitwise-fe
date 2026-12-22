@@ -525,8 +525,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             className="text-body-sm text-on-amber-tint bg-amber-tint px-3.5 py-2.5 rounded-xl"
           >
             {resultStatus === "queued"
-              ? `Saved offline — it will be sent to ${counterpartyFirstName} for confirmation when you're back online.`
-              : `Payment recorded — waiting for ${counterpartyFirstName} to confirm.`}
+              ? `Saved offline. It will be sent to ${counterpartyFirstName} for confirmation when you're back online.`
+              : `Payment recorded. Waiting for ${counterpartyFirstName} to confirm.`}
           </p>
         )}
 

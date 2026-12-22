@@ -289,7 +289,7 @@ export function ExpenseRow({
               )}
               {locked && (
                 <p className="w-full text-label-sm text-light-on-surface-muted">
-                  Locked — involves someone who left or deleted their account.
+                  Locked. Involves someone who left or deleted their account.
                 </p>
               )}
               {(canFlag || isDisputed) && (

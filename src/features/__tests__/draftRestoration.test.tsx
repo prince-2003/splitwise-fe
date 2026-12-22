@@ -293,7 +293,7 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
     expect(
       useAppStore
         .getState()
-        .toasts.some((t) => t.message === "App updated — unsaved draft restored")
+        .toasts.some((t) => t.message === "App updated. Unsaved draft restored")
     ).toBe(true);
     expect(isUpdateBlocked()).toBe(true);
     expect(descInput.value).toBe("Beach Shack Dinner");

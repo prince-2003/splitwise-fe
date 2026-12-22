@@ -126,7 +126,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
         } else if (options.mode === "unavailable") {
           throw new Error(
             options.reason === "offline"
-              ? "You're offline — reconnect to remove this account from the device."
+              ? "You're offline. Reconnect to remove this account from the device."
               : "Could not remove this account from the device. Try again."
           );
         } else {
@@ -230,7 +230,7 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
           className="mt-0.5 h-4 w-4 shrink-0 accent-obsidian"
         />
         <span>
-          This is a shared device — remove{" "}
+          This is a shared device. Remove{" "}
           {currentUser?.name || currentUser?.email || "this account"} from it
         </span>
       </label>

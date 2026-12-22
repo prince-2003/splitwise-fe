@@ -174,7 +174,7 @@ export function useSyncLifecycle({
       onlineManager.setOnline(true);
       if (wasOffline) {
         useAppStore.setState({ isOnline: true });
-        state.pushToast("Back online — syncing changes...", "info");
+        state.pushToast("Back online. Syncing changes...", "info");
       }
       lastFocusSyncRef.current = Date.now();
       void flushQueue().then(() => refreshAll());

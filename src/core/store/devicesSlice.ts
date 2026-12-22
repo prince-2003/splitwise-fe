@@ -94,7 +94,7 @@ export const createDevicesSlice: StateCreator<
 
   revokeAccountDevice: async (kid) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to revoke a device.");
+      throw new Error("You're offline. Reconnect to revoke a device.");
     }
     const user = get().currentUser;
     if (!user) {
@@ -116,7 +116,7 @@ export const createDevicesSlice: StateCreator<
     if (!user) return;
     if (!navigator.onLine) {
       get().pushToast(
-        "You are offline — reconnect to resend approval request.",
+        "You're offline. Reconnect to resend approval request.",
         "error"
       );
       return;
@@ -144,7 +144,7 @@ export const createDevicesSlice: StateCreator<
       } else if (res.hasRegisteredDevices === false) {
         set({ pendingApprovalRequest: null, approvalStatus: "no_device" });
         get().pushToast(
-          "No verified device found yet — open your group invite link to verify.",
+          "No verified device found yet. Open your group invite link to verify.",
           "info"
         );
       } else {
@@ -275,7 +275,7 @@ export const createDevicesSlice: StateCreator<
     } catch {
       // Cosmetic only
     }
-    get().pushToast("Device approved — full access unlocked", "success");
+    get().pushToast("Device approved. Full access unlocked", "success");
   },
 
   handleApprovalOutcome: (status) => {
@@ -288,7 +288,7 @@ export const createDevicesSlice: StateCreator<
       );
     } else if (status === "expired") {
       get().pushToast(
-        "Approval code expired — tap Resend to try again",
+        "Approval code expired. Tap Resend to try again",
         "info"
       );
     }
@@ -422,7 +422,7 @@ export const createDevicesSlice: StateCreator<
   respondIncomingApproval: async (requestId, action, code) => {
     if (!navigator.onLine) {
       get().pushToast(
-        "You are offline — reconnect to approve or deny this sign-in.",
+        "You're offline. Reconnect to approve or deny this sign-in.",
         "error"
       );
       return;

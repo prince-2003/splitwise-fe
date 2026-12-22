@@ -37,8 +37,8 @@ export function useOverlayActions(
         : !verifiedGroupId
           ? "Confirm this device or join a group to add expenses."
           : activeGroupArchivedAt
-            ? "This group is archived — expenses can't be added to it."
-            : "You're only viewing this group — join it to add expenses.";
+            ? "This group is archived. Expenses can't be added to it."
+            : "You're only viewing this group. Join it to add expenses.";
       st.pushToast(reason, "info");
       return;
     }

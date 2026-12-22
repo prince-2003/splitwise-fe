@@ -347,7 +347,7 @@ export function ExternalInviteGuardModal({
             <div className="rounded-xl bg-amber-tint/40 border border-amber/30 px-3.5 py-3 text-body-sm text-light-on-surface">
               This {linkKindLabel} will sign this browser in to the Splitr
               account that created it. Only continue if you made this link
-              yourself on your own phone or laptop — if someone else sent it to
+              yourself on your own phone or laptop. If someone else sent it to
               you, cancel.
             </div>
 
@@ -368,7 +368,7 @@ export function ExternalInviteGuardModal({
                 disabled={!!busyMode}
                 onClick={() => void executeLink("same")}
               >
-                I made this link — sign in
+                I made this link, sign in
               </Button>
               <Button variant="ghost" disabled={!!busyMode} onClick={onClose}>
                 Cancel (don&apos;t use link)
@@ -395,7 +395,7 @@ export function ExternalInviteGuardModal({
               {currentUser?.name || "another user"}
             </strong>{" "}
             {currentUser?.email ? `(${currentUser.email})` : ""}. This one-time{" "}
-            {linkKindLabel} may belong to someone else — opening it while signed
+            {linkKindLabel} may belong to someone else. Opening it while signed
             in could mix up your accounts on this browser.
           </div>
 
@@ -430,7 +430,7 @@ export function ExternalInviteGuardModal({
               disabled={!!busyMode}
               onClick={() => void executeLink("same")}
             >
-              {`This link is for ${currentUser?.name || "me"} — keep session`}
+              {`This link is for ${currentUser?.name || "me"}, keep session`}
             </Button>
             <Button variant="ghost" disabled={!!busyMode} onClick={onClose}>
               Cancel (don&apos;t use link)

@@ -59,7 +59,7 @@ export const createGroupsSlice: StateCreator<
       get().tokens[claim.groupId]?.groupSecret || readGuestSecret(claim.groupId);
     if (!secret) throw new Error("Please open the invite link again.");
     if (!navigator.onLine) {
-      throw new Error("You're offline — reconnect to accept this invite.");
+      throw new Error("You're offline. Reconnect to accept this invite.");
     }
 
     const user = get().currentUser;
@@ -97,7 +97,7 @@ export const createGroupsSlice: StateCreator<
     await get().hydrateRecoveredSession({
       person,
       groups,
-      toastMessage: "Invite accepted — you're ready to go",
+      toastMessage: "Invite accepted. You're ready to go",
     });
     if (signed && user?.upiId !== undefined) {
       set((s) =>
@@ -293,7 +293,7 @@ export const createGroupsSlice: StateCreator<
             trustedForAccount: claimed.trustedForAccount ?? true,
             personId: claimed.personId,
           });
-          get().pushToast("Invite accepted — you're ready to go", "success");
+          get().pushToast("Invite accepted. You're ready to go", "success");
         } catch (err) {
           get().pushToast(
             err instanceof Error
@@ -589,7 +589,7 @@ export const createGroupsSlice: StateCreator<
 
     if (!navigator.onLine) {
       throw new Error(
-        "You are offline — reconnect to open this 1-on-1 ledger."
+        "You're offline. Reconnect to open this 1-on-1 ledger."
       );
     }
 
@@ -668,7 +668,7 @@ export const createGroupsSlice: StateCreator<
         const friendName = friendHint?.name?.trim() || "your friend";
         get().pushToast(
           copied
-            ? `Personal invite link copied${expiry ? ` — ${expiry}` : ""}. Send it to ${friendName} so they can join.`
+            ? `Personal invite link copied${expiry ? ` (${expiry})` : ""}. Send it to ${friendName} so they can join.`
             : `Opened ${res.group.name}. To invite ${friendName}, open Share & Members and copy their invite link.`,
           copied ? "success" : "info"
         );
@@ -716,7 +716,7 @@ export const createGroupsSlice: StateCreator<
   transferOwnership: async (groupId, newOwnerId) => {
     if (!navigator.onLine) {
       throw new Error(
-        "You are offline — reconnect to transfer ownership."
+        "You're offline. Reconnect to transfer ownership."
       );
     }
     const t = get().tokens[groupId];
@@ -739,7 +739,7 @@ export const createGroupsSlice: StateCreator<
 
   updateGroup: async (groupId, payload) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to update group settings.");
+      throw new Error("You're offline. Reconnect to update group settings.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -756,7 +756,7 @@ export const createGroupsSlice: StateCreator<
 
   archiveGroup: async (groupId, archived) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to update archive status.");
+      throw new Error("You're offline. Reconnect to update archive status.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -776,7 +776,7 @@ export const createGroupsSlice: StateCreator<
 
   leaveGroup: async (groupId) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to leave this group.");
+      throw new Error("You're offline. Reconnect to leave this group.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;

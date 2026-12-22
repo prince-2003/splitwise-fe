@@ -66,7 +66,7 @@ export const createLedgerSlice: StateCreator<
           },
         ],
       }));
-      get().pushToast("Saved offline — will sync when online", "info");
+      get().pushToast("Saved offline. Will sync when online", "info");
     };
 
     if (!navigator.onLine) {
@@ -142,7 +142,7 @@ export const createLedgerSlice: StateCreator<
           },
         ],
       }));
-      get().pushToast("Edit saved offline — will sync when online", "info");
+      get().pushToast("Edit saved offline. Will sync when online", "info");
     };
 
     if (!navigator.onLine || expenseId.startsWith("offline_")) {
@@ -223,7 +223,7 @@ export const createLedgerSlice: StateCreator<
       get().pushToast(
         expenseId.startsWith("offline_")
           ? "Unsynced expense removed"
-          : "Delete saved offline — it will sync when you're back online",
+          : "Delete saved offline. It will sync when you're back online",
         "info"
       );
     };
@@ -261,7 +261,7 @@ export const createLedgerSlice: StateCreator<
 
   disputeExpense: async (groupId, expenseId, reason) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to flag an expense.");
+      throw new Error("You're offline. Reconnect to flag an expense.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -285,7 +285,7 @@ export const createLedgerSlice: StateCreator<
 
   clearExpenseDispute: async (groupId, expenseId) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to clear a dispute.");
+      throw new Error("You're offline. Reconnect to clear a dispute.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -304,7 +304,7 @@ export const createLedgerSlice: StateCreator<
 
   confirmExpense: async (groupId, expenseId, expectedVersion) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to confirm this expense.");
+      throw new Error("You're offline. Reconnect to confirm this expense.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -328,7 +328,7 @@ export const createLedgerSlice: StateCreator<
 
   rejectExpense: async (groupId, expenseId, reason, expectedVersion) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to reject this expense.");
+      throw new Error("You're offline. Reconnect to reject this expense.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -394,8 +394,8 @@ export const createLedgerSlice: StateCreator<
       }));
       get().pushToast(
         receiverRecorded
-          ? "Payment saved offline — will sync when online"
-          : "Payment saved offline — it will be sent for confirmation when you're back online",
+          ? "Payment saved offline. Will sync when online"
+          : "Payment saved offline. It will be sent for confirmation when you're back online",
         "info"
       );
       if (!receiverRecorded) {
@@ -428,7 +428,7 @@ export const createLedgerSlice: StateCreator<
           ? who
             ? `Payment from ${who} recorded`
             : "Payment recorded"
-          : `Payment recorded — waiting for ${who} to confirm`,
+          : `Payment recorded. Waiting for ${who} to confirm`,
         "success"
       );
       if (!receiverRecorded) {
@@ -452,7 +452,7 @@ export const createLedgerSlice: StateCreator<
 
   voidSettlement: async (groupId, settlementId) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to void a settlement.");
+      throw new Error("You're offline. Reconnect to void a settlement.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -493,7 +493,7 @@ export const createLedgerSlice: StateCreator<
     }
   ) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to save a recurring template.");
+      throw new Error("You're offline. Reconnect to save a recurring template.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -525,7 +525,7 @@ export const createLedgerSlice: StateCreator<
 
   updateGroupTemplate: async (groupId, templateId, action) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to update templates.");
+      throw new Error("You're offline. Reconnect to update templates.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -554,7 +554,7 @@ export const createLedgerSlice: StateCreator<
 
   deleteGroupTemplate: async (groupId, templateId) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to delete templates.");
+      throw new Error("You're offline. Reconnect to delete templates.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;
@@ -576,7 +576,7 @@ export const createLedgerSlice: StateCreator<
 
   postRecurringTemplate: async (groupId, template) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to post recurring expense.");
+      throw new Error("You're offline. Reconnect to post recurring expense.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;

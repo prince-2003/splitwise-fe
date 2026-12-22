@@ -157,7 +157,7 @@ export function EmailCodeFlow({
     setError("");
     setNotice("");
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setError("You're offline — reconnect to verify your email.");
+      setError("You're offline. Reconnect to verify your email.");
       return;
     }
     setVerifying(true);

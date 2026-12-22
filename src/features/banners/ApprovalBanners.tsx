@@ -133,7 +133,7 @@ export function ApprovalBanners({
                 <p className="text-body-sm text-light-on-surface">
                   {!isOnline ? (
                     <span className="font-medium text-on-amber-tint">
-                      You&apos;re offline — reconnect to finish confirming this
+                      You&apos;re offline. Reconnect to finish confirming this
                       device.
                     </span>
                   ) : pendingApprovalRequest ? (

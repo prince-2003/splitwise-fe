@@ -205,7 +205,7 @@ export function DevicesVaultView({
   const handleTogglePush = async () => {
     if (!currentUser || pushBusy || !pushSupported || iosUnpinned) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      pushToast("You are offline — reconnect to update push reminders.", "error");
+      pushToast("You're offline. Reconnect to update push reminders.", "error");
       return;
     }
     setPushBusy(true);

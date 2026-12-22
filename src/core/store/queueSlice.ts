@@ -155,7 +155,7 @@ export const createQueueSlice: StateCreator<
                 ),
               }));
               get().pushToast(
-                "Sync paused: request was rejected. Check your device clock — changes are kept and will retry.",
+                "Sync paused: request was rejected. Check your device clock. Changes are kept and will retry.",
                 "error"
               );
               break;

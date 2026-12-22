@@ -33,9 +33,12 @@ const C = {
   paper2: hex("#efece4"),
   emerald: hex("#0d9458"),
   emeraldTint: hex("#eaf7f0"),
+  emeraldBright: hex("#3fc38b"),
+  emeraldBorder: hex("#bfe6d1"),
   success: hex("#006d3f"),
   error: hex("#b4281f"),
   errorTint: hex("#fbeceb"),
+  errorBorder: hex("#f1c6c2"),
   onDarkMuted: hex("#bdbcb4"),
   white: hex("#ffffff"),
 };
@@ -372,7 +375,7 @@ class StatementRenderer {
     }
 
     let by = PAGE_H - 82;
-    t.draw(page, "GROUP STATEMENT", M, by, { size: 8, bold: true, color: hex("#3fc38b") });
+    t.draw(page, "GROUP STATEMENT", M, by, { size: 8, bold: true, color: C.emeraldBright });
     by -= 24;
     for (const line of nameLines) {
       t.draw(page, line, M, by, { size: 22, bold: true, color: C.alabaster });
@@ -493,7 +496,7 @@ class StatementRenderer {
       const accent = owed ? C.success : owes ? C.error : C.inkSecondary;
       roundRect(this.page, M, this.y, CW, h, 7, {
         fill: owed ? C.emeraldTint : owes ? C.errorTint : C.alabaster,
-        border: owed ? hex("#bfe6d1") : owes ? hex("#f1c6c2") : C.stone,
+        border: owed ? C.emeraldBorder : owes ? C.errorBorder : C.stone,
       });
       this.page.drawRectangle({ x: M, y: this.y - h + 7, width: 3, height: h - 14, color: accent });
       const headline = owed
@@ -525,7 +528,7 @@ class StatementRenderer {
     );
     if (transfers.length === 0) {
       this.ensure(30);
-      roundRect(this.page, M, this.y, CW, 28, 6, { fill: C.emeraldTint, border: hex("#bfe6d1") });
+      roundRect(this.page, M, this.y, CW, 28, 6, { fill: C.emeraldTint, border: C.emeraldBorder });
       t.draw(this.page, "Everyone is settled up.", M + 14, this.y - 18, {
         size: 9.5,
         bold: true,

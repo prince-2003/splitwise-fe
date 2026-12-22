@@ -161,9 +161,9 @@ describe("payer-confirmed expenses (UI)", () => {
         onDelete={vi.fn()}
       />
     );
-    expect(screen.getAllByText(/Pending — waiting for Bob to confirm/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Pending: waiting for Bob to confirm/).length).toBeGreaterThan(0);
     // Collapsed row carries a short "Pending" marker (full sentence as tooltip).
-    expect(screen.getByTitle("Pending — waiting for Bob to confirm")).toHaveTextContent(/^Pending/);
+    expect(screen.getByTitle("Pending: waiting for Bob to confirm")).toHaveTextContent(/^Pending/);
     expect(screen.getByText(/Not counted until then/)).toBeInTheDocument();
     // Creator is not a named payer: no Confirm/Reject, but Edit/Delete remain.
     expect(screen.queryByRole("button", { name: "Confirm" })).not.toBeInTheDocument();
@@ -364,7 +364,7 @@ describe("trip kitty rules (UI)", () => {
     expect(modes).toHaveTextContent("Top up Kitty");
     expect(modes).not.toHaveTextContent("Pay from Kitty");
     expect(screen.getByTestId("kitty-mode-help")).toHaveTextContent(
-      "Alice holds the kitty — only they can pay from or refund it."
+      "Alice holds the kitty. Only they can pay from or refund it."
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Top up Kitty" }));

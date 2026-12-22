@@ -200,7 +200,7 @@ export async function recoverAccountWithBackupCode(
   const codeLabel = res.remainingRecoveryCodes === 1 ? "code" : "codes";
   const toastMessage =
     res.remainingRecoveryCodes <= 2
-      ? `Account unlocked — ${res.remainingRecoveryCodes} ${codeLabel} left. Regenerate codes or add a Passkey in Linked Devices.`
+      ? `Account unlocked: ${res.remainingRecoveryCodes} ${codeLabel} left. Regenerate codes or add a Passkey in Linked Devices.`
       : `Account unlocked (${res.remainingRecoveryCodes} recovery codes left). Add a Passkey in Linked Devices for instant sign-in.`;
 
   await useAppStore.getState().hydrateRecoveredSession({
@@ -215,7 +215,7 @@ export async function recoverAccountWithBackupCode(
 export function downloadRecoveryCodesTxt(email: string, codes: string[]): void {
   const generatedIso = new Date().toISOString();
   const lines = [
-    "Splitr — One-Time Backup Recovery Codes",
+    "Splitr: One-Time Backup Recovery Codes",
     "========================================",
     `Account: ${email}`,
     `Generated: ${generatedIso}`,

@@ -128,7 +128,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(screen.getByText("Device-only")).toBeInTheDocument();
     expect(screen.getByText("2 of 8 remaining")).toBeInTheDocument();
     expect(
-      screen.getByText(/Low backup codes — regenerate soon/i)
+      screen.getByText(/Low backup codes: regenerate soon/i)
     ).toBeInTheDocument();
     expect(
       screen.getByText(/Regenerating invalidates all previous unused codes/i)

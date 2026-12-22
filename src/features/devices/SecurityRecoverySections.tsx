@@ -65,7 +65,7 @@ export function SecurityRecoverySections({
   const handleAddPasskey = async () => {
     if (addingPasskey || passkeyLimitReached) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      pushToast("You are offline — reconnect to add a passkey.", "error");
+      pushToast("You're offline. Reconnect to add a passkey.", "error");
       return;
     }
     setAddingPasskey(true);
@@ -94,7 +94,7 @@ export function SecurityRecoverySections({
 
   const handleRemovePasskey = async (credentialId: string) => {
     if (typeof navigator !== "undefined" && !navigator.onLine) {
-      pushToast("You are offline — reconnect to remove a passkey.", "error");
+      pushToast("You're offline. Reconnect to remove a passkey.", "error");
       return;
     }
     setRemovingCredentialId(credentialId);
@@ -115,7 +115,7 @@ export function SecurityRecoverySections({
     if (generatingCodes) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       pushToast(
-        "You are offline — reconnect to generate recovery codes.",
+        "You're offline. Reconnect to generate recovery codes.",
         "error"
       );
       return;
@@ -279,7 +279,7 @@ export function SecurityRecoverySections({
                       {recoveryStatus.remainingCount} of {recoveryStatus.totalCount}{" "}
                       remaining
                     </span>
-                    {isLowRemainingCodes ? " · Low backup codes — regenerate soon" : ""}
+                    {isLowRemainingCodes ? " · Low backup codes: regenerate soon" : ""}
                   </span>
                   <span className="block">
                     Regenerating invalidates all previous unused codes.

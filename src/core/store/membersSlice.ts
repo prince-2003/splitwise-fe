@@ -91,7 +91,7 @@ export const createMembersSlice: StateCreator<
         const expiry = formatLinkExpiry(res.claimTokenExpiresAt);
         get().pushToast(
           copied
-            ? `${name} added — personal invite link copied${expiry ? ` (${expiry.toLowerCase()})` : ""}`
+            ? `${name} added. Personal invite link copied${expiry ? ` (${expiry.toLowerCase()})` : ""}`
             : `${name} added to group`,
           "success"
         );
@@ -100,7 +100,7 @@ export const createMembersSlice: StateCreator<
     }
     get().pushToast(
       wasDirect
-        ? `${name} added — your 1:1 is now a group`
+        ? `${name} added. Your 1:1 is now a group`
         : `${name} added to group`,
       "success"
     );
@@ -177,7 +177,7 @@ export const createMembersSlice: StateCreator<
     const expiry = formatLinkExpiry(res.expiresAt);
     get().pushToast(
       copied
-        ? `New invite link for ${targetName} copied${expiry ? ` — ${expiry.toLowerCase()}` : ""}`
+        ? `New invite link for ${targetName} copied${expiry ? ` (${expiry.toLowerCase()})` : ""}`
         : "Could not copy the invite link automatically",
       copied ? "success" : "error"
     );
@@ -198,13 +198,13 @@ export const createMembersSlice: StateCreator<
       generateNonce()
     );
     queryClient.setQueryData(queryKeys.groupInvite(groupId), res);
-    get().pushToast("Invite link reset — old links invalidated", "success");
+    get().pushToast("Invite link reset. Old links invalidated", "success");
     return `${window.location.origin}/?group=${groupId}&secret=${res.groupSecret}`;
   },
 
   kickMember: async (groupId, targetPersonId) => {
     if (!navigator.onLine) {
-      throw new Error("You are offline — reconnect to remove a member.");
+      throw new Error("You're offline. Reconnect to remove a member.");
     }
     const t = get().tokens[groupId];
     const ownerId = t?.personId || get().currentUser?.id;
