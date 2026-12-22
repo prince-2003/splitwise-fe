@@ -50,12 +50,12 @@ export function AttentionCard({
             return (
               <li key={e.id} className="flex items-center gap-3 py-2 min-w-0">
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-body-md font-medium">
+                  <p className="line-clamp-2 break-words text-body-md font-medium">
                     {name}
                     {flaggers > 1 ? ` +${flaggers - 1} more` : ""} flagged{" "}
                     {e.title}
                   </p>
-                  <p className="truncate text-body-sm opacity-80">
+                  <p className="line-clamp-2 break-words text-body-sm opacity-80">
                     <CurrencyText amount={e.amount} />
                     {group ? ` · ${group.name}` : ""}
                     {first.reason ? ` · “${first.reason}”` : ""}
