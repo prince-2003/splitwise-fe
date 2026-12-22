@@ -7,6 +7,7 @@ description: "An offline-first, zero-password expense-splitting PWA design syste
 > - 2026-12-22: Amounts use Plus Jakarta Sans with ordinary numerals; JetBrains Mono is only for codes people copy or type.
 > - 2026-12-22: Press feedback is exactly `scale(0.96)`.
 > - 2026-12-22: Touch sizes use the `tap` / `tap-lg` / `control` / `control-sm` tokens; 44px is the touch minimum.
+> - 2026-12-22: Empty and finished states use the `EmptyArt` illustration set (see Illustrations).
 > - 2026-12-22: Interface copy avoids em-dash cadence. Use a full stop, a colon or a middle dot (`·`) instead.
 
 ## Overview
@@ -237,6 +238,32 @@ motion:
 - **Capitalization:** Sentence case across all headings, button labels, and chips ("Add expense", "Pending sync", "Device vault").
 - **Currency & Numbers:** Always prefix Indian Rupees with `₹` and format using Indian numbering (`en-IN`, e.g., `₹1,24,500` or `₹450.00`). Omit `.00` on whole-rupee summary totals when space is tight, but keep exact paise in itemized splits.
 - **Offline & Conflict Copy:** State what happened and the exact next step ("Saved offline · Will sync when online", "Edited on 2 devices · Choose version to keep").
+
+## Illustrations
+
+Empty and finished states carry one small line illustration, drawn in the Hairline style: isometric, single-weight hairlines, monochrome, with exactly one highlighted stroke.
+
+- **Component:** `<EmptyArt kind="..." />` in `src/ui/EmptyArt.tsx`. It is 160px wide, decorative (`aria-hidden`) and lazy-loaded, with its space reserved. The text beside it must already explain the state on its own.
+- **Engine:** `src/ui/hairline/kernel.js` is vendored from `@lucasmarkes/hairline` (MIT). Do not edit it. Figures live in `src/ui/hairline/figures/` and are made with the `hairline-create` skill.
+- **Set:**
+
+| Kind | Figure | Where |
+|---|---|---|
+| `no-groups` | coin tray, empty wells | Dashboard, no-group state |
+| `no-expenses` | empty plate on a laid mat | Group ledger |
+| `no-results` | magnifying glass over a blank receipt | Filtered lists, activity tabs |
+| `no-activity` | service bell | Activity, all tab |
+| `settled` | three level coin stacks (emerald) | "All settled up" panel |
+| `not-found` | signpost with blank arrows | 404, group not found |
+| `offline` | plug short of an Indian socket (amber) | Reserved for a whole-screen offline state; banners stay text-only |
+
+- **Rules for new figures:**
+  - Use a physical, everyday object, with the Indian version where one exists.
+  - Keep it calm, never cute: no faces.
+  - Motion is mechanical, with near-critically-damped springs and detents.
+  - The rest pose must carry the meaning at 160px.
+  - The highlight colour has a job: emerald only for settled, amber only for offline, otherwise the on-surface ink. Never coral.
+  - Use pictures only for whole-screen or whole-panel states, never on banners, toasts or inline badges.
 
 ## Components
 
