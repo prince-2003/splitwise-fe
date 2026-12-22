@@ -1,6 +1,7 @@
 import { useAppStore } from "@/core/store";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { EmptyArt } from "@/ui/EmptyArt";
 import { Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows, SkeletonLine } from "@/ui/Skeleton";
 
@@ -25,9 +26,7 @@ export function NoGroupState({ isLoading, noGroups, onNewGroup }: NoGroupStatePr
 
   return (
     <Card variant="elevated" padding="lg" className="text-center space-y-3 py-12">
-      <div className="w-11 h-11 rounded-xl bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
-        <Icon name="receipt_long" size={20} />
-      </div>
+      <EmptyArt kind={noGroups ? "no-groups" : "not-found"} />
       <div className="space-y-1">
         <h1 className="text-title-md font-semibold text-light-on-surface">
           {noGroups ? "No groups on your account yet" : "Group not found"}

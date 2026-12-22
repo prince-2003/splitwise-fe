@@ -5,6 +5,7 @@ import type { Expense, Person } from "@/core/types";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
+import { EmptyArt } from "@/ui/EmptyArt";
 import { Icon } from "@/ui/Icon";
 import { MAX_LAYOUT_ROWS, useListReady } from "@/ui/motion";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
@@ -83,9 +84,7 @@ export function ExpensesSection({
           padding="lg"
           className="py-12 text-center space-y-2.5"
         >
-          <div className="w-11 h-11 rounded-xl bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
-            <Icon name="receipt_long" size={20} />
-          </div>
+          <EmptyArt kind={hasActiveFilters ? "no-results" : "no-expenses"} />
           <p className="text-title-md font-semibold text-light-on-surface">
             {hasActiveFilters ? "No matching expenses" : "No expenses yet"}
           </p>

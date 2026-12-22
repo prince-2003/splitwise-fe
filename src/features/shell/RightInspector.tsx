@@ -20,6 +20,7 @@ import type {
 } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { CurrencyText } from "@/ui/CurrencyText";
+import { EmptyArt } from "@/ui/EmptyArt";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION } from "@/ui/motion";
 import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
@@ -258,10 +259,13 @@ export function NetPositionAndSettlementsPanel({
             </div>
 
             {actionableDebts.length === 0 ? (
-              <p className="px-0.5 py-2 text-body-sm text-light-on-surface-muted inline-flex items-center gap-1.5">
-                <Icon name="check_circle" size={16} className="text-light-success" />
-                All settled up
-              </p>
+              <div className="py-2">
+                <EmptyArt kind="settled" />
+                <p className="mt-1 text-body-sm text-light-on-surface-muted inline-flex items-center gap-1.5 w-full justify-center">
+                  <Icon name="check_circle" size={16} className="text-light-success" />
+                  All settled up
+                </p>
+              </div>
             ) : (
               <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
                 <AnimatePresence initial={false}>

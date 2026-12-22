@@ -30,6 +30,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { AnimatedAmount } from "@/ui/AnimatedAmount";
 import { CurrencyText } from "@/ui/CurrencyText";
+import { EmptyArt } from "@/ui/EmptyArt";
 import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
 import { LIST_SPRING, staggerDelay } from "@/ui/motion";
 import { SkeletonCard } from "@/ui/Skeleton";
@@ -388,9 +389,7 @@ export function DashboardView({
           </Card>
         ) : groups.length === 0 || displayGroups.length === 0 ? (
           <Card variant="elevated" padding="lg" className="py-12 px-5 text-center space-y-3">
-            <div className="w-11 h-11 rounded-lg bg-alabaster border border-warm-stone flex items-center justify-center mx-auto text-light-on-surface-muted">
-              <Icon name="receipt_long" size={20} />
-            </div>
+            <EmptyArt kind="no-groups" />
             <p className="text-title-md font-semibold text-light-on-surface">
               No groups on your account yet
             </p>

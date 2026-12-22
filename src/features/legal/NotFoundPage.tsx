@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { BrandLogo } from "@/ui/BrandLogo";
+import { EmptyArt } from "@/ui/EmptyArt";
 
 const LINK_CLASS =
   "font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm";
@@ -21,7 +22,8 @@ export function NotFoundPage() {
   return (
     <div className="min-h-screen bg-alabaster text-light-on-surface flex flex-col items-center justify-center px-4 text-center pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
       <BrandLogo size={48} />
-      <h1 className="mt-6 text-headline-md font-bold tracking-tight">
+      <EmptyArt kind="not-found" className="mt-6 [--plate:var(--color-alabaster)]" />
+      <h1 className="mt-4 text-headline-md font-bold tracking-tight">
         Page not found
       </h1>
       <p className="mt-2 max-w-sm text-body-md text-light-on-surface-muted">

@@ -24,6 +24,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { CurrencyText } from "@/ui/CurrencyText";
+import { EmptyArt } from "@/ui/EmptyArt";
 import { StatusTag } from "@/ui/StatusTag";
 import { CategoryGlyph, Icon } from "@/ui/Icon";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
@@ -427,9 +428,7 @@ export function ActivityView({
           padding="lg"
           className="py-12 px-5 text-center space-y-3"
         >
-          <div className="w-11 h-11 rounded-full bg-light-surface-subtle flex items-center justify-center mx-auto text-light-on-surface-muted">
-            <Icon name="receipt_long" size={20} />
-          </div>
+          <EmptyArt kind={filter === "all" ? "no-activity" : "no-results"} />
           <p className="text-title-md font-semibold text-light-on-surface">
             {filter === "expenses"
               ? "No expenses yet"
