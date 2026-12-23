@@ -32,10 +32,13 @@ interface Mounted {
 interface Kernel {
   inject: (doc: Document) => void;
   mk: (tag: string, attrs: Record<string, string>, parent: Element) => SVGElement;
+  /** Loops an unseen pointer over the stops; yields to a real one and to reduced motion. */
+  tour: (stage: HTMLElement, stops: Figure["tour"]) => { stop: () => void };
 }
 interface Figure {
   name: string;
   range: number[];
+  tour: ([number, number] | null)[];
   mount: (
     host: { stage: HTMLElement; svg: SVGElement; read: { textContent: string } },
     value: number
@@ -59,6 +62,7 @@ export function EmptyArt({
     if (!host) return;
     let dead = false;
     let handle: Mounted | undefined;
+    let loop: { stop: () => void } | undefined;
     const figure = figures[`./hairline/figures/${FIGURE[kind]}.js`];
     const kernelModule = kernel["./hairline/kernel.js"];
     Promise.all([kernelModule(), figure()])
@@ -70,10 +74,13 @@ export function EmptyArt({
         host.setAttribute("data-hairline", fig.name);
         const svg = HL.mk("svg", { viewBox: "0 0 400 320", "aria-hidden": "true" }, host);
         handle = fig.mount({ stage: host, svg, read: { textContent: "" } }, fig.range[1]);
+        // Touch screens have no hover to set the figure moving, so it plays by itself.
+        if (window.matchMedia("(hover: none)").matches) loop = HL.tour(host, fig.tour);
       })
       .catch(() => {}); // decorative: a failed chunk just leaves the reserved box empty
     return () => {
       dead = true;
+      loop?.stop();
       handle?.destroy();
       host.replaceChildren();
       host.removeAttribute("data-hairline");

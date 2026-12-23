@@ -261,6 +261,7 @@ Empty and finished states carry one small line illustration, drawn in the Hairli
   - Use a physical, everyday object, with the Indian version where one exists.
   - Keep it calm, never cute: no faces.
   - Motion is mechanical, with near-critically-damped springs and detents.
+  - With a pointer the figure answers hover. On touch screens (`hover: none`) it loops its `tour` by itself, stops under a finger, and stays still for reduced motion.
   - The rest pose must carry the meaning at 160px.
   - The highlight colour has a job: emerald only for settled, amber only for offline, otherwise the on-surface ink. Never coral.
   - Use pictures only for whole-screen or whole-panel states, never on banners, toasts or inline badges.
