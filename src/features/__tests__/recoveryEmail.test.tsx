@@ -194,7 +194,8 @@ describe("signing in with a recovery email", () => {
   const openSheet = async () => {
     const onUnlocked = vi.fn();
     render(<DeviceVerifyView onUnlocked={onUnlocked} />);
-    await click("I don't have my devices");
+    await click(/have my devices/);
+    await click("Use your recovery email");
     return onUnlocked;
   };
   const mockRecoveryApi = () => ({

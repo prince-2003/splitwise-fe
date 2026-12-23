@@ -242,7 +242,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     const onUnlocked = vi.fn();
 
     render(<DeviceVerifyView onUnlocked={onUnlocked} />);
-    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /have my devices/i }));
     fireEvent.click(
       screen.getByRole("button", { name: /Use a backup code/i })
     );

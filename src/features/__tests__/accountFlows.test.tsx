@@ -119,16 +119,21 @@ describe("approval waiting screen and fallbacks", () => {
     });
   });
 
-  it("shows the 6-digit code and lists passkey, recovery code and, last, an email code", () => {
+  it("keeps the ways in for a lost device together: recovery email, backup code, then email code", () => {
     render(<DeviceVerifyView />);
     expect(document.body.textContent).toMatch(/1\s*2\s*3\s*4\s*5\s*6/);
     expect(screen.getByText("Waiting for approval…")).toBeInTheDocument();
     expect(screen.queryByText("New device")).not.toBeInTheDocument();
     expect(screen.queryByText(/Live|Polling/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Use a backup code/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /have my devices/i }));
     expect(screen.getByRole("button", { name: /Use a backup code/i })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Email me a code/i })).toBeInTheDocument();
+    const names = screen.getAllByRole("button").map((b) => b.textContent);
+    const at = (name: string) => names.indexOf(name);
+    expect(at("Use your recovery email")).toBeGreaterThan(at("I don't have my devicesexpand_less"));
+    expect(at("Use a backup code")).toBeGreaterThan(at("Use your recovery email"));
+    expect(at("Email me a code")).toBeGreaterThan(at("Use a backup code"));
+    expect(screen.getByText("Only works if no device, passkey or backup code is left.")).toBeInTheDocument();
   });
 
   it("a verified account answers 'needs approval' to the email code and says so", async () => {
@@ -144,7 +149,7 @@ describe("approval waiting screen and fallbacks", () => {
       pollToken: "poll",
     });
     render(<DeviceVerifyView />);
-    fireEvent.click(screen.getByRole("button", { name: /More options/i }));
+    fireEvent.click(screen.getByRole("button", { name: /have my devices/i }));
     fireEvent.click(screen.getByRole("button", { name: /Email me a code/i }));
     const input = await screen.findByLabelText("6-digit code");
     fireEvent.change(input, { target: { value: "482916" } });

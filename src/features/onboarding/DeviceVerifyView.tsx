@@ -59,7 +59,7 @@ export function DeviceVerifyView({
   const [recoveryEmailOpen, setRecoveryEmailOpen] = useState(false);
   const [emailCodeOpen, setEmailCodeOpen] = useState(false);
   const [emailCodeNotice, setEmailCodeNotice] = useState("");
-  const [moreOpen, setMoreOpen] = useState(false);
+  const [lostOpen, setLostOpen] = useState(false);
   const [linkOpen, setLinkOpen] = useState(false);
 
   const passkeySupported = isPasskeySupported();
@@ -187,7 +187,7 @@ export function DeviceVerifyView({
     );
   };
 
-  const showMore = moreOpen || approvalStatus === "no_device";
+  const showLost = lostOpen || approvalStatus === "no_device";
   const ROW =
     "min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";
 
@@ -314,28 +314,28 @@ export function DeviceVerifyView({
             )}
 
             <div className="flex flex-col items-center gap-0.5 text-center">
-              {currentUser?.email && (
-                <button
-                  type="button"
-                  disabled={passkeyLoading || unlocking}
-                  onClick={() => setRecoveryEmailOpen(true)}
-                  className={ROW}
-                >
-                  I don&apos;t have my devices
-                </button>
-              )}
               <button
                 type="button"
-                aria-expanded={showMore}
-                onClick={() => setMoreOpen((v) => !v)}
-                className="inline-flex items-center justify-center gap-1.5 min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                aria-expanded={showLost}
+                onClick={() => setLostOpen((v) => !v)}
+                className="inline-flex items-center justify-center gap-1.5 min-h-tap px-3 rounded-md text-body-sm font-semibold text-light-on-surface cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
               >
-                <span>More options</span>
-                <Icon name={showMore ? "expand_less" : "expand_more"} size={16} />
+                <span>I don&apos;t have my devices</span>
+                <Icon name={showLost ? "expand_less" : "expand_more"} size={16} />
               </button>
 
-              {showMore && (
+              {showLost && (
                 <div className="w-full flex flex-col items-center gap-0.5">
+                  {currentUser?.email && (
+                    <button
+                      type="button"
+                      disabled={passkeyLoading || unlocking}
+                      onClick={() => setRecoveryEmailOpen(true)}
+                      className={ROW}
+                    >
+                      Use your recovery email
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={passkeyLoading || unlocking}
@@ -381,54 +381,59 @@ export function DeviceVerifyView({
                         Email me a code
                       </button>
                     ))}
-
-                  {linkOpen ? (
-                    <div className="w-full space-y-2 text-left">
-                      <form
-                        onSubmit={handleUnlockSubmit}
-                        className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
-                      >
-                        <label htmlFor="recovery-link" className="sr-only">
-                          Paste a sign-in link
-                        </label>
-                        <input
-                          id="recovery-link"
-                          name="link"
-                          type="text"
-                          autoFocus
-                          value={linkInput}
-                          onChange={(e) => setLinkInput(e.target.value)}
-                          placeholder="Paste a sign-in link"
-                          className="min-h-tap-lg flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
-                        />
-                        <Button
-                          type="submit"
-                          variant="primary"
-                          loading={unlocking}
-                          loadingText="Opening..."
-                          disabled={unlocking || passkeyLoading || !linkInput.trim()}
-                          className="shrink-0"
-                        >
-                          Continue
-                        </Button>
-                      </form>
-                      {linkError && (
-                        <p role="alert" className="text-body-sm text-light-error">
-                          {linkError}
-                        </p>
-                      )}
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={passkeyLoading || unlocking}
-                      onClick={() => setLinkOpen(true)}
-                      className={ROW}
-                    >
-                      Paste a sign-in link
-                    </button>
+                  {currentUser?.email && !emailCodeOpen && (
+                    <p className="-mt-2 text-caption text-light-on-surface-muted">
+                      Only works if no device, passkey or backup code is left.
+                    </p>
                   )}
                 </div>
+              )}
+
+              {linkOpen ? (
+                <div className="w-full space-y-2 text-left">
+                  <form
+                    onSubmit={handleUnlockSubmit}
+                    className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                  >
+                    <label htmlFor="recovery-link" className="sr-only">
+                      Paste a sign-in link
+                    </label>
+                    <input
+                      id="recovery-link"
+                      name="link"
+                      type="text"
+                      autoFocus
+                      value={linkInput}
+                      onChange={(e) => setLinkInput(e.target.value)}
+                      placeholder="Paste a sign-in link"
+                      className="min-h-tap-lg flex-1 min-w-0 rounded-full bg-alabaster border border-warm-stone px-4 font-mono text-base md:text-mono-sm text-light-on-surface placeholder:text-light-on-surface-muted focus:outline-none focus-visible:border-obsidian focus-visible:ring-2 focus-visible:ring-obsidian/20"
+                    />
+                    <Button
+                      type="submit"
+                      variant="primary"
+                      loading={unlocking}
+                      loadingText="Opening..."
+                      disabled={unlocking || passkeyLoading || !linkInput.trim()}
+                      className="shrink-0"
+                    >
+                      Continue
+                    </Button>
+                  </form>
+                  {linkError && (
+                    <p role="alert" className="text-body-sm text-light-error">
+                      {linkError}
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  disabled={passkeyLoading || unlocking}
+                  onClick={() => setLinkOpen(true)}
+                  className={ROW}
+                >
+                  Paste a sign-in link
+                </button>
               )}
             </div>
 

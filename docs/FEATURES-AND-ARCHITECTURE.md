@@ -132,7 +132,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 - **Why It Was Created:** Many people have neither a passkey nor saved backup codes, but do have a second inbox.
 - **What It Does:**
   - On the Devices page a trusted device can add, change or remove a second address (`SecurityRecoverySections`, `/users/me/recovery-email`), confirmed with a code sent to it. The API only ever returns it masked (`r•••i@gmail.com`).
-  - On the approval screen, "I don't have my devices" opens `RecoveryEmailSheet`: the recovery address, then the code sent to it. The main email typed on the sign-in screen only names the account; no code goes to it, so a lost main inbox is fine. The text never says whether the address matched.
+  - On the approval screen, "I don't have my devices" lists the recovery email, a backup code and an email code (which only works when no device, passkey or backup code is left). The first opens `RecoveryEmailSheet`: the recovery address, then the code sent to it. The main email typed on the sign-in screen only names the account; no code goes to it, so a lost main inbox is fine. The text never says whether the address matched.
   - Both addresses get an email after a change or a sign-in, and the other devices get a push and a dismissible alert (`account:recovery_sign_in`, `SecurityAlertBanner`).
   - Rules, limits and endpoints: `docs/EMAIL_VERIFICATION.md` 3.8 in the backend repo.
 
