@@ -285,7 +285,8 @@ export function useSyncLifecycle({
   );
 
   useEffect(() => {
-    if (!currentUserId || !isOnline) {
+    // "" is a new device still waiting for approval, so only undefined means signed out.
+    if (currentUserId === undefined || !isOnline) {
       setWsConnected(false);
       return;
     }
