@@ -18,9 +18,8 @@ describe("EmptyArt", () => {
     ["(hover: none)", true],
     ["(hover: hover)", false],
   ])("on a %s screen, plays by itself: %s", async (screenType, plays) => {
-    const real = window.matchMedia;
     vi.stubGlobal("matchMedia", (query: string) => ({
-      ...real(query),
+      // jsdom has no matchMedia of its own.
       matches: query === screenType && query === "(hover: none)",
       addEventListener: () => {},
       removeEventListener: () => {},
