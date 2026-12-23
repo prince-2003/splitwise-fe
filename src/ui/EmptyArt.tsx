@@ -25,12 +25,24 @@ const ACCENT: Partial<Record<EmptyArtKind, string>> = {
 };
 
 // Each figure and the kernel are separate chunks, fetched only when shown.
-const figures = import.meta.glob("./hairline/figures/*.js");
-const kernel = import.meta.glob("./hairline/kernel.js");
-
+// The vendored JS is untyped; these describe the parts used here (see hairline/kernel.js).
 interface Mounted {
   destroy: () => void;
 }
+interface Kernel {
+  inject: (doc: Document) => void;
+  mk: (tag: string, attrs: Record<string, string>, parent: Element) => SVGElement;
+}
+interface Figure {
+  name: string;
+  range: number[];
+  mount: (
+    host: { stage: HTMLElement; svg: SVGElement; read: { textContent: string } },
+    value: number
+  ) => Mounted;
+}
+const figures = import.meta.glob<{ default: Figure }>("./hairline/figures/*.js");
+const kernel = import.meta.glob<{ default: Kernel }>("./hairline/kernel.js");
 
 /** Small decorative line illustration for empty and finished states. */
 export function EmptyArt({
@@ -52,11 +64,8 @@ export function EmptyArt({
     Promise.all([kernelModule(), figure()])
       .then(([k, f]) => {
         if (dead) return;
-        // The vendored JS is untyped; see hairline/kernel.js.
-        /* eslint-disable @typescript-eslint/no-explicit-any */
-        const HL = (k as any).default;
-        const fig = (f as any).default;
-        /* eslint-enable @typescript-eslint/no-explicit-any */
+        const HL = k.default;
+        const fig = f.default;
         HL.inject(document);
         host.setAttribute("data-hairline", fig.name);
         const svg = HL.mk("svg", { viewBox: "0 0 400 320", "aria-hidden": "true" }, host);

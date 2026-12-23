@@ -54,6 +54,9 @@ function pathOf(input: RequestInfo | URL): string {
   return BASE && noQuery.startsWith(BASE) ? noQuery.slice(BASE.length) || "/" : noQuery;
 }
 
+// Long enough for a sleeping free-plan server to wake.
+const READ_TIMEOUT_MS = 60_000;
+
 async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
   const requestId = newCorrelationId();
   const method = (init.method || "GET").toUpperCase();
@@ -64,6 +67,11 @@ async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promi
     if (!headers.has("x-request-id")) headers.set("x-request-id", requestId);
     if (!headers.has("x-trace-id")) headers.set("x-trace-id", SESSION_TRACE_ID);
     finalInit = { ...init, headers };
+  }
+  // Refreshes join a read already in flight, so one stuck on a dead connection must end.
+  // Writes get no limit: aborting one the server already applied would send it again.
+  if (method === "GET" && !finalInit.signal) {
+    finalInit = { ...finalInit, signal: AbortSignal.timeout(READ_TIMEOUT_MS) };
   }
   let res: Response;
   try {
