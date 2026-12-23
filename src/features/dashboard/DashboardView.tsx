@@ -8,7 +8,7 @@ import {
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
-  isActiveExpense,
+  computeMemberSpend, isActiveExpense,
 } from "@/core/ledger";
 import {
   getActiveVerifiedToken,
@@ -412,9 +412,7 @@ export function DashboardView({
                   const gSet = settlements.filter((s) => s.groupId === g.id);
                   const bal = computeGroupBalancesWithKitty(g, gExp, gSet).balances;
                   const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
-                  const totalSpend = gExp
-                    .filter(isActiveExpense)
-                    .reduce((sum, e) => sum + e.amount, 0);
+                  const totalSpend = computeMemberSpend(gExp).totalPaise / 100;
                   const hasAccess = isTokenForUser(
                     tokens[g.id],
                     currentUserId,
@@ -552,9 +550,7 @@ export function DashboardView({
                       const gSet = settlements.filter((s) => s.groupId === g.id);
                       const bal = computeGroupBalancesWithKitty(g, gExp, gSet).balances;
                       const net = currentUserId ? bal[currentUserId] ?? 0 : 0;
-                      const totalSpend = gExp
-                        .filter(isActiveExpense)
-                        .reduce((sum, e) => sum + e.amount, 0);
+                      const totalSpend = computeMemberSpend(gExp).totalPaise / 100;
 
                       return (
                         <button

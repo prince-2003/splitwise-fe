@@ -1,5 +1,5 @@
 import { useCallback, useMemo } from "react";
-import { fromPaise, isActiveExpense, toPaise } from "@/core/ledger";
+import { computeMemberSpend, fromPaise } from "@/core/ledger";
 import { readGuestSecret } from "@/core/storageConstants";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
@@ -17,6 +17,7 @@ import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector"
 import { ExpensesSection } from "./groupLedger/ExpensesSection";
 import { GroupBanners } from "./groupLedger/GroupBanners";
 import { GroupHeader } from "./groupLedger/GroupHeader";
+import { SpendShare } from "./groupLedger/SpendShare";
 import { KittyPoolCard } from "./groupLedger/KittyPoolCard";
 import { LedgerFilters } from "./groupLedger/LedgerFilters";
 import { MobileTabs } from "./groupLedger/MobileTabs";
@@ -158,12 +159,7 @@ export function GroupLedgerView({
 
   // Pending/rejected expenses don't count until every named payer confirms.
   const totalSpend = useMemo(
-    () =>
-      fromPaise(
-        groupExpenses
-          .filter(isActiveExpense)
-          .reduce((sum, e) => sum + toPaise(e.amount), 0)
-      ),
+    () => fromPaise(computeMemberSpend(groupExpenses).totalPaise),
     [groupExpenses]
   );
 
@@ -183,6 +179,15 @@ export function GroupLedgerView({
       <GroupHeader
         activeGroup={activeGroup}
         totalSpend={totalSpend}
+        spendShare={
+          <SpendShare
+            expenses={groupExpenses}
+            people={people}
+            memberIds={activeGroup.memberIds}
+            currentUserId={currentUserId}
+            partial={Boolean(hasMoreExpensesByGroup?.[activeGroup.id])}
+          />
+        }
         hasWriteAccess={hasWriteAccess}
         isDirectGroup={isDirectGroup}
         exporter={exporter}

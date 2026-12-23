@@ -302,6 +302,25 @@ export function isActiveExpense(exp: Pick<Expense, "status">): boolean {
   return expenseStatusOf(exp) === "active";
 }
 
+/** What each person's share and payments are. Kitty top-ups and refunds move money, they don't spend it. */
+export function computeMemberSpend(expenses: Expense[]) {
+  const share: Record<string, number> = {};
+  const paid: Record<string, number> = {};
+  let totalPaise = 0;
+  let kittyPaise = 0;
+  for (const exp of expenses) {
+    if (!isActiveExpense(exp) || (exp.kind && exp.kind !== "standard")) continue;
+    const amount = rupeesToPaise(exp.amount);
+    totalPaise += amount;
+    if (exp.source === "kitty") kittyPaise += amount;
+    else paid[exp.paidBy] = (paid[exp.paidBy] ?? 0) + amount;
+    for (const s of exp.splits) {
+      share[s.personId] = (share[s.personId] ?? 0) + rupeesToPaise(s.share);
+    }
+  }
+  return { totalPaise, kittyPaise, share, paid };
+}
+
 /** Active expense whose payer or a participant left the group or deleted their account: server rejects edit/delete/flag. */
 export function isExpenseLocked(
   exp: Pick<Expense, "status" | "paidBy" | "splits">,

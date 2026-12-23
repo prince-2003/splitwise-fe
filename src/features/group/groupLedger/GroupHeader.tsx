@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatedAmount } from "@/ui/AnimatedAmount";
 import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
@@ -12,6 +12,7 @@ import type { LedgerExporter } from "./useLedgerExport";
 interface GroupHeaderProps {
   activeGroup: Group;
   totalSpend: number;
+  spendShare?: ReactNode;
   hasWriteAccess: boolean;
   isDirectGroup: boolean;
   exporter: LedgerExporter;
@@ -26,6 +27,7 @@ interface GroupHeaderProps {
 export function GroupHeader({
   activeGroup,
   totalSpend,
+  spendShare,
   hasWriteAccess,
   isDirectGroup,
   exporter,
@@ -67,6 +69,7 @@ export function GroupHeader({
             </span>{" "}
             spent
           </p>
+          {spendShare}
         </div>
 
         <div className="no-print flex items-center gap-1.5 shrink-0">
