@@ -270,7 +270,7 @@ describe("UI safety invariants", () => {
       />
     );
 
-    expect(screen.getByText("Net balance")).toBeInTheDocument();
+    expect(screen.getByText("Group balance")).toBeInTheDocument();
     expect(screen.getByText("Owed to you")).toBeInTheDocument();
     // The sign and colour of the hero amount carry direction; no extra badge.
     expect(screen.queryByText("In your favour")).not.toBeInTheDocument();
