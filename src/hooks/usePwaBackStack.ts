@@ -20,6 +20,19 @@ const VALID_NAV_SECTIONS: ReadonlySet<string> = new Set<NavSection>([
   "account",
 ]);
 
+interface PageEntry {
+  splitrNav: NavSection;
+  splitrGroupId: string | null;
+  /** Entries above the dashboard, so Back goes up a level instead of replaying every visit. */
+  splitrDepth: number;
+}
+
+function depthFor(nav: NavSection, fromNav: NavSection, fromDepth: number): number {
+  if (nav === "dashboard") return 0;
+  if (nav !== "group") return 1;
+  return fromNav === "group" ? fromDepth : fromDepth + 1;
+}
+
 export function usePwaBackStack({
   activeNav,
   activeGroupId,
@@ -34,6 +47,9 @@ export function usePwaBackStack({
   const isPoppingRef = useRef(false);
   const skipNextPopRef = useRef(false);
   const historyReadyRef = useRef(false);
+  const pageDepthRef = useRef(0);
+  /** A page waiting for `history.go` to reach the level it is written to. */
+  const pendingRef = useRef<PageEntry | null>(null);
 
   const anyOverlayOpenRef = useRef(anyOverlayOpen);
   anyOverlayOpenRef.current = anyOverlayOpen;
@@ -44,27 +60,48 @@ export function usePwaBackStack({
   const onRestoreNavRef = useRef(onRestoreNav);
   onRestoreNavRef.current = onRestoreNav;
 
+  /** Puts `page` at its level of history: push when deeper, replace when level, else climb first. */
+  const writePageRef = useRef((page: PageEntry) => {
+    const url = buildNavUrl(page.splitrNav, page.splitrGroupId);
+    const current: number = window.history.state?.splitrDepth ?? 0;
+    if (page.splitrDepth < current) {
+      pendingRef.current = page;
+      window.history.go(page.splitrDepth - current);
+      return;
+    }
+    if (page.splitrDepth > current) window.history.pushState(page, "", url);
+    else window.history.replaceState(page, "", url);
+    // A sheet that is still open keeps its own entry on top of the page.
+    if (anyOverlayOpenRef.current) {
+      window.history.pushState(
+        { ...page, splitrModal: true, splitrDepth: page.splitrDepth + 1 },
+        "",
+        url
+      );
+    }
+  });
+
   useEffect(() => {
     if (!historyReadyRef.current) {
       historyReadyRef.current = true;
-      // Ensure Dashboard sits at the base of the history stack in standalone PWA mode
+      // A reload keeps its entries; otherwise put the dashboard under the opening page.
+      if (window.history.state?.splitrDepth === undefined) {
+        window.history.replaceState(
+          { splitrNav: "dashboard", splitrGroupId: null, splitrDepth: 0 },
+          "",
+          activeNav === "dashboard"
+            ? `${window.location.pathname}${window.location.search}`
+            : window.location.pathname
+        );
+      }
+      pageDepthRef.current =
+        activeNav === "dashboard" ? 0 : window.history.state.splitrDepth || 1;
       if (activeNav !== "dashboard") {
-        window.history.replaceState(
-          { splitrNav: "dashboard", splitrGroupId: null },
-          "",
-          window.location.pathname
-        );
-        window.history.pushState(
-          { splitrNav: activeNav, splitrGroupId: activeGroupId },
-          "",
-          buildNavUrl(activeNav, activeGroupId)
-        );
-      } else {
-        window.history.replaceState(
-          { splitrNav: "dashboard", splitrGroupId: null },
-          "",
-          `${window.location.pathname}${window.location.search}`
-        );
+        writePageRef.current({
+          splitrNav: activeNav,
+          splitrGroupId: activeGroupId,
+          splitrDepth: pageDepthRef.current,
+        });
       }
       lastNavRef.current = { nav: activeNav, groupId: activeGroupId };
       return;
@@ -80,39 +117,39 @@ export function usePwaBackStack({
       lastNavRef.current.nav !== activeNav ||
       lastNavRef.current.groupId !== activeGroupId
     ) {
+      pageDepthRef.current = depthFor(
+        activeNav,
+        lastNavRef.current.nav,
+        pageDepthRef.current
+      );
       lastNavRef.current = { nav: activeNav, groupId: activeGroupId };
-      const pageState = { splitrNav: activeNav, splitrGroupId: activeGroupId };
-      const pageUrl = buildNavUrl(activeNav, activeGroupId);
-      if (window.history.state?.splitrModal) {
-        // Navigating from inside a sheet (e.g. create group, "Open in Group").
-        // Pushing here would bury the sheet's history entry under the new
-        // page: back would then land on a stale entry and the next back press
-        // would do nothing. Replace the sheet entry with the page instead, and
-        // re-add a sheet entry on top if a sheet is still open.
-        window.history.replaceState(pageState, "", pageUrl);
-        if (anyOverlayOpenRef.current) {
-          window.history.pushState(
-            { splitrModal: true, ...pageState },
-            "",
-            pageUrl
-          );
-        }
-      } else {
-        window.history.pushState(pageState, "", pageUrl);
-      }
+      const page = {
+        splitrNav: activeNav,
+        splitrGroupId: activeGroupId,
+        splitrDepth: pageDepthRef.current,
+      };
+      // Still climbing: just change what gets written on arrival.
+      if (pendingRef.current) pendingRef.current = page;
+      else writePageRef.current(page);
     }
   }, [activeNav, activeGroupId]);
 
   useEffect(() => {
-    if (anyOverlayOpen && !prevOverlayOpenRef.current) {
+    if (anyOverlayOpen && !prevOverlayOpenRef.current && !pendingRef.current) {
       window.history.pushState(
-        { splitrModal: true, splitrNav: activeNav, splitrGroupId: activeGroupId },
+        {
+          splitrModal: true,
+          splitrNav: activeNav,
+          splitrGroupId: activeGroupId,
+          splitrDepth: pageDepthRef.current + 1,
+        },
         "",
         window.location.href
       );
     } else if (
       !anyOverlayOpen &&
       prevOverlayOpenRef.current &&
+      !pendingRef.current &&
       window.history.state?.splitrModal
     ) {
       skipNextPopRef.current = true;
@@ -123,6 +160,13 @@ export function usePwaBackStack({
 
   useEffect(() => {
     const onPopState = (e: PopStateEvent) => {
+      const pending = pendingRef.current;
+      if (pending) {
+        pendingRef.current = null;
+        writePageRef.current(pending);
+        return;
+      }
+
       if (skipNextPopRef.current) {
         skipNextPopRef.current = false;
         return;
@@ -138,6 +182,7 @@ export function usePwaBackStack({
               splitrModal: true,
               splitrNav: lastNavRef.current.nav,
               splitrGroupId: lastNavRef.current.groupId,
+              splitrDepth: pageDepthRef.current + 1,
             },
             "",
             window.location.href
@@ -152,6 +197,7 @@ export function usePwaBackStack({
           ? (rawNav as NavSection)
           : "dashboard";
       const targetGroupId = (e.state?.splitrGroupId as string | null) ?? null;
+      pageDepthRef.current = e.state?.splitrDepth ?? 0;
       const unchanged =
         lastNavRef.current.nav === targetNav &&
         lastNavRef.current.groupId === targetGroupId;

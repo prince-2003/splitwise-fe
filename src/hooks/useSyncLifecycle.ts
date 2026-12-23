@@ -102,7 +102,7 @@ export function useSyncLifecycle({
       params.delete("link");
       const cleanQuery = params.toString();
       window.history.replaceState(
-        {},
+        window.history.state,
         "",
         `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`
       );
