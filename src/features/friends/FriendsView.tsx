@@ -2,9 +2,9 @@ import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { directLedgerConversionMessage } from "@/core/directLedger";
 import {
+  computeDirectDebts,
   formatINR,
   fromPaise,
-  isAppliedSettlement,
   settlementStatusOf,
   toPaise,
 } from "@/core/ledger";
@@ -72,49 +72,19 @@ export function FriendsView({
     [groups, tokens, currentUserId]
   );
 
+  // Same calculation as the friend's detail screen, so the two can't disagree.
   const friendBalances = useMemo(() => {
-    const balancesPaise: Record<string, number> = {};
-    for (const p of people) {
-      if (p.id !== currentUserId) balancesPaise[p.id] = 0;
-    }
-
-    for (const e of expenses) {
-      if (!accessibleGroupIds.has(e.groupId)) continue;
-      if (e.paidBy === currentUserId) {
-        for (const s of e.splits) {
-          if (s.personId !== currentUserId) {
-            balancesPaise[s.personId] =
-              (balancesPaise[s.personId] ?? 0) + toPaise(s.share);
-          }
-        }
-      } else {
-        const mySplit = e.splits.find((s) => s.personId === currentUserId);
-        if (mySplit) {
-          balancesPaise[e.paidBy] =
-            (balancesPaise[e.paidBy] ?? 0) - toPaise(mySplit.share);
-        }
-      }
-    }
-
-    for (const st of settlements) {
-      if (!accessibleGroupIds.has(st.groupId)) continue;
-      // Pending/rejected/cancelled/voided settlements never moved money.
-      if (!isAppliedSettlement(st)) continue;
-      if (st.from === currentUserId) {
-        balancesPaise[st.to] =
-          (balancesPaise[st.to] ?? 0) + toPaise(st.amount);
-      } else if (st.to === currentUserId) {
-        balancesPaise[st.from] =
-          (balancesPaise[st.from] ?? 0) - toPaise(st.amount);
-      }
-    }
-
+    const edges = computeDirectDebts(
+      expenses.filter((e) => accessibleGroupIds.has(e.groupId)),
+      settlements.filter((st) => accessibleGroupIds.has(st.groupId))
+    );
     const balances: Record<string, number> = {};
-    for (const [id, paise] of Object.entries(balancesPaise)) {
-      balances[id] = fromPaise(paise);
+    for (const { from, to, amount } of edges) {
+      if (to === currentUserId) balances[from] = amount;
+      else if (from === currentUserId) balances[to] = -amount;
     }
     return balances;
-  }, [people, expenses, settlements, accessibleGroupIds, currentUserId]);
+  }, [expenses, settlements, accessibleGroupIds, currentUserId]);
 
   /** Per friend: ₹ awaiting confirmation between you and them (either direction). */
   const pendingByFriend = useMemo(() => {
