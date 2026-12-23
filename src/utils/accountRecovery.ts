@@ -169,6 +169,7 @@ export async function loginWithPasskey(email?: string) {
     person: { _id: res.personId, name: res.name, email: res.email },
     groups: res.groups,
     toastMessage: `Signed in as ${res.name}`,
+    removedDevice: res.removedDevice,
   });
   return res;
 }
@@ -207,6 +208,7 @@ export async function recoverAccountWithBackupCode(
     person: { _id: res.personId, name: res.name, email: res.email },
     groups: res.groups,
     toastMessage,
+    removedDevice: res.removedDevice,
   });
 
   return res;

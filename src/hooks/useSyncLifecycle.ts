@@ -359,8 +359,8 @@ export function useSyncLifecycle({
           handleApprovalOutcome(status);
         }
       },
-      onDeviceRevoked: (kid) => {
-        void handleDeviceRevoked(kid || undefined, !kid);
+      onDeviceRevoked: (kid, reason) => {
+        void handleDeviceRevoked(kid || undefined, !kid, reason);
       },
       onAccountDeleted: () => {
         void handleAccountDeleted();

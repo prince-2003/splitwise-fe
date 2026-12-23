@@ -56,6 +56,7 @@ export const useAppStore = create<AppStore>()(
         pendingQueue: state.pendingQueue,
         pendingNudgeReads: state.pendingNudgeReads,
         conflicts: state.conflicts,
+        heldChanges: state.heldChanges,
         simplifyDebts: state.simplifyDebts,
       }),
       onRehydrateStorage: () => (state) => {

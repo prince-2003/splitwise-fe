@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, isDeviceRevokedError } from "@/core/apiClient";
+import { api, isDeviceRevokedError, revokedReason } from "@/core/apiClient";
 import { generateNonce } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
@@ -34,7 +34,9 @@ export function useAccountPasskeysQuery(enabled: boolean) {
       isTrusted &&
       isDeviceRevokedError(query.error)
     ) {
-      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+      void useAppStore
+        .getState()
+        .handleDeviceRevoked(undefined, true, revokedReason(query.error));
     }
   }, [isTrusted, query.error]);
 
@@ -68,7 +70,9 @@ export function useAccountRecoveryCodesStatusQuery(enabled: boolean) {
       isTrusted &&
       isDeviceRevokedError(query.error)
     ) {
-      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+      void useAppStore
+        .getState()
+        .handleDeviceRevoked(undefined, true, revokedReason(query.error));
     }
   }, [isTrusted, query.error]);
 

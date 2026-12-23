@@ -5,7 +5,7 @@ import { queryKeys } from "@/core/queryKeys";
 import { clearDraft, clearGuestSecret, readGuestSecret, STORAGE_KEYS, writeGuestSecret } from "@/core/storageConstants";
 import type { Group, GroupTokens } from "@/core/types";
 import type { StateCreator } from "zustand";
-import { getCachedUserGroups, omitGroupSecret, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken, getActiveVerifiedToken, RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE } from "@/core/store/helpers";
+import { getCachedUserGroups, omitGroupSecret, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken, getActiveVerifiedToken, RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE, removedDeviceMessage, restoreHeldChanges } from "@/core/store/helpers";
 import { clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, RememberedAccount, SessionSlice } from "@/core/store/types";
 import { dropPushSubscription } from "@/core/store/push";
@@ -156,7 +156,13 @@ export const createSessionSlice: StateCreator<
 
       if (keyRegistered) {
         clearGuestSecret(groupId);
+        const isOwnTrustedKey =
+          s.accountKeyTrusted &&
+          trustedForAccount === true &&
+          !!personId &&
+          personId === s.currentUser?.id;
         return {
+          ...(isOwnTrustedKey ? restoreHeldChanges(s, groupId) : {}),
           tokens: {
             ...s.tokens,
             [groupId]: {
@@ -407,6 +413,9 @@ export const createSessionSlice: StateCreator<
           void invalidateGroupQueries(g.groupId);
         }
       }
+      if (unlocked.removedDevice) {
+        get().pushToast(removedDeviceMessage(unlocked.removedDevice), "info");
+      }
     } catch {
       // The email is verified either way; the background unlock will retry.
     }
@@ -647,8 +656,12 @@ export const createSessionSlice: StateCreator<
       if (ownerId) await forgetAccountKey(ownerId);
       set((s) => {
         const rest = { ...s.rememberedAccounts };
-        if (ownerId) delete rest[ownerId];
-        return { ...signedOutState(s), rememberedAccounts: rest };
+        const heldChanges = { ...s.heldChanges };
+        if (ownerId) {
+          delete rest[ownerId];
+          delete heldChanges[ownerId];
+        }
+        return { ...signedOutState(s), rememberedAccounts: rest, heldChanges };
       });
     } else {
       // Default: keep the account signed in on this browser (key stays,
@@ -762,7 +775,7 @@ export const createSessionSlice: StateCreator<
     get().pushToast("You were removed from this group", "info");
   },
 
-  hydrateRecoveredSession: async ({ person, groups, toastMessage }) => {
+  hydrateRecoveredSession: async ({ person, groups, toastMessage, removedDevice }) => {
     const prevUserId = get().currentUser?.id;
     const switchedAccount = !!prevUserId && prevUserId !== person._id;
     const hasForeignTokens = Object.values(get().tokens).some(
@@ -813,6 +826,9 @@ export const createSessionSlice: StateCreator<
     );
     if (toastMessage) {
       get().pushToast(toastMessage, "success");
+    }
+    if (removedDevice) {
+      get().pushToast(removedDeviceMessage(removedDevice), "info");
     }
   },
 });

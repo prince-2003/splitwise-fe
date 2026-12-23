@@ -60,7 +60,7 @@ export interface DeviceAuthWsCallbacks {
     keys: readonly (readonly unknown[])[],
     meta: WsInvalidationActor
   ) => void;
-  onDeviceRevoked?: (kid: string) => void;
+  onDeviceRevoked?: (kid: string, reason?: string) => void;
   onAccountDeleted?: () => void;
   onGroupKicked?: (groupId: string) => void;
   /** A group owner created a device-recovery link for THIS account. */
@@ -217,8 +217,9 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
             );
           }
           const revokedKid = msg.kid;
+          const reason = typeof msg.reason === "string" ? msg.reason : undefined;
           window.setTimeout(() => {
-            cb.onDeviceRevoked?.(revokedKid);
+            cb.onDeviceRevoked?.(revokedKid, reason);
           }, 50);
         } else if (msg?.type === WS_SERVER_EVENTS.GROUP_KICKED && typeof msg.groupId === "string") {
           cb.onGroupKicked?.(msg.groupId);

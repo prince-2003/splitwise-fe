@@ -19,6 +19,7 @@ describe("store persist config", () => {
         "accountKeyTrusted",
         "conflicts",
         "currentUser",
+        "heldChanges",
         "pendingNudgeReads",
         "pendingQueue",
         "rememberedAccounts",

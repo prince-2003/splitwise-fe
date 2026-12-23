@@ -4,7 +4,7 @@ import { invalidateGroupQueries, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { writeGuestSecret } from "@/core/storageConstants";
 import type { Group, GroupTokens, QueuedMutation, SyncConflict } from "@/core/types";
-import type { AppStore } from "@/core/store/types";
+import type { AppStore, HeldChanges } from "@/core/store/types";
 
 export function purgeForeignSessionTokens(
   tokens: Record<string, GroupTokens>,
@@ -18,6 +18,49 @@ export function purgeForeignSessionTokens(
     }
   }
   return cleaned;
+}
+
+/** Puts an account's unsynced changes aside before the device limit signs it out here. */
+export function holdChanges(s: AppStore, personId: string): Pick<AppStore, "heldChanges"> {
+  if (s.pendingQueue.length === 0 && s.conflicts.length === 0) {
+    return { heldChanges: s.heldChanges };
+  }
+  const held = s.heldChanges[personId];
+  return {
+    heldChanges: {
+      ...s.heldChanges,
+      [personId]: {
+        pendingQueue: [...(held?.pendingQueue ?? []), ...s.pendingQueue],
+        conflicts: [...(held?.conflicts ?? []), ...s.conflicts],
+      },
+    },
+  };
+}
+
+/** Gives the signed-in account its held changes for a group this device can write to again. */
+export function restoreHeldChanges(s: AppStore, groupId: string): Partial<AppStore> {
+  const personId = s.currentUser?.id;
+  const held = personId ? s.heldChanges[personId] : undefined;
+  if (!personId || !held) return {};
+  const pick = (mine: boolean): HeldChanges => ({
+    pendingQueue: held.pendingQueue.filter((q) => (q.groupId === groupId) === mine),
+    conflicts: held.conflicts.filter((c) => (c.groupId === groupId) === mine),
+  });
+  const back = pick(true);
+  const left = pick(false);
+  const heldChanges = { ...s.heldChanges, [personId]: left };
+  if (left.pendingQueue.length === 0 && left.conflicts.length === 0) {
+    delete heldChanges[personId];
+  }
+  return {
+    pendingQueue: [...s.pendingQueue, ...back.pendingQueue],
+    conflicts: [...s.conflicts, ...back.conflicts],
+    heldChanges,
+  };
+}
+
+export function removedDeviceMessage(label: string): string {
+  return `Device limit reached. ${label} was signed out.`;
 }
 
 export function omitGroupSecret(tok: GroupTokens): GroupTokens {

@@ -1,9 +1,10 @@
+import { DEVICE_LIMIT_REVOKE_REASON } from "@/contract";
 import { api } from "@/core/apiClient";
 import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import type { StateCreator } from "zustand";
-import { purgeForeignSessionTokens, isTokenForUser, PAIRING_LINK_TTL_MS } from "@/core/store/helpers";
+import { holdChanges, purgeForeignSessionTokens, isTokenForUser, PAIRING_LINK_TTL_MS } from "@/core/store/helpers";
 import { pairing, clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, IncomingApproval, DevicesSlice } from "@/core/store/types";
 import { dropPushSubscription } from "@/core/store/push";
@@ -339,7 +340,7 @@ export const createDevicesSlice: StateCreator<
     });
   },
 
-  handleDeviceRevoked: async (revokedKid, force = false) => {
+  handleDeviceRevoked: async (revokedKid, force = false, reason) => {
     const user = get().currentUser;
     if (!user) return;
     const currentTokens = get().tokens;
@@ -381,12 +382,18 @@ export const createDevicesSlice: StateCreator<
     if (!force && matchedGroupIds.length === 0 && !revokedKid) return;
 
     clearPairingInFlight();
+    // Only the device limit keeps unsynced changes. A device someone revoked may be lost or
+    // stolen, so nothing of the account stays on it.
+    const overLimit = reason === DEVICE_LIMIT_REVOKE_REASON;
     set((s) => {
       const nextTokens = { ...s.tokens };
       for (const gid of matchedGroupIds) {
         delete nextTokens[gid];
       }
+      const heldChanges = { ...s.heldChanges };
+      delete heldChanges[user.id];
       return {
+        ...(overLimit ? holdChanges(s, user.id) : { heldChanges }),
         currentUser: null,
         accountKeyTrusted: false,
         accountKeyOwnerEmail: null,
@@ -414,12 +421,16 @@ export const createDevicesSlice: StateCreator<
     // The server already dropped this key's push subscription; drop ours too.
     await dropPushSubscription(null);
     get().pushToast(
-      "This device was revoked from another device. You have been signed out.",
+      !overLimit
+        ? "This device was revoked from another device. You have been signed out."
+        : get().heldChanges[user.id]
+          ? "This device was signed out because your account reached its device limit. Sign in here again to send your unsynced changes."
+          : "This device was signed out because your account reached its device limit.",
       "error"
     );
   },
 
-  respondIncomingApproval: async (requestId, action, code) => {
+  respondIncomingApproval: async (requestId, action, code, removeKid) => {
     if (!navigator.onLine) {
       get().pushToast(
         "You're offline. Reconnect to approve or deny this sign-in.",
@@ -429,12 +440,13 @@ export const createDevicesSlice: StateCreator<
     }
     const user = get().currentUser;
     if (!user) return;
-    await api.respondToDeviceApproval(
+    const res = await api.respondToDeviceApproval(
       requestId,
       action,
       user.id,
       generateNonce(),
-      code
+      code,
+      removeKid
     );
     queryClient.setQueryData<IncomingApproval[]>(
       queryKeys.accountApprovals(user.id),
@@ -446,7 +458,7 @@ export const createDevicesSlice: StateCreator<
     });
     get().pushToast(
       action === "approve"
-        ? "New device approved"
+        ? `New device approved${res?.removedDevice ? `. ${res.removedDevice} was signed out.` : ""}`
         : "Sign-in request denied",
       action === "approve" ? "success" : "info"
     );
@@ -535,6 +547,7 @@ export const createDevicesSlice: StateCreator<
         person: res.person,
         groups: res.groups,
         toastMessage: `All groups linked for ${res.person.name}`,
+        removedDevice: res.removedDevice,
       });
     } catch (err) {
       get().pushToast(

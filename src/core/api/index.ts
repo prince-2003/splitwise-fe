@@ -10,7 +10,7 @@ import { templatesApi } from "@/core/api/templates";
 import { accountApi } from "@/core/api/account";
 import { emailVerificationApi } from "@/core/api/emailVerification";
 
-export { ApiError, isDeviceRevokedError, sanitizeApiMessage, unwrapPaginated } from "@/core/api/http";
+export { ApiError, isDeviceRevokedError, revokedReason, sanitizeApiMessage, unwrapPaginated } from "@/core/api/http";
 export type { PaginatedResponse } from "@/core/api/http";
 export type { EmailCodePurpose } from "@/core/api/emailVerification";
 export * from "@/core/api/emailErrors";

@@ -219,6 +219,12 @@ export function isDeviceRevokedError(err: unknown): boolean {
   return err instanceof ApiError && err.status === 403 && err.data?.code === "DEVICE_REVOKED";
 }
 
+/** Why the server removed this device (403 `reason`), if it said so. */
+export function revokedReason(err: unknown): string | undefined {
+  const reason = err instanceof ApiError && err.status === 403 ? err.data?.reason : undefined;
+  return typeof reason === "string" ? reason : undefined;
+}
+
 export function sanitizeApiMessage(status: number, rawMessage?: string): string {
   const msg = rawMessage || "";
   const isTechnical =

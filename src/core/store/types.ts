@@ -137,6 +137,8 @@ export interface SessionSlice {
     person: { _id: string; name: string; email: string };
     groups: { groupId: string; groupSecret: string }[];
     toastMessage?: string;
+    /** Label of the device the server signed out to make room for this one. */
+    removedDevice?: string | null;
   }) => Promise<void>;
 }
 
@@ -172,9 +174,14 @@ export interface DevicesSlice {
   respondIncomingApproval: (
     requestId: string,
     action: "approve" | "deny",
-    code?: string
+    code?: string,
+    removeKid?: string
   ) => Promise<void>;
-  handleDeviceRevoked: (revokedKid?: string, force?: boolean) => Promise<void>;
+  handleDeviceRevoked: (
+    revokedKid?: string,
+    force?: boolean,
+    reason?: string
+  ) => Promise<void>;
   generateAccountLinkUrl: () => Promise<string>;
   /** Kills the live pairing link on the server (best effort) and locally. */
   cancelAccountPairingLink: () => Promise<void>;
@@ -184,9 +191,16 @@ export interface DevicesSlice {
   completeAccountLink: (accountLinkToken: string) => Promise<void>;
 }
 
+export type HeldChanges = Pick<QueueSlice, "pendingQueue" | "conflicts">;
+
 export interface QueueSlice {
   pendingQueue: QueuedMutation[];
   conflicts: SyncConflict[];
+  /**
+   * Unsynced changes of accounts the device limit signed out here, by person id.
+   * Sent only after that same account signs in on this device again.
+   */
+  heldChanges: Record<string, HeldChanges>;
 
   isSyncingQueue: boolean;
   syncingGroupIds: string[];

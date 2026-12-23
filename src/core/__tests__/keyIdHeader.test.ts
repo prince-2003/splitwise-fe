@@ -138,6 +138,20 @@ describe("x-key-id on signed requests", () => {
       expect(msg.groupId).toBe("grp-ws");
       expect(msg.kid).toBe(await getCurrentGroupKeyKid("grp-ws"));
     });
+
+    it("passes on why the server removed this device", async () => {
+      const onDeviceRevoked = vi.fn();
+      connectDeviceAuthWs({ personId: "person-1", onDeviceRevoked } as never);
+      const sock = FakeWebSocket.instances[0] as unknown as {
+        onmessage: (e: { data: string }) => void;
+      };
+      sock.onmessage({
+        data: JSON.stringify({ type: "device:revoked", kid: "k1", reason: "max_devices_evicted" }),
+      });
+      await vi.waitFor(() =>
+        expect(onDeviceRevoked).toHaveBeenCalledWith("k1", "max_devices_evicted")
+      );
+    });
   });
 });
 

@@ -117,6 +117,8 @@ export const authApi = {
       email: string;
       passkeyBackedUp: boolean;
       groups: { groupId: string; groupSecret: string }[];
+      /** Signed out to make room for this one (device limit). */
+      removedDevice?: string | null;
     }>(res);
   },
 
@@ -176,6 +178,8 @@ export const authApi = {
       email: string;
       remainingRecoveryCodes: number;
       groups: { groupId: string; groupSecret: string }[];
+      /** Signed out to make room for this one (device limit). */
+      removedDevice?: string | null;
     }>(res);
   },
 

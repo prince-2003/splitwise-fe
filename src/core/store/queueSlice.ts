@@ -1,4 +1,5 @@
-import { api, ApiError, isDeviceRevokedError } from "@/core/apiClient";
+import { DEVICE_LIMIT_REVOKE_REASON } from "@/contract";
+import { api, ApiError, isDeviceRevokedError, revokedReason } from "@/core/apiClient";
 import { generateNonce } from "@/core/deviceAuth";
 import { invalidateGroupQueries, invalidateUserGroups } from "@/core/queryClient";
 import type { SyncConflict } from "@/core/types";
@@ -14,6 +15,7 @@ export const createQueueSlice: StateCreator<
 > = (set, get) => ({
   pendingQueue: [],
   conflicts: [],
+  heldChanges: {},
 
   isSyncingQueue: false,
   syncingGroupIds: [],
@@ -47,11 +49,15 @@ export const createQueueSlice: StateCreator<
     const syncingIds = Array.from(new Set(queue.map((q) => q.groupId)));
     set({ isSyncingQueue: true, syncingGroupIds: syncingIds });
     const tempIdMap: Record<string, string> = {};
+    const userId = get().currentUser?.id;
+    // Signed out meanwhile: what is left belongs to the previous account, not to this session.
+    const accountChanged = () => get().currentUser?.id !== userId;
     const touchedGroups = new Set<string>();
     let syncedCount = 0;
 
     try {
       for (const item of queue) {
+        if (accountChanged()) break;
         const t = get().tokens[item.groupId];
         const personId = t?.personId || get().currentUser?.id;
         const resolvedExpenseId =
@@ -134,7 +140,12 @@ export const createQueueSlice: StateCreator<
           touchedGroups.add(item.groupId);
           syncedCount++;
         } catch (err) {
-          if (isNetworkError(err)) {
+          if (isNetworkError(err) || accountChanged()) {
+            break;
+          }
+          if (revokedReason(err) === DEVICE_LIMIT_REVOKE_REASON) {
+            // Signs out and holds the whole queue, this item included.
+            await get().handleDeviceRevoked(undefined, true, DEVICE_LIMIT_REVOKE_REASON);
             break;
           }
           // Transient failures: keep the item (and every item after it,

@@ -4,6 +4,7 @@ import {
   api,
   ApiError,
   isDeviceRevokedError,
+  revokedReason,
   unwrapPaginated,
   type PaginatedResponse,
   type RawExpense,
@@ -33,6 +34,7 @@ import {
   hasTrustedAccountToken,
   inferCategory,
   isTokenForUser,
+  removedDeviceMessage,
   useAppStore,
 } from "@/core/store";
 import type {
@@ -268,7 +270,9 @@ export function useUserGroupsQuery() {
       isTrusted &&
       isDeviceRevokedError(query.error)
     ) {
-      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+      void useAppStore
+        .getState()
+        .handleDeviceRevoked(undefined, true, revokedReason(query.error));
     }
   }, [isTrusted, query.error]);
 
@@ -434,7 +438,9 @@ export function useAccountDevicesQuery(enabled: boolean) {
       isTrusted &&
       isDeviceRevokedError(query.error)
     ) {
-      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+      void useAppStore
+        .getState()
+        .handleDeviceRevoked(undefined, true, revokedReason(query.error));
     }
   }, [isTrusted, query.error]);
 
@@ -467,7 +473,9 @@ export function useIncomingApprovalsQuery(enabled: boolean) {
       isTrusted &&
       isDeviceRevokedError(query.error)
     ) {
-      void useAppStore.getState().handleDeviceRevoked(undefined, true);
+      void useAppStore
+        .getState()
+        .handleDeviceRevoked(undefined, true, revokedReason(query.error));
     }
   }, [isTrusted, query.error]);
 
@@ -586,11 +594,16 @@ export function useSplitrData() {
             void invalidateGroupQueries(g.groupId);
           }
         }
+        if (unlocked.removedDevice) {
+          useAppStore.getState().pushToast(removedDeviceMessage(unlocked.removedDevice), "info");
+        }
       } catch (err) {
         settled = true;
         // `cancelled`: the account changed meanwhile, so this answer is not about the current one.
         if (!cancelled && isDeviceRevokedError(err)) {
-          void useAppStore.getState().handleDeviceRevoked(undefined, true);
+          void useAppStore
+            .getState()
+            .handleDeviceRevoked(undefined, true, revokedReason(err));
           return;
         }
         if (attemptedUnlockKeyRef.current === unlockAttemptKey) {

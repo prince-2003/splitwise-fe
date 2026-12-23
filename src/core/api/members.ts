@@ -230,6 +230,7 @@ export const membersApi = {
       personId: string;
       person: { _id: string; name: string; email: string };
       trustedForAccount?: boolean;
+      removedDevice?: string | null;
     }>(res);
   },
 

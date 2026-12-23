@@ -8,6 +8,7 @@ export {
   getActiveVerifiedToken,
   PAIRING_LINK_TTL_MS,
   RENAME_REQUIRES_TRUSTED_DEVICE_MESSAGE,
+  removedDeviceMessage,
 } from "@/core/store/index";
 export type {
   AppStore,

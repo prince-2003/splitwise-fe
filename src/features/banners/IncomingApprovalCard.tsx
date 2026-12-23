@@ -1,9 +1,13 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
+import { DEVICE_LIMIT_REACHED_CODE } from "@/contract";
+import { ApiError } from "@/core/apiClient";
 import { useAppStore } from "@/core/store";
 import type { IncomingApprovalRequest } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
+import { RemoveDeviceSheet, type RemovableDevice } from "@/features/banners/RemoveDeviceSheet";
 
 function normalizeCode(code: string): string {
   return code.replace(/\D+/g, "");
@@ -25,6 +29,14 @@ function formatExpiry(expiresAt?: string): string {
   return `Expires in ${mins} min`;
 }
 
+/** The devices to choose from when the server says the account is full; null for any other error. */
+function devicesToChooseFrom(err: unknown): RemovableDevice[] | null {
+  if (!(err instanceof ApiError) || err.data.code !== DEVICE_LIMIT_REACHED_CODE) return null;
+  return Array.isArray(err.data.devices) && err.data.devices.length > 0
+    ? (err.data.devices as RemovableDevice[])
+    : null;
+}
+
 /**
  * A sign-in request from a new device waiting for approval on a trusted one.
  * Approving needs the 6-digit code shown on the new device, verified by the
@@ -40,10 +52,12 @@ export function IncomingApprovalCard({
   const [typed, setTyped] = useState("");
   const [codeError, setCodeError] = useState("");
   const [busy, setBusy] = useState<"approve" | "deny" | null>(null);
+  // Set only by the server, after it has accepted the code.
+  const [removable, setRemovable] = useState<RemovableDevice[]>([]);
   const code = normalizeCode(typed);
   const expiry = formatExpiry(req.expiresAt);
 
-  const respond = async (action: "approve" | "deny") => {
+  const respond = async (action: "approve" | "deny", removeKid?: string) => {
     if (busy) return;
     if (action === "approve" && code.length !== 6) return;
     setBusy(action);
@@ -52,9 +66,14 @@ export function IncomingApprovalCard({
       await respondIncomingApproval(
         req._id,
         action,
-        action === "approve" ? code : undefined
+        action === "approve" ? code : undefined,
+        ...(removeKid ? [removeKid] : [])
       );
+      setRemovable([]);
     } catch (err) {
+      const devices = devicesToChooseFrom(err);
+      setRemovable(devices ?? []);
+      if (devices) return;
       const message =
         err instanceof Error ? err.message : "Could not process sign-in request";
       if (action === "approve") setCodeError(message);
@@ -145,6 +164,17 @@ export function IncomingApprovalCard({
           <span>Approve</span>
         </Button>
       </div>
+
+      {/* Outside the card: it is an alert inside an animated (transformed) banner. */}
+      {createPortal(
+        <RemoveDeviceSheet
+          devices={removable}
+          busy={busy === "approve"}
+          onCancel={() => setRemovable([])}
+          onConfirm={(kid) => void respond("approve", kid)}
+        />,
+        document.body
+      )}
     </Card>
   );
 }

@@ -7,7 +7,7 @@ import { queryKeys } from "@/core/queryKeys";
 import { readGuestSecret } from "@/core/storageConstants";
 import type { Person } from "@/core/types";
 import type { StateCreator } from "zustand";
-import { isNetworkError, getCachedUserGroups, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken } from "@/core/store/helpers";
+import { isNetworkError, getCachedUserGroups, purgeForeignSessionTokens, isTokenForUser, hasTrustedAccountToken, removedDeviceMessage } from "@/core/store/helpers";
 import { clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, GroupsSlice } from "@/core/store/types";
 
@@ -195,6 +195,9 @@ export const createGroupsSlice: StateCreator<
             `Device linked as ${linked.person.name}`,
             "success"
           );
+          if (linked.removedDevice) {
+            get().pushToast(removedDeviceMessage(linked.removedDevice), "info");
+          }
         } catch (err) {
           get().pushToast(
             err instanceof Error

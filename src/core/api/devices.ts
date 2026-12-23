@@ -67,12 +67,14 @@ export const devicesApi = {
     action: "approve" | "deny",
     personId: string,
     nonce: string,
-    code?: string
+    code?: string,
+    /** The device to remove when the account is full (409 DEVICE_LIMIT_REACHED lists them). */
+    removeKid?: string
   ) {
     const apiPath = `/users/device-auth/${requestId}/respond`;
     // Approve requires the 6-digit code shown on the requesting device (server-verified)
     const bodyString = JSON.stringify(
-      action === "approve" ? { action, code } : { action }
+      action === "approve" ? { action, code, removeKid } : { action }
     );
     const headers = await buildSignedAccountHeaders(
       "POST",
@@ -86,7 +88,11 @@ export const devicesApi = {
       headers,
       body: bodyString,
     });
-    return handleJson<{ status: string; groupCount?: number }>(res);
+    return handleJson<{
+      status: string;
+      groupCount?: number;
+      removedDevice?: string | null;
+    }>(res);
   },
 
   async listAccountDevices(personId: string, nonce: string) {
@@ -171,7 +177,10 @@ export const devicesApi = {
       headers,
       body: bodyString,
     });
-    return handleJson<{ groups: { groupId: string; groupSecret: string }[] }>(res);
+    return handleJson<{
+      groups: { groupId: string; groupSecret: string }[];
+      removedDevice?: string | null;
+    }>(res);
   },
 
   async completeAccountLink(
@@ -187,6 +196,8 @@ export const devicesApi = {
     return handleJson<{
       person: { _id: string; name: string; email: string };
       groups: { groupId: string; groupSecret: string }[];
+      /** Signed out to make room for this one (device limit). */
+      removedDevice?: string | null;
     }>(res);
   },
 
