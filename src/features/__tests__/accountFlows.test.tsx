@@ -1,3 +1,4 @@
+import { queryKeys } from "@/core/queryKeys";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/core/apiClient";
@@ -356,6 +357,17 @@ describe("claim links", () => {
 });
 
 describe("join needs an account", () => {
+  // A guest's view of the group has no emails, so your own seat must not look like a namesake.
+  it("does not call a member with a hidden email a duplicate name", async () => {
+    useAppStore.getState().setGroupTokens("g1", { groupSecret: "sec" });
+    queryClient.setQueryData(queryKeys.groupDetail("g1"), {
+      members: [{ _id: "u2", name: "Bob" }],
+    });
+    await expect(
+      useAppStore.getState().joinGroupViaInvite("g1", "Bob", "bob@example.com")
+    ).rejects.toThrow(/Sign in to Splitr first/);
+  });
+
   it("signed-out join never reaches the API", async () => {
     useAppStore.getState().setGroupTokens("g1", { groupSecret: "sec" });
     const join = vi.spyOn(api, "joinGroup");

@@ -7,7 +7,7 @@ import { queryClient } from "@/core/queryClient";
 import {
   applyPendingSwUpdate,
   isUpdateBlocked,
-  markSwApplying,
+  reloadOnNewServiceWorker,
   registerPendingSwUpdate,
 } from "@/core/swUpdate";
 import { ErrorBoundary } from "@/ui/ErrorBoundary";
@@ -21,10 +21,7 @@ import "./index.css";
 if (typeof navigator !== "undefined") {
   navigator.storage?.persist?.().catch(() => {});
   if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!markSwApplying()) return;
-      window.location.reload();
-    });
+    reloadOnNewServiceWorker(navigator.serviceWorker, () => window.location.reload());
   }
 }
 

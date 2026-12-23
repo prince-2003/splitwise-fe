@@ -3,6 +3,7 @@ import { buildGroupCsvContent } from "@/core/exportLedger";
 import {
   computeGroupBalances,
   computeGroupBalancesWithKitty,
+  computeMemberSpend,
   isActiveExpense,
   isAppliedSettlement,
 } from "@/core/ledger";
@@ -166,5 +167,15 @@ describe("buildGroupCsvContent", () => {
     }
     expect(csv).not.toMatch(/'-\d/);
     expect(csv).toMatch(/,-\d+\.\d{2}/);
+  });
+});
+
+describe("your share of spending", () => {
+  // The same figure the group page shows: kitty top-ups and refunds are not spending.
+  it("leaves kitty movements out", () => {
+    const { expenses, st } = build();
+    const { share, paid } = computeMemberSpend(expenses.filter((e) => e.groupId === GROUP.id));
+    expect(st.yourSpend).toEqual({ share: (share.p1 ?? 0) / 100, paid: (paid.p1 ?? 0) / 100 });
+    expect(st.yourSpend!.share).toBeLessThan(st.you!.share);
   });
 });

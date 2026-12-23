@@ -377,6 +377,8 @@ export const createGroupsSlice: StateCreator<
       const dup = cachedDetail.members.find(
         (m) =>
           m.name.trim().toLowerCase() === trimmedName.toLowerCase() &&
+          // Without an email (guest view) it may be your own seat; the server decides.
+          Boolean(m.email) &&
           m.email?.trim().toLowerCase() !== trimmedEmail.toLowerCase()
       );
       if (dup) {

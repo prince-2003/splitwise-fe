@@ -99,6 +99,24 @@ export function markSwApplying(): boolean {
   return true;
 }
 
+/**
+ * Reloads when a newer service worker takes over. The first one to control a page is not an
+ * update: reloading then would lose what the opening link carried.
+ */
+export function reloadOnNewServiceWorker(
+  sw: Pick<ServiceWorkerContainer, "controller" | "addEventListener">,
+  reload: () => void
+): void {
+  let controlled = Boolean(sw.controller);
+  sw.addEventListener("controllerchange", () => {
+    if (!controlled) {
+      controlled = true;
+      return;
+    }
+    if (markSwApplying()) reload();
+  });
+}
+
 /** Applies the queued service worker update after flushing drafts cleanly. */
 export function applyPendingSwUpdate(): Promise<void> | void {
   if (!markSwApplying()) return;

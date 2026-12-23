@@ -3,6 +3,7 @@ import {
   computeDirectDebts,
   computeGroupBalances,
   computeGroupBalancesWithKitty,
+  computeMemberSpend,
   computeSimplifiedDebts,
   computeKittyPoolBalance,
   expenseStatusOf,
@@ -123,6 +124,8 @@ export interface GroupStatement {
     largestExpense: { title: string; amount: number; date: string } | null;
   };
   you: StatementMember | null;
+  /** Your share of and payments for real spending, as the group page shows them. */
+  yourSpend: { share: number; paid: number } | null;
   members: StatementMember[];
   transfers: StatementTransfer[];
   categories: StatementCategory[];
@@ -373,6 +376,13 @@ export function buildGroupStatement({
 
   const outstandingPaise = transfers.reduce((sum, t) => sum + toPaise(t.amount), 0);
   const memberCount = group.memberIds.length;
+  const spent = computeMemberSpend(groupExpenses);
+  const yourSpend = members.some((m) => m.isYou)
+    ? {
+        share: fromPaise(spent.share[currentUserId] ?? 0),
+        paid: fromPaise(spent.paid[currentUserId] ?? 0),
+      }
+    : null;
   const hasKitty = Boolean(group.kittyEnabled) || active.some((e) => e.kind === "kitty_topup");
 
   return {
@@ -397,8 +407,9 @@ export function buildGroupStatement({
       largestExpense: largest
         ? { title: largest.title, amount: largest.amount, date: ymd(largest.date || largest.createdAt) }
         : null,
-    },
+    },
     you: members.find((m) => m.isYou) ?? null,
+    yourSpend,
     members,
     transfers,
     categories,

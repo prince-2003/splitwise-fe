@@ -508,7 +508,7 @@ class StatementRenderer {
       t.draw(this.page, headline, M + 16, this.y - 30, { size: 12.5, bold: true, color: accent });
       t.draw(
         this.page,
-        `Your share ${money(you.share)}  ·  You paid ${money(you.paid)}`,
+        `Your share ${money(st.yourSpend?.share ?? 0)}  ·  You paid ${money(st.yourSpend?.paid ?? 0)}`,
         M + CW - 14,
         this.y - 24,
         { size: 8.5, color: C.inkSecondary, align: "right" }
@@ -605,6 +605,13 @@ class StatementRenderer {
       },
       header
     );
+    if (st.kittyBalance !== null) {
+      this.y -= 12;
+      t.draw(this.page, "Paid and Share in this table include money moved into and out of the kitty.", M + 10, this.y, {
+        size: 7.5,
+        color: C.inkMuted,
+      });
+    }
     this.y -= 18;
   }
 
