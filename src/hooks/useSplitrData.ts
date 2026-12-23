@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import {
   api,
@@ -16,15 +16,11 @@ import {
   type RawUserGroup,
 } from "@/core/apiClient";
 import {
-  bindAccountKeyToGroup,
-  exportAccountPublicKeyJwk,
   generateNonce,
-  getDeviceLabel,
   hasAccountKey,
   syncGroupKeyToAccount,
 } from "@/core/deviceAuth";
 import {
-  invalidateGroupQueries,
   refetchActiveQueries,
   queryClient,
 } from "@/core/queryClient";
@@ -34,7 +30,6 @@ import {
   hasTrustedAccountToken,
   inferCategory,
   isTokenForUser,
-  removedDeviceMessage,
   useAppStore,
 } from "@/core/store";
 import type {
@@ -46,6 +41,7 @@ import type {
   RecurringTemplate,
   Settlement,
 } from "@/core/types";
+import { useUnlockInvitedGroups } from "@/hooks/useUnlockInvitedGroups";
 
 function extractId(
   val?: string | { _id: string; name?: string }
@@ -497,7 +493,6 @@ export function useSplitrData() {
   const activeNav = useAppStore((s) => s.activeNav);
   const activeGroupId = useAppStore((s) => s.activeGroupId);
   const isOnline = useAppStore((s) => s.isOnline);
-  const setGroupTokens = useAppStore((s) => s.setGroupTokens);
   const pruneRemovedGroupTokens = useAppStore((s) => s.pruneRemovedGroupTokens);
 
   const userId = currentUser?.id ?? "";
@@ -552,73 +547,11 @@ export function useSplitrData() {
   useGroupSettlementsQuery(activeDetailGroupId);
   const activeTemplatesQuery = useGroupTemplatesQuery(activeDetailGroupId);
 
-  // Auto-unlock newly invited/created groups whenever this device holds a trusted account key
-  // (works even when starting from 0 prior groups where `tokens` is empty).
-  const attemptedUnlockKeyRef = useRef<string>("");
-  useEffect(() => {
-    if (!userId || !isOnline || !isTrustedAccount || userGroupsQuery.status !== "success") return;
-    const lockedIds = rawUserGroups
-      .filter((g) => !isTokenForUser(tokens[g._id], userId, true))
-      .map((g) => g._id);
-    if (lockedIds.length === 0) {
-      attemptedUnlockKeyRef.current = "";
-      return;
-    }
-
-    const unlockAttemptKey = `${userId}:${lockedIds.sort().join(",")}`;
-    if (attemptedUnlockKeyRef.current === unlockAttemptKey) return;
-    attemptedUnlockKeyRef.current = unlockAttemptKey;
-
-    let cancelled = false;
-    let settled = false;
-    (async () => {
-      try {
-        const pubJwk = await exportAccountPublicKeyJwk();
-        const unlocked = await api.unlockInvitedGroups(
-          pubJwk,
-          getDeviceLabel(),
-          userId,
-          generateNonce()
-        );
-        settled = true;
-        if (cancelled) return;
-        for (const g of unlocked.groups) {
-          const existingTok = useAppStore.getState().tokens[g.groupId];
-          if (!isTokenForUser(existingTok, userId, true)) {
-            await bindAccountKeyToGroup(g.groupId);
-            setGroupTokens(g.groupId, {
-              keyRegistered: true,
-              trustedForAccount: true,
-              personId: userId,
-            });
-            void invalidateGroupQueries(g.groupId);
-          }
-        }
-        if (unlocked.removedDevice) {
-          useAppStore.getState().pushToast(removedDeviceMessage(unlocked.removedDevice), "info");
-        }
-      } catch (err) {
-        settled = true;
-        // `cancelled`: the account changed meanwhile, so this answer is not about the current one.
-        if (!cancelled && isDeviceRevokedError(err)) {
-          void useAppStore
-            .getState()
-            .handleDeviceRevoked(undefined, true, revokedReason(err));
-          return;
-        }
-        if (attemptedUnlockKeyRef.current === unlockAttemptKey) {
-          attemptedUnlockKeyRef.current = "";
-        }
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-      if (!settled && attemptedUnlockKeyRef.current === unlockAttemptKey) {
-        attemptedUnlockKeyRef.current = "";
-      }
-    };
-  }, [userId, isOnline, isTrustedAccount, userGroupsQuery.status, rawUserGroups, tokens, setGroupTokens]);
+  useUnlockInvitedGroups(
+    userId,
+    isOnline && isTrustedAccount && userGroupsQuery.status === "success",
+    rawUserGroups
+  );
 
   // Clean up tokens for groups the user is no longer a member of
   useEffect(() => {
