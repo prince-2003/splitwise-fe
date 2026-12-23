@@ -1,5 +1,6 @@
 import { api, ApiError, describeEmailError, getEmailErrorCode, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
 import { copyToClipboard } from "@/core/clipboard";
+import { isDeviceChoiceCancelled } from "@/core/deviceLimit";
 import { formatLinkExpiry } from "@/core/inviteExpiry";
 import { bindAccountKeyToGroup, exportAccountPublicKeyJwk, generateNonce, getDeviceLabel, hasAccountKey, prepareGroupKeyForRegistration, syncGroupKeyToAccount } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
@@ -149,12 +150,15 @@ export const createGroupsSlice: StateCreator<
             await get().switchAccountCleanly();
           }
           const pubJwk = await prepareGroupKeyForRegistration(groupId);
-          const linked = await api.completeDeviceLink(
-            groupId,
-            linkToken,
-            activeSecret,
-            pubJwk,
-            getDeviceLabel()
+          const linked = await get().withDeviceChoice((choice) =>
+            api.completeDeviceLink(
+              groupId,
+              linkToken,
+              activeSecret,
+              pubJwk,
+              getDeviceLabel(),
+              choice
+            )
           );
           const switchedAccount = !!prevUserId && prevUserId !== linked.person._id;
           if (switchedAccount) {
@@ -203,7 +207,7 @@ export const createGroupsSlice: StateCreator<
             err instanceof Error
               ? err.message
               : "Device link expired or invalid",
-            "error"
+            isDeviceChoiceCancelled(err) ? "info" : "error"
           );
           return false;
         }

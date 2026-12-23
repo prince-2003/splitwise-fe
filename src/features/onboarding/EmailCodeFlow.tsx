@@ -6,6 +6,7 @@ import {
   useState,
   type ClipboardEvent,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import {
   api,
@@ -21,7 +22,15 @@ import { Icon } from "@/ui/Icon";
 
 export interface EmailCodeFlowProps {
   email: string;
-  purpose: EmailCodePurpose;
+  purpose?: EmailCodePurpose;
+  /** Sends the code again. Defaults to the sign-in / verify-email codes. */
+  request?: () => Promise<{ resendAfterSeconds?: number }>;
+  /** Checks the code and returns the token for `finish`. Same default. */
+  verify?: (code: string) => Promise<string>;
+  /** Replaces "Code sent to <email>". */
+  sentText?: ReactNode;
+  /** Shown while `finish` runs. */
+  finishingText?: string;
   /** Seconds before "Resend" unlocks (from the request response). */
   initialCooldownSeconds?: number;
   /** Shown above the input, e.g. "We already sent a code a moment ago." */
@@ -68,7 +77,11 @@ function plural(n: number, one: string, many: string): string {
  */
 export function EmailCodeFlow({
   email,
-  purpose,
+  purpose = "sign_in",
+  request,
+  verify = async (code) => (await api.verifyEmailCode(email, code, purpose)).emailProofToken,
+  sentText,
+  finishingText = "Email verified. Signing you in...",
   initialCooldownSeconds = 60,
   initialNotice = "",
   finish,
@@ -163,8 +176,7 @@ export function EmailCodeFlow({
     setVerifying(true);
     let token: string;
     try {
-      const res = await api.verifyEmailCode(email, code, purpose);
-      token = res.emailProofToken;
+      token = await verify(code);
     } catch (err) {
       if (!mountedRef.current) return;
       const info = emailErrorInfo(err);
@@ -190,7 +202,7 @@ export function EmailCodeFlow({
     setError("");
     setNotice("");
     setResending(true);
-    const res = await startEmailCode(email, purpose);
+    const res = await startEmailCode(email, purpose, request);
     if (!mountedRef.current) return;
     setResending(false);
     if (res.kind === "sent") {
@@ -268,7 +280,7 @@ export function EmailCodeFlow({
             role="status"
             className="text-body-sm text-light-on-surface-muted text-center py-4"
           >
-            Email verified. Signing you in...
+            {finishingText}
           </p>
         )}
       </div>
@@ -331,9 +343,9 @@ export function EmailCodeFlow({
         ) : (
           <div className="rounded-lg border border-light-error/40 bg-light-surface-subtle p-3 space-y-2.5">
             <p className="text-body-sm text-light-on-surface">
-              Other devices are signed out, passkeys and backup codes stop
-              working{extras.length === 0 ? " (if any)" : ""}, and your UPI ID
-              is cleared.
+              Other devices are signed out, passkeys, backup codes and any
+              recovery email stop working{extras.length === 0 ? " (if any)" : ""},
+              and your UPI ID is cleared.
             </p>
             <Button
               type="button"
@@ -382,10 +394,14 @@ export function EmailCodeFlow({
           Check your email
         </h2>
         <p className="text-body-sm text-light-on-surface-muted mt-1">
-          Code sent to{" "}
-          <strong className="font-semibold text-light-on-surface break-all">
-            {email}
-          </strong>
+          {sentText ?? (
+            <>
+              Code sent to{" "}
+              <strong className="font-semibold text-light-on-surface break-all">
+                {email}
+              </strong>
+            </>
+          )}
         </p>
       </div>
 

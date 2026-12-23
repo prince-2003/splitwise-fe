@@ -5,7 +5,7 @@ import { clearAllDeviceKeys } from "@/core/deviceAuth";
 import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
 import { queryClient } from "@/core/queryClient";
 import {
-  memberRecoveryAlertMessage,
+  securityAlertMessage,
   useSecurityAlertsStore,
 } from "@/core/securityAlerts";
 import { useAppStore } from "@/core/store";
@@ -220,7 +220,7 @@ describe("group:member_recovery_issued security alert", () => {
     });
     const alerts = useSecurityAlertsStore.getState().alerts;
     expect(alerts).toHaveLength(1);
-    expect(memberRecoveryAlertMessage(alerts[0])).toBe(
+    expect(securityAlertMessage(alerts[0])).toBe(
       "Olivia created a recovery link for your account in Goa Trip. If this wasn't requested by you, review your devices."
     );
 
@@ -236,6 +236,24 @@ describe("group:member_recovery_issued security alert", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /dismiss/i }));
     expect(useSecurityAlertsStore.getState().alerts).toHaveLength(0);
+  });
+
+  it("warns the other devices about a sign-in with the recovery email", () => {
+    const disconnect = connectDeviceAuthWs({
+      personId: "u1",
+      onPendingApprovals: () => {},
+      onResolved: () => {},
+    });
+    act(() => {
+      FakeWebSocket.instances[0].onmessage?.({
+        data: JSON.stringify({ type: "account:recovery_sign_in", deviceLabel: "Chrome on Android" }),
+      });
+    });
+    disconnect();
+    render(<SecurityAlertBanner />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Chrome on Android signed in with your recovery email. If this wasn't you, review your devices."
+    );
   });
 
   it("does not show another account's alert", () => {

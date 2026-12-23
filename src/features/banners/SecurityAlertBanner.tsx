@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import { useAppStore } from "@/core/store";
 import {
-  memberRecoveryAlertMessage,
+  securityAlertMessage,
   useSecurityAlertsStore,
 } from "@/core/securityAlerts";
 import { Button } from "@/ui/Button";
@@ -11,7 +11,8 @@ import { SHEET_SPRING } from "@/ui/motion";
 
 /**
  * Persistent security warning (does not auto-dismiss) shown when a group owner
- * created a device-recovery link for the signed-in account.
+ * created a device-recovery link for the signed-in account, or a device signed in with its
+ * recovery email.
  */
 export function SecurityAlertBanner() {
   const currentUserId = useAppStore((s) => s.currentUser?.id);
@@ -43,7 +44,7 @@ export function SecurityAlertBanner() {
             <div className="flex items-start gap-2 text-on-amber-tint">
               <Icon name="warning" size={18} className="text-amber shrink-0 mt-0.5" />
               <p className="text-body-sm font-semibold">
-                {memberRecoveryAlertMessage(alert)}
+                {securityAlertMessage(alert)}
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">

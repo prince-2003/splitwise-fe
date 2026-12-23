@@ -116,6 +116,7 @@ function isSensitiveQueryKey(queryKey: readonly unknown[]): boolean {
     (queryKey[2] === "devices" ||
       queryKey[2] === "passkeys" ||
       queryKey[2] === "recoveryCodes" ||
+      queryKey[2] === "recoveryEmail" ||
       // Pending sign-in approvals carry the 6-digit confirmation code — never persist.
       queryKey[2] === "approvals")
   ) {

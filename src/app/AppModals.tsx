@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { useAppStore } from "@/core/store";
 import type { Expense, Group, Settlement } from "@/core/types";
+import { SignInDevicePicker } from "@/features/banners/RemoveDeviceSheet";
 import {
   AddFriendModal,
   ClaimInviteSheet,
@@ -208,6 +209,8 @@ export function AppModals({
           void handleAddPeopleWithFriend(friend);
         }}
       />
+
+      <SignInDevicePicker />
     </Suspense>
   );
 }

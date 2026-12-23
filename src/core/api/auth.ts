@@ -1,4 +1,5 @@
 import type { AuthenticationResponseJSON, PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON, RegistrationResponseJSON } from "@simplewebauthn/browser";
+import type { DeviceChoice } from "@/core/deviceLimit";
 import type { PasskeyMetadata, RecoveryCodesStatus } from "@/core/types";
 import { BASE, fetch, buildHeaders, buildSignedAccountHeaders, handleJson } from "@/core/api/http";
 
@@ -100,7 +101,7 @@ export const authApi = {
     }>(res);
   },
 
-  async verifyPasskeyLogin(payload: {
+  async verifyPasskeyLogin(payload: DeviceChoice & {
     challengeId: string;
     assertion: AuthenticationResponseJSON;
     publicKeyJwk: JsonWebKey;
@@ -161,7 +162,7 @@ export const authApi = {
     }>(res);
   },
 
-  async recoverWithRecoveryCode(payload: {
+  async recoverWithRecoveryCode(payload: DeviceChoice & {
     email: string;
     code: string;
     publicKeyJwk: JsonWebKey;

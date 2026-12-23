@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { DEVICE_LIMIT_REACHED_CODE } from "@/contract";
-import { ApiError } from "@/core/apiClient";
+import { devicesToChooseFrom, type RemovableDevice } from "@/core/deviceLimit";
 import { useAppStore } from "@/core/store";
 import type { IncomingApprovalRequest } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { Icon } from "@/ui/Icon";
-import { RemoveDeviceSheet, type RemovableDevice } from "@/features/banners/RemoveDeviceSheet";
+import { RemoveDeviceSheet } from "@/features/banners/RemoveDeviceSheet";
 
 function normalizeCode(code: string): string {
   return code.replace(/\D+/g, "");
@@ -27,14 +26,6 @@ function formatExpiry(expiresAt?: string): string {
   const mins = Math.round((ts - Date.now()) / 60_000);
   if (mins <= 0) return "Expiring now";
   return `Expires in ${mins} min`;
-}
-
-/** The devices to choose from when the server says the account is full; null for any other error. */
-function devicesToChooseFrom(err: unknown): RemovableDevice[] | null {
-  if (!(err instanceof ApiError) || err.data.code !== DEVICE_LIMIT_REACHED_CODE) return null;
-  return Array.isArray(err.data.devices) && err.data.devices.length > 0
-    ? (err.data.devices as RemovableDevice[])
-    : null;
 }
 
 /**

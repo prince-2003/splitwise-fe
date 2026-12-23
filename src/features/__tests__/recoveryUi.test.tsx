@@ -38,6 +38,7 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
       approvalStatus: null,
     });
     vi.restoreAllMocks();
+    vi.spyOn(api, "getRecoveryEmail").mockResolvedValue({ maskedEmail: null, addedAt: null });
   });
 
   it("hides Passkeys and Recovery Codes and makes zero API calls on untrusted devices", () => {
@@ -192,13 +193,13 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("Back up your account")
+        screen.getByText("You have no way back in if you lose this device.")
       ).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(
-      screen.queryByText("Back up your account")
+      screen.queryByText("You have no way back in if you lose this device.")
     ).not.toBeInTheDocument();
     // "Later" snoozes (timestamp), it doesn't hide the reminder forever
     expect(

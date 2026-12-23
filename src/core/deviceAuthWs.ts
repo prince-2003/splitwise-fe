@@ -237,6 +237,8 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           // Persist the alert even if no UI callback is wired (survives reloads).
           useSecurityAlertsStore.getState().addMemberRecoveryAlert(cb.personId, event);
           cb.onMemberRecoveryIssued?.(event);
+        } else if (msg?.type === WS_SERVER_EVENTS.ACCOUNT_RECOVERY_SIGN_IN) {
+          useSecurityAlertsStore.getState().addRecoverySignInAlert(cb.personId, msg.deviceLabel);
         } else if (msg?.type === WS_SERVER_EVENTS.AUTH_ERROR) {
           cb.onAuthError?.(
             typeof msg.message === "string" ? msg.message : "Device authentication failed",

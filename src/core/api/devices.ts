@@ -1,4 +1,5 @@
 import { BASE, fetch, buildHeaders, buildSignedAccountHeaders, handleJson } from "@/core/api/http";
+import type { DeviceChoice } from "@/core/deviceLimit";
 import type { RawPendingApproval, RawAccountDevice } from "@/core/api/types";
 
 export const devicesApi = {
@@ -186,12 +187,13 @@ export const devicesApi = {
   async completeAccountLink(
     accountLinkToken: string,
     publicKeyJwk: JsonWebKey,
-    deviceLabel?: string
+    deviceLabel?: string,
+    choice?: DeviceChoice
   ) {
     const res = await fetch(`${BASE}/users/device-auth/account-link/complete`, {
       method: "POST",
       headers: buildHeaders(),
-      body: JSON.stringify({ accountLinkToken, publicKeyJwk, deviceLabel }),
+      body: JSON.stringify({ accountLinkToken, publicKeyJwk, deviceLabel, ...choice }),
     });
     return handleJson<{
       person: { _id: string; name: string; email: string };

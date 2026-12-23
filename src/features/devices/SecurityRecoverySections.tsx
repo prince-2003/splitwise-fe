@@ -1,11 +1,17 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
+import { api } from "@/core/apiClient";
 import { copyToClipboard } from "@/core/clipboard";
+import { generateNonce } from "@/core/deviceAuth";
 import { formatShortDate } from "@/core/ledger";
+import { queryClient } from "@/core/queryClient";
+import { queryKeys } from "@/core/queryKeys";
 import { useAppStore } from "@/core/store";
+import { RecoveryEmailForm } from "@/features/onboarding/RecoveryEmailForm";
 import {
   useAccountPasskeysQuery,
   useAccountRecoveryCodesStatusQuery,
+  useAccountRecoveryEmailQuery,
 } from "@/hooks/useAccountRecoveryQueries";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
@@ -318,6 +324,8 @@ export function SecurityRecoverySections({
             }
           />
         </section>
+
+        <RecoveryEmailRow userId={currentUser.id} />
       </SettingsSection>
 
       {/* One-Time Reveal BottomSheet */}
@@ -380,5 +388,133 @@ export function SecurityRecoverySections({
         </div>
       </BottomSheet>
     </>
+  );
+}
+
+function RecoveryEmailRow({ userId }: { userId: string }) {
+  const pushToast = useAppStore((s) => s.pushToast);
+  const query = useAccountRecoveryEmailQuery(true);
+  const [editing, setEditing] = useState(false);
+  const status = query.data;
+  const store = (next: Awaited<ReturnType<typeof api.getRecoveryEmail>>) =>
+    queryClient.setQueryData(queryKeys.accountRecoveryEmail(userId), next);
+
+  const handleRemove = async () => {
+    if (!navigator.onLine) {
+      pushToast("You're offline. Reconnect to remove the recovery email.", "error");
+      return;
+    }
+    try {
+      store(await api.removeRecoveryEmail(userId, generateNonce()));
+      pushToast("Recovery email removed", "info");
+    } catch (err) {
+      pushToast(
+        err instanceof Error ? err.message : "Could not remove the recovery email.",
+        "error"
+      );
+    }
+  };
+
+  return (
+    <section aria-label="Recovery email">
+      <SettingsRow
+        icon={<Icon name="lock_open" size={18} />}
+        title="Recovery email"
+        description={
+          status?.maskedEmail ? (
+            <span className="block space-y-0.5">
+              <span className="block break-all">{status.maskedEmail}</span>
+              {status.addedAt && (
+                <span className="block">Added {formatShortDate(status.addedAt)}</span>
+              )}
+            </span>
+          ) : status ? (
+            "A second inbox that helps you sign in if you lose your devices."
+          ) : query.isError ? (
+            "Couldn't check your recovery email."
+          ) : (
+            "Checking..."
+          )
+        }
+        trailing={
+          status ? (
+            status.maskedEmail ? undefined : (
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-label="Add recovery email"
+                onClick={() => setEditing(true)}
+                className="!px-3.5"
+              >
+                Add email
+              </Button>
+            )
+          ) : query.isError ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="Check recovery email again"
+              loading={query.isFetching}
+              loadingText="Checking..."
+              onClick={() => void query.refetch()}
+              className="!px-3.5"
+            >
+              Try again
+            </Button>
+          ) : undefined
+        }
+      >
+        {status?.maskedEmail && (
+          <div className="flex flex-wrap items-center gap-2 pl-12">
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="Change recovery email"
+              onClick={() => setEditing(true)}
+              className="!px-3.5"
+            >
+              Change
+            </Button>
+            <ConfirmAction
+              compact
+              idleLabel="Remove"
+              confirmLabel="Confirm"
+              cancelLabel="Cancel"
+              busyLabel="Removing..."
+              variant="danger"
+              ariaLabel="Remove recovery email"
+              onConfirm={handleRemove}
+            />
+          </div>
+        )}
+      </SettingsRow>
+
+      <BottomSheet
+        isOpen={editing}
+        onClose={() => setEditing(false)}
+        title={status?.maskedEmail ? "Change recovery email" : "Add a recovery email"}
+        subtitle="We send a code to confirm it."
+        maxWidthClass="md:max-w-[440px]"
+      >
+        <div className="p-4 sm:p-5">
+          {editing && (
+            <RecoveryEmailForm
+              intro="If you lose your devices, a code from your main email and a code from this one sign you in. Use a different inbox from your main email."
+              request={(address) => api.requestRecoveryEmailCode(address, userId, generateNonce())}
+              verify={async (address, code) => {
+                // The code itself saves the address, so a wrong one is reported on the code step.
+                store(await api.setRecoveryEmail({ email: address, code }, userId, generateNonce()));
+                return "saved";
+              }}
+              finishingText="Recovery email saved."
+              onDone={() => {
+                setEditing(false);
+                pushToast("Recovery email saved", "success");
+              }}
+            />
+          )}
+        </div>
+      </BottomSheet>
+    </section>
   );
 }

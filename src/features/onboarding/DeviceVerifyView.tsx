@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import { useAppStore } from "@/core/store";
 import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
 import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
+import { RecoveryEmailSheet } from "@/features/onboarding/RecoveryEmailSheet";
 import { Badge } from "@/ui/Badge";
 import { BrandLogo } from "@/ui/BrandLogo";
 import { Button } from "@/ui/Button";
@@ -55,6 +56,7 @@ export function DeviceVerifyView({
   const [passkeyLoading, setPasskeyLoading] = useState(false);
   const [passkeyError, setPasskeyError] = useState("");
   const [backupCodeOpen, setBackupCodeOpen] = useState(false);
+  const [recoveryEmailOpen, setRecoveryEmailOpen] = useState(false);
   const [emailCodeOpen, setEmailCodeOpen] = useState(false);
   const [emailCodeNotice, setEmailCodeNotice] = useState("");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -144,7 +146,7 @@ export function DeviceVerifyView({
     setEmailCodeOpen(false);
     if (outcome === "needs_approval") {
       setEmailCodeNotice(
-        "This account needs approval from one of your devices, a passkey or a recovery code."
+        "This account needs approval from one of your devices, a passkey, a backup code or a recovery email."
       );
       return;
     }
@@ -312,6 +314,16 @@ export function DeviceVerifyView({
             )}
 
             <div className="flex flex-col items-center gap-0.5 text-center">
+              {currentUser?.email && (
+                <button
+                  type="button"
+                  disabled={passkeyLoading || unlocking}
+                  onClick={() => setRecoveryEmailOpen(true)}
+                  className={ROW}
+                >
+                  I don&apos;t have my devices
+                </button>
+              )}
               <button
                 type="button"
                 aria-expanded={showMore}
@@ -452,6 +464,12 @@ export function DeviceVerifyView({
         isOpen={backupCodeOpen}
         onClose={() => setBackupCodeOpen(false)}
         initialEmail={currentUser?.email ?? ""}
+        onSuccess={onUnlocked}
+      />
+      <RecoveryEmailSheet
+        isOpen={recoveryEmailOpen}
+        onClose={() => setRecoveryEmailOpen(false)}
+        email={currentUser?.email ?? ""}
         onSuccess={onUnlocked}
       />
     </div>

@@ -17,4 +17,6 @@ export const queryKeys = {
   accountPasskeys: (userId: string) => ["account", userId, "passkeys"] as const,
   accountRecoveryCodes: (userId: string) =>
     ["account", userId, "recoveryCodes"] as const,
+  accountRecoveryEmail: (userId: string) =>
+    ["account", userId, "recoveryEmail"] as const,
 };

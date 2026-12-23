@@ -309,7 +309,7 @@ export function DevicesVaultView({
         Devices
       </h1>
 
-      {/* Security: devices, sign in elsewhere, passkeys, backup codes */}
+      {/* Security: devices, sign in elsewhere, passkeys, backup codes, recovery email */}
       <SettingsSection
         title="Signed-in devices"
         titleId="devices-heading"

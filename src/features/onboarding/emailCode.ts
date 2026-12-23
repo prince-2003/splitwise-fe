@@ -16,13 +16,15 @@ export type StartEmailCodeResult =
 
 export const DEFAULT_RESEND_SECONDS = 60;
 
-/** Asks the backend to email a one-time code and classifies the outcome. */
+/** Asks the backend to email a one-time code and classifies the outcome. `request` is the call to make. */
 export async function startEmailCode(
   email: string,
-  purpose: EmailCodePurpose
+  purpose: EmailCodePurpose,
+  request: () => Promise<{ resendAfterSeconds?: number }> = () =>
+    api.requestEmailCode(email, purpose)
 ): Promise<StartEmailCodeResult> {
   try {
-    const res = await api.requestEmailCode(email, purpose);
+    const res = await request();
     return {
       kind: "sent",
       resendAfterSeconds: res.resendAfterSeconds ?? DEFAULT_RESEND_SECONDS,

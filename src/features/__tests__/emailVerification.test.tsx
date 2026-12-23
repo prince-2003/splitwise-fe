@@ -236,7 +236,7 @@ describe("sign-up / sign-in with an emailed code", () => {
       screen.getByRole("button", { name: "Sign out other devices instead" })
     );
     expect(screen.getByText(/UPI ID is cleared/)).toBeInTheDocument();
-    expect(screen.getByText(/passkeys and backup codes stop working/)).toBeInTheDocument();
+    expect(screen.getByText(/passkeys, backup codes and any recovery email stop working/)).toBeInTheDocument();
     fireEvent.click(
       screen.getByRole("button", { name: "Sign out others and continue" })
     );

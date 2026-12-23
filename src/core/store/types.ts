@@ -1,3 +1,4 @@
+import type { DeviceChoice, RemovableDevice } from "@/core/deviceLimit";
 import type { ExpenseCategory, ExpenseKind, ExpenseSource, GroupTokens, IncomingApprovalRequest, LinkedDevice, NavSection, Person, QueuedMutation, RecurringTemplate, SplitMethod, SyncConflict, TemplateCadence, ToastMessage } from "@/core/types";
 
 export interface PendingApproval {
@@ -91,6 +92,11 @@ export interface SessionSlice {
   tokens: Record<string, GroupTokens>;
   /** Other accounts signed in on this browser, newest first by `lastUsedAt`. */
   rememberedAccounts: Record<string, RememberedAccount>;
+  /**
+   * Proof of the main inbox, kept while this device waits for approval so that signing in with a
+   * recovery email needs no second code. In memory only; never persisted.
+   */
+  signInProof: { email: string; token: string } | null;
   loginUser: (
     name: string,
     email: string,
@@ -128,7 +134,7 @@ export interface SessionSlice {
   handleGroupKicked: (groupId: string) => void;
   /**
    * Decides whether this device can be fully signed out: only when the user has
-   * another way back in (another trusted device, a passkey, or backup codes).
+   * another way back in (another trusted device, a passkey, backup codes or a recovery email).
    */
   getSignOutOptions: () => Promise<SignOutOptions>;
   /** Fully signs this device out: revokes its key server-side and wipes it locally. */
@@ -150,6 +156,19 @@ export interface DevicesSlice {
     url: string;
     expiresAt: number;
   } | null;
+
+  /** The account is full: the user is choosing which device this sign-in removes. In memory only. */
+  devicePicker: {
+    devices: RemovableDevice[];
+    busy: boolean;
+    choose: (kid: string) => void;
+    cancel: () => void;
+  } | null;
+  /**
+   * Runs a sign-in request and, when the account is full, asks which device to remove and sends it
+   * again with the choice. Cancelling rejects (see `isDeviceChoiceCancelled`) and sends nothing.
+   */
+  withDeviceChoice: <T>(run: (choice: DeviceChoice) => Promise<T>) => Promise<T>;
 
   generateDeviceLinkUrl: (groupId: string) => Promise<string>;
   fetchMyDevices: (groupId: string) => Promise<LinkedDevice[]>;

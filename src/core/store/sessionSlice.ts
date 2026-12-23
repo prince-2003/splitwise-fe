@@ -32,6 +32,7 @@ function signedOutState(s: AppStore): Partial<AppStore> {
     conflicts: [],
     pendingApprovalRequest: null,
     approvalStatus: null,
+    signInProof: null,
     accountPairingCache: null,
     sentNudgeCooldowns: {},
     activeNav: "dashboard",
@@ -143,6 +144,7 @@ export const createSessionSlice: StateCreator<
   accountKeyOwnerId: null,
   rememberedAccounts: {},
   tokens: {},
+  signInProof: null,
   setGroupTokens: (groupId, patch) =>
     set((s) => {
       const prev = s.tokens[groupId] ?? {
@@ -367,9 +369,13 @@ export const createSessionSlice: StateCreator<
       set({
         pendingApprovalRequest: null,
         approvalStatus: null,
+        signInProof: null,
       });
       return "signed_in";
     }
+
+    // The server did not use the proof up.
+    if (proof) set({ signInProof: { email: normalizedEmail, token: proof.emailProofToken } });
 
     // Email-code fallback while an approval request is already waiting: don't
     // spam the account's devices with a second request.
@@ -585,10 +591,12 @@ export const createSessionSlice: StateCreator<
       return { mode: "unavailable", reason: "limited" };
     }
     try {
-      const [devices, passkeys, codes, myKid] = await Promise.all([
+      const [devices, passkeys, codes, recovery, myKid] = await Promise.all([
         api.listAccountDevices(user.id, generateNonce()),
         api.listPasskeys(user.id, generateNonce()),
         api.getRecoveryCodesStatus(user.id, generateNonce()),
+        // Unknown counts as none: never promise a way back in that may not be there.
+        api.getRecoveryEmail(user.id, generateNonce()).catch(() => null),
         getAccountKeyKid(),
       ]);
       const waysBackIn: string[] = [];
@@ -600,6 +608,9 @@ export const createSessionSlice: StateCreator<
       }
       if (codes.hasCodes && (codes.remainingCount ?? 0) > 0) {
         waysBackIn.push("a backup code");
+      }
+      if (recovery?.maskedEmail) {
+        waysBackIn.push("your recovery email");
       }
       return waysBackIn.length > 0
         ? { mode: "full", waysBackIn }
@@ -795,6 +806,7 @@ export const createSessionSlice: StateCreator<
       accountKeyOwnerEmail: person.email.trim().toLowerCase(),
       pendingApprovalRequest: null,
       approvalStatus: null,
+      signInProof: null,
       tokens: purgeForeignSessionTokens(s.tokens, person._id),
       ...(s.accountPairingCache &&
       s.accountPairingCache.userId !== person._id

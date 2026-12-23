@@ -51,7 +51,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         {
           type: "ul",
           items: [
-            "Account details: your name and email address, and your UPI ID if you choose to add one.",
+            "Account details: your name and email address, and, if you choose to add them, your UPI ID and a recovery email address.",
             "Ledger data: the groups you create or join, their members, expenses, amounts, categories, notes, payments you record, reminders and recurring expenses.",
             "Security data: the public keys of your trusted devices, your passkeys' public keys and labels, device names, and recovery codes stored only as one-way hashes. Your private keys and passkey secrets never leave your device.",
             "Push notification details, only if you turn on reminders: the address your browser's push service gives us to deliver notifications.",
@@ -93,6 +93,7 @@ export const PRIVACY_POLICY: LegalDoc = {
             "People who add you as a friend use your email address to find your account. We never show your email address to other members.",
             "Our service providers store and process data for us: Vercel (the web app), Render (the API), MongoDB Atlas (the database), Upstash (short-lived counters and sign-in state that protect the service), GitHub (encrypted database backups) and Sentry (error reports). Their servers may be outside India.",
             "Your email address is used to send you one-time sign-in and verification codes. They are sent through Google's Gmail service from our support address, so Google handles those messages.",
+            "If you add a recovery email, we use it only to send sign-in codes and security notices about your account, in the same way. Those messages show your main email address partly hidden, and nobody else can see your recovery email. Only add an address whose owner agrees to this.",
             "If you turn on push notifications, your browser's push service (for example Google, Mozilla, Apple or Microsoft) delivers them.",
             "We may disclose data when the law requires it, or to protect the safety of our users.",
           ],
@@ -129,7 +130,7 @@ export const PRIVACY_POLICY: LegalDoc = {
         },
         {
           type: "p",
-          text: 'When you delete your account, we immediately remove your name, email address, UPI ID, device keys, passkeys, recovery codes and push subscriptions. Expenses and payments you shared stay in those groups and show as "Deleted user", because the other members\' balances depend on them. Copies may remain in our providers\' backups for a limited time before they are overwritten.',
+          text: 'When you delete your account, we immediately remove your name, email address, recovery email, UPI ID, device keys, passkeys, recovery codes and push subscriptions. Expenses and payments you shared stay in those groups and show as "Deleted user", because the other members\' balances depend on them. Copies may remain in our providers\' backups for a limited time before they are overwritten.',
         },
       ],
     },
@@ -157,7 +158,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       blocks: [
         {
           type: "p",
-          text: "Data is encrypted in transit (HTTPS). Changes to your account are signed by your trusted devices, sign-in uses passkeys or device approval instead of passwords, and recovery codes are stored only as hashes. No system is perfectly secure; if a breach affects your data, we will tell you and the authorities as the law requires.",
+          text: "Data is encrypted in transit (HTTPS). Changes to your account are signed by your trusted devices, sign-in uses passkeys, device approval or codes sent to two different email addresses instead of passwords, and recovery codes are stored only as hashes. No system is perfectly secure; if a breach affects your data, we will tell you and the authorities as the law requires.",
         },
       ],
     },
@@ -215,7 +216,7 @@ export const TERMS_OF_SERVICE: LegalDoc = {
         {
           type: "ul",
           items: [
-            "Your account is tied to your trusted devices, passkeys and recovery codes. Keep them safe: if you lose all of them, we may not be able to restore your access.",
+            "Your account is tied to your trusted devices, passkeys, recovery codes and recovery email. Keep them safe: if you lose all of them, we may not be able to restore your access.",
             "You are responsible for what is done from your devices.",
             "Give accurate details, and only add people to groups or as friends if they would expect it.",
           ],

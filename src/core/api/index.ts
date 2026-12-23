@@ -9,10 +9,12 @@ import { nudgesApi } from "@/core/api/nudges";
 import { templatesApi } from "@/core/api/templates";
 import { accountApi } from "@/core/api/account";
 import { emailVerificationApi } from "@/core/api/emailVerification";
+import { recoveryEmailApi } from "@/core/api/recoveryEmail";
 
 export { ApiError, isDeviceRevokedError, revokedReason, sanitizeApiMessage, unwrapPaginated } from "@/core/api/http";
 export type { PaginatedResponse } from "@/core/api/http";
 export type { EmailCodePurpose } from "@/core/api/emailVerification";
+export type { RecoveryAttempt } from "@/core/api/recoveryEmail";
 export * from "@/core/api/emailErrors";
 export * from "@/core/api/types";
 
@@ -28,4 +30,5 @@ export const api = {
   ...templatesApi,
   ...accountApi,
   ...emailVerificationApi,
+  ...recoveryEmailApi,
 };

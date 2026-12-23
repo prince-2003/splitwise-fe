@@ -149,7 +149,7 @@ describe("approval waiting screen and fallbacks", () => {
     fireEvent.change(input, { target: { value: "482916" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify" }));
     expect(
-      await screen.findByText(/needs approval from one of your devices, a passkey or a recovery code/i)
+      await screen.findByText(/needs approval from one of your devices, a passkey, a backup code or a recovery email/i)
     ).toBeInTheDocument();
   });
 });

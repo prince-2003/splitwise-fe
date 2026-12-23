@@ -1,6 +1,7 @@
 import { DEVICE_LIMIT_REVOKE_REASON } from "@/contract";
 import { api } from "@/core/apiClient";
 import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
+import { deviceChoiceCancelled, devicesToChooseFrom, isDeviceChoiceCancelled } from "@/core/deviceLimit";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import type { StateCreator } from "zustand";
@@ -18,6 +19,36 @@ export const createDevicesSlice: StateCreator<
   pendingApprovalRequest: null,
   approvalStatus: null,
   accountPairingCache: null,
+  devicePicker: null,
+
+  withDeviceChoice: async (run) => {
+    let removeKid: string | undefined;
+    try {
+      for (;;) {
+        try {
+          return await run({ canChooseDevice: true, ...(removeKid ? { removeKid } : {}) });
+        } catch (err) {
+          const devices = devicesToChooseFrom(err);
+          if (!devices) throw err;
+          removeKid = await new Promise<string>((resolve, reject) => {
+            set({
+              devicePicker: {
+                devices,
+                busy: false,
+                choose: (kid) => {
+                  set((s) => ({ devicePicker: s.devicePicker && { ...s.devicePicker, busy: true } }));
+                  resolve(kid);
+                },
+                cancel: () => reject(deviceChoiceCancelled()),
+              },
+            });
+          });
+        }
+      }
+    } finally {
+      set({ devicePicker: null });
+    }
+  },
 
   generateDeviceLinkUrl: async (groupId) => {
     const t = get().tokens[groupId];
@@ -243,6 +274,7 @@ export const createDevicesSlice: StateCreator<
       accountKeyOwnerEmail: user.email.trim().toLowerCase(),
       pendingApprovalRequest: null,
       approvalStatus: null,
+      signInProof: null,
     }));
     for (const g of groups) {
       await bindAccountKeyToGroup(g.groupId);
@@ -538,10 +570,8 @@ export const createDevicesSlice: StateCreator<
   completeAccountLink: async (accountLinkToken) => {
     try {
       const pubJwk = await exportAccountPublicKeyJwk();
-      const res = await api.completeAccountLink(
-        accountLinkToken,
-        pubJwk,
-        getDeviceLabel()
+      const res = await get().withDeviceChoice((choice) =>
+        api.completeAccountLink(accountLinkToken, pubJwk, getDeviceLabel(), choice)
       );
       await get().hydrateRecoveredSession({
         person: res.person,
@@ -554,7 +584,7 @@ export const createDevicesSlice: StateCreator<
         err instanceof Error
           ? err.message
           : "Account link expired or invalid",
-        "error"
+        isDeviceChoiceCancelled(err) ? "info" : "error"
       );
       throw err;
     }

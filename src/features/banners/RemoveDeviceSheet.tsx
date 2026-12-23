@@ -1,26 +1,26 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
+import type { RemovableDevice } from "@/core/deviceLimit";
 import { formatShortDate } from "@/core/ledger";
+import { useAppStore } from "@/core/store";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 
-export interface RemovableDevice {
-  kid: string;
-  label: string;
-  lastUsedAt: string | null;
-}
-
 /**
- * Shown when approving a device on a full account: pick the one to sign out.
+ * Shown when adding a device to a full account: pick the one to sign out.
  * `devices` comes least recently used first, so the first one is preselected.
  */
 export function RemoveDeviceSheet({
   devices,
   busy,
+  signingIn = false,
   onCancel,
   onConfirm,
 }: {
   devices: RemovableDevice[];
   busy: boolean;
+  /** This is the new device, not the one approving it. */
+  signingIn?: boolean;
   onCancel: () => void;
   onConfirm: (kid: string) => void;
 }) {
@@ -40,7 +40,8 @@ export function RemoveDeviceSheet({
     >
       <div className="p-4 sm:p-5 space-y-4">
         <p className="text-body-md text-light-on-surface">
-          To add the new device, one of your other devices has to be signed out.
+          {signingIn ? "To sign in here" : "To add the new device"}, one of your other devices has to be
+          signed out.
         </p>
         <fieldset
           disabled={busy}
@@ -79,13 +80,29 @@ export function RemoveDeviceSheet({
           <Button
             variant="danger"
             loading={busy}
-            loadingText="Approving..."
+            loadingText={signingIn ? "Signing in..." : "Approving..."}
             onClick={() => chosen && onConfirm(chosen.kid)}
           >
-            Remove and approve
+            {signingIn ? "Remove and sign in" : "Remove and approve"}
           </Button>
         </div>
       </div>
     </BottomSheet>
+  );
+}
+
+/** The same choice on the device that is signing in, for every route (see `withDeviceChoice`). */
+export function SignInDevicePicker() {
+  const picker = useAppStore((s) => s.devicePicker);
+  // In the body, so it opens above the sheet that started the sign-in.
+  return createPortal(
+    <RemoveDeviceSheet
+      signingIn
+      devices={picker?.devices ?? []}
+      busy={picker?.busy ?? false}
+      onCancel={() => picker?.cancel()}
+      onConfirm={(kid) => picker?.choose(kid)}
+    />,
+    document.body
   );
 }

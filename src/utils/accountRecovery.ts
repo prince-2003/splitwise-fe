@@ -4,7 +4,7 @@ import {
   startRegistration,
   WebAuthnError,
 } from "@simplewebauthn/browser";
-import { api } from "@/core/apiClient";
+import { api, type RecoveryAttempt } from "@/core/apiClient";
 import {
   exportAccountPublicKeyJwk,
   generateNonce,
@@ -159,12 +159,15 @@ export async function loginWithPasskey(email?: string) {
   const assertion = await startAuthentication({ optionsJSON: options });
   await ensureIsolatedAccountKeySlot(trimmedEmail);
   const publicKeyJwk = await exportAccountPublicKeyJwk();
-  const res = await api.verifyPasskeyLogin({
-    challengeId,
-    assertion,
-    publicKeyJwk,
-    deviceLabel: getDeviceLabel(),
-  });
+  const res = await useAppStore.getState().withDeviceChoice((choice) =>
+    api.verifyPasskeyLogin({
+      challengeId,
+      assertion,
+      publicKeyJwk,
+      deviceLabel: getDeviceLabel(),
+      ...choice,
+    })
+  );
   await useAppStore.getState().hydrateRecoveredSession({
     person: { _id: res.personId, name: res.name, email: res.email },
     groups: res.groups,
@@ -191,12 +194,15 @@ export async function recoverAccountWithBackupCode(
   const normalizedCode = formatRecoveryCodeInput(code);
   await ensureIsolatedAccountKeySlot(trimmedEmail);
   const publicKeyJwk = await exportAccountPublicKeyJwk();
-  const res = await api.recoverWithRecoveryCode({
-    email: trimmedEmail,
-    code: normalizedCode,
-    publicKeyJwk,
-    deviceLabel: getDeviceLabel(),
-  });
+  const res = await useAppStore.getState().withDeviceChoice((choice) =>
+    api.recoverWithRecoveryCode({
+      email: trimmedEmail,
+      code: normalizedCode,
+      publicKeyJwk,
+      deviceLabel: getDeviceLabel(),
+      ...choice,
+    })
+  );
 
   const codeLabel = res.remainingRecoveryCodes === 1 ? "code" : "codes";
   const toastMessage =
@@ -211,6 +217,28 @@ export async function recoverAccountWithBackupCode(
     removedDevice: res.removedDevice,
   });
 
+  return res;
+}
+
+export async function signInWithRecoveryEmail(
+  attempt: RecoveryAttempt & { recoveryProofToken: string }
+) {
+  await ensureIsolatedAccountKeySlot(attempt.email);
+  const publicKeyJwk = await exportAccountPublicKeyJwk();
+  const res = await useAppStore.getState().withDeviceChoice((choice) =>
+    api.signInWithRecoveryEmail({
+      ...attempt,
+      publicKeyJwk,
+      deviceLabel: getDeviceLabel(),
+      ...choice,
+    })
+  );
+  await useAppStore.getState().hydrateRecoveredSession({
+    person: { _id: res.personId, name: res.name, email: res.email },
+    groups: res.groups,
+    toastMessage: `Signed in as ${res.name}`,
+    removedDevice: res.removedDevice,
+  });
   return res;
 }
 

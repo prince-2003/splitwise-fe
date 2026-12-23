@@ -1,3 +1,4 @@
+import type { DeviceChoice } from "@/core/deviceLimit";
 import { BASE, fetch, buildHeaders, buildSignedAccountHeaders, buildSignedGroupHeaders, handleJson } from "@/core/api/http";
 import type { RawGroupDetail } from "@/core/api/types";
 
@@ -219,12 +220,13 @@ export const membersApi = {
     linkToken: string,
     groupSecret: string,
     publicKeyJwk: JsonWebKey,
-    deviceLabel?: string
+    deviceLabel?: string,
+    choice?: DeviceChoice
   ) {
     const res = await fetch(`${BASE}/groups/${groupId}/devices/complete`, {
       method: "POST",
       headers: buildHeaders(groupSecret),
-      body: JSON.stringify({ linkToken, publicKeyJwk, deviceLabel }),
+      body: JSON.stringify({ linkToken, publicKeyJwk, deviceLabel, ...choice }),
     });
     return handleJson<{
       personId: string;

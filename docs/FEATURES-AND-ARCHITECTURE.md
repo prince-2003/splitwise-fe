@@ -29,7 +29,7 @@ Shared-expense apps usually force heavy password signups before a group can spli
 | --- | --- | --- | --- |
 | **Guest Preview** | Visiting a group invite link (`?group=...&secret=...`) before claiming/signing in | `sessionStorage` (`splitr:guest-secrets:v1`, tab-scoped only; never persisted in `localStorage`) | Read-only view of that single group |
 | **Group-Scoped Device (`trustedForAccount: false`)** | Claiming an unauthenticated group claim link (`POST /groups/:groupId/claim`), joining a 2nd+ group from an untrusted device, or owner member recovery (`POST /groups/:groupId/members/:personId/recover`) | IndexedDB key slot for that `groupId`; `Balance.publicKeys[]` on server | Read/write expenses & settlements in **that group only**; blocked (`403`) from `/users/me/*`, `POST /groups`, passkeys, backup codes, export, and account deletion |
-| **Trusted Account Device (`trustedForAccount: true`)** | Creating a new account, first group join with no prior keys, **Account Pairing QR/Link** (`AccountPairingCard`), **6-digit OTP approval**, **WebAuthn Passkey**, or **Backup Recovery Code** | IndexedDB `ACCOUNT_KEY_SLOT` (`"__account__"`); `Person.publicKeys[]` + all `Balance.publicKeys[]` on server | Full account-wide access: create groups, approve new devices, view cross-group `/users/me/groups`, push opt-in, nudges inbox, GDPR export/delete |
+| **Trusted Account Device (`trustedForAccount: true`)** | Creating a new account, first group join with no prior keys, **Account Pairing QR/Link** (`AccountPairingCard`), **6-digit OTP approval**, **WebAuthn Passkey**, **Backup Recovery Code**, or **Recovery email** (codes from both inboxes) | IndexedDB `ACCOUNT_KEY_SLOT` (`"__account__"`); `Person.publicKeys[]` + all `Balance.publicKeys[]` on server | Full account-wide access: create groups, approve new devices, view cross-group `/users/me/groups`, push opt-in, nudges inbox, GDPR export/delete |
 
 ```mermaid
 flowchart TD
@@ -39,6 +39,7 @@ flowchart TD
     NewBrowser -->|"AccountPairingCard 5-min QR/Link"| TrustedKey
     NewBrowser -->|"WebAuthn Discoverable Passkey"| TrustedKey
     NewBrowser -->|"One-Time Backup Recovery Code"| TrustedKey
+    NewBrowser -->|"Codes from the main and the recovery inbox"| TrustedKey
     GroupKey -->|"Allowed"| GroupLedger["Group Expenses, Settlements, Templates, Nudges"]
     GroupKey -->|"Blocked 403"| AccountAPIs["Create Group, Account Devices, Passkeys, Backup Codes, GDPR Export/Delete"]
     TrustedKey -->|"Allowed"| GroupLedger
@@ -85,7 +86,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
    - Inside `runInTransaction`, `authorizeKeyAcrossAllGroups` adds the new device key to `Person.publicKeys[]`, authorizes it (`trustedForAccount: true`) across every `Balance` in every group the user belongs to, returns the user's `groupSecret`s to hydrate the new device session, and cancels open pending OTP approval requests (`clearPendingApprovalsForPerson`).
 
 4. **Trusted Device Vault & Revocation (`DevicesVaultView.tsx`)**
-   - Enforces `MAX_DEVICES = 5` registered keys per person (`device.length/5` badge); adding a 6th device FIFO-evicts the oldest key (`shift()`), logging a 30-day `revocation` notice and notifying the evicted socket via WebSocket `device:revoked`.
+   - Enforces `MAX_DEVICES = 5` registered keys per person (`device.length/5` badge); on a full account the user picks the device to remove (`RemoveDeviceSheet`, least recently used preselected). When a trusted device approves a new one, the list shows only on the trusted device. On every other route (passkey, backup code, account link, device link, recovery email) the new device shows it after its proof is accepted: `withDeviceChoice` (`devicesSlice.ts`) sends `canChooseDevice: true`, opens the picker on `409 DEVICE_LIMIT_REACHED` and repeats the request with `removeKid`. Cancelling sends nothing and uses up no code or link. The removed device gets a `revocation` notice and WebSocket `device:revoked`.
    - Each device row keeps label + metadata (`Current device`, added date) inline with a single-tap 2-step `ConfirmAction` revoke button (`DELETE /users/device-auth/devices/:kid`).
    - Revoking an account device in a transaction removes that `kid` from `Person.publicKeys[]`, strips it from *all* `Balance.publicKeys[]`, **prunes matching `pushSubscriptions` (`{ $pull: { pushSubscriptions: { kid } } }`)**, records a `device:revoked` notice, and disconnects live WebSockets for that device.
 
@@ -124,7 +125,16 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
   - Trusted devices can generate a fresh set of `RECOVERY_CODE_COUNT = 8` single-use 12-character Crockford Base32 codes (`XXXX-XXXX-XXXX`, stored only as HMAC-SHA256 hashes keyed by the server-side `RECOVERY_CODE_PEPPER`, with `select: false`).
   - Plaintext codes are shown **once** in `SecurityRecoverySections` via an animated `BottomSheet` with Copy All and Download `.txt` (`splitr-recovery-codes.txt`).
   - Recovering via `POST /users/recovery-codes/recover` (`recoveryAttemptLimiter`: 10/15m IP + 8/15m email) verifies `publicKeyJwk` *before* burning one unused `codeHash` (with transactional rollback if recovery fails).
+  - The dashboard shows "You have no way back in if you lose this device." when the account has no passkey, no unused backup code and no recovery email. "Not now" hides it for 7 days.
   - Separately, a group owner can issue a 5-minute **group-only recovery link** (`POST /groups/:groupId/members/:personId/recover`, blocked for deleted `@deleted.local` accounts), granting strictly `trustedForAccount: false` access for that single group.
+
+### 3.5 Recovery Email
+- **Why It Was Created:** Many people have neither a passkey nor saved backup codes, but do have a second inbox.
+- **What It Does:**
+  - On the Devices page a trusted device can add, change or remove a second address (`SecurityRecoverySections`, `/users/me/recovery-email`), confirmed with a code sent to it. The API only ever returns it masked (`r•••i@gmail.com`).
+  - On the approval screen, "I don't have my devices" opens `RecoveryEmailSheet`: a code from the main inbox (reused if it was just entered, `signInProof` in memory), then the recovery address, then the code sent to it. The text never says whether the address matched.
+  - Both addresses get an email after a change or a sign-in, and the other devices get a push and a dismissible alert (`account:recovery_sign_in`, `SecurityAlertBanner`).
+  - Rules, limits and endpoints: `docs/EMAIL_VERIFICATION.md` 3.8 in the backend repo.
 
 ---
 
@@ -238,7 +248,7 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
   - **Two-Step Account Deletion (`DELETE /users/me`, lazy [`DeleteAccountModal.tsx`](../src/features/modals/DeleteAccountModal.tsx)):**
     1. Requires exact case-insensitive email match (`confirmEmail`).
     2. If any group has an unsettled balance (`>= 1` paisa), returns `409 UNSETTLED_BALANCES` listing every unsettled group and amount, requiring explicit checkbox confirmation (`confirmUnsettled: true`).
-    3. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the name from generated 1:1 group titles; removes the user from settled groups; and **transfers `group.owner` to the longest-standing remaining member, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
+    3. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, the recovery email, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the name from generated 1:1 group titles; removes the user from settled groups; and **transfers `group.owner` to the longest-standing remaining member, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
     4. Closes the departing user's pending ledger items (pending settlements `cancelled`, pending expenses involving them `rejected`).
     5. Disconnects all active WebSockets for the user with close code `4001` (`"Account deleted"`), wiping IndexedDB keys, Zustand store, and Query cache cleanly across all open devices via `handleAccountDeleted()`.
 

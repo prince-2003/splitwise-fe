@@ -23,6 +23,7 @@ import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector"
 import {
   useAccountPasskeysQuery,
   useAccountRecoveryCodesStatusQuery,
+  useAccountRecoveryEmailQuery,
 } from "@/hooks/useAccountRecoveryQueries";
 import { useAccountKeyReady } from "@/hooks/useSplitrData";
 import { Badge } from "@/ui/Badge";
@@ -37,7 +38,7 @@ import { SkeletonCard } from "@/ui/Skeleton";
 import { StatusTag } from "@/ui/StatusTag";
 
 
-const RECOVERY_NUDGE_SNOOZE_MS = 3 * 24 * 60 * 60 * 1000;
+const RECOVERY_NUDGE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
 export interface DashboardViewProps {
   groups: Group[];
   people: Person[];
@@ -113,8 +114,8 @@ export function DashboardView({
       return;
     }
     try {
-      // "Later" snoozes the reminder; it comes back after a few days because a
-      // passkey or backup codes are what make a full sign-out safe.
+      // "Not now" snoozes the reminder; it comes back after a week because
+      // without a way back in, losing this device loses the account.
       const raw = localStorage.getItem(
         `splitr_recovery_nudge_dismissed_${currentUserId}`
       );
@@ -130,8 +131,8 @@ export function DashboardView({
   }, [currentUserId]);
 
   // Shown from the very first visit (right after onboarding), not only once
-  // the user has a group: without a passkey or backup codes, this device is
-  // the only way into the account.
+  // the user has a group: without a passkey, backup codes or a recovery email,
+  // this device is the only way into the account.
   const shouldCheckRecoveryNudge =
     isTrustedAccount && !!currentUserId && !nudgeDismissed;
 
@@ -139,13 +140,16 @@ export function DashboardView({
   const recoveryStatusQuery = useAccountRecoveryCodesStatusQuery(
     shouldCheckRecoveryNudge
   );
+  const recoveryEmailQuery = useAccountRecoveryEmailQuery(shouldCheckRecoveryNudge);
 
   const showRecoveryNudge =
     shouldCheckRecoveryNudge &&
     passkeysQuery.isSuccess &&
     passkeysQuery.data.count === 0 &&
     recoveryStatusQuery.isSuccess &&
-    !recoveryStatusQuery.data.hasCodes;
+    recoveryStatusQuery.data.remainingCount === 0 &&
+    recoveryEmailQuery.isSuccess &&
+    !recoveryEmailQuery.data.maskedEmail;
 
   const handleDismissRecoveryNudge = () => {
     if (currentUserId) {
@@ -627,15 +631,15 @@ export function DashboardView({
             className="p-4 flex flex-wrap items-center justify-between gap-3 border-warm-stone"
           >
             <div className="flex items-start gap-3 min-w-0 flex-[1_1_16rem]">
-              <div className="w-9 h-9 rounded-full bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
-                <Icon name="verified_user" size={18} />
+              <div className="w-9 h-9 rounded-full bg-light-surface-subtle text-light-on-surface flex items-center justify-center shrink-0">
+                <Icon name="key" size={18} />
               </div>
               <div className="min-w-0 space-y-0.5">
                 <h2 className="text-title-md font-semibold text-light-on-surface">
-                  Back up your account
+                  You have no way back in if you lose this device.
                 </h2>
                 <p className="text-body-sm text-light-on-surface-muted">
-                  Add a passkey or backup codes so you never lose access.
+                  Add a passkey, backup codes or a recovery email.
                 </p>
               </div>
             </div>
