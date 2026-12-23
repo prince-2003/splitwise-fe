@@ -6,5 +6,5 @@
  * Bump both whenever either document changes in substance.
  */
 
-export const LEGAL_VERSION = "2026-12-14";
-export const LEGAL_LAST_UPDATED = "14 December 2026";
+export const LEGAL_VERSION = "2026-12-23";
+export const LEGAL_LAST_UPDATED = "23 December 2026";

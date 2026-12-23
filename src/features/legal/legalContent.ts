@@ -56,6 +56,7 @@ export const PRIVACY_POLICY: LegalDoc = {
             "Security data: the public keys of your trusted devices, your passkeys' public keys and labels, device names, and recovery codes stored only as one-way hashes. Your private keys and passkey secrets never leave your device.",
             "Push notification details, only if you turn on reminders: the address your browser's push service gives us to deliver notifications.",
             "Technical logs: request times, error details and a one-way hash of your IP address, used to keep the service secure, limit abuse and fix problems.",
+            "Abuse protection: to limit repeated requests and sign-in attempts, your IP address or email address is counted for a short time (at most 24 hours), then discarded.",
             "Error reports: if the app or server hits an unexpected error, a report with the error message, where in the code it happened, your browser and app version, and the page address without its query string. Email addresses and secrets are removed before the report leaves your device or our server. Sentry may note the approximate city and country your connection comes from; your IP address itself is not stored.",
           ],
         },
@@ -90,7 +91,7 @@ export const PRIVACY_POLICY: LegalDoc = {
           items: [
             "Members of a group you belong to can see your name, your UPI ID (if added) and the expenses and payments in that group.",
             "People who add you as a friend use your email address to find your account. We never show your email address to other members.",
-            "Our service providers store and process data for us: Vercel (the web app), Render (the API), MongoDB Atlas (the database) and Sentry (error reports). Their servers may be outside India.",
+            "Our service providers store and process data for us: Vercel (the web app), Render (the API), MongoDB Atlas (the database), Upstash (short-lived counters and sign-in state that protect the service), GitHub (encrypted database backups) and Sentry (error reports). Their servers may be outside India.",
             "Your email address is used to send you one-time sign-in and verification codes. They are sent through Google's Gmail service from our support address, so Google handles those messages.",
             "If you turn on push notifications, your browser's push service (for example Google, Mozilla, Apple or Microsoft) delivers them.",
             "We may disclose data when the law requires it, or to protect the safety of our users.",
