@@ -776,13 +776,13 @@ export function useSplitrData() {
     }
   }, []);
 
-  const refreshAll = useCallback(async () => {
+  const refreshAll = useCallback(async (minAgeMs?: number) => {
     if (!navigator.onLine) return;
     const st = useAppStore.getState();
     if (st.pendingQueue.length > 0) {
       await st.flushQueue();
     }
-    await refetchActiveQueries();
+    await refetchActiveQueries(minAgeMs);
   }, []);
 
   const derived = useMemo(() => {

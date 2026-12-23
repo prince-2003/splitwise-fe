@@ -235,10 +235,22 @@ export async function invalidateUserGroups(userId?: string | null): Promise<void
 /**
  * Refresh everything on screen (focus, reconnect), joining fetches already in flight instead of
  * cancelling and resending them. After a write use the targeted helpers, which do restart.
+ * Automatic triggers pass `minAgeMs` so a second one arriving late skips data just loaded.
  */
-export async function refetchActiveQueries(): Promise<void> {
-  await queryClient.invalidateQueries({ refetchType: "active" }, { cancelRefetch: false });
+export async function refetchActiveQueries(minAgeMs = 0): Promise<void> {
+  const before = Date.now() - minAgeMs;
+  await queryClient.invalidateQueries(
+    {
+      refetchType: "active",
+      predicate: (q) =>
+        !minAgeMs || q.state.isInvalidated || q.state.dataUpdatedAt <= before,
+    },
+    { cancelRefetch: false }
+  );
 }
+
+/** Window in which focus, "online" and socket reconnect count as the same wake-up. */
+export const WAKE_DEDUPE_MS = 5_000;
 
 export async function invalidateGroupQueries(groupId: string): Promise<void> {
   await Promise.all([

@@ -45,4 +45,19 @@ describe("refetchActiveQueries", () => {
     await q.settle();
     await done;
   });
+
+  it("skips data loaded within minAgeMs, but not data marked invalid", async () => {
+    const q = watch();
+    stop = q.unsubscribe;
+    await q.settle();
+
+    await refetchActiveQueries(5_000);
+    expect(q.calls).toHaveLength(1);
+
+    await queryClient.invalidateQueries({ refetchType: "none" });
+    const done = refetchActiveQueries(5_000);
+    expect(q.calls).toHaveLength(2);
+    await q.settle();
+    await done;
+  });
 });

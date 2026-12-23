@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { onlineManager } from "@tanstack/react-query";
 import { api } from "@/core/apiClient";
 import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
-import { invalidateUserGroups, refetchActiveQueries, queryClient } from "@/core/queryClient";
+import { invalidateUserGroups, refetchActiveQueries, queryClient, WAKE_DEDUPE_MS } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
 import {
@@ -32,7 +32,7 @@ export interface ExternalInvitePromptPayload {
 
 export interface UseSyncLifecycleOptions {
   groups: Group[];
-  refreshAll: () => Promise<void>;
+  refreshAll: (minAgeMs?: number) => Promise<void>;
   canAddExpense: boolean;
   onOpenJoinModal: (groupId: string) => void;
   onConfirmExternalInvite?: (payload: ExternalInvitePromptPayload) => void;
@@ -164,7 +164,7 @@ export function useSyncLifecycle({
       }
       if (state.currentUser && Date.now() - lastFocusSyncRef.current > 10_000) {
         lastFocusSyncRef.current = Date.now();
-        void refreshAll();
+        void refreshAll(WAKE_DEDUPE_MS);
       }
     };
 
@@ -177,7 +177,7 @@ export function useSyncLifecycle({
         state.pushToast("Back online. Syncing changes...", "info");
       }
       lastFocusSyncRef.current = Date.now();
-      void flushQueue().then(() => refreshAll());
+      void flushQueue().then(() => refreshAll(WAKE_DEDUPE_MS));
     };
 
     const onOffline = () => {
@@ -304,7 +304,7 @@ export function useSyncLifecycle({
       watchPollToken: pendingPollToken,
       onAuthOk: () => {
         if (hasAuthedOnceRef.current) {
-          void refetchActiveQueries();
+          void refetchActiveQueries(WAKE_DEDUPE_MS);
         } else {
           hasAuthedOnceRef.current = true;
           // Keep fetches already running from page load; restarting them sends everything twice.
