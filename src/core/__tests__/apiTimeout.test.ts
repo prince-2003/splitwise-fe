@@ -15,4 +15,11 @@ describe("api request time limit", () => {
     expect(spy.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal);
     expect(spy.mock.calls[1][1]?.signal).toBeUndefined();
   });
+
+  it("explains a timeout in plain words", async () => {
+    vi.stubGlobal("fetch", async () => {
+      throw new DOMException("signal timed out", "TimeoutError");
+    });
+    await expect(fetch("/x")).rejects.toThrow("took too long");
+  });
 });

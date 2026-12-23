@@ -16,6 +16,8 @@ export const accountApi = {
       method: "GET",
       headers,
       cache: "no-store",
+      // A large export on a slow connection outlasts the usual read limit.
+      signal: AbortSignal.timeout(5 * 60_000),
     });
     return handleJson<ExportDataResponse>(res);
   },

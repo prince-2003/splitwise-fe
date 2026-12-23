@@ -76,7 +76,12 @@ async function apiFetch(input: RequestInfo | URL, init: RequestInit = {}): Promi
   let res: Response;
   try {
     res = await globalThis.fetch(input, finalInit);
-  } catch (err) {
+  } catch (raw) {
+    // "signal timed out" would reach the user as is.
+    const err =
+      (raw as Error | undefined)?.name === "TimeoutError"
+        ? new Error("The server took too long to respond. Please try again.")
+        : raw;
     const offline = typeof navigator !== "undefined" && navigator.onLine === false;
     (offline ? logger.info : logger.warn)("api network failure", {
       method,

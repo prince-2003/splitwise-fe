@@ -588,7 +588,8 @@ export function useSplitrData() {
         }
       } catch (err) {
         settled = true;
-        if (isDeviceRevokedError(err)) {
+        // `cancelled`: the account changed meanwhile, so this answer is not about the current one.
+        if (!cancelled && isDeviceRevokedError(err)) {
           void useAppStore.getState().handleDeviceRevoked(undefined, true);
           return;
         }
