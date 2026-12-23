@@ -438,7 +438,29 @@ function RecoveryEmailRow({ userId }: { userId: string }) {
         }
         trailing={
           status ? (
-            status.maskedEmail ? undefined : (
+            status.maskedEmail ? (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  aria-label="Change recovery email"
+                  onClick={() => setEditing(true)}
+                  className="!px-3.5"
+                >
+                  Change
+                </Button>
+                <ConfirmAction
+                  compact
+                  idleLabel="Remove"
+                  confirmLabel="Confirm"
+                  cancelLabel="Cancel"
+                  busyLabel="Removing..."
+                  variant="danger"
+                  ariaLabel="Remove recovery email"
+                  onConfirm={handleRemove}
+                />
+              </div>
+            ) : (
               <Button
                 variant="secondary"
                 size="sm"
@@ -463,31 +485,7 @@ function RecoveryEmailRow({ userId }: { userId: string }) {
             </Button>
           ) : undefined
         }
-      >
-        {status?.maskedEmail && (
-          <div className="flex flex-wrap items-center gap-2 pl-12">
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label="Change recovery email"
-              onClick={() => setEditing(true)}
-              className="!px-3.5"
-            >
-              Change
-            </Button>
-            <ConfirmAction
-              compact
-              idleLabel="Remove"
-              confirmLabel="Confirm"
-              cancelLabel="Cancel"
-              busyLabel="Removing..."
-              variant="danger"
-              ariaLabel="Remove recovery email"
-              onConfirm={handleRemove}
-            />
-          </div>
-        )}
-      </SettingsRow>
+      />
 
       <BottomSheet
         isOpen={editing}
