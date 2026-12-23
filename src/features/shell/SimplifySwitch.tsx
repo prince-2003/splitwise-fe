@@ -30,7 +30,9 @@ export function SimplifySwitch({
         initial={false}
         animate={{ x: simplifyDebts ? 14 : 0 }}
         transition={SNAPPY_SPRING}
-        className="w-3.5 h-3.5 rounded-full bg-light-surface-card shadow-sm"
+        className={`w-3.5 h-3.5 rounded-full bg-light-surface-card shadow-sm transition-[width,margin] duration-100 motion-reduce:transition-none group-active:w-[17px] ${
+          simplifyDebts ? "group-active:-ml-[3px]" : ""
+        }`}
       />
     </span>
   );
@@ -42,7 +44,7 @@ export function SimplifySwitch({
         role="switch"
         aria-checked={simplifyDebts}
         onClick={toggleSimplifyDebts}
-        className={`w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 rounded-xl text-left hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${className}`.trim()}
+        className={`group w-full min-h-[56px] px-4 py-3 flex items-center justify-between gap-3 rounded-xl text-left hover:bg-light-surface-subtle transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${className}`.trim()}
       >
         <span className="min-w-0">
           <span className="block text-body-md font-semibold text-light-on-surface">
@@ -63,7 +65,7 @@ export function SimplifySwitch({
       role="switch"
       aria-checked={simplifyDebts}
       onClick={toggleSimplifyDebts}
-      className={`min-h-tap md:min-h-[32px] -mr-1 px-1 inline-flex items-center gap-2 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${className}`.trim()}
+      className={`group min-h-tap md:min-h-[32px] -mr-1 px-1 inline-flex items-center gap-2 rounded-full text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${className}`.trim()}
     >
       <span>Simplify</span>
       {track}

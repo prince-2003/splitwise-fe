@@ -506,13 +506,13 @@ export function GroupShareMembersModal({
                         aria-checked={kittyEnabledInput}
                         disabled={isArchived || savingSettings}
                         onClick={() => setKittyEnabledInput((prev) => !prev)}
-                        className={`w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer disabled:opacity-60 ${
+                        className={`group w-11 h-6 rounded-full p-0.5 transition-colors flex items-center shrink-0 cursor-pointer disabled:opacity-60 ${
                           kittyEnabledInput
                             ? "bg-obsidian justify-end"
                             : "bg-light-on-surface-muted justify-start"
                         }`}
                       >
-                        <span className="w-5 h-5 rounded-full bg-on-obsidian shadow-sm" />
+                        <span className="w-5 h-5 rounded-full bg-on-obsidian shadow-sm transition-[width] duration-100 motion-reduce:transition-none group-enabled:group-active:w-6" />
                       </button>
                     </div>
 

@@ -19,6 +19,18 @@ import {
 } from "@/features/shell/Sidebar";
 import { RightInspector } from "@/features/shell/RightInspector";
 
+/** The mark over the selected tab; it slides to the next tab selected. */
+function TabIndicator() {
+  return (
+    <motion.span
+      aria-hidden="true"
+      layoutId="tab-indicator"
+      transition={SNAPPY_SPRING}
+      className="absolute top-0 inset-x-0 mx-auto w-6 h-0.5 rounded-full bg-obsidian"
+    />
+  );
+}
+
 function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
   if (!trimmed) return "?";
@@ -332,7 +344,9 @@ export function AppShell({
       />
 
       {/* Mobile Fixed 5-Slot Bottom Navigation Dock with Concentric Cradled FAB (< 768px) */}
-      <nav
+      <motion.nav
+        // Fixed bar: measure the tab mark against it, not the scrolled page.
+        layoutRoot
         aria-label="Primary navigation"
         className="md:hidden fixed bottom-0 inset-x-0 z-30 pointer-events-none"
       >
@@ -395,14 +409,7 @@ export function AppShell({
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                  activeNav === "dashboard" || activeNav === "group"
-                    ? "scale-x-100 opacity-100"
-                    : "scale-x-0 opacity-0"
-                }`}
-              />
+              {activeNav === "dashboard" || activeNav === "group" && <TabIndicator />}
               <Icon name="grid_view" size={22} />
               <span className="whitespace-nowrap text-micro font-semibold">
                 Dashboard
@@ -425,14 +432,7 @@ export function AppShell({
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                  activeNav === "activity"
-                    ? "scale-x-100 opacity-100"
-                    : "scale-x-0 opacity-0"
-                }`}
-              />
+              {activeNav === "activity" && <TabIndicator />}
               <span className="relative inline-flex">
                 <Icon name="receipt_long" size={22} />
                 {unreadNudgesCount > 0 && (
@@ -461,14 +461,7 @@ export function AppShell({
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
-              <span
-                aria-hidden="true"
-                className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                  activeNav === "friends"
-                    ? "scale-x-100 opacity-100"
-                    : "scale-x-0 opacity-0"
-                }`}
-              />
+              {activeNav === "friends" && <TabIndicator />}
               <Icon name="group" size={22} />
               <span className="whitespace-nowrap text-micro font-semibold">
                 Friends
@@ -487,14 +480,7 @@ export function AppShell({
                     : "text-light-on-surface-muted hover:text-light-on-surface"
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                    activeNav === "devices"
-                      ? "scale-x-100 opacity-100"
-                      : "scale-x-0 opacity-0"
-                  }`}
-                />
+                {activeNav === "devices" && <TabIndicator />}
                 <Icon name="devices" size={22} />
                 <span className="whitespace-nowrap text-micro font-semibold">
                   Devices
@@ -513,14 +499,7 @@ export function AppShell({
                     : "text-on-amber-tint hover:text-light-on-surface"
                 }`}
               >
-                <span
-                  aria-hidden="true"
-                  className={`absolute top-0 w-6 h-0.5 rounded-full bg-obsidian origin-center transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.2,0,0,1)] ${
-                    activeNav === "devices"
-                      ? "scale-x-100 opacity-100"
-                      : "scale-x-0 opacity-0"
-                  }`}
-                />
+                {activeNav === "devices" && <TabIndicator />}
                 <Icon name="lock" size={22} />
                 <span className="whitespace-nowrap text-micro font-semibold">
                   Verify
@@ -541,7 +520,7 @@ export function AppShell({
             )}
           </div>
         </div>
-      </nav>
+      </motion.nav>
 
       {/* Mobile Profile & Sync Quick-Menu Sheet */}
       <MobileAccountSheet

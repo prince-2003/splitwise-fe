@@ -210,6 +210,10 @@ Motion feels **crisp, tactile, and mechanical** — like a precision click-deten
 
 - **Tactile Feedback:** Buttons and pill chips respond within `100ms` with a `scale(0.96)` press state, exactly 0.96 everywhere (buttons, chips, cards, the new-expense button). The shared presets are `MICRO_PRESS` and `CARD_TAP_SCALE` in `src/ui/motion.ts`; use them instead of inline values.
 - **Bottom Sheets:** Slide up over `260ms` with a decisive deceleration curve (`cubic-bezier(0.2, 0, 0, 1)`) and dismiss faster (`180ms`) with acceleration.
+- **Selection glide:** The mark on the selected phone tab and sidebar item slides to the next one over `160ms`, with no bounce.
+- **Skeleton handoff:** A skeleton cross-fades into its content over `200ms`.
+- **Menus:** A dropdown grows from the control that opened it (`scale(0.96)` to 1, `140ms`).
+- **Toggles:** A switch thumb stretches slightly while pressed.
 - **Sync & Conflict States:** Status badges cross-fade smoothly (`200ms`) without shifting surrounding layout. Respect `prefers-reduced-motion` by reducing transitions to instant opacity changes.
 
 ```yaml

@@ -9,6 +9,7 @@ import { EmptyArt } from "@/ui/EmptyArt";
 import { Icon } from "@/ui/Icon";
 import { MAX_LAYOUT_ROWS, useListReady } from "@/ui/motion";
 import { LedgerSkeletonRows } from "@/ui/Skeleton";
+import { SkeletonHandoff } from "@/ui/SkeletonHandoff";
 
 interface ExpensesSectionProps {
   expenses: Expense[];
@@ -76,93 +77,96 @@ export function ExpensesSection({
 
   return (
     <section aria-label="Group expenses" className="space-y-3">
-      {isLoading && filteredExpenses.length === 0 ? (
-        <LedgerSkeletonRows count={4} />
-      ) : filteredExpenses.length === 0 ? (
-        <Card
-          variant="elevated"
-          padding="lg"
-          className="py-12 text-center space-y-2.5"
-        >
-          <EmptyArt kind={hasActiveFilters ? "no-results" : "no-expenses"} />
-          <p className="text-title-md font-semibold text-light-on-surface">
-            {hasActiveFilters ? "No matching expenses" : "No expenses yet"}
-          </p>
-          <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
-            {hasActiveFilters
-              ? "Try clearing your search or category filters."
-              : canAddExpenseInActiveGroup
-              ? "Add an expense to start tracking splits in this group."
-              : "Expenses recorded in this group will appear here."}
-          </p>
-          {hasActiveFilters && (
-            <div className="pt-1">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={onClearFilters}
-              >
-                Clear filters
-              </Button>
-            </div>
-          )}
-          {!hasActiveFilters && canAddExpenseInActiveGroup && (
-            <div className="pt-1">
-              <Button variant="primary" size="sm" onClick={onNewExpense}>
-                <Icon name="add" size={16} />
-                <span>Add expense</span>
-              </Button>
-            </div>
-          )}
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          <AnimatePresence>
-          {filteredExpenses.map((expense, idx) => (
-            <ExpenseRow
-              key={expense.id}
-              index={idx}
-              listReady={listReady}
-              animateLayout={animateLayout}
-              expense={expense}
-              people={people}
-              memberIds={memberIds}
-              currentUserId={currentUserId}
-              isExpanded={expandedId === expense.id}
-              onToggle={() =>
-                setExpandedId((cur) =>
-                  cur === expense.id ? null : expense.id
-                )
-              }
-              isPendingSync={
-                expense.id.startsWith("offline_") ||
-                pendingExpenseIds.has(expense.id)
-              }
-              isRecentlySynced={recentlySyncedIds.has(expense.id)}
-              hasWriteAccess={hasWriteAccess}
-              isArchived={isArchived}
-              onEdit={onEditExpense}
-              onInspect={onInspectExpense}
-              onDelete={handleDeleteExpense}
-            />
-          ))}
-          </AnimatePresence>
-        </div>
-      )}
-
-      {hasMore && (
-        <div className="no-print flex justify-center pt-1">
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={loadingOlder}
-            loadingText="Loading older expenses..."
-            onClick={() => void onLoadOlder()}
+      <SkeletonHandoff
+        loading={isLoading && filteredExpenses.length === 0}
+        skeleton={<LedgerSkeletonRows count={4} />}
+      >
+          {filteredExpenses.length === 0 ? (
+          <Card
+            variant="elevated"
+            padding="lg"
+            className="py-12 text-center space-y-2.5"
           >
-            Load older expenses
-          </Button>
-        </div>
-      )}
+            <EmptyArt kind={hasActiveFilters ? "no-results" : "no-expenses"} />
+            <p className="text-title-md font-semibold text-light-on-surface">
+              {hasActiveFilters ? "No matching expenses" : "No expenses yet"}
+            </p>
+            <p className="text-body-sm text-light-on-surface-muted max-w-xs mx-auto">
+              {hasActiveFilters
+                ? "Try clearing your search or category filters."
+                : canAddExpenseInActiveGroup
+                ? "Add an expense to start tracking splits in this group."
+                : "Expenses recorded in this group will appear here."}
+            </p>
+            {hasActiveFilters && (
+              <div className="pt-1">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={onClearFilters}
+                >
+                  Clear filters
+                </Button>
+              </div>
+            )}
+            {!hasActiveFilters && canAddExpenseInActiveGroup && (
+              <div className="pt-1">
+                <Button variant="primary" size="sm" onClick={onNewExpense}>
+                  <Icon name="add" size={16} />
+                  <span>Add expense</span>
+                </Button>
+              </div>
+            )}
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            <AnimatePresence>
+            {filteredExpenses.map((expense, idx) => (
+              <ExpenseRow
+                key={expense.id}
+                index={idx}
+                listReady={listReady}
+                animateLayout={animateLayout}
+                expense={expense}
+                people={people}
+                memberIds={memberIds}
+                currentUserId={currentUserId}
+                isExpanded={expandedId === expense.id}
+                onToggle={() =>
+                  setExpandedId((cur) =>
+                    cur === expense.id ? null : expense.id
+                  )
+                }
+                isPendingSync={
+                  expense.id.startsWith("offline_") ||
+                  pendingExpenseIds.has(expense.id)
+                }
+                isRecentlySynced={recentlySyncedIds.has(expense.id)}
+                hasWriteAccess={hasWriteAccess}
+                isArchived={isArchived}
+                onEdit={onEditExpense}
+                onInspect={onInspectExpense}
+                onDelete={handleDeleteExpense}
+              />
+            ))}
+            </AnimatePresence>
+          </div>
+        )}
+
+        {hasMore && (
+          <div className="no-print flex justify-center pt-1">
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={loadingOlder}
+              loadingText="Loading older expenses..."
+              onClick={() => void onLoadOlder()}
+            >
+              Load older expenses
+            </Button>
+          </div>
+        )}
+      </SkeletonHandoff>
     </section>
   );
 }

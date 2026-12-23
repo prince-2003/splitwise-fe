@@ -6,7 +6,9 @@ import {
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
+import { motion } from "motion/react";
 import { Icon } from "@/ui/Icon";
+import { STATUS_SWAP_TRANSITION } from "@/ui/motion";
 
 export interface SelectOption {
   value: string;
@@ -199,12 +201,15 @@ export function SelectDropdown({
       </button>
 
       {open && (
-        <ul
+        <motion.ul
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={STATUS_SWAP_TRANSITION}
           id={listboxId}
           role="listbox"
           aria-label={ariaLabel}
           aria-activedescendant={activeOptionId}
-          className="absolute left-0 right-0 md:right-auto md:min-w-[210px] mt-1.5 z-50 bg-light-surface-card border border-warm-stone rounded-xl shadow-(--shadow-overlay) py-1.5 max-h-60 overflow-y-auto"
+          className="absolute origin-top md:origin-top-left left-0 right-0 md:right-auto md:min-w-[210px] mt-1.5 z-50 bg-light-surface-card border border-warm-stone rounded-xl shadow-(--shadow-overlay) py-1.5 max-h-60 overflow-y-auto"
         >
           {options.map((opt, idx) => {
             const isSelected = opt.value === value;
@@ -253,7 +258,7 @@ export function SelectDropdown({
               </li>
             );
           })}
-        </ul>
+        </motion.ul>
       )}
     </div>
   );

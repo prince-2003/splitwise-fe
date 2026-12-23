@@ -2,13 +2,25 @@ import { motion } from "motion/react";
 import { useAppStore } from "@/core/store";
 import type { NavSection } from "@/core/types";
 import { Icon, type IconName } from "@/ui/Icon";
-import { FADE_TRANSITION } from "@/ui/motion";
+import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
 
 interface SidebarNavProps {
   collapsed: boolean;
   hasTrustedAccountAccess: boolean;
   unreadNudgesCount: number;
   onOpenVerify?: () => void;
+}
+
+/** The selected item's background; it slides to the next item selected. */
+function ActivePill() {
+  return (
+    <motion.span
+      aria-hidden="true"
+      layoutId="sidebar-active"
+      transition={SNAPPY_SPRING}
+      className="absolute -inset-px -z-10 rounded-[inherit] bg-light-surface-card border border-warm-stone"
+    />
+  );
 }
 
 /** Primary workspace navigation (dashboard, activity, friends, devices). */
@@ -60,18 +72,19 @@ export function SidebarNav({
             onClick={() => setActiveNav(item.id, null)}
             className={
               collapsed
-                ? `relative w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                ? `relative isolate w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
-                      ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                      ? "border border-transparent text-light-on-surface"
                       : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                   }`
-                : `w-full min-h-control px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                : `relative isolate w-full min-h-control px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                     active
-                      ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                      ? "border border-transparent text-light-on-surface"
                       : "text-light-on-surface-muted hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                   }`
             }
           >
+            {active && <ActivePill />}
             <Icon name={item.icon} size={18} />
             {collapsed && showUnreadDot && (
               <span
@@ -109,18 +122,19 @@ export function SidebarNav({
           }
           className={
             collapsed
-              ? `w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              ? `relative isolate w-10 h-10 mx-auto rounded-xl flex items-center justify-center transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
-                    ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                    ? "border border-transparent text-light-on-surface"
                     : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                 }`
-              : `w-full min-h-control px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              : `relative isolate w-full min-h-control px-3 rounded-lg flex items-center gap-2 text-body-sm font-semibold transition-colors cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   activeNav === "devices"
-                    ? "bg-light-surface-card border border-warm-stone text-light-on-surface"
+                    ? "border border-transparent text-light-on-surface"
                     : "text-on-amber-tint hover:bg-light-surface-subtle hover:text-light-on-surface border border-transparent"
                 }`
           }
         >
+          {activeNav === "devices" && <ActivePill />}
           <Icon name="lock" size={18} />
           {!collapsed && (
             <motion.span
