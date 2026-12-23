@@ -232,6 +232,14 @@ export async function invalidateUserGroups(userId?: string | null): Promise<void
   });
 }
 
+/**
+ * Refresh everything on screen (focus, reconnect), joining fetches already in flight instead of
+ * cancelling and resending them. After a write use the targeted helpers, which do restart.
+ */
+export async function refetchActiveQueries(): Promise<void> {
+  await queryClient.invalidateQueries({ refetchType: "active" }, { cancelRefetch: false });
+}
+
 export async function invalidateGroupQueries(groupId: string): Promise<void> {
   await Promise.all([
     queryClient.invalidateQueries({

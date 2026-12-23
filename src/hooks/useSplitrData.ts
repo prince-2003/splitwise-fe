@@ -24,7 +24,7 @@ import {
 } from "@/core/deviceAuth";
 import {
   invalidateGroupQueries,
-  invalidateUserGroups,
+  refetchActiveQueries,
   queryClient,
 } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
@@ -782,11 +782,7 @@ export function useSplitrData() {
     if (st.pendingQueue.length > 0) {
       await st.flushQueue();
     }
-    const uid = st.currentUser?.id;
-    if (uid) {
-      await invalidateUserGroups(uid);
-    }
-    await queryClient.invalidateQueries({ refetchType: "active" });
+    await refetchActiveQueries();
   }, []);
 
   const derived = useMemo(() => {

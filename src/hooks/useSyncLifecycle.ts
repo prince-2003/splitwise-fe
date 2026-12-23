@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { onlineManager } from "@tanstack/react-query";
 import { api } from "@/core/apiClient";
 import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
-import { invalidateUserGroups, queryClient } from "@/core/queryClient";
+import { invalidateUserGroups, refetchActiveQueries, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
 import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
 import {
@@ -304,7 +304,7 @@ export function useSyncLifecycle({
       watchPollToken: pendingPollToken,
       onAuthOk: () => {
         if (hasAuthedOnceRef.current) {
-          void queryClient.invalidateQueries({ refetchType: "active" });
+          void refetchActiveQueries();
         } else {
           hasAuthedOnceRef.current = true;
           // Keep fetches already running from page load; restarting them sends everything twice.
