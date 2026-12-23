@@ -670,9 +670,16 @@ export function ExpenseFormModal({
                             onChange={(e) =>
                               form.handleExactChange(m.id, e.target.value)
                             }
+                            onFocus={(e) => e.currentTarget.select()}
+                            onBlur={form.handleExactBlur}
                             placeholder="0"
                             aria-label={`Exact amount for ${m.name}`}
-                            className="w-16 sm:w-20 bg-transparent border-0 p-0 text-right text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                            // Muted amounts are filled in for you and change as others are typed.
+                            className={`w-16 sm:w-20 bg-transparent border-0 p-0 text-right text-mono-sm focus:outline-none focus:ring-0 ${
+                              form.exactTyped.includes(m.id)
+                                ? "text-light-on-surface"
+                                : "text-light-on-surface-muted"
+                            }`}
                           />
                         </div>
                       )}

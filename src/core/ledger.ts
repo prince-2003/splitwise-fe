@@ -71,6 +71,31 @@ export function buildEvenExactMap(
   return map;
 }
 
+/** Keeps the typed amounts and shares what is left of the total among everyone else. */
+export function fillExactMap(
+  memberIds: string[],
+  totalAmount: number,
+  values: Record<string, string>,
+  typed: string[]
+): Record<string, string> {
+  const auto = memberIds.filter((id) => !typed.includes(id));
+  const map: Record<string, string> = {};
+  let typedPaise = 0;
+  for (const id of memberIds) {
+    if (!typed.includes(id)) continue;
+    map[id] = values[id] ?? "";
+    typedPaise += rupeesToPaise(parseFloat(map[id]) || 0);
+  }
+  for (const id of auto) map[id] = "";
+  if (totalAmount > 0 && auto.length > 0) {
+    const left = Math.max(rupeesToPaise(totalAmount) - typedPaise, 0);
+    splitEvenPaise(left, auto.length).forEach((paise, i) => {
+      map[auto[i]] = (paise / 100).toFixed(2);
+    });
+  }
+  return map;
+}
+
 /**
  * Distributes 100.00% (10,000 basis points) evenly across `memberIds`,
  * assigning remainder basis points (+0.01%) to the earliest members.

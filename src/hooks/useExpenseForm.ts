@@ -10,7 +10,7 @@ import {
 import { inferCategory } from "@/core/categories";
 import { setCloseGuard } from "@/core/closeGuard";
 import {
-  buildEvenExactMap,
+  fillExactMap,
   buildEvenPctMap,
   computeSplitPreview,
   kittyExpenseError,
@@ -65,6 +65,8 @@ export interface ExpenseDraft {
   splitMethod: SplitMethod;
   included: Record<string, boolean>;
   exactValues: Record<string, string>;
+  /** Members whose exact amount was typed; the others share what is left. */
+  exactTyped?: string[];
   pctValues: Record<string, string>;
   shareValues: Record<string, string>;
   updatedAt: number;
@@ -160,6 +162,8 @@ export interface UseExpenseFormResult {
   pctValues: Record<string, string>;
   shareValues: Record<string, string>;
   handleExactChange: (memberId: string, value: string) => void;
+  handleExactBlur: () => void;
+  exactTyped: string[];
   handlePctChange: (memberId: string, value: string) => void;
   handleShareChange: (memberId: string, value: string) => void;
   handleGroupChange: (newGroupId: string) => void;
@@ -231,6 +235,7 @@ export function useExpenseForm({
 
   const [included, setIncluded] = useState<Record<string, boolean>>({});
   const [exactValues, setExactValues] = useState<Record<string, string>>({});
+  const [exactTyped, setExactTyped] = useState<string[]>([]);
   const [pctValues, setPctValues] = useState<Record<string, string>>({});
   const [shareValues, setShareValues] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -247,7 +252,6 @@ export function useExpenseForm({
 
   const initSessionRef = useRef<string | null>(null);
   const categoryOverrideRef = useRef(false);
-  const exactCustomizedRef = useRef(false);
   const pctCustomizedRef = useRef(false);
   const shareCustomizedRef = useRef(false);
   const closingOrSavedRef = useRef(false);
@@ -325,10 +329,13 @@ export function useExpenseForm({
       setPctValues(draft.pctValues ?? {});
       setShareValues(draft.shareValues ?? {});
 
-      exactCustomizedRef.current =
-        draft.mode === "edit" ||
-        (draft.splitMethod === "exact" &&
-          Object.values(draft.exactValues ?? {}).some((v) => v !== ""));
+      // Drafts saved before `exactTyped` existed: keep every amount they hold.
+      setExactTyped(
+        draft.exactTyped ??
+          (draft.mode === "edit" || draft.splitMethod === "exact"
+            ? Object.keys(draft.exactValues ?? {}).filter((id) => draft.exactValues[id] !== "")
+            : [])
+      );
       pctCustomizedRef.current =
         draft.splitMethod === "percentage" &&
         Object.values(draft.pctValues ?? {}).some((v) => v !== "");
@@ -354,7 +361,6 @@ export function useExpenseForm({
       setSource(editingExpense.source ?? "personal");
       setRepeatMonthly(false);
       setSplitMethod("exact");
-      exactCustomizedRef.current = true;
       pctCustomizedRef.current = false;
       shareCustomizedRef.current = false;
 
@@ -372,6 +378,7 @@ export function useExpenseForm({
       }
       setIncluded(inc);
       setExactValues(ex);
+      setExactTyped(activeIds);
       setPctValues(buildEvenPctMap(activeIds));
       setShareValues(sh);
     } else if (prefill) {
@@ -419,7 +426,7 @@ export function useExpenseForm({
           inc[mId] = mId === targetId;
           pct[mId] = mId === targetId ? "100" : "0";
         }
-        exactCustomizedRef.current = false;
+        setExactTyped([]);
         pctCustomizedRef.current = true;
         shareCustomizedRef.current = false;
         setSplitMethod("percentage");
@@ -443,7 +450,7 @@ export function useExpenseForm({
         }
         const prefillMethod = prefill.splitMethod ?? "exact";
         if (prefillMethod === "percentage") {
-          exactCustomizedRef.current = false;
+          setExactTyped([]);
           pctCustomizedRef.current = true;
           shareCustomizedRef.current = false;
           setSplitMethod("percentage");
@@ -451,7 +458,7 @@ export function useExpenseForm({
           setPctValues(pct);
           setShareValues(buildEvenShareMap(mIds));
         } else if (prefillMethod === "shares") {
-          exactCustomizedRef.current = false;
+          setExactTyped([]);
           pctCustomizedRef.current = false;
           shareCustomizedRef.current = true;
           setSplitMethod("shares");
@@ -459,7 +466,7 @@ export function useExpenseForm({
           setPctValues(buildEvenPctMap(activeIds));
           setShareValues(sh);
         } else if (prefillMethod === "equal") {
-          exactCustomizedRef.current = false;
+          setExactTyped([]);
           pctCustomizedRef.current = false;
           shareCustomizedRef.current = false;
           setSplitMethod("equal");
@@ -467,7 +474,7 @@ export function useExpenseForm({
           setPctValues(buildEvenPctMap(activeIds));
           setShareValues(buildEvenShareMap(mIds));
         } else {
-          exactCustomizedRef.current = true;
+          setExactTyped(activeIds);
           pctCustomizedRef.current = false;
           shareCustomizedRef.current = false;
           setSplitMethod("exact");
@@ -481,7 +488,7 @@ export function useExpenseForm({
         for (const mId of mIds) {
           inc[mId] = true;
         }
-        exactCustomizedRef.current = false;
+        setExactTyped([]);
         pctCustomizedRef.current = false;
         shareCustomizedRef.current = false;
         setSplitMethod("equal");
@@ -512,7 +519,7 @@ export function useExpenseForm({
       setSource("personal");
       setRepeatMonthly(false);
       setSplitMethod("equal");
-      exactCustomizedRef.current = false;
+      setExactTyped([]);
       pctCustomizedRef.current = false;
       shareCustomizedRef.current = false;
 
@@ -579,6 +586,7 @@ export function useExpenseForm({
           splitMethod,
           included,
           exactValues,
+          exactTyped,
           pctValues,
           shareValues,
           updatedAt: Date.now(),
@@ -740,21 +748,19 @@ export function useExpenseForm({
     for (const mId of mIds) {
       inc[mId] = true;
     }
-    exactCustomizedRef.current = false;
+    setExactTyped([]);
     pctCustomizedRef.current = false;
     shareCustomizedRef.current = false;
     setIncluded(inc);
-    setExactValues(buildEvenExactMap(mIds, amountNum));
+    setExactValues(fillExactMap(mIds, amountNum, {}, []));
     setPctValues(buildEvenPctMap(mIds));
     setShareValues(buildEvenShareMap(mIds));
   };
 
   const handleAmountChange = (nextAmountStr: string) => {
     setAmountStr(nextAmountStr);
-    if (!exactCustomizedRef.current) {
-      const nextNum = parseFloat(nextAmountStr) || 0;
-      setExactValues(buildEvenExactMap(activeMemberIds, nextNum));
-    }
+    const nextNum = parseFloat(nextAmountStr) || 0;
+    setExactValues((prev) => fillExactMap(activeMemberIds, nextNum, prev, exactTyped));
   };
 
   const handleToggleMember = (memberId: string) => {
@@ -764,18 +770,18 @@ export function useExpenseForm({
       .map((m) => m.id);
 
     setIncluded(nextIncluded);
-    exactCustomizedRef.current = false;
+    setExactTyped([]);
     pctCustomizedRef.current = false;
     shareCustomizedRef.current = false;
     setPctValues(buildEvenPctMap(nextActiveIds));
-    setExactValues(buildEvenExactMap(nextActiveIds, amountNum));
+    setExactValues(fillExactMap(nextActiveIds, amountNum, {}, []));
     setShareValues(buildEvenShareMap(nextActiveIds));
   };
 
   const handleTabChange = (tabId: SplitMethod) => {
     setSplitMethod(tabId);
-    if (tabId === "exact" && !exactCustomizedRef.current) {
-      setExactValues(buildEvenExactMap(activeMemberIds, amountNum));
+    if (tabId === "exact") {
+      setExactValues((prev) => fillExactMap(activeMemberIds, amountNum, prev, exactTyped));
     } else if (tabId === "percentage" && !pctCustomizedRef.current) {
       setPctValues(buildEvenPctMap(activeMemberIds));
     } else if (tabId === "shares" && !shareCustomizedRef.current) {
@@ -785,8 +791,8 @@ export function useExpenseForm({
 
   const handleAutoFillEvenly = () => {
     if (splitMethod === "exact") {
-      exactCustomizedRef.current = false;
-      setExactValues(buildEvenExactMap(activeMemberIds, amountNum));
+      setExactTyped([]);
+      setExactValues(fillExactMap(activeMemberIds, amountNum, {}, []));
     } else if (splitMethod === "percentage") {
       pctCustomizedRef.current = false;
       setPctValues(buildEvenPctMap(activeMemberIds));
@@ -797,8 +803,21 @@ export function useExpenseForm({
   };
 
   const handleExactChange = (memberId: string, value: string) => {
-    exactCustomizedRef.current = true;
-    setExactValues((prev) => ({ ...prev, [memberId]: value }));
+    const others = exactTyped.filter((id) => id !== memberId);
+    const typed = value === "" ? others : [...others, memberId];
+    // An emptied field stays empty while it has focus, so it can be retyped.
+    const fillIds =
+      value === "" ? activeMemberIds.filter((id) => id !== memberId) : activeMemberIds;
+    setExactTyped(typed);
+    setExactValues((prev) => ({
+      ...prev,
+      [memberId]: value,
+      ...fillExactMap(fillIds, amountNum, { ...prev, [memberId]: value }, typed),
+    }));
+  };
+
+  const handleExactBlur = () => {
+    setExactValues((prev) => fillExactMap(activeMemberIds, amountNum, prev, exactTyped));
   };
 
   const handlePctChange = (memberId: string, value: string) => {
@@ -857,7 +876,7 @@ export function useExpenseForm({
           inc[mId] = mId === kittyHolderId;
           pct[mId] = mId === kittyHolderId ? "100" : "0";
         }
-        exactCustomizedRef.current = false;
+        setExactTyped([]);
         pctCustomizedRef.current = true;
         shareCustomizedRef.current = false;
         setSplitMethod("percentage");
@@ -1012,6 +1031,8 @@ export function useExpenseForm({
     pctValues,
     shareValues,
     handleExactChange,
+    handleExactBlur,
+    exactTyped,
     handlePctChange,
     handleShareChange,
     handleGroupChange,
