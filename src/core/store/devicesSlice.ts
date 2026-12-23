@@ -274,7 +274,6 @@ export const createDevicesSlice: StateCreator<
       accountKeyOwnerEmail: user.email.trim().toLowerCase(),
       pendingApprovalRequest: null,
       approvalStatus: null,
-      signInProof: null,
     }));
     for (const g of groups) {
       await bindAccountKeyToGroup(g.groupId);

@@ -13,10 +13,9 @@ interface CodeSent {
   resendAfterSeconds: number;
 }
 
-/** Proof of the main inbox plus the recovery address the user typed. */
+/** Both addresses as typed. `email` is the main one and only names the account. */
 export interface RecoveryAttempt {
   email: string;
-  emailProofToken: string;
   recoveryEmail: string;
 }
 

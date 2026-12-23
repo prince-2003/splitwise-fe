@@ -497,7 +497,7 @@ function RecoveryEmailRow({ userId }: { userId: string }) {
         <div className="p-4 sm:p-5">
           {editing && (
             <RecoveryEmailForm
-              intro="If you lose your devices, a code from your main email and a code from this one sign you in. Use a different inbox from your main email."
+              intro="If you lose your devices, a code sent to this address signs you in, even without your main email. Use a different inbox that only you can read."
               request={(address) => api.requestRecoveryEmailCode(address, userId, generateNonce())}
               verify={async (address, code) => {
                 // The code itself saves the address, so a wrong one is reported on the code step.

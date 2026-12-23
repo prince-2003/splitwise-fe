@@ -92,11 +92,6 @@ export interface SessionSlice {
   tokens: Record<string, GroupTokens>;
   /** Other accounts signed in on this browser, newest first by `lastUsedAt`. */
   rememberedAccounts: Record<string, RememberedAccount>;
-  /**
-   * Proof of the main inbox, kept while this device waits for approval so that signing in with a
-   * recovery email needs no second code. In memory only; never persisted.
-   */
-  signInProof: { email: string; token: string } | null;
   loginUser: (
     name: string,
     email: string,

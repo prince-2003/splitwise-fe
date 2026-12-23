@@ -10,6 +10,7 @@ import { SignInDevicePicker } from "@/features/banners/RemoveDeviceSheet";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
 import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
+import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
 import {
   loginWithPasskey,
   recoverAccountWithBackupCode,
@@ -26,7 +27,7 @@ const MAIN = "alice@example.com";
 const BACKUP = "ravi@example.com";
 const SENT = { sent: true, expiresInSeconds: 600, resendAfterSeconds: 60 };
 const SESSION = { personId: "u1", name: "Alice", email: MAIN, groups: [] };
-const attempt = { email: MAIN, emailProofToken: "main-proof", recoveryEmail: BACKUP };
+const attempt = { email: MAIN, recoveryEmail: BACKUP };
 
 const limitError = () =>
   new ApiError(409, "You already have 5 devices.", {
@@ -65,7 +66,6 @@ beforeEach(async () => {
     toasts: [],
     pendingApprovalRequest: { requestId: "req1", code: "123456" },
     approvalStatus: "waiting",
-    signInProof: null,
     devicePicker: null,
   });
   vi.spyOn(api, "getUserGroups").mockResolvedValue([]);
@@ -110,7 +110,7 @@ describe("choosing the device to remove, on every sign-in route", () => {
           .mockResolvedValue(SESSION);
         return {
           calls: () => spy.mock.calls.map((c) => c[0]),
-          run: () => signInWithRecoveryEmail({ ...attempt, recoveryProofToken: "second-proof" }),
+          run: () => signInWithRecoveryEmail({ ...attempt, recoveryProofToken: "recovery-proof" }),
         };
       },
     ],
@@ -197,11 +197,11 @@ describe("signing in with a recovery email", () => {
     await click("I don't have my devices");
     return onUnlocked;
   };
-  const mockSecondCode = () => ({
+  const mockRecoveryApi = () => ({
     request: vi.spyOn(api, "requestRecoverySignIn").mockResolvedValue(SENT),
     verify: vi
       .spyOn(api, "verifyRecoverySignIn")
-      .mockResolvedValue({ recoveryProofToken: "second-proof", expiresInSeconds: 900 }),
+      .mockResolvedValue({ recoveryProofToken: "recovery-proof", expiresInSeconds: 900 }),
     signIn: vi.spyOn(api, "signInWithRecoveryEmail").mockResolvedValue(SESSION),
   });
   const sendCodeToRecovery = async () => {
@@ -214,60 +214,53 @@ describe("signing in with a recovery email", () => {
     await click("Verify");
   };
 
-  it("asks for a code from the main inbox first, then one from the recovery email", async () => {
-    vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
-    vi.spyOn(api, "verifyEmailCode").mockResolvedValue({ emailProofToken: "main-proof", expiresInSeconds: 900 });
-    const { request, verify, signIn } = mockSecondCode();
+  it("needs only the recovery inbox, from typing the main email to signed in", async () => {
+    useAppStore.setState({
+      currentUser: null,
+      accountKeyOwnerEmail: null,
+      pendingApprovalRequest: null,
+      approvalStatus: null,
+    });
+    const requestMain = vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
+    vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
+      requiresApproval: true,
+      hasRegisteredDevices: true,
+      requestId: "req1",
+      code: "123456",
+      pollToken: "poll",
+    });
+    const { request, verify, signIn } = mockRecoveryApi();
+
+    const welcome = render(<WelcomeEntryView initialMode="existing" />);
+    type("Email address", MAIN);
+    await click("Continue");
+    await waitFor(() => expect(useAppStore.getState().pendingApprovalRequest).not.toBeNull());
+    welcome.unmount();
+
     const onUnlocked = await openSheet();
-
-    await screen.findByLabelText("6-digit code");
-    await enterCode("111111");
-    await screen.findByLabelText("Recovery email");
-    // Memory only.
-    expect(localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE) ?? "").not.toContain("main-proof");
-
     await sendCodeToRecovery();
     expect(request).toHaveBeenCalledWith(attempt);
     await enterCode("222222");
     await waitFor(() => expect(onUnlocked).toHaveBeenCalled());
     expect(verify).toHaveBeenCalledWith({ ...attempt, code: "222222" });
     expect(signIn).toHaveBeenCalledWith(
-      expect.objectContaining({ ...attempt, recoveryProofToken: "second-proof", canChooseDevice: true })
+      expect.objectContaining({ ...attempt, recoveryProofToken: "recovery-proof", canChooseDevice: true })
     );
-    expect(useAppStore.getState()).toMatchObject({ accountKeyTrusted: true, signInProof: null });
-  });
-
-  it("reuses the code already entered on the way to the approval screen", async () => {
-    vi.spyOn(api, "createOrFindUser").mockResolvedValue({
-      keyRegistered: false,
-      requiresDeviceApproval: true,
-    } as never);
-    const requestMain = vi.spyOn(api, "requestEmailCode");
-    await useAppStore.getState().loginUser("Alice", MAIN, { emailProofToken: "main-proof" });
-    const { request } = mockSecondCode();
-    await openSheet();
-    await sendCodeToRecovery();
+    expect(useAppStore.getState().accountKeyTrusted).toBe(true);
     expect(requestMain).not.toHaveBeenCalled();
-    expect(request).toHaveBeenCalledWith(attempt);
+    // Memory only.
+    expect(localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE) ?? "").not.toContain("recovery-proof");
   });
 
-  it("starts again from the main inbox when a proof has expired", async () => {
-    useAppStore.setState({ signInProof: { email: MAIN, token: "main-proof" } });
-    vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
-    vi.spyOn(api, "requestRecoverySignIn").mockRejectedValue(apiError("EMAIL_PROOF_INVALID"));
-    await openSheet();
-    await act(async () => type("Recovery email", BACKUP));
-    await click("Send code");
+  it("goes back to the code step when the proof has expired", async () => {
+    const { signIn } = mockRecoveryApi();
+    signIn.mockRejectedValue(apiError("EMAIL_PROOF_INVALID"));
+    const onUnlocked = await openSheet();
+    await sendCodeToRecovery();
+    await enterCode("222222");
     expect(await screen.findByLabelText("6-digit code")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/verification expired/i);
-    expect(useAppStore.getState().signInProof).toBeNull();
-  });
-
-  it("does not use a proof of another address", async () => {
-    useAppStore.setState({ signInProof: { email: "bob@example.com", token: "bobs" } });
-    const requestMain = vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
-    await openSheet();
-    await waitFor(() => expect(requestMain).toHaveBeenCalledWith(MAIN, "sign_in"));
+    expect(onUnlocked).not.toHaveBeenCalled();
   });
 });
 
@@ -302,6 +295,7 @@ describe("recovery email on the Devices page", () => {
     render(<SecurityRecoverySections hasTrustedAccountAccess />);
     await screen.findByRole("button", { name: "Add recovery email" });
     await click("Add recovery email");
+    expect(screen.getByText(/a code sent to this address signs you in/)).toBeInTheDocument();
     type("Recovery email", BACKUP);
     await click("Send code");
     expect(request).toHaveBeenCalledWith(BACKUP, "u1", expect.any(String));
