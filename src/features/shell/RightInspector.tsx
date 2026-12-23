@@ -77,6 +77,8 @@ export function NetPositionAndSettlementsPanel({
   const currentUserId = currentUser?.id ?? "";
   const personById = (id: string) => people.find((p) => p.id === id);
 
+  // Outside a group the list is personal; other people's payments belong to the group's own page.
+  const inGroup = activeNav === "group" && !!activeGroupId;
   const scopedGroups =
     activeNav === "group" && activeGroupId
       ? groups.filter((g) => g.id === activeGroupId)
@@ -114,7 +116,9 @@ export function NetPositionAndSettlementsPanel({
       if (currentUserId && edge.from === currentUserId) {
         totalYouOwe += edge.amount;
       }
-      actionableDebts.push({ edge, groupId: g.id, groupName: g.name });
+      if (inGroup || edge.from === currentUserId || edge.to === currentUserId) {
+        actionableDebts.push({ edge, groupId: g.id, groupName: g.name });
+      }
     }
   }
 
@@ -128,7 +132,11 @@ export function NetPositionAndSettlementsPanel({
 
   const showList =
     showSettlementsList || (compactTransfersToggle && transfersExpanded);
-  const modeTitle = simplifyDebts ? "Simplified settlements" : "Direct balances";
+  const modeTitle = !inGroup
+    ? "Your settlements"
+    : simplifyDebts
+      ? "Simplified settlements"
+      : "Direct balances";
   const transferCount = `${actionableDebts.length} ${
     actionableDebts.length === 1 ? "transfer" : "transfers"
   }`;
@@ -246,16 +254,18 @@ export function NetPositionAndSettlementsPanel({
             <div className="flex items-center justify-between gap-2 px-0.5">
               {compactTransfersToggle ? (
                 <p className="text-label-sm text-light-on-surface-muted">
-                  {simplifyDebts
-                    ? "Fewest payments to settle everyone up"
-                    : "Individual balances from each expense"}
+                  {!inGroup
+                    ? "Payments you make or receive"
+                    : simplifyDebts
+                      ? "Fewest payments to settle everyone up"
+                      : "Individual balances from each expense"}
                 </p>
               ) : (
                 <h2 className="text-label-lg font-semibold text-light-on-surface">
                   {modeTitle}
                 </h2>
               )}
-              <SimplifySwitch />
+              {inGroup && <SimplifySwitch />}
             </div>
 
             {actionableDebts.length === 0 ? (
@@ -397,7 +407,9 @@ export function NetPositionAndSettlementsPanel({
 
                         {hasAccess && !payeeDeleted && !canSettle && pendingAmt < 0.01 && (
                           <p className="text-label-sm text-light-on-surface-muted">
-                            Covered by net balances. Turn on Simplify to settle.
+                            {inGroup
+                              ? "Covered by net balances. Turn on Simplify to settle."
+                              : "Covered by net balances. Turn on Simplify in the group to settle."}
                           </p>
                         )}
 

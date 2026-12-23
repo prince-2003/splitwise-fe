@@ -153,6 +153,9 @@ describe("UI safety invariants", () => {
       },
     ];
 
+    // Group headings and the Simplify switch live on the group page only.
+    useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
+
     render(
       <>
         <DashboardView
@@ -251,6 +254,9 @@ describe("UI safety invariants", () => {
         createdAt: "2026-01-02T00:00:00Z",
       },
     ];
+
+    // Group headings and the Simplify switch live on the group page only.
+    useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
 
     render(
       <NetPositionAndSettlementsPanel
