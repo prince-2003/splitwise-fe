@@ -270,6 +270,7 @@ export function useSyncLifecycle({
   }, [currentUser?.id]);
 
   // Real-time WebSocket lifecycle + 15s outgoing approval fallback poll
+  const currentUserId = currentUser?.id;
   const verifiedEntry = getActiveVerifiedToken(groups, tokens, currentUser?.id);
   const verifiedGroupId = verifiedEntry?.[0] ?? null;
   const verifiedGroupSecret = verifiedEntry?.[1]?.groupSecret ?? null;
@@ -284,7 +285,7 @@ export function useSyncLifecycle({
   );
 
   useEffect(() => {
-    if (!currentUser || !isOnline) {
+    if (!currentUserId || !isOnline) {
       setWsConnected(false);
       return;
     }
@@ -294,7 +295,7 @@ export function useSyncLifecycle({
     }
 
     const disconnect = connectDeviceAuthWs({
-      personId: verifiedPersonId || currentUser.id,
+      personId: verifiedPersonId || currentUserId,
       proof:
         verifiedGroupId
           ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret ?? "" }
@@ -306,7 +307,8 @@ export function useSyncLifecycle({
           void queryClient.invalidateQueries({ refetchType: "active" });
         } else {
           hasAuthedOnceRef.current = true;
-          void queryClient.invalidateQueries({ stale: true });
+          // Keep fetches already running from page load; restarting them sends everything twice.
+          void queryClient.invalidateQueries({ stale: true }, { cancelRefetch: false });
         }
       },
       onQueryInvalidate: (keys) => {
@@ -375,7 +377,7 @@ export function useSyncLifecycle({
           useAppStore
             .getState()
             .setGroupTokens(verifiedGroupId, { keyRegistered: false });
-          void invalidateUserGroups(currentUser?.id);
+          void invalidateUserGroups(currentUserId);
         }
       },
       onStatusChange: (connected) => {
@@ -404,7 +406,7 @@ export function useSyncLifecycle({
       window.clearInterval(fallbackTimer);
     };
   }, [
-    currentUser,
+    currentUserId,
     accountKeyTrusted,
     isOnline,
     accountKeyReady,
