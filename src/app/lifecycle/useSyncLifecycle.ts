@@ -101,16 +101,14 @@ export function useSyncLifecycle({
       );
     }
 
-    // Account sign-in links grant full account access, so they always need an
-    // explicit confirmation — even when nobody is signed in — otherwise a
-    // link sent by someone else silently signs this browser into their
-    // account (login CSRF).
+    // Links that sign this browser in (account links and personal group links)
+    // always need an explicit confirmation, even when nobody is signed in:
+    // otherwise a link sent by someone else silently signs this browser into
+    // their account (login CSRF).
     if (
       // A claim link needs no guard: it only names a seat, and is accepted
       // signed by this account or proven with an email code.
-      ((st.currentUser &&
-        (accountLinkToken || (inviteGroupId && inviteLink))) ||
-        (!st.currentUser && accountLinkToken)) &&
+      (accountLinkToken || (inviteGroupId && inviteLink)) &&
       onConfirmExternalInviteRef.current
     ) {
       onConfirmExternalInviteRef.current({

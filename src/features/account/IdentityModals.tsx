@@ -345,10 +345,9 @@ export function ExternalInviteGuardModal({
         {pendingInvite && (
           <div className="p-4 sm:p-5 space-y-4">
             <div className="rounded-xl bg-amber-tint/40 border border-amber/30 px-3.5 py-3 text-body-sm text-light-on-surface">
-              This {linkKindLabel} will sign this browser in to the Splitr
-              account that created it. Only continue if you made this link
-              yourself on your own phone or laptop. If someone else sent it to
-              you, cancel.
+              {pendingInvite.accountLinkToken
+                ? "This device sign-in link will sign this browser in to the Splitr account that created it. Only continue if you made this link yourself on your own phone or laptop. If someone else sent it to you, cancel."
+                : "This personal access link will sign this browser in as the group member it was made for. Only continue if you made this link yourself, or asked the group owner for it. If someone sent it without you asking, cancel."}
             </div>
 
             {error && (
@@ -368,7 +367,9 @@ export function ExternalInviteGuardModal({
                 disabled={!!busyMode}
                 onClick={() => void executeLink("same")}
               >
-                I made this link, sign in
+                {pendingInvite.accountLinkToken
+                  ? "I made this link, sign in"
+                  : "This link is mine, sign in"}
               </Button>
               <Button variant="ghost" disabled={!!busyMode} onClick={onClose}>
                 Cancel (don&apos;t use link)
