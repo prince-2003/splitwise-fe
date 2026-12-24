@@ -1,3 +1,5 @@
+import type { OneMoreStep } from "@/contract";
+import type { DeviceChoice } from "@/domain/deviceLimit";
 import { api } from "@/lib/api";
 import {
   bindAccountKeyToGroup,
@@ -29,6 +31,9 @@ import { clearPairingInFlight } from "@/store/pairing";
 import type { AppStore, SessionSlice } from "@/store/types";
 import { LEGAL_VERSION } from "@/domain/legalVersion";
 import { requestApprovalFor } from "@/store/session/shared";
+
+/** For a server that does not say what the account has: offer every step. */
+const ANY_STEP: OneMoreStep = { passkey: true, backupCode: true, recoveryEmail: true, otherDevice: true };
 
 export const createSignInActions: StateCreator<
   AppStore,
@@ -67,14 +72,11 @@ export const createSignInActions: StateCreator<
 
     const pubJwk = await exportAccountPublicKeyJwk();
     const label = getDeviceLabel();
-    const u = await api.createOrFindUser(
-      name.trim(),
-      email.trim(),
-      pubJwk,
-      label,
-      LEGAL_VERSION,
-      proof
-    );
+    const signIn = (sent?: typeof proof & DeviceChoice) =>
+      api.createOrFindUser(name.trim(), email.trim(), pubJwk, label, LEGAL_VERSION, sent);
+    const u = await (proof
+      ? get().withDeviceChoice((choice) => signIn({ ...proof, ...choice }))
+      : signIn());
     // POST /users only returns {_id,name,email} when this device's key was
     // attached (new account). For an existing account it returns just
     // `{ keyRegistered: false }`, so the personId is learned later from the
@@ -143,9 +145,10 @@ export const createSignInActions: StateCreator<
           }
         : {}),
     }));
-    get().pushToast(`Signed in as ${resolvedName}`, "success");
 
     if (u.keyRegistered) {
+      get().pushToast(`Signed in as ${resolvedName}`, "success");
+      if (u.removedDevice) get().pushToast(removedDeviceMessage(u.removedDevice), "info");
       // Signing in with an email proof returns the account's group secrets:
       // bind this device's key to each, exactly like an approved device.
       const proofGroups = u.groups ?? [];
@@ -180,13 +183,16 @@ export const createSignInActions: StateCreator<
       set({
         pendingApprovalRequest: null,
         approvalStatus: null,
+        oneMoreStep: null,
+        askAboutOldDevice: !!proof && !u.created,
       });
       return "signed_in";
     }
 
-    // Email-code fallback while an approval request is already waiting: don't
-    // spam the account's devices with a second request.
-    if (proof && u.requiresDeviceApproval && get().pendingApprovalRequest) {
+    // The code was right, but the account is protected. Its devices are only asked if that is what
+    // the user picks next.
+    if (proof && u.requiresDeviceApproval) {
+      set({ oneMoreStep: u.oneMoreStep ?? ANY_STEP });
       return "needs_approval";
     }
     await requestApprovalFor(get, set, resolvedEmail, pubJwk, label);
@@ -299,7 +305,7 @@ export const createSignInActions: StateCreator<
     get().pushToast("Signed out", "info");
   },
 
-  startApprovalSignIn: async (email) => {
+  startApprovalSignIn: async (email, oneMoreStep) => {
     const normalizedEmail = email.trim().toLowerCase();
     const prevUser = get().currentUser;
     // Already remembered on this browser: switch instantly, no approval.
@@ -333,10 +339,16 @@ export const createSignInActions: StateCreator<
       accountKeyTrusted: false,
       accountKeyOwnerEmail: normalizedEmail,
       pendingApprovalRequest: null,
-      approvalStatus: null,
+      approvalStatus: oneMoreStep ? null : "waiting",
+      oneMoreStep: oneMoreStep ?? null,
       ...(s.accountPairingCache ? { accountPairingCache: null } : {}),
     }));
+    if (oneMoreStep) return "needs_approval";
     await requestApprovalFor(get, set, normalizedEmail, pubJwk, label);
+    // Could not ask: the screen offers to try again.
+    if (!get().pendingApprovalRequest && get().approvalStatus === "waiting") {
+      set({ approvalStatus: null });
+    }
     return get().accountKeyTrusted ? "signed_in" : "needs_approval";
   },
 
@@ -382,7 +394,13 @@ export const createSignInActions: StateCreator<
     get().pushToast(`Switched to ${rec.name}`, "success");
   },
 
-  hydrateRecoveredSession: async ({ person, groups, toastMessage, removedDevice }) => {
+  hydrateRecoveredSession: async ({
+    person,
+    groups,
+    toastMessage,
+    removedDevice,
+    askAboutOldDevice = false,
+  }) => {
     const prevUserId = get().currentUser?.id;
     const switchedAccount = !!prevUserId && prevUserId !== person._id;
     const hasForeignTokens = Object.values(get().tokens).some(
@@ -402,6 +420,8 @@ export const createSignInActions: StateCreator<
       accountKeyOwnerEmail: person.email.trim().toLowerCase(),
       pendingApprovalRequest: null,
       approvalStatus: null,
+      oneMoreStep: null,
+      askAboutOldDevice,
       tokens: purgeForeignSessionTokens(s.tokens, person._id),
       ...(s.accountPairingCache &&
       s.accountPairingCache.userId !== person._id

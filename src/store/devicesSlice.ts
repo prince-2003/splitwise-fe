@@ -275,6 +275,7 @@ export const createDevicesSlice: StateCreator<
       accountKeyOwnerEmail: user.email.trim().toLowerCase(),
       pendingApprovalRequest: null,
       approvalStatus: null,
+      oneMoreStep: null,
     }));
     for (const g of groups) {
       await bindAccountKeyToGroup(g.groupId);
@@ -288,7 +289,7 @@ export const createDevicesSlice: StateCreator<
     await Promise.all(
       groups.map((g) => invalidateGroupQueries(g.groupId))
     );
-    // "I already use Splitr" sign-in starts without a name (the server never
+    // Signing in to an existing account starts without a name (the server never
     // reveals it before approval): learn it from the account's groups.
     try {
       const raw = await queryClient.fetchQuery({

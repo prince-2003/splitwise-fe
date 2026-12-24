@@ -99,6 +99,9 @@ export const APP_VERSION: string =
     ? __APP_VERSION__
     : "dev";
 
+/** Shown as the last way to get back in. Empty until one is set. */
+export const SUPPORT_EMAIL = (rawEnv.VITE_SUPPORT_EMAIL ?? "").trim();
+
 /** Whether to send x-request-id / x-trace-id (requires backend CORS allowlist). */
 export const SEND_CORRELATION_HEADERS =
   (rawEnv.VITE_CORRELATION_HEADERS ?? "").trim().toLowerCase() !== "off";

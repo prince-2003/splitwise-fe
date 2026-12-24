@@ -160,21 +160,17 @@ export const createInviteActions: StateCreator<
       if (user) await get().switchAccountCleanly();
     }
     const pubJwk = await exportAccountPublicKeyJwk();
-    const res = await api.claimMemberToken(
-      claim.groupId,
-      claim.claimToken,
-      secret,
-      pubJwk,
-      getDeviceLabel(),
-      {
-        ...(signed
-          ? { signedAs: { personId: user!.id, nonce: generateNonce() } }
-          : {
-              emailProofToken: opts.emailProofToken,
-              replaceExistingDevices: opts.replaceExistingDevices,
-            }),
-      }
-    );
+    const send = (identity: Parameters<typeof api.claimMemberToken>[5]) =>
+      api.claimMemberToken(claim.groupId, claim.claimToken, secret, pubJwk, getDeviceLabel(), identity);
+    const res = await (signed
+      ? send({ signedAs: { personId: user!.id, nonce: generateNonce() } })
+      : get().withDeviceChoice((choice) =>
+          send({
+            emailProofToken: opts.emailProofToken,
+            replaceExistingDevices: opts.replaceExistingDevices,
+            ...choice,
+          })
+        ));
     const person = res.person;
     if (!person) throw new Error("Could not accept this invite.");
     const groups = res.groups?.length
@@ -184,6 +180,7 @@ export const createInviteActions: StateCreator<
       person,
       groups,
       toastMessage: "Invite accepted. You're ready to go",
+      askAboutOldDevice: !signed,
     });
     if (signed && user?.upiId !== undefined) {
       set((s) =>

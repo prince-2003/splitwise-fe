@@ -189,7 +189,7 @@ describe("accountRecovery utilities & cross-user isolation", () => {
     expect(st.currentUser?.id).toBe("u_bob");
     expect(st.pendingApprovalRequest).toBeNull();
     expect(
-      st.toasts.some((t) => t.message.includes("2 codes left"))
+      st.toasts.some((t) => t.message.includes("2 backup codes left"))
     ).toBe(true);
   });
 

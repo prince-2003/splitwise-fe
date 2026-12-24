@@ -16,6 +16,8 @@ export const createIdentityActions: StateCreator<
     SessionSlice,
     | "currentUser"
     | "accountKeyTrusted"
+    | "oneMoreStep"
+    | "askAboutOldDevice"
     | "accountKeyOwnerEmail"
     | "accountKeyOwnerId"
     | "rememberedAccounts"
@@ -27,6 +29,10 @@ export const createIdentityActions: StateCreator<
   currentUser: null,
 
   accountKeyTrusted: false,
+
+  oneMoreStep: null,
+
+  askAboutOldDevice: false,
 
   accountKeyOwnerEmail: null,
 

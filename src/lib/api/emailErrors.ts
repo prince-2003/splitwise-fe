@@ -1,3 +1,4 @@
+import type { OneMoreStep } from "@/contract";
 import { ApiError } from "@/lib/api/http";
 
 /** Stable `code` strings the backend attaches to email-verification errors. */
@@ -48,6 +49,8 @@ export interface EmailErrorInfo {
   hasRecoveryCodes?: boolean;
   /** Claim and recovery link 409s: the member's masked email, e.g. "as***@gmail.com". */
   maskedEmail?: string;
+  /** Claim 409 for a protected account: what it can still use. */
+  oneMoreStep?: OneMoreStep;
 }
 
 function num(v: unknown): number | undefined {
@@ -71,6 +74,8 @@ export function emailErrorInfo(err: unknown): EmailErrorInfo | null {
     hasRecoveryCodes:
       typeof d.hasRecoveryCodes === "boolean" ? d.hasRecoveryCodes : undefined,
     maskedEmail: typeof d.maskedEmail === "string" ? d.maskedEmail : undefined,
+    oneMoreStep:
+      d.oneMoreStep && typeof d.oneMoreStep === "object" ? (d.oneMoreStep as OneMoreStep) : undefined,
   };
 }
 

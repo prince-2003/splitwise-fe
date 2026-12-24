@@ -7,9 +7,6 @@ import { useAppStore } from "@/store";
 import type { Group } from "@/domain/types";
 import { DashboardView } from "@/pages/dashboard/DashboardView";
 import { DevicesVaultView } from "@/pages/devices/DevicesVaultView";
-import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
-import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
-import * as accountRecovery from "@/lib/accountRecovery";
 
 describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
   beforeEach(async () => {
@@ -226,69 +223,5 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(
       Number(localStorage.getItem("splitr_recovery_nudge_dismissed_u1"))
     ).toBeGreaterThan(1);
-  });
-
-  it("supports Passkey & Backup Recovery Code self-service triggers on WelcomeEntryView and DeviceVerifyView", async () => {
-    vi.spyOn(accountRecovery, "isPasskeySupported").mockReturnValue(true);
-    const recoverSpy = vi
-      .spyOn(accountRecovery, "recoverAccountWithBackupCode")
-      .mockResolvedValue({
-        personId: "u1",
-        name: "Alice",
-        email: "alice@example.com",
-        remainingRecoveryCodes: 7,
-        groups: [],
-      });
-
-    const { unmount } = render(<WelcomeEntryView initialMode="existing" />);
-    expect(
-      screen.getByRole("button", { name: /Use a passkey/i })
-    ).toBeInTheDocument();
-    // The link works with or without your devices, so it is never hidden.
-    expect(
-      screen.getByRole("button", { name: /Paste a sign-in link/i })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Use a backup code/i })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /have my devices/i }));
-    expect(
-      screen.getByRole("button", { name: /Use a backup code/i })
-    ).toBeInTheDocument();
-    unmount();
-
-    useAppStore.setState({
-      currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
-      pendingApprovalRequest: { requestId: "req1", code: "123456" },
-      approvalStatus: "waiting",
-    });
-    const onUnlocked = vi.fn();
-
-    render(<DeviceVerifyView onUnlocked={onUnlocked} />);
-    fireEvent.click(screen.getByRole("button", { name: /have my devices/i }));
-    fireEvent.click(
-      screen.getByRole("button", { name: /Use a backup code/i })
-    );
-
-    const emailInput = screen.getByLabelText(
-      /Email address/i
-    ) as HTMLInputElement;
-    expect(emailInput.value).toBe("alice@example.com");
-
-    const codeInput = screen.getByLabelText(
-      /^Backup code$/i
-    ) as HTMLInputElement;
-    fireEvent.change(codeInput, { target: { value: "ab12cd34ef56" } });
-    expect(codeInput.value).toBe("AB12-CD34-EF56");
-
-    await act(async () => {
-      fireEvent.click(
-        screen.getByRole("button", { name: /^Sign in$/i })
-      );
-    });
-
-    expect(recoverSpy).toHaveBeenCalledWith(
-      "alice@example.com",
-      "AB12-CD34-EF56"
-    );
-    expect(onUnlocked).toHaveBeenCalledTimes(1);
   });
 });

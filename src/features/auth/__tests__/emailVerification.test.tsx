@@ -136,7 +136,7 @@ describe("sign-up / sign-in with an emailed code", () => {
       expect.anything(),
       expect.any(String),
       LEGAL_VERSION,
-      { emailProofToken: PROOF, replaceExistingDevices: false }
+      { emailProofToken: PROOF, replaceExistingDevices: false, canChooseDevice: true }
     );
     const st = useAppStore.getState();
     expect(st.currentUser?.id).toBe("p1");
@@ -171,30 +171,19 @@ describe("sign-up / sign-in with an emailed code", () => {
     );
   });
 
-  it("requiresDeviceApproval continues into the existing approval flow", async () => {
+  it("an older server that only says requiresDeviceApproval still leaves every other way in, and nobody is asked yet", async () => {
     vi.spyOn(api, "createOrFindUser").mockResolvedValue({
       keyRegistered: false,
       requiresDeviceApproval: true,
     });
-    const approval = vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
-      requiresApproval: true,
-      hasRegisteredDevices: true,
-      requestId: "req1",
-      code: "654321",
-      pollToken: "poll",
-    });
+    const approval = vi.spyOn(api, "requestDeviceApproval");
     const onSuccess = await reachCodeStep();
     enterCode();
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
-    expect(approval).toHaveBeenCalledWith(
-      "alice@example.com",
-      expect.anything(),
-      expect.any(String)
-    );
     const st = useAppStore.getState();
-    expect(st.approvalStatus).toBe("waiting");
+    expect(st.oneMoreStep).toEqual({ passkey: true, backupCode: true, recoveryEmail: true, otherDevice: true });
     expect(st.accountKeyTrusted).toBe(false);
-    expect(st.pendingApprovalRequest?.requestId).toBe("req1");
+    expect(approval).not.toHaveBeenCalled();
   });
 
   it("409 other devices: explains the consequences, then retries with the SAME proof and replaceExistingDevices", async () => {
@@ -244,6 +233,7 @@ describe("sign-up / sign-in with an emailed code", () => {
     expect(createSpy).toHaveBeenCalledTimes(2);
     expect(createSpy.mock.calls[1][5]).toEqual({
       emailProofToken: PROOF,
+      canChooseDevice: true,
       replaceExistingDevices: true,
     });
     // The proof was not re-requested: the code was verified exactly once.
@@ -564,6 +554,7 @@ describe("group-only devices (claim / invite link) upgrade by verifying the emai
     expect(createSpy.mock.calls[0][2]).toEqual(jwk);
     expect(createSpy.mock.calls[0][5]).toEqual({
       emailProofToken: PROOF,
+      canChooseDevice: true,
       replaceExistingDevices: false,
     });
     await waitFor(() =>

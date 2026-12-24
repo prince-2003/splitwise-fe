@@ -27,19 +27,12 @@ export function EmailVerificationSheet() {
         await confirmEmailVerification(emailProofToken);
         return;
       }
-      const outcome = await loginUser(name, email, {
+      return loginUser(name, email, {
         emailProofToken,
         replaceExistingDevices: opts.replaceExistingDevices,
       });
-      if (outcome === "needs_approval") {
-        pushToast(
-          "Approve this device from another signed-in device to finish",
-          "info"
-        );
-      }
-      return outcome;
     },
-    [mode, confirmEmailVerification, loginUser, name, email, pushToast]
+    [mode, confirmEmailVerification, loginUser, name, email]
   );
 
   const approveElsewhere = useCallback(async () => {

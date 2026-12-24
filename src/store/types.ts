@@ -1,3 +1,4 @@
+import type { OneMoreStep } from "@/contract";
 import type { DeviceChoice, RemovableDevice } from "@/domain/deviceLimit";
 import type { ExpenseCategory, ExpenseKind, ExpenseSource, GroupTokens, IncomingApprovalRequest, LinkedDevice, NavSection, Person, QueuedMutation, RecurringTemplate, SplitMethod, SyncConflict, TemplateCadence, ToastMessage } from "@/domain/types";
 
@@ -110,10 +111,15 @@ export interface SessionSlice {
     proof?: EmailProofInput
   ) => Promise<LoginOutcome>;
   /**
-   * "I already use Splitr": asks the account's trusted devices to approve this
-   * device (enumeration-safe on the server). Needs no name.
+   * Signing in to an existing account: asks the account's trusted devices to approve this
+   * device (enumeration-safe on the server). Needs no name. With `oneMoreStep`
+   * (the inbox is already proven) nothing is asked until the user picks a step.
    */
-  startApprovalSignIn: (email: string) => Promise<LoginOutcome>;
+  startApprovalSignIn: (email: string, oneMoreStep?: OneMoreStep) => Promise<LoginOutcome>;
+  /** The emailed code was right but the account is protected: what it can still use. In memory only. */
+  oneMoreStep: OneMoreStep | null;
+  /** Signed in without a device or passkey: ask whether the old device is still theirs. In memory only. */
+  askAboutOldDevice: boolean;
   /** One-tap switch to an account remembered on this browser (no approval). */
   switchToRememberedAccount: (personId: string) => Promise<void>;
   /** Marks the signed-in account's email verified with a `verify_email` proof, then unlocks pending invites. */
@@ -151,6 +157,8 @@ export interface SessionSlice {
     person: { _id: string; name: string; email: string };
     groups: { groupId: string; groupSecret: string }[];
     toastMessage?: string;
+    /** See `askAboutOldDevice`. */
+    askAboutOldDevice?: boolean;
     /** Label of the device the server signed out to make room for this one. */
     removedDevice?: string | null;
   }) => Promise<void>;

@@ -1,5 +1,7 @@
 import { api, ApiError, revokedReason } from "@/lib/api";
 import { generateNonce, readAccountKid, syncGroupKeyToAccount } from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
 import type { StateCreator } from "zustand";
 import { hasTrustedAccountToken, holdChanges, isTokenForUser } from "@/store/helpers";
 import { clearPairingInFlight } from "@/store/pairing";
@@ -55,6 +57,7 @@ export const createAccountKeyActions: StateCreator<
         // Already gone is fine. Anything else: keep the old id and try again next time.
         if (!(err instanceof ApiError && err.status === 404)) return;
       }
+      void queryClient.invalidateQueries({ queryKey: queryKeys.accountDevices(personId), exact: true });
     }
     set((s) => ({ accountKids: { ...s.accountKids, [personId]: kid } }));
   },
@@ -74,6 +77,7 @@ export const createAccountKeyActions: StateCreator<
       conflicts: [],
       pendingApprovalRequest: null,
       approvalStatus: null,
+      oneMoreStep: null,
       accountPairingCache: null,
     }));
   },

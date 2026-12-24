@@ -1,8 +1,7 @@
-import type { FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { Button } from "@/components/Button";
-import { Icon } from "@/components/Icon";
+import { PasskeySignInButton } from "@/features/auth/PasskeySignInButton";
 import { CardHeading, QUIET_LINK } from "@/features/auth/welcome/shared";
-import { useState } from "react";
 
 interface SignInFormProps {
   email: string;
@@ -10,41 +9,49 @@ interface SignInFormProps {
   error: string;
   submitting: boolean;
   passkeySupported: boolean;
-  passkeyLoading: boolean;
   onSubmit: (e: FormEvent) => void;
-  onPasskey: () => void;
-  onBackupCode: () => void;
+  onSuccess?: () => void;
   onPasteLink: () => void;
   onBack: () => void;
 }
 
+/** Passkey first; "Try another way" asks for the email, which starts the other steps. */
 export function SignInForm({
   email,
   setEmail,
   error,
   submitting,
   passkeySupported,
-  passkeyLoading,
-  onSubmit: handleExistingSubmit,
-  onPasskey: handlePasskeySignIn,
-  onBackupCode,
-  onPasteLink: handlePairTrigger,
+  onSubmit,
+  onSuccess,
+  onPasteLink,
   onBack,
 }: SignInFormProps) {
-  const [showRecoverOptions, setShowRecoverOptions] = useState(false);
+  const [anotherWay, setAnotherWay] = useState(false);
+
+  if (passkeySupported && !anotherWay) {
+    return (
+      <>
+        <CardHeading title="Sign in" onBack={onBack} />
+        <PasskeySignInButton onSuccess={onSuccess} />
+        <div className="text-center">
+          <button type="button" onClick={() => setAnotherWay(true)} className={QUIET_LINK}>
+            Try another way
+          </button>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
       <CardHeading
         title="Sign in"
-        onBack={onBack}
-        disabled={submitting || passkeyLoading}
+        onBack={passkeySupported ? () => setAnotherWay(false) : onBack}
+        disabled={submitting}
       />
 
-      <form
-        onSubmit={handleExistingSubmit}
-        className="flex flex-col gap-[clamp(0.5rem,1.3dvh,0.75rem)]"
-      >
+      <form onSubmit={onSubmit} className="flex flex-col gap-[clamp(0.5rem,1.3dvh,0.75rem)]">
         <div className="flex flex-col gap-1">
           <label
             htmlFor="entry-existing-email"
@@ -57,6 +64,7 @@ export function SignInForm({
             name="email"
             type="email"
             autoComplete="email"
+            autoFocus
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="ananya@example.in"
@@ -76,7 +84,7 @@ export function SignInForm({
           variant="primary"
           loading={submitting}
           loadingText="Asking your devices..."
-          disabled={submitting || passkeyLoading}
+          disabled={submitting}
           className="mt-0.5 w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
         >
           Continue
@@ -84,58 +92,13 @@ export function SignInForm({
       </form>
 
       <p className="text-center text-label-sm leading-snug text-light-on-surface-muted">
-        We&apos;ll ask your signed-in devices to approve.
+        We&apos;ll ask your signed-in devices to approve. No devices? You can use your email next.
       </p>
 
-      <div className="space-y-[clamp(0.375rem,1dvh,0.625rem)]">
-        {passkeySupported && (
-          <Button
-            type="button"
-            variant="secondary"
-            loading={passkeyLoading}
-            loadingText="Checking passkey..."
-            disabled={submitting || passkeyLoading}
-            onClick={handlePasskeySignIn}
-            className="w-full min-h-[clamp(2.5rem,5.2dvh,3rem)]! h-[clamp(2.5rem,5.2dvh,3rem)]"
-          >
-            <Icon name="key" size={16} />
-            <span>Use a passkey</span>
-          </Button>
-        )}
-
-        <div className="flex flex-col items-center gap-0.5 text-center">
-          <button
-            type="button"
-            aria-expanded={showRecoverOptions}
-            disabled={submitting || passkeyLoading}
-            onClick={() => setShowRecoverOptions((prev) => !prev)}
-            className={`${QUIET_LINK} gap-1.5 no-underline text-light-on-surface-muted hover:text-light-on-surface`}
-          >
-            <span>I don&apos;t have my devices</span>
-            <Icon
-              name={showRecoverOptions ? "expand_less" : "expand_more"}
-              size={16}
-            />
-          </button>
-          {showRecoverOptions && (
-            <button
-              type="button"
-              disabled={submitting || passkeyLoading}
-              onClick={onBackupCode}
-              className={QUIET_LINK}
-            >
-              Use a backup code
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={submitting || passkeyLoading}
-            onClick={handlePairTrigger}
-            className={QUIET_LINK}
-          >
-            Paste a sign-in link
-          </button>
-        </div>
+      <div className="text-center">
+        <button type="button" disabled={submitting} onClick={onPasteLink} className={QUIET_LINK}>
+          Paste a sign-in link
+        </button>
       </div>
     </>
   );

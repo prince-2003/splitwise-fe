@@ -204,17 +204,17 @@ export async function recoverAccountWithBackupCode(
     })
   );
 
-  const codeLabel = res.remainingRecoveryCodes === 1 ? "code" : "codes";
-  const toastMessage =
-    res.remainingRecoveryCodes <= 2
-      ? `Account unlocked: ${res.remainingRecoveryCodes} ${codeLabel} left. Regenerate codes or add a Passkey in Linked Devices.`
-      : `Account unlocked (${res.remainingRecoveryCodes} recovery codes left). Add a Passkey in Linked Devices for instant sign-in.`;
+  const left = res.remainingRecoveryCodes;
+  const toastMessage = `Signed in as ${res.name}. ${left} backup ${left === 1 ? "code" : "codes"} left.${
+    left <= 2 ? " Get new ones on the Devices page." : ""
+  }`;
 
   await useAppStore.getState().hydrateRecoveredSession({
     person: { _id: res.personId, name: res.name, email: res.email },
     groups: res.groups,
     toastMessage,
     removedDevice: res.removedDevice,
+    askAboutOldDevice: true,
   });
 
   return res;
@@ -238,6 +238,7 @@ export async function signInWithRecoveryEmail(
     groups: res.groups,
     toastMessage: `Signed in as ${res.name}`,
     removedDevice: res.removedDevice,
+    askAboutOldDevice: true,
   });
   return res;
 }

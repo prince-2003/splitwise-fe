@@ -1,3 +1,5 @@
+import type { OneMoreStep } from "@/contract";
+import type { DeviceChoice } from "@/domain/deviceLimit";
 import { BASE, fetch, buildHeaders, buildSignedGroupHeaders, buildSignedAccountHeaders, handleJson } from "@/lib/api/http";
 
 export const usersApi = {
@@ -12,7 +14,7 @@ export const usersApi = {
      * Proof of inbox ownership from POST /users/email-code/verify. Only a
      * valid proof can create an account or bind this key to an existing one.
      */
-    proof?: { emailProofToken: string; replaceExistingDevices?: boolean }
+    proof?: { emailProofToken: string; replaceExistingDevices?: boolean } & DeviceChoice
   ) {
     const res = await fetch(`${BASE}/users`, {
       method: "POST",
@@ -25,10 +27,8 @@ export const usersApi = {
         ...(acceptedTermsVersion ? { acceptedTermsVersion } : {}),
         ...(proof
           ? {
-              emailProofToken: proof.emailProofToken,
-              ...(proof.replaceExistingDevices
-                ? { replaceExistingDevices: true }
-                : {}),
+              ...proof,
+              replaceExistingDevices: proof.replaceExistingDevices || undefined,
             }
           : {}),
       }),
@@ -47,6 +47,7 @@ export const usersApi = {
           emailVerified?: boolean;
           created?: boolean;
           replacedDevices?: boolean;
+          removedDevice?: string | null;
           groups?: { groupId: string; groupSecret: string }[];
         }
       | {
@@ -55,8 +56,9 @@ export const usersApi = {
           email?: undefined;
           upiId?: undefined;
           keyRegistered: false;
-          /** Verified account with devices: continue with device approval. */
+          /** The emailed code was right, but the account is protected: one of `oneMoreStep` is needed too. */
           requiresDeviceApproval?: boolean;
+          oneMoreStep?: OneMoreStep;
           emailVerified?: undefined;
           created?: undefined;
           replacedDevices?: undefined;

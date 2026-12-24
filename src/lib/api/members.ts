@@ -135,7 +135,7 @@ export const membersApi = {
       emailProofToken?: string;
       replaceExistingDevices?: boolean;
       signedAs?: { personId: string; nonce: string };
-    } = {}
+    } & DeviceChoice = {}
   ) {
     const apiPath = `/groups/${groupId}/claim`;
     const bodyString = JSON.stringify({
@@ -144,6 +144,8 @@ export const membersApi = {
       deviceLabel,
       ...(opts.emailProofToken ? { emailProofToken: opts.emailProofToken } : {}),
       ...(opts.replaceExistingDevices ? { replaceExistingDevices: true } : {}),
+      canChooseDevice: opts.canChooseDevice,
+      removeKid: opts.removeKid,
     });
     const headers = opts.signedAs
       ? {

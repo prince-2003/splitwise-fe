@@ -45,6 +45,7 @@ export default function App() {
     currentUser,
     accountKeyTrusted,
     unconfirmedAccountId,
+    oneMoreStep,
     tokens,
     pendingQueue,
     activeNav,
@@ -270,7 +271,6 @@ export default function App() {
     if (verifyScreenMode) {
       return renderStandalone(
         <DeviceVerifyView
-          wsConnected={wsConnected}
           onSwitchAccount={() => setVerifyScreenMode(false)}
           onUnlocked={() => setVerifyScreenMode(false)}
           onDismiss={() => setVerifyScreenMode(false)}
@@ -297,17 +297,7 @@ export default function App() {
             : undefined
         }
         initialRecoveryMode={welcomeRecoveryMode}
-        onSuccess={() => {
-          setWelcomeRecoveryMode(false);
-          const st = useAppStore.getState();
-          if (
-            st.pendingApprovalRequest ||
-            st.approvalStatus === "expired" ||
-            st.approvalStatus === "denied"
-          ) {
-            setVerifyScreenMode(true);
-          }
-        }}
+        onSuccess={() => setWelcomeRecoveryMode(false)}
       />
     );
   }
@@ -320,18 +310,19 @@ export default function App() {
     !!currentUser &&
     (verifyScreenMode ||
       unconfirmed ||
+      (!!oneMoreStep && !hasTrustedAccountAccess) ||
       (!hasTrustedAccountAccess &&
         !verifiedGroupId &&
         !verifyDismissed &&
         (activeNav === "devices" ||
           activeNav === "account" ||
-          (!!pendingApprovalRequest && activeNav !== "group") ||
+          // "" is a sign-in that is not finished: the server has not said whose account it is yet.
+          ((!!pendingApprovalRequest || currentUser.id === "") && activeNav !== "group") ||
           approvalStatus === "expired" ||
           approvalStatus === "denied")));
   if (needsVerificationScreen) {
     return renderStandalone(
       <DeviceVerifyView
-        wsConnected={wsConnected}
         onSwitchAccount={() => setVerifyScreenMode(false)}
         onUnlocked={() => setVerifyScreenMode(false)}
         unconfirmed={unconfirmed}
@@ -341,6 +332,7 @@ export default function App() {
             : () => {
                 setVerifyScreenMode(false);
                 setVerifyDismissed(true);
+                useAppStore.setState({ oneMoreStep: null });
                 if (
                   (activeNav === "devices" || activeNav === "account") &&
                   !hasTrustedAccountAccess

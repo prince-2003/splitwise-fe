@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import type { OneMoreStep } from "@/contract";
 import { describeEmailError, emailErrorInfo } from "@/lib/api";
 import { useAppStore } from "@/store";
 import { EmailCodeSession } from "@/features/auth/EmailCodeSession";
@@ -75,7 +76,7 @@ export function ClaimInviteSheet() {
     }
   }, [completeClaim]);
 
-  // After "approve from another device" sign-in finishes, retry the claim signed.
+  // After that sign-in finishes, retry the claim signed.
   useEffect(() => {
     if (!claim?.resumeSigned || !signedIn || retryingRef.current) return;
     retryingRef.current = true;
@@ -86,10 +87,10 @@ export function ClaimInviteSheet() {
   }, [claim, signedIn, setPendingClaim, claimSigned]);
 
   const routeToApproval = useCallback(
-    async (inviteeEmail: string) => {
+    async (inviteeEmail: string, oneMoreStep?: OneMoreStep) => {
       if (!claim) return;
       setPendingClaim({ ...claim, resumeSigned: true });
-      await startApprovalSignIn(inviteeEmail);
+      await startApprovalSignIn(inviteeEmail, oneMoreStep);
     },
     [claim, setPendingClaim, startApprovalSignIn]
   );
@@ -105,10 +106,11 @@ export function ClaimInviteSheet() {
           replaceExistingDevices: opts.replaceExistingDevices,
         });
       } catch (err) {
-        if (emailErrorInfo(err)?.code === "CLAIM_REQUIRES_DEVICE_APPROVAL") {
-          // The invitee already has an account: sign in to it (approval),
+        const info = emailErrorInfo(err);
+        if (info?.code === "CLAIM_REQUIRES_DEVICE_APPROVAL") {
+          // The invitee has a protected account: finish signing in to it,
           // then the claim is retried signed.
-          await routeToApproval(codeEmail);
+          await routeToApproval(codeEmail, info.oneMoreStep);
           return;
         }
         throw err;
@@ -155,7 +157,7 @@ export function ClaimInviteSheet() {
     }
   };
 
-  // While the user signs in elsewhere (approval screen) the sheet steps aside.
+  // While the user signs in on the sign-in screens the sheet steps aside.
   const hidden = !claim || (!!claim.resumeSigned && !signedIn);
 
   return (

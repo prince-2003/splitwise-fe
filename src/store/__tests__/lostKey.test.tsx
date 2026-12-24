@@ -1,5 +1,5 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, configure, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/app/App";
 import { useSyncLifecycle } from "@/app/lifecycle/useSyncLifecycle";
@@ -11,6 +11,13 @@ import { useAppStore } from "@/store";
 import type { Group, QueuedMutation } from "@/domain/types";
 
 vi.mock("@/lib/deviceAuthWs", () => ({ connectDeviceAuthWs: vi.fn(() => () => {}) }));
+
+// The first screen of a file waits for its lazy chunks.
+configure({ asyncUtilTimeout: 5000 });
+vi.setConfig({ testTimeout: 15_000 });
+
+// Not restored after a test: a late request must never reach a real server.
+globalThis.fetch = vi.fn(async () => Response.json({}, { status: 500 }));
 
 const queued = { id: "a", nonce: "n-a", type: "ADD_EXPENSE", tempId: "t", groupId: "g1", payload: { description: "Tea", amount: 10, paid_by: "u1", split_details: [{ id: "u1", share: 10 }] }, createdAt: "2026-01-01T00:00:00.000Z" } as unknown as QueuedMutation;
 const token = { keyRegistered: true, trustedForAccount: true, personId: "u1" };
@@ -51,7 +58,7 @@ beforeEach(async () => {
   localStorage.clear();
   queryClient.clear();
   await clearAllDeviceKeys();
-  vi.spyOn(globalThis, "fetch").mockResolvedValue({ ok: false, status: 500, json: async () => ({}) } as Response);
+  vi.spyOn(api, "getUserGroups").mockResolvedValue([{ _id: "g1", name: "Goa", category: "trip", members: [] }] as never);
   revoke = vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined as never);
 });
 afterEach(() => {

@@ -2,15 +2,10 @@ import { motion } from "motion/react";
 import { useAppStore } from "@/store";
 import { EmailCodeFlow } from "@/features/auth/EmailCodeFlow";
 import { startEmailCode } from "@/features/auth/emailCode";
-import { RecoveryCodeModal } from "@/features/auth/RecoveryCodeModal";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Card } from "@/components/Card";
 import { EASE_TACTILE } from "@/components/motion";
-import {
-  isPasskeyCancelledError,
-  isPasskeySupported,
-  loginWithPasskey,
-} from "@/lib/accountRecovery";
+import { isPasskeySupported } from "@/lib/accountRecovery";
 import { AccountChoice } from "@/features/auth/welcome/AccountChoice";
 import { CreateAccountForm } from "@/features/auth/welcome/CreateAccountForm";
 import { SignInForm } from "@/features/auth/welcome/SignInForm";
@@ -63,8 +58,6 @@ export function WelcomeEntryView({
   const [recoveryLink, setRecoveryLink] = useState("");
   const [unlocking, setUnlocking] = useState(false);
   const [recoveryError, setRecoveryError] = useState("");
-  const [passkeyLoading, setPasskeyLoading] = useState(false);
-  const [backupCodeOpen, setBackupCodeOpen] = useState(false);
 
   const passkeySupported = isPasskeySupported();
 
@@ -96,7 +89,7 @@ export function WelcomeEntryView({
     }
   };
 
-  // "I already use Splitr": approval first (needs only the email).
+  // "Try another way": the email first, then the steps, starting with approval on another device.
   const handleExistingSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -206,33 +199,6 @@ export function WelcomeEntryView({
     }
   };
 
-  const handlePasskeySignIn = async () => {
-    if (passkeyLoading) return;
-    setError("");
-    if (typeof navigator !== "undefined" && !navigator.onLine) {
-      setError("You're offline. Reconnect to sign in with a passkey.");
-      return;
-    }
-    setPasskeyLoading(true);
-    try {
-      const candidateEmail = email.trim();
-      const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(candidateEmail)
-        ? candidateEmail
-        : undefined;
-      await loginWithPasskey(validEmail);
-      onSuccess?.();
-    } catch (err) {
-      if (isPasskeyCancelledError(err)) {
-        return;
-      }
-      setError(
-        err instanceof Error ? err.message : "Could not sign in with passkey."
-      );
-    } finally {
-      setPasskeyLoading(false);
-    }
-  };
-
   return (
     <div className="min-h-[100dvh] md:h-[100dvh] md:overflow-hidden bg-alabaster bg-ledger-paper text-light-on-surface">
       <div className="min-h-[100dvh] md:h-full w-full max-w-[480px] md:max-w-[1280px] mx-auto px-4 md:px-6 py-[clamp(0.75rem,2dvh,1.5rem)] flex flex-col justify-between gap-[clamp(0.5rem,1.2dvh,1rem)] md:gap-0">
@@ -311,10 +277,8 @@ export function WelcomeEntryView({
                   error={error}
                   submitting={submitting}
                   passkeySupported={passkeySupported}
-                  passkeyLoading={passkeyLoading}
                   onSubmit={handleExistingSubmit}
-                  onPasskey={() => void handlePasskeySignIn()}
-                  onBackupCode={() => setBackupCodeOpen(true)}
+                  onSuccess={onSuccess}
                   onPasteLink={handlePairTrigger}
                   onBack={() => chooseMode("choose")}
                 />
@@ -323,13 +287,6 @@ export function WelcomeEntryView({
 
           </motion.section>
         </main>
-
-        <RecoveryCodeModal
-          isOpen={backupCodeOpen}
-          onClose={() => setBackupCodeOpen(false)}
-          initialEmail={email.trim()}
-          onSuccess={onSuccess}
-        />
 
         {/* Desktop Footer */}
         <footer className="hidden md:flex items-center justify-end text-light-on-surface-muted border-t border-warm-stone pt-4 mt-auto shrink-0">

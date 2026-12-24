@@ -191,11 +191,13 @@ describe("choosing the device to remove, on every sign-in route", () => {
 });
 
 describe("signing in with a recovery email", () => {
-  const openSheet = async () => {
+  const openStep = async () => {
+    vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
     const onUnlocked = vi.fn();
     render(<DeviceVerifyView onUnlocked={onUnlocked} />);
     await click(/have my devices/);
-    await click("Use your recovery email");
+    await click("Try another way");
+    await click("Try another way");
     return onUnlocked;
   };
   const mockRecoveryApi = () => ({
@@ -222,7 +224,7 @@ describe("signing in with a recovery email", () => {
       pendingApprovalRequest: null,
       approvalStatus: null,
     });
-    const requestMain = vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
+    const verifyMain = vi.spyOn(api, "verifyEmailCode");
     vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
       requiresApproval: true,
       hasRegisteredDevices: true,
@@ -233,12 +235,13 @@ describe("signing in with a recovery email", () => {
     const { request, verify, signIn } = mockRecoveryApi();
 
     const welcome = render(<WelcomeEntryView initialMode="existing" />);
+    await click("Try another way");
     type("Email address", MAIN);
     await click("Continue");
     await waitFor(() => expect(useAppStore.getState().pendingApprovalRequest).not.toBeNull());
     welcome.unmount();
 
-    const onUnlocked = await openSheet();
+    const onUnlocked = await openStep();
     await sendCodeToRecovery();
     expect(request).toHaveBeenCalledWith(attempt);
     await enterCode("222222");
@@ -248,7 +251,7 @@ describe("signing in with a recovery email", () => {
       expect.objectContaining({ ...attempt, recoveryProofToken: "recovery-proof", canChooseDevice: true })
     );
     expect(useAppStore.getState().accountKeyTrusted).toBe(true);
-    expect(requestMain).not.toHaveBeenCalled();
+    expect(verifyMain).not.toHaveBeenCalled();
     // Memory only.
     expect(localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE) ?? "").not.toContain("recovery-proof");
   });
@@ -256,7 +259,7 @@ describe("signing in with a recovery email", () => {
   it("goes back to the code step when the proof has expired", async () => {
     const { signIn } = mockRecoveryApi();
     signIn.mockRejectedValue(apiError("EMAIL_PROOF_INVALID"));
-    const onUnlocked = await openSheet();
+    const onUnlocked = await openStep();
     await sendCodeToRecovery();
     await enterCode("222222");
     expect(await screen.findByLabelText("6-digit code")).toBeInTheDocument();
