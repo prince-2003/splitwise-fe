@@ -95,6 +95,16 @@ describe("expense form starting values", () => {
   it("editing", () =>
     expect(state(open({ editingExpense: expense }).result.current)).toMatchSnapshot());
 
+  it("adds up a person the stored split lists twice", () => {
+    const splits = [
+      { personId: "u1", share: 20.1 },
+      { personId: "u2", share: 50 },
+      { personId: "u1", share: 19.9 },
+    ];
+    const { result } = open({ editingExpense: { ...expense, splits } });
+    expect(result.current.exactValues).toMatchObject({ u1: "40", u2: "50" });
+  });
+
   it.each<[string, ExpenseFormPrefill]>([
     ["100% to one person", { groupId: "g1", title: "Top up", amount: 50, split100ToPersonId: "u2" }],
     ["percentage", { splits, splitMethod: "percentage", title: "Cab" }],

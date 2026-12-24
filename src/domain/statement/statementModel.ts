@@ -8,6 +8,7 @@ import {
   fromPaise,
   isActiveExpense,
   isAppliedSettlement,
+  shareOf,
   toPaise,
 } from "@/domain/ledger/balances";
 import {
@@ -317,9 +318,6 @@ export function buildGroupStatement({
     const netByMember: Record<string, number> = {};
     for (const [id, p] of Object.entries(netPaise)) netByMember[id] = fromPaise(p);
 
-    const mine = currentUserId
-      ? e.splits.find((s) => s.personId === currentUserId)
-      : undefined;
     const cat = e.category || inferCategory(e.title);
     const kind = rowKind(e);
     month.rows.push({
@@ -337,7 +335,7 @@ export function buildGroupStatement({
       paidByName: e.source === "kitty" ? "Kitty" : labelOf(e.paidBy),
       amount: e.amount,
       fundedBy: e.source === "kitty" ? "kitty" : "personal",
-      yourShare: mine ? mine.share : null,
+      yourShare: currentUserId ? (shareOf(e.splits, currentUserId) ?? null) : null,
       netByMember,
       splitSummary: e.splits
         .map((s) => `${labelOf(s.personId)}: ${s.share.toFixed(2)}`)

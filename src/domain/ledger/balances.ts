@@ -1,5 +1,5 @@
 import { paiseToRupees, rupeesToPaise } from "@/contract";
-import type { DebtEdge, Expense, ExpenseStatus, Person, Settlement, SettlementStatus } from "@/domain/types";
+import type { DebtEdge, Expense, ExpenseSplit, ExpenseStatus, Person, Settlement, SettlementStatus } from "@/domain/types";
 
 export function toPaise(amount: number): number {
   if (!Number.isFinite(amount)) return 0;
@@ -119,14 +119,20 @@ export function computeGroupBalances(
   return balances;
 }
 
+/** One person's share, or undefined if they are not in the split. Sums it: old expenses can list a person twice. */
+export function shareOf(splits: ExpenseSplit[], personId: string): number | undefined {
+  const own = splits.filter((s) => s.personId === personId);
+  return own.length > 0
+    ? own.reduce((sum, s) => sum + toPaise(s.share), 0) / 100
+    : undefined;
+}
+
 /**
  * Computes the user's net impact on a single expense.
  */
 export function getUserImpactOnExpense(expense: Expense, userId: string): number {
   const paidPaise = expense.paidBy === userId ? toPaise(expense.amount) : 0;
-  const owedShare =
-    expense.splits.find((s) => s.personId === userId)?.share ?? 0;
-  const diffPaise = paidPaise - toPaise(owedShare);
+  const diffPaise = paidPaise - toPaise(shareOf(expense.splits, userId) ?? 0);
   return diffPaise === 0 ? 0 : diffPaise / 100;
 }
 

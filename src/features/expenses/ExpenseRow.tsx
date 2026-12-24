@@ -230,7 +230,7 @@ export function ExpenseRow({
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-1.5 max-w-full">
-                {expense.splits.map((s) => {
+                {expense.splits.map((s, i) => {
                   const member = people.find((p) => p.id === s.personId);
                   const displayName =
                     s.personId === currentUserId
@@ -240,7 +240,7 @@ export function ExpenseRow({
 
                   return (
                     <span
-                      key={s.personId}
+                      key={`${s.personId}-${i}`}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-surface-subtle text-mono-sm text-light-on-surface shrink-0 max-w-full"
                     >
                       <span className="font-sans font-medium truncate max-w-[120px] sm:max-w-[160px]">

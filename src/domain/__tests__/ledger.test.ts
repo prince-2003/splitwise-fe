@@ -9,6 +9,7 @@ import {
   computeDirectDebts,
   computeGroupBalances,
   computeSimplifiedDebts,
+  getUserImpactOnExpense,
 } from "@/domain/ledger/balances";
 import {
   computeKittyPoolBalance,
@@ -20,7 +21,8 @@ import {
   resolveTemplateInrSplits,
 } from "@/domain/ledger/recurring";
 import { formatINR } from "@/domain/ledger/format";
-import type { Expense, Settlement } from "@/domain/types";
+import { buildGroupStatement } from "@/domain/statement/statementModel";
+import type { Expense, Group, Settlement } from "@/domain/types";
 
 describe("buildEvenExactMap", () => {
   it("distributes remainder cents to the earliest members", () => {
@@ -342,6 +344,37 @@ describe("computeGroupBalances, computeSimplifiedDebts, computeDirectDebts", () 
     expect(
       computeGroupBalances(["a", "b"], cancellingExpenses, microSettlements)
     ).toEqual({ a: 0, b: 0 });
+  });
+});
+
+describe("a person stored twice in one split", () => {
+  const expense = {
+    id: "e1",
+    groupId: "g1",
+    title: "Dinner",
+    amount: 100,
+    paidBy: "a",
+    createdAt: "2026-12-01",
+    splits: [
+      { personId: "a", share: 30.1 },
+      { personId: "b", share: 20.2 },
+      { personId: "b", share: 49.7 },
+    ],
+  } as Expense;
+
+  it("shows the whole share, the same figure the balance uses", () => {
+    expect(getUserImpactOnExpense(expense, "b")).toBe(-69.9);
+    expect(getUserImpactOnExpense(expense, "a")).toBe(69.9);
+    expect(getUserImpactOnExpense(expense, "c")).toBe(0);
+    expect(computeGroupBalances(["a", "b"], [expense], []).b).toBe(-69.9);
+  });
+
+  it("shows the whole share in the statement", () => {
+    const group = { id: "g1", name: "Trip", memberIds: ["a", "b"] } as Group;
+    const st = buildGroupStatement({
+      group, people: [], expenses: [expense], settlements: [], currentUserId: "b", simplify: true, now: new Date(2026, 11, 2),
+    });
+    expect(st.months[0].rows[0].yourShare).toBe(69.9);
   });
 });
 

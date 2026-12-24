@@ -1,3 +1,4 @@
+import { shareOf } from "@/domain/ledger/balances";
 import { kittyExpenseError } from "@/domain/ledger/kitty";
 import { type SplitPreviewResult } from "@/domain/ledger/splits";
 import type {
@@ -130,9 +131,11 @@ export function isFormDirty(
     paidBy !== original.paidBy ||
     splitMethod !== "exact" ||
     original.splits.some(
-      (sp) =>
-        !included[sp.personId] ||
-        Math.abs((parseFloat(exactValues[sp.personId] ?? "") || 0) - sp.share) > 0.001
+      ({ personId }) =>
+        !included[personId] ||
+        Math.abs(
+          (parseFloat(exactValues[personId] ?? "") || 0) - (shareOf(original.splits, personId) ?? 0)
+        ) > 0.001
     )
   );
 }

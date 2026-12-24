@@ -1,4 +1,5 @@
 import { inferCategory } from "@/domain/categories";
+import { shareOf } from "@/domain/ledger/balances";
 import { buildEvenPctMap } from "@/domain/ledger/splits";
 import { isTokenForUser } from "@/store";
 import type {
@@ -139,10 +140,10 @@ function fromExpense(expense: Expense, ctx: InitialContext): InitialValues {
   const activeIds: string[] = [];
   const memberIds = membersOf(ctx.groups, expense.groupId);
   for (const id of memberIds) {
-    const split = expense.splits.find((s) => s.personId === id);
-    included[id] = !!split;
-    if (split) activeIds.push(id);
-    exactValues[id] = split ? String(split.share) : "";
+    const share = shareOf(expense.splits, id);
+    included[id] = share !== undefined;
+    if (share !== undefined) activeIds.push(id);
+    exactValues[id] = String(share ?? "");
   }
   return {
     groupId: expense.groupId,
@@ -185,12 +186,12 @@ function prefillSplit(prefill: ExpenseFormPrefill, memberIds: string[]): SplitSt
   const shares: Record<string, string> = {};
   const activeIds: string[] = [];
   for (const id of memberIds) {
-    const split = prefill.splits.find((s) => s.personId === id);
-    included[id] = !!split;
-    if (split) activeIds.push(id);
-    exact[id] = split ? String(split.share) : "";
-    pct[id] = split ? String(split.share) : "0";
-    shares[id] = split ? String(split.share) : "1";
+    const share = shareOf(prefill.splits, id);
+    included[id] = share !== undefined;
+    if (share !== undefined) activeIds.push(id);
+    exact[id] = String(share ?? "");
+    pct[id] = String(share ?? "0");
+    shares[id] = String(share ?? "1");
   }
   const base = {
     ...evenSplit(activeIds),

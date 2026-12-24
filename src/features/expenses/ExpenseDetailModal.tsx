@@ -282,7 +282,7 @@ export function ExpenseDetailModal({
               Split
             </span>
             <div className="bg-light-surface-subtle rounded-xl px-3.5 divide-y divide-warm-stone">
-              {expense.splits.map((s) => {
+              {expense.splits.map((s, i) => {
                 const member = people.find((p) => p.id === s.personId);
                 const displayName =
                   s.personId === currentUserId
@@ -292,7 +292,7 @@ export function ExpenseDetailModal({
 
                 return (
                   <span
-                    key={s.personId}
+                    key={`${s.personId}-${i}`}
                     className="flex items-center justify-between gap-3 py-2 text-mono-sm text-light-on-surface"
                   >
                     <span className="font-sans text-body-sm font-medium truncate min-w-0">
