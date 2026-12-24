@@ -10,6 +10,8 @@ import type { Expense, Group, Person } from "@/domain/types";
 
 // The screen's exact markup in each state, so a refactor cannot change it unnoticed.
 vi.mock("@/lib/useSplitrData", () => ({ useAccountKeyReady: () => true }));
+// The illustration loads lazily, so it may or may not have arrived yet.
+vi.mock("@/components/EmptyArt", () => ({ EmptyArt: ({ kind }: { kind: string }) => <i data-art={kind} /> }));
 
 const people: Person[] = ["Asha", "Bala"].map((name, i) => ({ id: `u${i + 1}`, name, email: `${name}@example.com` }));
 const groups: Group[] = [
