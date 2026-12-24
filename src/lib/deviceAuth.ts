@@ -114,6 +114,14 @@ export function getOrCreateGroupKeyPair(
   return p;
 }
 
+/** IndexedDB answered and this browser has no key: only signing in can make a new one. */
+export class MissingDeviceKeyError extends Error {
+  constructor() {
+    super("This browser needs to confirm it's you. Sign in again.");
+    this.name = "MissingDeviceKeyError";
+  }
+}
+
 const inFlightKeyPairs = new Map<string, Promise<CryptoKeyPair>>();
 
 async function loadOrCreateKeyPair(groupId: string): Promise<CryptoKeyPair> {
@@ -130,6 +138,23 @@ async function loadOrCreateKeyPair(groupId: string): Promise<CryptoKeyPair> {
 
   await idbPut(groupId, keyPair);
   return keyPair;
+}
+
+/** The existing key of a slot. Never creates one: a new key would only get refused by the server. */
+async function loadKeyPair(slot: string): Promise<CryptoKeyPair> {
+  const kp =
+    (await idbGet<CryptoKeyPair>(slot)) ??
+    // Every group copy is this device's one key.
+    (await idbGet<CryptoKeyPair>(ACCOUNT_KEY_SLOT));
+  if (!kp?.privateKey || !kp.publicKey) throw new MissingDeviceKeyError();
+  return kp;
+}
+
+/** Key id of this browser's key, or null when it has none. Rejects when storage cannot be read. */
+export async function readAccountKid(): Promise<string | null> {
+  const kp = await idbGet<CryptoKeyPair>(ACCOUNT_KEY_SLOT);
+  if (!kp?.privateKey || !kp.publicKey) return null;
+  return computeKidFromJwk(await crypto.subtle.exportKey("jwk", kp.publicKey));
 }
 
 /** Returns true if a non-extractable keypair exists in the account key slot. */
@@ -157,8 +182,7 @@ export async function exportAccountPublicKeyJwk(): Promise<JsonWebKey> {
 
 /** Copies the device-level account keypair into a specific group slot. */
 export async function bindAccountKeyToGroup(groupId: string): Promise<void> {
-  const kp = await getOrCreateGroupKeyPair(ACCOUNT_KEY_SLOT);
-  await idbPut(groupId, kp);
+  await idbPut(groupId, await loadKeyPair(ACCOUNT_KEY_SLOT));
 }
 
 /**
@@ -225,7 +249,7 @@ async function signWithSlotAndKid(
   bodyString: string,
   timestamp: string = String(Date.now())
 ): Promise<SignedWithKid> {
-  const kp = await getOrCreateGroupKeyPair(slot);
+  const kp = await loadKeyPair(slot);
   const bodyHash = await sha256Hex(bodyString);
   const canonical = buildCanonicalRequest({ method, apiPath, timestamp, nonce, bodyHash });
 

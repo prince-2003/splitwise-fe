@@ -4,6 +4,7 @@ import { createIdentityActions } from "@/store/session/identity";
 import { createSignInActions } from "@/store/session/signIn";
 import { createSignOutActions } from "@/store/session/signOut";
 import { createAccountActions } from "@/store/session/account";
+import { createAccountKeyActions } from "@/store/session/accountKey";
 
 export const createSessionSlice: StateCreator<
   AppStore,
@@ -15,4 +16,5 @@ export const createSessionSlice: StateCreator<
   ...createSignInActions(...args),
   ...createSignOutActions(...args),
   ...createAccountActions(...args),
+  ...createAccountKeyActions(...args),
 });

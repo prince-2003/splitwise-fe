@@ -23,6 +23,8 @@ export interface DeviceVerifyViewProps {
   onSwitchAccount?: () => void;
   onUnlocked?: () => void;
   onDismiss?: () => void;
+  /** This browser lost its key (not removed by anyone): say so instead. */
+  unconfirmed?: boolean;
 }
 
 function formatApprovalCode(raw?: string | null): string {
@@ -38,6 +40,7 @@ export function DeviceVerifyView({
   onSwitchAccount,
   onUnlocked,
   onDismiss,
+  unconfirmed = false,
 }: DeviceVerifyViewProps) {
   const currentUser = useAppStore((s) => s.currentUser);
   const isOnline = useAppStore((s) => s.isOnline);
@@ -209,7 +212,7 @@ export function DeviceVerifyView({
           <div className="w-full max-w-[480px] flex flex-col gap-5">
             <div className="flex flex-col gap-1 md:text-center">
               <h1 className="text-headline-lg font-bold text-light-on-surface">
-                Approve this device
+                {unconfirmed ? "This browser needs to confirm it's you" : "Approve this device"}
               </h1>
               <p className="text-body-md text-light-on-surface-muted text-pretty">
                 Enter this code on a device where you&apos;re signed in.

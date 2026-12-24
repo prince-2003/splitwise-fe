@@ -92,6 +92,16 @@ export interface SessionSlice {
    */
   accountKeyOwnerId: string | null;
   tokens: Record<string, GroupTokens>;
+  /** Last known key id of each account on this browser, to remove the dead device after its key is lost. */
+  accountKids: Record<string, string>;
+  /** The account whose key this browser lost. It stays here, with its unsynced changes, until they sign in again. */
+  unconfirmedAccountId: string | null;
+  /** Compares the key in this browser with the signed-in account; see `handleKeyLost`. */
+  checkAccountKey: () => Promise<void>;
+  /** The key is gone or unknown to the server: keep the account and its changes, and ask to confirm it's them. */
+  handleKeyLost: () => Promise<void>;
+  /** A signed request was refused with DEVICE_REVOKED: a real removal carries a reason, a lost key does not. */
+  handleKeyRejected: (err: unknown) => Promise<void>;
   /** Other accounts signed in on this browser, newest first by `lastUsedAt`. */
   rememberedAccounts: Record<string, RememberedAccount>;
   loginUser: (

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, isDeviceRevokedError, revokedReason } from "@/lib/api";
+import { api, isDeviceRevokedError } from "@/lib/api";
 import { generateNonce } from "@/lib/deviceAuth";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
@@ -41,7 +41,7 @@ function useTrustedAccountQuery<T>(
     ) {
       void useAppStore
         .getState()
-        .handleDeviceRevoked(undefined, true, revokedReason(query.error));
+        .handleKeyRejected(query.error);
     }
   }, [isTrusted, query.error]);
 

@@ -281,7 +281,7 @@ export function useSyncLifecycle({
       setWsConnected(false);
       return;
     }
-    if (!accountKeyReady && !verifiedGroupId && !pendingReqId) {
+    if (!hasTrustedAccountAccess && !verifiedGroupId && !pendingReqId) {
       setWsConnected(false);
       return;
     }
@@ -289,9 +289,10 @@ export function useSyncLifecycle({
     const disconnect = connectDeviceAuthWs({
       personId: verifiedPersonId || currentUserId,
       proof:
-        verifiedGroupId
+        !hasTrustedAccountAccess && verifiedGroupId
           ? { groupId: verifiedGroupId, groupSecret: verifiedGroupSecret ?? "" }
           : undefined,
+      watchOnly: !hasTrustedAccountAccess,
       watchRequestId: pendingReqId ?? undefined,
       watchPollToken: pendingPollToken,
       onAuthOk: () => {

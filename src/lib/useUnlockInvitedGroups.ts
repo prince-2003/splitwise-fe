@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { api, isDeviceRevokedError, revokedReason, type RawUserGroup } from "@/lib/api";
+import { api, isDeviceRevokedError, type RawUserGroup } from "@/lib/api";
 import {
   bindAccountKeyToGroup,
   exportAccountPublicKeyJwk,
@@ -72,7 +72,7 @@ export function useUnlockInvitedGroups(
         if (!cancelled && isDeviceRevokedError(err)) {
           void useAppStore
             .getState()
-            .handleDeviceRevoked(undefined, true, revokedReason(err));
+            .handleKeyRejected(err);
           return;
         }
         forgetAttempt();

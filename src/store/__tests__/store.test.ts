@@ -561,6 +561,7 @@ describe("useAppStore critical contracts", () => {
   });
 
   it("deduplicates concurrent ensureDirectGroup calls with single-flight lock", async () => {
+    await exportAccountPublicKeyJwk();
     const ensureSpy = vi
       .spyOn(api, "ensureDirectGroup")
       .mockResolvedValueOnce({

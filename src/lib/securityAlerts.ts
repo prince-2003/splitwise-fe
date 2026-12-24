@@ -127,6 +127,7 @@ const ACCESS_COPY: Record<SecurityAlertEvent, (device: string) => string> = {
   passkey_sign_in: (device) => `${device} signed in with a passkey.`,
   backup_code_sign_in: (device) => `${device} signed in with a backup code.`,
   link_sign_in: (device) => `${device} signed in with a link or QR code from one of your devices.`,
+  email_code_sign_in: (device) => `${device} signed in with a code from your email.`,
   passkey_added: () => "A passkey was added to your account.",
   backup_codes_created: () => "New backup codes were created for your account. Older ones no longer work.",
 };

@@ -50,6 +50,8 @@ export const useAppStore = create<AppStore>()(
         accountKeyTrusted: state.accountKeyTrusted,
         accountKeyOwnerEmail: state.accountKeyOwnerEmail,
         accountKeyOwnerId: state.accountKeyOwnerId,
+        accountKids: state.accountKids,
+        unconfirmedAccountId: state.unconfirmedAccountId,
         // Accounts kept signed in on this browser (keys live in IndexedDB; no secrets here).
         rememberedAccounts: state.rememberedAccounts,
         tokens: sanitizeTokensForPersist(state.tokens),

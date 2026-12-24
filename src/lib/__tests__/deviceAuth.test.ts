@@ -11,10 +11,13 @@ import {
   getDeviceLabel,
   getOrCreateGroupKeyPair,
   hasAccountKey,
+  MissingDeviceKeyError,
   prepareGroupKeyForRegistration,
+  readAccountKid,
   sha256Hex,
   signAccountRequest,
   signDeviceRequest,
+  signDeviceRequestWithKid,
   syncGroupKeyToAccount,
 } from "@/lib/deviceAuth";
 
@@ -106,6 +109,17 @@ describe("deviceAuth", () => {
     const jwkAccount = await exportAccountPublicKeyJwk();
     expect(jwkGroup3.x).toBe(jwkAccount.x);
     expect(jwkGroup3.y).toBe(jwkAccount.y);
+  });
+
+  it("signing and binding never create a key; only sign-in does", async () => {
+    await expect(signAccountRequest("GET", "/x", "n", "")).rejects.toBeInstanceOf(MissingDeviceKeyError);
+    await expect(signDeviceRequest("g", "GET", "/x", "n", "")).rejects.toBeInstanceOf(MissingDeviceKeyError);
+    await expect(bindAccountKeyToGroup("g")).rejects.toBeInstanceOf(MissingDeviceKeyError);
+    expect(await readAccountKid()).toBeNull();
+
+    // A group whose copy is missing still signs with this device's key.
+    await exportAccountPublicKeyJwk();
+    expect((await signDeviceRequestWithKid("g", "GET", "/x", "n", "")).kid).toBe(await readAccountKid());
   });
 
   it("prepareGroupKeyForRegistration and syncGroupKeyToAccount backfill ACCOUNT_KEY_SLOT from legacy group key", async () => {

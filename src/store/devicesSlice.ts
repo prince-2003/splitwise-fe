@@ -22,7 +22,8 @@ export const createDevicesSlice: StateCreator<
   devicePicker: null,
 
   withDeviceChoice: async (run) => {
-    let removeKid: string | undefined;
+    // This browser's own dead entry, after it lost its key, is the first to make room.
+    let removeKid: string | undefined = get().accountKids[get().unconfirmedAccountId ?? ""];
     try {
       for (;;) {
         try {
@@ -423,12 +424,15 @@ export const createDevicesSlice: StateCreator<
       }
       const heldChanges = { ...s.heldChanges };
       delete heldChanges[user.id];
+      const accountKids = { ...s.accountKids };
+      delete accountKids[user.id];
       return {
         ...(overLimit ? holdChanges(s, user.id) : { heldChanges }),
         currentUser: null,
         accountKeyTrusted: false,
         accountKeyOwnerEmail: null,
         accountKeyOwnerId: null,
+        accountKids,
         tokens: nextTokens,
         pendingQueue: [],
         pendingNudgeReads: [],

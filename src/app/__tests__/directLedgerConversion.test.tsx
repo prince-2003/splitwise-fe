@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api, type RawGroupDetail, type RawUserGroup } from "@/lib/api";
+import { exportAccountPublicKeyJwk } from "@/lib/deviceAuth";
 import { isDirectLedger } from "@/domain/directLedger";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
@@ -283,6 +284,7 @@ describe("store: direct ledger conversion", () => {
   });
 
   it("ensureDirectGroup never reuses a converted (isDirect: false) 2-member group locally", async () => {
+    await exportAccountPublicKeyJwk();
     queryClient.setQueryData<RawUserGroup[]>(queryKeys.userGroups("u1"), [
       { ...rawDirect, name: "Old crew", isDirect: false },
     ]);

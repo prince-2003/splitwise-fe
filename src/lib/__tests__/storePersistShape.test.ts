@@ -17,6 +17,7 @@ describe("store persist config", () => {
         "accountKeyOwnerEmail",
         "accountKeyOwnerId",
         "accountKeyTrusted",
+        "accountKids",
         "conflicts",
         "currentUser",
         "heldChanges",
@@ -25,6 +26,7 @@ describe("store persist config", () => {
         "rememberedAccounts",
         "simplifyDebts",
         "tokens",
+        "unconfirmedAccountId",
       ].sort()
     );
   });

@@ -3,7 +3,6 @@ import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query
 import {
   api,
   isDeviceRevokedError,
-  revokedReason,
   type PaginatedResponse,
   type RawExpense,
   type RawGroupDetail,
@@ -93,7 +92,7 @@ function useSignOutWhenRevoked(isTrusted: boolean, error: unknown) {
     if (isTrusted && isDeviceRevokedError(error)) {
       void useAppStore
         .getState()
-        .handleDeviceRevoked(undefined, true, revokedReason(error));
+        .handleKeyRejected(error);
     }
   }, [isTrusted, error]);
 }

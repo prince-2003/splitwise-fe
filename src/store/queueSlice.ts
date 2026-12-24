@@ -1,6 +1,6 @@
 import { DEVICE_LIMIT_REVOKE_REASON } from "@/contract";
 import { api, ApiError, isDeviceRevokedError, revokedReason } from "@/lib/api";
-import { generateNonce } from "@/lib/deviceAuth";
+import { generateNonce, MissingDeviceKeyError } from "@/lib/deviceAuth";
 import { invalidateGroupQueries, invalidateUserGroups } from "@/lib/queryClient";
 import type { SyncConflict } from "@/domain/types";
 import type { StateCreator } from "zustand";
@@ -141,6 +141,11 @@ export const createQueueSlice: StateCreator<
           syncedCount++;
         } catch (err) {
           if (isNetworkError(err) || accountChanged()) {
+            break;
+          }
+          if (err instanceof MissingDeviceKeyError) {
+            // Holds the whole queue, this item included, until they sign in here again.
+            await get().handleKeyLost();
             break;
           }
           if (revokedReason(err) === DEVICE_LIMIT_REVOKE_REASON) {

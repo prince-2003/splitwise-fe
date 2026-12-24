@@ -124,8 +124,7 @@ describe("x-key-id on signed requests", () => {
 
     it("includes kid for group-scoped (proof) auth", async () => {
       await prepareGroupKeyForRegistration("grp-ws");
-      // Remove the account slot copy so the group-proof branch is used.
-      await clearAccountOnly();
+      // The key is in the account slot too, but the server knows it for this group only.
       const stop = connectDeviceAuthWs({
         personId: "person-2",
         proof: { groupId: "grp-ws", groupSecret: "s" },
@@ -137,6 +136,15 @@ describe("x-key-id on signed requests", () => {
       const msg = JSON.parse(sock.sent[0]);
       expect(msg.groupId).toBe("grp-ws");
       expect(msg.kid).toBe(await getCurrentGroupKeyKid("grp-ws"));
+    });
+
+    it("sends no signature while only watching an approval request", async () => {
+      await exportAccountPublicKeyJwk();
+      const stop = connectDeviceAuthWs({ personId: "", watchOnly: true, watchRequestId: "r1" } as never);
+      const sock = FakeWebSocket.instances[0];
+      await sock.onopen?.();
+      stop();
+      expect(sock.sent.map((m) => JSON.parse(m).type)).toEqual(["watch_request"]);
     });
 
     it("passes on why the server removed this device", async () => {
@@ -154,22 +162,3 @@ describe("x-key-id on signed requests", () => {
     });
   });
 });
-
-async function clearAccountOnly() {
-  const { ACCOUNT_KEY_SLOT } = await import("@/lib/deviceAuth");
-  const { STORAGE_KEYS } = await import("@/lib/storageConstants");
-  await new Promise<void>((resolve, reject) => {
-    const open = indexedDB.open(STORAGE_KEYS.AUTH_IDB_NAME, STORAGE_KEYS.AUTH_IDB_VERSION);
-    open.onsuccess = () => {
-      const db = open.result;
-      const tx = db.transaction(STORAGE_KEYS.AUTH_IDB_STORE, "readwrite");
-      tx.objectStore(STORAGE_KEYS.AUTH_IDB_STORE).delete(ACCOUNT_KEY_SLOT);
-      tx.oncomplete = () => {
-        db.close();
-        resolve();
-      };
-      tx.onerror = () => reject(tx.error);
-    };
-    open.onerror = () => reject(open.error);
-  });
-}

@@ -31,6 +31,7 @@ import { useAddExpenseAccess } from "@/app/useAddExpenseAccess";
 import { SwUpdateBanner } from "@/app/lifecycle/SwUpdateBanner";
 import { useAuthFlowState } from "@/features/auth/useAuthFlowState";
 import { useDraftRestore } from "@/app/lifecycle/useDraftRestore";
+import { useAccountKeyGuard } from "@/app/lifecycle/useAccountKeyGuard";
 import { usePendingJoin } from "@/app/lifecycle/usePendingJoin";
 import { useApprovalDeepLink } from "@/app/lifecycle/useApprovalDeepLink";
 import { useFullLedgerHydration } from "@/app/lifecycle/useFullLedgerHydration";
@@ -43,6 +44,7 @@ export default function App() {
   const {
     currentUser,
     accountKeyTrusted,
+    unconfirmedAccountId,
     tokens,
     pendingQueue,
     activeNav,
@@ -133,6 +135,7 @@ export default function App() {
   });
 
   usePendingJoin(hasTrustedAccountAccess);
+  useAccountKeyGuard(hasTrustedAccountAccess, accountKeyReady);
   useApprovalDeepLink();
 
   const updateBlocked = anyOverlayOpen || pendingQueue.length > 0;
@@ -310,9 +313,13 @@ export default function App() {
   }
 
   // 3. Standalone Device Verification screen (half-login approval or explicit Verify tab on untrusted device)
+  // This browser lost its key: nothing works until they sign in again, so there is no way past it.
+  const unconfirmed =
+    !!currentUser?.id && unconfirmedAccountId === currentUser.id && !hasTrustedAccountAccess;
   const needsVerificationScreen =
     !!currentUser &&
     (verifyScreenMode ||
+      unconfirmed ||
       (!hasTrustedAccountAccess &&
         !verifiedGroupId &&
         !verifyDismissed &&
@@ -327,16 +334,21 @@ export default function App() {
         wsConnected={wsConnected}
         onSwitchAccount={() => setVerifyScreenMode(false)}
         onUnlocked={() => setVerifyScreenMode(false)}
-        onDismiss={() => {
-          setVerifyScreenMode(false);
-          setVerifyDismissed(true);
-          if (
-            (activeNav === "devices" || activeNav === "account") &&
-            !hasTrustedAccountAccess
-          ) {
-            setActiveNav("dashboard");
-          }
-        }}
+        unconfirmed={unconfirmed}
+        onDismiss={
+          unconfirmed
+            ? undefined
+            : () => {
+                setVerifyScreenMode(false);
+                setVerifyDismissed(true);
+                if (
+                  (activeNav === "devices" || activeNav === "account") &&
+                  !hasTrustedAccountAccess
+                ) {
+                  setActiveNav("dashboard");
+                }
+              }
+        }
       />
     );
   }

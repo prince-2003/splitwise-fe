@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "@/lib/api";
+import { exportAccountPublicKeyJwk } from "@/lib/deviceAuth";
 import { queryClient } from "@/lib/queryClient";
 import { STORAGE_KEYS } from "@/lib/storageConstants";
 import { useAppStore } from "@/store";
@@ -64,6 +65,7 @@ describe("a device signed out by the device limit", () => {
     expect(localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE)).toContain("nonce-a");
 
     // Someone else signs in on this device, in the same group.
+    await exportAccountPublicKeyJwk();
     await signIn("u2", ["g1"]);
     expect(useAppStore.getState().pendingQueue).toEqual([]);
     expect(useAppStore.getState().conflicts).toEqual([]);

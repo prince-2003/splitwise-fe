@@ -42,7 +42,10 @@ export type WsServerMessageType = WsServerEventType;
 
 export interface DeviceAuthWsCallbacks {
   personId: string;
+  /** Set when this device is trusted for one group only: the server refuses its key for the account. */
   proof?: WsProofCredentials;
+  /** Not signed in yet: send no signature, only watch the approval request. */
+  watchOnly?: boolean;
   watchRequestId?: string;
   watchPollToken?: string;
   onPendingApprovals: (
@@ -93,8 +96,7 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
       cb.onStatusChange?.(true);
 
       try {
-        const useAccountKey = await hasAccountKey();
-        if (useAccountKey) {
+        if (!cb.proof && !cb.watchOnly && (await hasAccountKey())) {
           const nonce = generateNonce();
           const timestamp = String(Date.now());
           const { signature, kid } = await signAccountRequestWithKid("WS", "/ws", nonce, "", timestamp);

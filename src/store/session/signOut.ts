@@ -119,11 +119,13 @@ export const createSignOutActions: StateCreator<
       set((s) => {
         const rest = { ...s.rememberedAccounts };
         const heldChanges = { ...s.heldChanges };
+        const accountKids = { ...s.accountKids };
         if (ownerId) {
+          delete accountKids[ownerId];
           delete rest[ownerId];
           delete heldChanges[ownerId];
         }
-        return { ...signedOutState(s), rememberedAccounts: rest, heldChanges };
+        return { ...signedOutState(s), rememberedAccounts: rest, heldChanges, accountKids };
       });
     } else {
       // Default: keep the account signed in on this browser (key stays,
