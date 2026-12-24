@@ -41,7 +41,7 @@ export const CreateGroupModal = lazy(() =>
   }))
 );
 export const DeleteAccountModal = lazy(() =>
-  import("@/features/account/DeleteAccountModal").then((m) => ({
+  import("@/features/auth/DeleteAccountModal").then((m) => ({
     default: m.DeleteAccountModal,
   }))
 );

@@ -125,6 +125,7 @@ export interface SessionSlice {
   deleteMyAccount: (payload: {
     confirmEmail: string;
     confirmUnsettled?: boolean;
+    emailProofToken?: string;
   }) => Promise<void>;
 
   handleAccountDeleted: () => Promise<void>;

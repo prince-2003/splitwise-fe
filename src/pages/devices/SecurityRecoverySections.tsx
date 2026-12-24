@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api } from "@/lib/api";
+import { api, describeEmailError, getEmailErrorCode } from "@/lib/api";
 import { copyToClipboard } from "@/lib/clipboard";
 import { generateNonce } from "@/lib/deviceAuth";
 import { formatShortDate } from "@/domain/ledger/format";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
+import { AccountChangeCode } from "@/features/auth/AccountChangeCode";
 import { RecoveryEmailForm } from "@/features/auth/RecoveryEmailForm";
 import {
   useAccountPasskeysQuery,
@@ -394,24 +395,27 @@ export function SecurityRecoverySections({
 function RecoveryEmailRow({ userId }: { userId: string }) {
   const pushToast = useAppStore((s) => s.pushToast);
   const query = useAccountRecoveryEmailQuery(true);
-  const [editing, setEditing] = useState(false);
+  const [sheet, setSheet] = useState<"add" | "change" | "remove" | null>(null);
+  /** Allows one change of an existing address. Memory only, like the code itself. */
+  const [proof, setProof] = useState<string | undefined>();
   const status = query.data;
   const store = (next: Awaited<ReturnType<typeof api.getRecoveryEmail>>) =>
     queryClient.setQueryData(queryKeys.accountRecoveryEmail(userId), next);
 
-  const handleRemove = async () => {
-    if (!navigator.onLine) {
-      pushToast("You're offline. Reconnect to remove the recovery email.", "error");
-      return;
-    }
+  const close = () => {
+    setSheet(null);
+    setProof(undefined);
+  };
+  /** When the approval has run out, says so and goes back to the step that gets a new one. */
+  const withProof = async <T,>(change: Promise<T>): Promise<T> => {
     try {
-      store(await api.removeRecoveryEmail(userId, generateNonce()));
-      pushToast("Recovery email removed", "info");
+      return await change;
     } catch (err) {
-      pushToast(
-        err instanceof Error ? err.message : "Could not remove the recovery email.",
-        "error"
-      );
+      if (proof && getEmailErrorCode(err) === "EMAIL_PROOF_INVALID") {
+        setProof(undefined);
+        pushToast(describeEmailError(err), "error");
+      }
+      throw err;
     }
   };
 
@@ -444,28 +448,27 @@ function RecoveryEmailRow({ userId }: { userId: string }) {
                   variant="secondary"
                   size="sm"
                   aria-label="Change recovery email"
-                  onClick={() => setEditing(true)}
+                  onClick={() => setSheet("change")}
                   className="!px-3.5"
                 >
                   Change
                 </Button>
-                <ConfirmAction
-                  compact
-                  idleLabel="Remove"
-                  confirmLabel="Confirm"
-                  cancelLabel="Cancel"
-                  busyLabel="Removing..."
-                  variant="danger"
-                  ariaLabel="Remove recovery email"
-                  onConfirm={handleRemove}
-                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Remove recovery email"
+                  onClick={() => setSheet("remove")}
+                  className="!px-3.5 !text-light-error"
+                >
+                  Remove
+                </Button>
               </div>
             ) : (
               <Button
                 variant="secondary"
                 size="sm"
                 aria-label="Add email for account recovery"
-                onClick={() => setEditing(true)}
+                onClick={() => setSheet("add")}
                 className="!px-3.5"
               >
                 Add email
@@ -488,29 +491,76 @@ function RecoveryEmailRow({ userId }: { userId: string }) {
       />
 
       <BottomSheet
-        isOpen={editing}
-        onClose={() => setEditing(false)}
-        title={status?.maskedEmail ? "Change recovery email" : "Add a recovery email"}
-        subtitle="We send a code to confirm it."
+        isOpen={!!sheet}
+        onClose={close}
+        title={
+          sheet === "remove"
+            ? "Remove recovery email"
+            : sheet === "change"
+              ? "Change recovery email"
+              : "Add a recovery email"
+        }
+        subtitle={
+          sheet === "add" || proof
+            ? "We send a code to confirm it."
+            : "First, a code to confirm it's you."
+        }
         maxWidthClass="md:max-w-[440px]"
       >
         <div className="p-4 sm:p-5">
-          {editing && (
+          {sheet === "remove" ? (
+            <AccountChangeCode
+              action="change_recovery"
+              consequence="Entering it removes your recovery email."
+              finishingText="Removing your recovery email..."
+              finish={async (token) => {
+                store(await api.removeRecoveryEmail(token, userId, generateNonce()));
+              }}
+              onDone={() => {
+                close();
+                pushToast("Recovery email removed", "info");
+              }}
+            />
+          ) : sheet === "change" && !proof ? (
+            <AccountChangeCode
+              action="change_recovery"
+              consequence="Next, you enter the new address."
+              finishingText="Code accepted."
+              finish={async (token) => setProof(token)}
+              onDone={() => {}}
+            />
+          ) : sheet ? (
             <RecoveryEmailForm
               intro="If you lose your devices, a code sent to this address signs you in, even without your main email. Use a different inbox that only you can read."
-              request={(address) => api.requestRecoveryEmailCode(address, userId, generateNonce())}
+              request={(address) =>
+                withProof(
+                  api.requestRecoveryEmailCode(
+                    { email: address, emailProofToken: proof },
+                    userId,
+                    generateNonce()
+                  )
+                )
+              }
               verify={async (address, code) => {
                 // The code itself saves the address, so a wrong one is reported on the code step.
-                store(await api.setRecoveryEmail({ email: address, code }, userId, generateNonce()));
+                store(
+                  await withProof(
+                    api.setRecoveryEmail(
+                      { email: address, code, emailProofToken: proof },
+                      userId,
+                      generateNonce()
+                    )
+                  )
+                );
                 return "saved";
               }}
               finishingText="Recovery email saved."
               onDone={() => {
-                setEditing(false);
+                close();
                 pushToast("Recovery email saved", "success");
               }}
             />
-          )}
+          ) : null}
         </div>
       </BottomSheet>
     </section>

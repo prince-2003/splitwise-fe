@@ -19,6 +19,12 @@ export interface RecoveryAttempt {
   recoveryEmail: string;
 }
 
+/** A change that needs a code from one of the account's own inboxes, and which inbox gets it. */
+export interface AccountChange {
+  action: "change_recovery" | "delete_account";
+  inbox: "main" | "recovery";
+}
+
 async function signed<T>(
   method: "GET" | "POST" | "PUT" | "DELETE",
   apiPath: string,
@@ -51,14 +57,39 @@ export const recoveryEmailApi = {
   getRecoveryEmail: (personId: string, nonce: string) =>
     signed<RecoveryEmailStatus>("GET", "/users/me/recovery-email", null, personId, nonce),
 
-  requestRecoveryEmailCode: (email: string, personId: string, nonce: string) =>
-    signed<CodeSent>("POST", "/users/me/recovery-email/code", { email }, personId, nonce),
+  /** `emailProofToken` (from `verifyChangeCode`) is needed when it replaces an earlier address. */
+  requestRecoveryEmailCode: (
+    payload: { email: string; emailProofToken?: string },
+    personId: string,
+    nonce: string
+  ) => signed<CodeSent>("POST", "/users/me/recovery-email/code", payload, personId, nonce),
 
-  setRecoveryEmail: (payload: { email: string; code: string }, personId: string, nonce: string) =>
-    signed<RecoveryEmailStatus>("PUT", "/users/me/recovery-email", payload, personId, nonce),
+  setRecoveryEmail: (
+    payload: { email: string; code: string; emailProofToken?: string },
+    personId: string,
+    nonce: string
+  ) => signed<RecoveryEmailStatus>("PUT", "/users/me/recovery-email", payload, personId, nonce),
 
-  removeRecoveryEmail: (personId: string, nonce: string) =>
-    signed<RecoveryEmailStatus>("DELETE", "/users/me/recovery-email", null, personId, nonce),
+  removeRecoveryEmail: (emailProofToken: string, personId: string, nonce: string) =>
+    signed<RecoveryEmailStatus>(
+      "DELETE",
+      "/users/me/recovery-email",
+      { emailProofToken },
+      personId,
+      nonce
+    ),
+
+  requestChangeCode: (change: AccountChange, personId: string, nonce: string) =>
+    signed<CodeSent>("POST", "/users/me/change-code", change, personId, nonce),
+
+  verifyChangeCode: (change: AccountChange & { code: string }, personId: string, nonce: string) =>
+    signed<{ emailProofToken: string; expiresInSeconds: number }>(
+      "POST",
+      "/users/me/change-code/verify",
+      change,
+      personId,
+      nonce
+    ),
 
   /** Answers the same whether or not the address matches. */
   requestRecoverySignIn: (attempt: RecoveryAttempt) =>

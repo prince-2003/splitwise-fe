@@ -23,7 +23,7 @@ export const accountApi = {
   },
 
   async deleteMyAccount(
-    payload: { confirmEmail: string; confirmUnsettled?: boolean },
+    payload: { confirmEmail: string; confirmUnsettled?: boolean; emailProofToken?: string },
     personId: string,
     nonce: string
   ) {

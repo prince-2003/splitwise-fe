@@ -299,7 +299,7 @@ describe("recovery email on the Devices page", () => {
     expect(screen.getByText(/a code sent to this address signs you in/)).toBeInTheDocument();
     type("Recovery email", BACKUP);
     await click("Send code");
-    expect(request).toHaveBeenCalledWith(BACKUP, "u1", expect.any(String));
+    expect(request).toHaveBeenCalledWith({ email: BACKUP }, "u1", expect.any(String));
     type("6-digit code", "111111");
     await click("Verify");
     expect(screen.getByRole("alert")).toHaveTextContent(/code isn't right/i);
@@ -309,20 +309,98 @@ describe("recovery email on the Devices page", () => {
     expect(await screen.findByText("r•••i@example.com")).toBeInTheDocument();
   });
 
-  it("removes it after a confirmation", async () => {
-    vi.spyOn(api, "getRecoveryEmail")
-      .mockResolvedValueOnce({ maskedEmail: "r•••i@example.com", addedAt: null })
-      .mockResolvedValue({ maskedEmail: null, addedAt: null });
-    const remove = vi
-      .spyOn(api, "removeRecoveryEmail")
-      .mockResolvedValue({ maskedEmail: null, addedAt: null });
-    render(<SecurityRecoverySections hasTrustedAccountAccess />);
-    await screen.findByRole("button", { name: "Remove recovery email" });
-    await click("Remove recovery email");
-    expect(remove).not.toHaveBeenCalled();
-    await click("Confirm");
-    expect(remove).toHaveBeenCalledWith("u1", expect.any(String));
-    expect(await screen.findByRole("button", { name: "Add email for account recovery" })).toBeInTheDocument();
+  describe("once there is one", () => {
+    const MASKED = "r•••i@example.com";
+    let request: ReturnType<typeof vi.fn>;
+    let verify: ReturnType<typeof vi.fn>;
+    beforeEach(() => {
+      vi.spyOn(api, "getRecoveryEmail")
+        .mockResolvedValueOnce({ maskedEmail: MASKED, addedAt: null })
+        .mockResolvedValue({ maskedEmail: null, addedAt: null });
+      request = vi.spyOn(api, "requestChangeCode").mockResolvedValue(SENT) as never;
+      verify = vi
+        .spyOn(api, "verifyChangeCode")
+        .mockResolvedValue({ emailProofToken: "proof", expiresInSeconds: 900 }) as never;
+    });
+    const open = async (name: string) => {
+      render(<SecurityRecoverySections hasTrustedAccountAccess />);
+      await screen.findByRole("button", { name });
+      await click(name);
+    };
+
+    it("removes it only with a code from the main email", async () => {
+      const remove = vi
+        .spyOn(api, "removeRecoveryEmail")
+        .mockResolvedValue({ maskedEmail: null, addedAt: null });
+      await open("Remove recovery email");
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(request).toHaveBeenCalledWith(
+        { action: "change_recovery", inbox: "main" },
+        "u1",
+        expect.any(String)
+      );
+      expect(screen.getByText(MAIN)).toBeInTheDocument();
+      expect(remove).not.toHaveBeenCalled();
+      type("6-digit code", "123456");
+      await click("Verify");
+      expect(verify).toHaveBeenCalledWith(
+        { action: "change_recovery", inbox: "main", code: "123456" },
+        "u1",
+        expect.any(String)
+      );
+      expect(remove).toHaveBeenCalledWith("proof", "u1", expect.any(String));
+      expect(await screen.findByRole("button", { name: "Add email for account recovery" })).toBeInTheDocument();
+    });
+
+    it("can send the code to the recovery email instead, and says why when it is too new", async () => {
+      await open("Remove recovery email");
+      request.mockRejectedValueOnce(
+        new ApiError(403, "This recovery email is new.", { code: "RECOVERY_EMAIL_TOO_NEW" })
+      );
+      await click("Use my recovery email instead");
+      expect(request).toHaveBeenLastCalledWith(
+        { action: "change_recovery", inbox: "recovery" },
+        "u1",
+        expect.any(String)
+      );
+      expect(screen.getByRole("alert")).toHaveTextContent("This recovery email is new.");
+      await click("Use my main email instead");
+      expect(await screen.findByLabelText("6-digit code")).toBeInTheDocument();
+    });
+
+    it("changes it with a code first, and asks again when that approval ran out", async () => {
+      const send = vi
+        .spyOn(api, "requestRecoveryEmailCode")
+        .mockRejectedValueOnce(apiError("EMAIL_PROOF_INVALID"))
+        .mockResolvedValue(SENT);
+      const save = vi
+        .spyOn(api, "setRecoveryEmail")
+        .mockResolvedValue({ maskedEmail: "n•••w@example.com", addedAt: null });
+      await open("Change recovery email");
+      expect(screen.queryByRole("textbox", { name: "Recovery email" })).toBeNull();
+      const approve = async () => {
+        type("6-digit code", "123456");
+        await click("Verify");
+        type("Recovery email", "new@example.com");
+        await click("Send code");
+      };
+      await approve();
+      expect(request).toHaveBeenCalledTimes(2);
+      await approve();
+      expect(send).toHaveBeenLastCalledWith(
+        { email: "new@example.com", emailProofToken: "proof" },
+        "u1",
+        expect.any(String)
+      );
+      type("6-digit code", "654321");
+      await click("Verify");
+      expect(save).toHaveBeenCalledWith(
+        { email: "new@example.com", code: "654321", emailProofToken: "proof" },
+        "u1",
+        expect.any(String)
+      );
+      expect(await screen.findByText("n•••w@example.com")).toBeInTheDocument();
+    });
   });
 
   it("says so when the status cannot be loaded, and offers a retry", async () => {

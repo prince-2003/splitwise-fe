@@ -15,7 +15,7 @@ import { ActivityView } from "@/pages/activity/ActivityView";
 import { AccountView } from "@/pages/account/AccountView";
 import { DevicesVaultView } from "@/pages/devices/DevicesVaultView";
 import { GroupLedgerView } from "@/pages/group/GroupLedgerView";
-import { DeleteAccountModal } from "@/features/account/DeleteAccountModal";
+import { DeleteAccountModal } from "@/features/auth/DeleteAccountModal";
 import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
 import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
 import { RightInspector } from "@/app/shell/RightInspector";
@@ -657,6 +657,51 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
     expect(deleteMyAccount).toHaveBeenNthCalledWith(2, {
       confirmEmail: "alice@example.com",
       confirmUnsettled: true,
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes the account only after the emailed code when the server asks for one", async () => {
+    const deleteMyAccount = vi
+      .fn()
+      .mockRejectedValueOnce(
+        new ApiError(403, "This now needs a code.", { code: "ACCOUNT_CHANGE_NEEDS_CODE" })
+      )
+      .mockResolvedValue(undefined);
+    useAppStore.setState({ deleteMyAccount });
+    vi.spyOn(api, "getRecoveryEmail").mockResolvedValue({ maskedEmail: null, addedAt: null });
+    const request = vi
+      .spyOn(api, "requestChangeCode")
+      .mockResolvedValue({ sent: true, expiresInSeconds: 600, resendAfterSeconds: 60 });
+    vi.spyOn(api, "verifyChangeCode").mockResolvedValue({
+      emailProofToken: "proof",
+      expiresInSeconds: 900,
+    });
+    const onClose = vi.fn();
+    render(<DeleteAccountModal isOpen={true} onClose={onClose} />);
+    fireEvent.change(screen.getByLabelText(/Type your account email/i), {
+      target: { value: "alice@example.com" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Delete account" }));
+    });
+
+    expect(request).toHaveBeenCalledWith(
+      { action: "delete_account", inbox: "main" },
+      "u1",
+      expect.any(String)
+    );
+    // No recovery email, so there is no other inbox to offer.
+    expect(screen.queryByRole("button", { name: /instead/ })).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("6-digit code"), { target: { value: "123456" } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    });
+    expect(deleteMyAccount).toHaveBeenLastCalledWith({
+      confirmEmail: "alice@example.com",
+      confirmUnsettled: false,
+      emailProofToken: "proof",
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });

@@ -74,7 +74,7 @@ export const createAccountActions: StateCreator<
     get().pushToast("Data export downloaded", "success");
   },
 
-  deleteMyAccount: async ({ confirmEmail, confirmUnsettled }) => {
+  deleteMyAccount: async (payload) => {
     if (!navigator.onLine) {
       throw new Error("You're offline. Reconnect to delete your account.");
     }
@@ -82,11 +82,7 @@ export const createAccountActions: StateCreator<
     if (!user) {
       throw new Error("Please sign in first.");
     }
-    await api.deleteMyAccount(
-      { confirmEmail, confirmUnsettled },
-      user.id,
-      generateNonce()
-    );
+    await api.deleteMyAccount(payload, user.id, generateNonce());
     await get().switchAccountCleanly({ keyRevoked: true });
     get().pushToast("Account permanently deleted", "info");
   },

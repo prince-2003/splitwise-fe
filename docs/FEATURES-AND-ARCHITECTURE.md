@@ -131,7 +131,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 ### 3.5 Recovery Email
 - **Why It Was Created:** Many people have neither a passkey nor saved backup codes, but do have a second inbox.
 - **What It Does:**
-  - On the Devices page a trusted device can add, change or remove a second address (`SecurityRecoverySections`, `/users/me/recovery-email`), confirmed with a code sent to it. The API only ever returns it masked (`r•••i@gmail.com`).
+  - On the Devices page a trusted device can add, change or remove a second address (`SecurityRecoverySections`, `/users/me/recovery-email`), confirmed with a code sent to it. Changing or removing one first needs a code from the main email or the current recovery email (`AccountChangeCode`; a recovery email younger than 7 days cannot approve changes yet); adding the first does not. The API only ever returns it masked (`r•••i@gmail.com`).
   - On the approval screen, "I don't have my devices" lists the recovery email, a backup code and an email code (which only works when no device, passkey or backup code is left). The first opens `RecoveryEmailSheet`: the recovery address, then the code sent to it. The main email typed on the sign-in screen only names the account; no code goes to it, so a lost main inbox is fine. The text never says whether the address matched.
   - Both addresses get an email after a change or a sign-in, and the other devices get a push and a dismissible alert (`account:recovery_sign_in`, `SecurityAlertBanner`).
   - The same email, push and alert follow every other new way in (`account:security_alert`): a sign-in with a passkey, backup code or link/QR, a passkey added, and new backup codes. After a device is removed, the Devices page asks the user to check their passkeys and backup codes.
@@ -247,12 +247,13 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **Why It Was Created:** Users must be able to take a portable copy of their financial data and erase personal identity from the platform without falsifying friends' active group balances.
 - **What It Does:**
   - **JSON Export (`GET /users/me/export`):** Trusted devices can download `splitr-export-YYYY-MM-DD.json` from `DevicesVaultView` containing their profile, devices, sanitized passkey summaries, group memberships/balances, involved expenses, and settlements — with **zero** co-member emails, device keys, or `groupSecret`s.
-  - **Two-Step Account Deletion (`DELETE /users/me`, lazy [`DeleteAccountModal.tsx`](../src/features/account/DeleteAccountModal.tsx)):**
+  - **Two-Step Account Deletion (`DELETE /users/me`, lazy [`DeleteAccountModal.tsx`](../src/features/auth/DeleteAccountModal.tsx)):**
     1. Requires exact case-insensitive email match (`confirmEmail`).
     2. If any group has an unsettled balance (`>= 1` paisa), returns `409 UNSETTLED_BALANCES` listing every unsettled group and amount, requiring explicit checkbox confirmation (`confirmUnsettled: true`).
-    3. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, the recovery email, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the name from generated 1:1 group titles; removes the user from settled groups; and **transfers `group.owner` to the longest-standing remaining member, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
-    4. Closes the departing user's pending ledger items (pending settlements `cancelled`, pending expenses involving them `rejected`).
-    5. Disconnects all active WebSockets for the user with close code `4001` (`"Account deleted"`), wiping IndexedDB keys, Zustand store, and Query cache cleanly across all open devices via `handleAccountDeleted()`.
+    3. Returns `403 ACCOUNT_CHANGE_NEEDS_CODE` until the request carries the proof of a code sent to the main or recovery email; the sheet then shows `AccountChangeCode` and repeats the request with it. Accounts that never confirmed an email are exempt.
+    4. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, the recovery email, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the name from generated 1:1 group titles; removes the user from settled groups; and **transfers `group.owner` to the longest-standing remaining member, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
+    5. Closes the departing user's pending ledger items (pending settlements `cancelled`, pending expenses involving them `rejected`).
+    6. Disconnects all active WebSockets for the user with close code `4001` (`"Account deleted"`), wiping IndexedDB keys, Zustand store, and Query cache cleanly across all open devices via `handleAccountDeleted()`.
 
 ---
 

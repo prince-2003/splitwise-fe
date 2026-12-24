@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import type { EmailCodePurpose } from "@/lib/api";
 import {
   EmailCodeFlow,
   type EmailCodeFlowProps,
@@ -12,16 +11,17 @@ import {
 export interface EmailCodeSessionProps
   extends Omit<
     EmailCodeFlowProps,
-    "email" | "purpose" | "initialCooldownSeconds" | "initialNotice"
+    "initialCooldownSeconds" | "initialNotice"
   > {
-  email: string;
-  purpose: EmailCodePurpose;
+  /** The first send as well as resends; keep it stable, a new one sends again. */
+  request?: EmailCodeFlowProps["request"];
 }
 
 /** Requests the code on mount, then runs the code step (loading / failure states included). */
 export function EmailCodeSession({
   email,
-  purpose,
+  purpose = "sign_in",
+  request,
   ...flowProps
 }: EmailCodeSessionProps) {
   const [start, setStart] = useState<StartEmailCodeResult | null>(null);
@@ -30,13 +30,13 @@ export function EmailCodeSession({
   useEffect(() => {
     let cancelled = false;
     setStart(null);
-    void startEmailCode(email, purpose).then((res) => {
+    void startEmailCode(email, purpose, request).then((res) => {
       if (!cancelled) setStart(res);
     });
     return () => {
       cancelled = true;
     };
-  }, [email, purpose, attempt]);
+  }, [email, purpose, request, attempt]);
 
   if (!start) {
     return (
@@ -68,6 +68,7 @@ export function EmailCodeSession({
       {...flowProps}
       email={email}
       purpose={purpose}
+      request={request}
       initialCooldownSeconds={
         start.kind === "sent" ? start.resendAfterSeconds : start.retryAfterSeconds
       }

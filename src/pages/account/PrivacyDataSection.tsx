@@ -5,7 +5,7 @@ import { Icon } from "@/components/Icon";
 import { SettingsRow, SettingsSection } from "@/components/SettingsList";
 
 const LazyDeleteAccountModal = lazy(() =>
-  import("@/features/account/DeleteAccountModal").then((m) => ({
+  import("@/features/auth/DeleteAccountModal").then((m) => ({
     default: m.DeleteAccountModal,
   }))
 );
