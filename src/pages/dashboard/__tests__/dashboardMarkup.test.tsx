@@ -1,9 +1,10 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { useAppStore } from "@/store";
 import { DashboardView } from "@/pages/dashboard/DashboardView";
+import { queryClient as client } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Expense, Group, Person } from "@/domain/types";
 
@@ -29,7 +30,8 @@ const expenses = [
 const token = { groupSecret: "s", keyRegistered: true, trustedForAccount: true, personId: "u1" };
 
 function show(props: Partial<ComponentProps<typeof DashboardView>> = {}, trusted = true) {
-  const client = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity, retry: false } } });
+  client.clear();
+  client.setDefaultOptions({ queries: { staleTime: Infinity, retry: false } });
   client.setQueryData(queryKeys.accountPasskeys("u1"), { count: 0, passkeys: [] });
   client.setQueryData(queryKeys.accountRecoveryCodes("u1"), { remainingCount: 0 });
   client.setQueryData(queryKeys.accountRecoveryEmail("u1"), { maskedEmail: null });
@@ -48,6 +50,7 @@ describe("dashboard markup", () => {
   beforeEach(() => {
     localStorage.clear();
     useAppStore.setState({
+      ...useAppStore.getInitialState(),
       currentUser: { id: "u1", name: "Asha", email: "asha@example.com" },
       accountKeyTrusted: true,
       tokens: { g1: token, g2: token },
