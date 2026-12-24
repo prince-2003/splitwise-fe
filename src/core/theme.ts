@@ -10,7 +10,7 @@ export type ResolvedTheme = "light" | "dark";
 
 export const THEME_STORAGE_KEY = "splitr_theme";
 const THEME_COLOR: Record<ResolvedTheme, string> = {
-  light: "#121316",
+  light: "#F6F5F0",
   dark: "#11100d",
 };
 

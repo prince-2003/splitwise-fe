@@ -118,18 +118,26 @@ export function Button({
       {...rest}
     >
       {loading ? (
-        <motion.span
-          key="loading"
-          initial={{ opacity: 0, y: 1 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={STATUS_SWAP_TRANSITION}
-          className="inline-flex items-center justify-center gap-2"
-        >
-          <KineticDots size={size === "sm" ? "xs" : "sm"} />
-          {size === "icon" && !loadingText ? null : (
-            <span>{loadingText ?? children}</span>
+        // Both share one cell: the hidden label holds the width while loading.
+        <span className="grid place-items-center">
+          {size === "icon" ? null : (
+            <span aria-hidden="true" className="invisible col-start-1 row-start-1 inline-flex items-center gap-2">
+              {children}
+            </span>
           )}
-        </motion.span>
+          <motion.span
+            key="loading"
+            initial={{ opacity: 0, y: 1 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={STATUS_SWAP_TRANSITION}
+            className="col-start-1 row-start-1 inline-flex items-center justify-center gap-2"
+          >
+            <KineticDots size={size === "sm" ? "xs" : "sm"} />
+            {size === "icon" && !loadingText ? null : (
+              <span>{loadingText ?? children}</span>
+            )}
+          </motion.span>
+        </span>
       ) : (
         children
       )}

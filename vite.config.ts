@@ -152,7 +152,7 @@ export default defineConfig(({ mode }) => {
           name: "Splitr — Expense Ledger",
           short_name: "Splitr",
           description: "Offline-first, zero-password expense splitting for friends and flatmates",
-          theme_color: "#121316",
+          theme_color: "#F6F5F0",
           background_color: "#F6F5F0",
           display: "standalone",
           start_url: "/",
