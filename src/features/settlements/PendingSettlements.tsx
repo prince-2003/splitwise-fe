@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { settlementStatusOf } from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Group, Person, Settlement } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
-import { StatusTag } from "@/ui/StatusTag";
+import { settlementStatusOf } from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
+import type { Group, Person, Settlement } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Icon } from "@/components/Icon";
+import { StatusTag } from "@/components/StatusTag";
 
 /** Status marker for any non-confirmed settlement (confirmed renders nothing). */
 export function SettlementStatusBadge({ settlement }: { settlement: Settlement }) {

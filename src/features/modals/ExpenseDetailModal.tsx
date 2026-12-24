@@ -1,25 +1,25 @@
 import { useEffect, useState } from "react";
-import { CATEGORY_META } from "@/core/categories";
+import { CATEGORY_META } from "@/domain/categories";
 import {
   expenseStatusOf,
   formatINR,
   formatShortDate,
   getUserImpactOnExpense,
   isExpenseLocked,
-} from "@/core/ledger";
+} from "@/domain/ledger";
 import {
   ExpenseConfirmationPanel,
   ExpenseStatusBadge,
 } from "@/features/group/ExpenseConfirmation";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense } from "@/core/types";
-import { useSplitrData } from "@/hooks/useSplitrData";
-import { StatusTag } from "@/ui/StatusTag";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { CategoryGlyph, Icon } from "@/ui/Icon";
+import { isTokenForUser, useAppStore } from "@/store";
+import type { Expense } from "@/domain/types";
+import { useSplitrData } from "@/lib/useSplitrData";
+import { StatusTag } from "@/components/StatusTag";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { CurrencyText } from "@/components/CurrencyText";
+import { CategoryGlyph, Icon } from "@/components/Icon";
 
 export interface ExpenseDetailModalProps {
   expense: Expense | null;

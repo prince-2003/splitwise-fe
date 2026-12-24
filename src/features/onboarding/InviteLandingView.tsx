@@ -1,9 +1,9 @@
-import { useAppStore } from "@/core/store";
-import { Badge } from "@/ui/Badge";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon, type IconName } from "@/ui/Icon";
+import { useAppStore } from "@/store";
+import { Badge } from "@/components/Badge";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon, type IconName } from "@/components/Icon";
 
 export interface InviteLandingViewProps {
   groupId: string;

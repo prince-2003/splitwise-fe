@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, isDeviceRevokedError } from "@/core/api";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey, hasStashedAccountKey } from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
-import { PAIRING_LINK_TTL_MS, purgeForeignSessionTokens, useAppStore } from "@/core/store";
+import { api, ApiError, isDeviceRevokedError } from "@/lib/api";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey, hasStashedAccountKey } from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { readGuestSecret, STORAGE_KEYS } from "@/lib/storageConstants";
+import { PAIRING_LINK_TTL_MS, purgeForeignSessionTokens, useAppStore } from "@/store";
 
 describe("useAppStore critical contracts", () => {
   beforeEach(() => {

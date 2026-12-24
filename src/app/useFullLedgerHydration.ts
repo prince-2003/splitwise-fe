@@ -49,7 +49,7 @@ export function useFullLedgerHydration(
         continue;
       }
       inFlight.add(gid);
-      void import("@/core/exportLedger")
+      void import("@/domain/exportLedger")
         .then((m) => m.ensureFullGroupLedgerLoaded(gid))
         .then(() => failedAt.delete(gid))
         .catch(() => failedAt.set(gid, Date.now()))

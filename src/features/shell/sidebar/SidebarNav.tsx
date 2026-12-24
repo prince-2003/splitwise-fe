@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
-import { useAppStore } from "@/core/store";
-import type { NavSection } from "@/core/types";
-import { Icon, type IconName } from "@/ui/Icon";
-import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
+import { useAppStore } from "@/store";
+import type { NavSection } from "@/domain/types";
+import { Icon, type IconName } from "@/components/Icon";
+import { FADE_TRANSITION, SNAPPY_SPRING } from "@/components/motion";
 
 interface SidebarNavProps {
   collapsed: boolean;

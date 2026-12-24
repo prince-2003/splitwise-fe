@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/api";
-import { resolveApiBaseUrl, resolveWsUrl } from "@/core/env";
+import { api, ApiError } from "@/lib/api";
+import { resolveApiBaseUrl, resolveWsUrl } from "@/lib/env";
 import {
   clearRecentLogs,
   exportDiagnosticLogs,
@@ -8,15 +8,15 @@ import {
   LOG_BUFFER_SIZE,
   logger,
   redact,
-} from "@/core/logger";
-import { migratePersistedStore, STORE_PERSIST_VERSION } from "@/core/persistMigrations";
+} from "@/lib/logger";
+import { migratePersistedStore, STORE_PERSIST_VERSION } from "@/lib/persistMigrations";
 import {
   hydratePersistedQueryCache,
   QUERY_CACHE_BUSTER,
   queryClient,
-} from "@/core/queryClient";
-import { STORAGE_KEYS } from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
+} from "@/lib/queryClient";
+import { STORAGE_KEYS } from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
 
 const QUEUE = [
   {

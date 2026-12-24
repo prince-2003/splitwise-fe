@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/core/api";
-import { clearAllDeviceKeys } from "@/core/deviceAuth";
-import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
-import { queryClient } from "@/core/queryClient";
+import { api } from "@/lib/api";
+import { clearAllDeviceKeys } from "@/lib/deviceAuth";
+import { connectDeviceAuthWs } from "@/lib/deviceAuthWs";
+import { queryClient } from "@/lib/queryClient";
 import {
   securityAlertMessage,
   useSecurityAlertsStore,
-} from "@/core/securityAlerts";
-import { useAppStore } from "@/core/store";
-import { LEGAL_VERSION } from "@/core/legalVersion";
+} from "@/lib/securityAlerts";
+import { useAppStore } from "@/store";
+import { LEGAL_VERSION } from "@/domain/legalVersion";
 import { SecurityAlertBanner } from "@/features/banners/SecurityAlertBanner";
 
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {

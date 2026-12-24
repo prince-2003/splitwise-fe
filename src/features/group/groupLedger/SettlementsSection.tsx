@@ -1,19 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { formatShortDate, settlementStatusOf } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Group, Person, Settlement } from "@/core/types";
+import { formatShortDate, settlementStatusOf } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Group, Person, Settlement } from "@/domain/types";
 import {
   PendingSettlementActions,
   SettlementStatusBadge,
 } from "@/features/settlements/PendingSettlements";
-import { StatusTag } from "@/ui/StatusTag";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
-import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/ui/motion";
+import { StatusTag } from "@/components/StatusTag";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Icon } from "@/components/Icon";
+import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/components/motion";
 
 interface SettlementsSectionProps {
   activeGroup: Group;

@@ -1,16 +1,16 @@
-import { queryKeys } from "@/core/queryKeys";
+import { queryKeys } from "@/lib/queryKeys";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/api";
+import { api, ApiError } from "@/lib/api";
 import {
   clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
   getAccountKeyKid,
   hasAccountKey,
   hasStashedAccountKey,
-} from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
+} from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
 import { usePendingJoin } from "@/app/usePendingJoin";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
 import { ClaimInviteSheet } from "@/features/onboarding/ClaimInviteSheet";

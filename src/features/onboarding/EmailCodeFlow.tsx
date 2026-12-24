@@ -14,11 +14,11 @@ import {
   emailErrorInfo,
   type EmailCodePurpose,
   type EmailErrorInfo,
-} from "@/core/api";
-import type { LoginOutcome } from "@/core/store/types";
+} from "@/lib/api";
+import type { LoginOutcome } from "@/store/types";
 import { startEmailCode } from "@/features/onboarding/emailCode";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 
 export interface EmailCodeFlowProps {
   email: string;

@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { computeDirectDebts } from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
+import { computeDirectDebts } from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
   Group,
   Person,
   Settlement,
-} from "@/core/types";
-import { Button } from "@/ui/Button";
-import { CurrencyText } from "@/ui/CurrencyText";
+} from "@/domain/types";
+import { Button } from "@/components/Button";
+import { CurrencyText } from "@/components/CurrencyText";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
 import {
   NetPositionAndSettlementsPanel,

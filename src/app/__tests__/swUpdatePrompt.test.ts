@@ -5,7 +5,7 @@ import {
   _resetSwUpdateStateForTests,
   applyPendingSwUpdate,
   registerPendingSwUpdate,
-} from "@/core/swUpdate";
+} from "@/lib/swUpdate";
 
 function setVisibility(state: "visible" | "hidden") {
   Object.defineProperty(document, "visibilityState", { configurable: true, value: state });

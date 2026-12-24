@@ -1,4 +1,4 @@
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 
 /** True when the sync status is worth showing (offline, syncing or queued). */
 export function useSyncNeedsAttention(): boolean {

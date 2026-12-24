@@ -1,10 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, isEmailCodeUnsupported } from "@/core/api";
-import { generateNonce } from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { hasTrustedAccountToken, useAppStore } from "@/core/store";
-import { useAccountKeyReady } from "@/hooks/useSplitrData";
+import { api, isEmailCodeUnsupported } from "@/lib/api";
+import { generateNonce } from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { hasTrustedAccountToken, useAppStore } from "@/store";
+import { useAccountKeyReady } from "@/lib/useSplitrData";
 
 export interface EmailVerificationState {
   emailVerified: boolean;

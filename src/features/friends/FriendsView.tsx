@@ -1,20 +1,20 @@
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
-import { directLedgerConversionMessage } from "@/core/directLedger";
+import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
   computeDirectDebts,
   formatINR,
   fromPaise,
   settlementStatusOf,
   toPaise,
-} from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
-import { SkeletonCard } from "@/ui/Skeleton";
-import { LIST_SPRING, staggerDelay } from "@/ui/motion";
+} from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
+import { SkeletonCard } from "@/components/Skeleton";
+import { LIST_SPRING, staggerDelay } from "@/components/motion";
 
 export interface FriendsViewProps {
   groups: Group[];

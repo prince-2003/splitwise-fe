@@ -7,13 +7,13 @@ import {
   isActiveExpense,
   kittyNoteFor,
   toPaise,
-} from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person } from "@/core/types";
+} from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person } from "@/domain/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
 
 interface KittyPoolCardProps {
   activeGroup: Group;

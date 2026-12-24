@@ -1,7 +1,7 @@
-import { api } from "@/core/api";
+import { api } from "@/lib/api";
 import { RecoveryEmailForm } from "@/features/onboarding/RecoveryEmailForm";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { signInWithRecoveryEmail } from "@/utils/accountRecovery";
+import { BottomSheet } from "@/components/BottomSheet";
+import { signInWithRecoveryEmail } from "@/lib/accountRecovery";
 
 interface RecoveryEmailSheetProps {
   isOpen: boolean;

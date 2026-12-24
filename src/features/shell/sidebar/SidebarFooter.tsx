@@ -1,10 +1,10 @@
 import { motion } from "motion/react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
 import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
-import { Icon } from "@/ui/Icon";
-import { FADE_TRANSITION } from "@/ui/motion";
-import { getInitials } from "@/features/shell/sidebar/sidebarUtils";
+import { Icon } from "@/components/Icon";
+import { FADE_TRANSITION } from "@/components/motion";
+import { getInitials } from "@/domain/sidebarUtils";
 import { SyncPill } from "@/features/shell/sidebar/SyncPill";
 import { useSyncNeedsAttention } from "@/features/shell/sidebar/useSyncNeedsAttention";
 

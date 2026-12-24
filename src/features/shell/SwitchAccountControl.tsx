@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useAppStore } from "@/core/store";
-import { Icon } from "@/ui/Icon";
-import { haptic } from "@/ui/haptics";
+import { useAppStore } from "@/store";
+import { Icon } from "@/components/Icon";
+import { haptic } from "@/components/haptics";
 
 export interface SwitchAccountControlProps {
   /** "compact" for the desktop sidebar popover, "sheet" for the mobile sheet. */

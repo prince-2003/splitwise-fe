@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { getActiveVerifiedToken, useAppStore } from "@/core/store";
-import type { Group, IncomingApprovalRequest } from "@/core/types";
-import { useIncomingApprovalsQuery } from "@/hooks/useSplitrData";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
+import { getActiveVerifiedToken, useAppStore } from "@/store";
+import type { Group, IncomingApprovalRequest } from "@/domain/types";
+import { useIncomingApprovalsQuery } from "@/lib/useSplitrData";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
 import { IncomingApprovalCard } from "@/features/banners/IncomingApprovalCard";
-import { SHEET_SPRING } from "@/ui/motion";
+import { SHEET_SPRING } from "@/components/motion";
 
 function formatCode(code: string): string {
   const clean = code.replace(/\s+/g, "");

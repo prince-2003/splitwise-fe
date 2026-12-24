@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
 
 const mockData = vi.hoisted(() => ({
@@ -13,7 +13,7 @@ const mockData = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useSplitrData: () => ({
     groups: mockData.groups,

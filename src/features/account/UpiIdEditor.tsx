@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useAppStore } from "@/core/store";
-import { Button } from "@/ui/Button";
+import { useAppStore } from "@/store";
+import { Button } from "@/components/Button";
 
 /** Edits the signed-in user's UPI ID (friends copy it when settling up). */
 export function UpiIdEditor() {

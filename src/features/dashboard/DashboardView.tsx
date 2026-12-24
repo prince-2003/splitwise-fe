@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
-import { CATEGORY_META } from "@/core/categories";
-import { isDirectLedger } from "@/core/directLedger";
+import { CATEGORY_META } from "@/domain/categories";
+import { isDirectLedger } from "@/domain/directLedger";
 import {
   computeGroupBalancesWithKitty,
   expenseStatusOf,
@@ -9,14 +9,14 @@ import {
   formatShortDate,
   getUserImpactOnExpense,
   computeMemberSpend, isActiveExpense,
-} from "@/core/ledger";
+} from "@/domain/ledger";
 import {
   getActiveVerifiedToken,
   hasTrustedAccountToken,
   isTokenForUser,
   useAppStore,
-} from "@/core/store";
-import type { DebtEdge, Expense, Group, Person, Settlement } from "@/core/types";
+} from "@/store";
+import type { DebtEdge, Expense, Group, Person, Settlement } from "@/domain/types";
 import { AttentionCard } from "@/features/attention/AttentionCard";
 import { flaggedForMe } from "@/features/attention/attentionItems";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
@@ -25,18 +25,18 @@ import {
   useAccountRecoveryCodesStatusQuery,
   useAccountRecoveryEmailQuery,
 } from "@/hooks/useAccountRecoveryQueries";
-import { useAccountKeyReady } from "@/hooks/useSplitrData";
-import { Badge } from "@/ui/Badge";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { AnimatedAmount } from "@/ui/AnimatedAmount";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { EmptyArt } from "@/ui/EmptyArt";
-import { CategoryGlyph, Icon, type IconName } from "@/ui/Icon";
-import { LIST_SPRING, staggerDelay } from "@/ui/motion";
-import { SkeletonCard } from "@/ui/Skeleton";
-import { SkeletonHandoff } from "@/ui/SkeletonHandoff";
-import { StatusTag } from "@/ui/StatusTag";
+import { useAccountKeyReady } from "@/lib/useSplitrData";
+import { Badge } from "@/components/Badge";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { AnimatedAmount } from "@/components/AnimatedAmount";
+import { CurrencyText } from "@/components/CurrencyText";
+import { EmptyArt } from "@/components/EmptyArt";
+import { CategoryGlyph, Icon, type IconName } from "@/components/Icon";
+import { LIST_SPRING, staggerDelay } from "@/components/motion";
+import { SkeletonCard } from "@/components/Skeleton";
+import { SkeletonHandoff } from "@/components/SkeletonHandoff";
+import { StatusTag } from "@/components/StatusTag";
 
 
 const RECOVERY_NUDGE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;

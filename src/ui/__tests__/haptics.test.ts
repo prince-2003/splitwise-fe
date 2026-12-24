@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { haptic } from "@/ui/haptics";
+import { haptic } from "@/components/haptics";
 
 function mockMatchMedia(reduce: boolean) {
   Object.defineProperty(window, "matchMedia", {

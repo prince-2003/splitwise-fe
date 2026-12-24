@@ -1,9 +1,9 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, type RawUserGroup } from "@/core/api";
-import * as deviceAuth from "@/core/deviceAuth";
-import { useAppStore } from "@/core/store";
-import { useUnlockInvitedGroups } from "@/hooks/useUnlockInvitedGroups";
+import { api, type RawUserGroup } from "@/lib/api";
+import * as deviceAuth from "@/lib/deviceAuth";
+import { useAppStore } from "@/store";
+import { useUnlockInvitedGroups } from "@/lib/useUnlockInvitedGroups";
 
 const group = (id: string) => ({ _id: id, name: id, members: [] }) as unknown as RawUserGroup;
 

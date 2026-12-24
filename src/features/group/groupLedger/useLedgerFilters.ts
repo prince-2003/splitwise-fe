@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { Expense, ExpenseCategory, Person } from "@/core/types";
+import type { Expense, ExpenseCategory, Person } from "@/domain/types";
 
 export interface LedgerFilters {
   search: string;

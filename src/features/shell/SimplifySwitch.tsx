@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
-import { useAppStore } from "@/core/store";
-import { SNAPPY_SPRING } from "@/ui/motion";
+import { useAppStore } from "@/store";
+import { SNAPPY_SPRING } from "@/components/motion";
 
 interface SimplifySwitchProps {
   /**

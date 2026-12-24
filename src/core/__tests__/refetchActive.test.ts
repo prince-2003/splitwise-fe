@@ -1,6 +1,6 @@
 import { QueryObserver } from "@tanstack/react-query";
 import { afterEach, describe, expect, it } from "vitest";
-import { queryClient, refetchActiveQueries } from "@/core/queryClient";
+import { queryClient, refetchActiveQueries } from "@/lib/queryClient";
 
 function watch() {
   const calls: (() => void)[] = [];

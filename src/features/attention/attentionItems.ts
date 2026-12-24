@@ -1,5 +1,5 @@
-import { isActiveExpense } from "@/core/ledger";
-import type { Expense } from "@/core/types";
+import { isActiveExpense } from "@/domain/ledger";
+import type { Expense } from "@/domain/types";
 
 const latestFlag = (e: Expense, me: string) =>
   Math.max(

@@ -1,11 +1,11 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, isDeviceRevokedError, revokedReason } from "@/core/api";
-import { generateNonce } from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { hasTrustedAccountToken, useAppStore } from "@/core/store";
-import { useAccountKeyReady } from "@/hooks/useSplitrData";
+import { api, isDeviceRevokedError, revokedReason } from "@/lib/api";
+import { generateNonce } from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { hasTrustedAccountToken, useAppStore } from "@/store";
+import { useAccountKeyReady } from "@/lib/useSplitrData";
 
 /** One signed read of the account's sign-in settings, from a trusted device only. */
 function useTrustedAccountQuery<T>(

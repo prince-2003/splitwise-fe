@@ -6,7 +6,7 @@ import {
   scrubBreadcrumb,
   scrubEvent,
   stripUrl,
-} from "@/core/errorReporting";
+} from "@/lib/errorReporting";
 
 const sentryImport = vi.hoisted(() => vi.fn());
 vi.mock("@sentry/browser", () => {

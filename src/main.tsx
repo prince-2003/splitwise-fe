@@ -3,16 +3,16 @@ import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { registerSW } from "virtual:pwa-register";
-import { queryClient } from "@/core/queryClient";
+import { queryClient } from "@/lib/queryClient";
 import {
   applyPendingSwUpdate,
   isUpdateBlocked,
   reloadOnNewServiceWorker,
   registerPendingSwUpdate,
-} from "@/core/swUpdate";
-import { ErrorBoundary } from "@/ui/ErrorBoundary";
-import { initTheme } from "@/core/theme";
-import { initErrorReporting } from "@/core/errorReporting";
+} from "@/lib/swUpdate";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { initTheme } from "@/lib/theme";
+import { initErrorReporting } from "@/lib/errorReporting";
 import { restoreNavFromUrl } from "@/app/navUrl";
 import { resolvePublicRoute } from "@/app/publicRoutes";
 import App from "@/App";

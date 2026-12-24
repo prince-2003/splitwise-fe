@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { Card } from "@/ui/Card";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
-import { EASE_TACTILE } from "@/ui/motion";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Card } from "@/components/Card";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
+import { EASE_TACTILE } from "@/components/motion";
 
 export interface OnboardingCarouselProps {
   onComplete: () => void;

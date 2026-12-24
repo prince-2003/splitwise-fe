@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useAppStore } from "@/core/store";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
+import { useAppStore } from "@/store";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
 
 export interface AddFriendModalProps {
   isOpen: boolean;

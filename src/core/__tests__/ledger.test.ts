@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CATEGORY_META, inferCategory } from "@/core/categories";
+import { CATEGORY_META, inferCategory } from "@/domain/categories";
 import {
   buildEvenExactMap,
   buildEvenPctMap,
@@ -13,8 +13,8 @@ import {
   formatINR,
   isRecurringTemplateDue,
   resolveTemplateInrSplits,
-} from "@/core/ledger";
-import type { Expense, Settlement } from "@/core/types";
+} from "@/domain/ledger";
+import type { Expense, Settlement } from "@/domain/types";
 
 describe("buildEvenExactMap", () => {
   it("distributes remainder cents to the earliest members", () => {

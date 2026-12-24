@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { reloadOnNewServiceWorker } from "@/core/swUpdate";
+import { reloadOnNewServiceWorker } from "@/lib/swUpdate";
 
 function fakeServiceWorker(controller: object | null) {
   let onChange = () => {};

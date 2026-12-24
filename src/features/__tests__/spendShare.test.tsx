@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { Expense } from "@/core/types";
+import type { Expense } from "@/domain/types";
 import { SpendShare } from "@/features/group/groupLedger/SpendShare";
 
 const people = ["Asha", "Bala", "Chitra"].map((name, i) => ({

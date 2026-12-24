@@ -1,9 +1,9 @@
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
 import { useDisplayNameEditor } from "@/features/shell/sidebar/useDisplayNameEditor";
-import { getInitials } from "@/features/shell/sidebar/sidebarUtils";
-import { Button } from "@/ui/Button";
-import { SettingsRow, SettingsSection } from "@/ui/SettingsList";
+import { getInitials } from "@/domain/sidebarUtils";
+import { Button } from "@/components/Button";
+import { SettingsRow, SettingsSection } from "@/components/SettingsList";
 import { PrivacyDataSection } from "@/features/account/PrivacyDataSection";
 import { UpiIdEditor } from "@/features/account/UpiIdEditor";
 

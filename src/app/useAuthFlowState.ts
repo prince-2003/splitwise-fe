@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { Person } from "@/core/types";
+import type { Person } from "@/domain/types";
 
 interface AuthFlowInput {
   hasTrustedAccountAccess: boolean;

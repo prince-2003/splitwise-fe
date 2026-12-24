@@ -1,14 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/core/api";
+import { api } from "@/lib/api";
 import {
   computeDirectDebts,
   computeGroupBalances,
   pendingSettlementAmount,
-} from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+} from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { SettleModal } from "@/features/modals/SettleModal";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
@@ -18,7 +18,7 @@ const mockHookState = vi.hoisted(() => ({
   people: [] as Person[],
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useSplitrData: () => ({
     groups: mockHookState.groups,
     people: mockHookState.people,

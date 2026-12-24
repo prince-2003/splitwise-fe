@@ -1,24 +1,24 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api } from "@/core/api";
+import { api } from "@/lib/api";
 import {
   generateNonce,
   getAccountKeyKid,
   getCurrentGroupKeyKid,
   getDeviceLabel,
-} from "@/core/deviceAuth";
-import { formatShortDate } from "@/core/ledger";
-import { getActiveVerifiedToken, useAppStore } from "@/core/store";
-import type { Group, LinkedDevice } from "@/core/types";
+} from "@/lib/deviceAuth";
+import { formatShortDate } from "@/domain/ledger";
+import { getActiveVerifiedToken, useAppStore } from "@/store";
+import type { Group, LinkedDevice } from "@/domain/types";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { Icon } from "@/ui/Icon";
-import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { LIST_SPRING, staggerDelay } from "@/ui/motion";
-import { SettingsRow, SettingsSection } from "@/ui/SettingsList";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { Icon } from "@/components/Icon";
+import { LedgerSkeletonRows } from "@/components/Skeleton";
+import { LIST_SPRING, staggerDelay } from "@/components/motion";
+import { SettingsRow, SettingsSection } from "@/components/SettingsList";
 
 export { AccountPairingCard, type AccountPairingCardProps } from "@/features/devices/AccountPairingCard";
 

@@ -4,8 +4,8 @@ import {
   computeGroupBalancesWithKitty,
   kittyNoteFor,
   toPaise,
-} from "@/core/ledger";
-import type { Expense } from "@/core/types";
+} from "@/domain/ledger";
+import type { Expense } from "@/domain/types";
 
 const group = { memberIds: ["A", "B", "C"], kittyEnabled: true, kittyHolder: "A" };
 

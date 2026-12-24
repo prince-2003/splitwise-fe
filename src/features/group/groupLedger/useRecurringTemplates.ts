@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { isRecurringTemplateDue } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Group, RecurringTemplate } from "@/core/types";
+import { isRecurringTemplateDue } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Group, RecurringTemplate } from "@/domain/types";
 
 interface RecurringTemplatesInput {
   activeGroup: Group;

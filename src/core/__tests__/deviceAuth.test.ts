@@ -16,7 +16,7 @@ import {
   signAccountRequest,
   signDeviceRequest,
   syncGroupKeyToAccount,
-} from "@/core/deviceAuth";
+} from "@/lib/deviceAuth";
 
 function base64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(b64);

@@ -1,22 +1,22 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { copyToClipboard } from "@/core/clipboard";
+import { copyToClipboard } from "@/lib/clipboard";
 import {
   directLedgerConversionMessage,
   isDirectLedger,
-} from "@/core/directLedger";
-import { formatLinkExpiry } from "@/core/inviteExpiry";
-import { computeGroupBalancesWithKitty, computeKittyRemainingPaise, formatINR } from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import { Badge } from "@/ui/Badge";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon, type IconName } from "@/ui/Icon";
-import { SelectDropdown } from "@/ui/SelectDropdown";
-import { useSplitrData } from "@/hooks/useSplitrData";
-import { QR_BG, QR_FG } from "@/ui/qrColors";
+} from "@/domain/directLedger";
+import { formatLinkExpiry } from "@/domain/inviteExpiry";
+import { computeGroupBalancesWithKitty, computeKittyRemainingPaise, formatINR } from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
+import { Badge } from "@/components/Badge";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Icon, type IconName } from "@/components/Icon";
+import { SelectDropdown } from "@/components/SelectDropdown";
+import { useSplitrData } from "@/lib/useSplitrData";
+import { QR_BG, QR_FG } from "@/components/qrColors";
 
 export interface GroupShareMembersModalProps {
   groupId: string | null;

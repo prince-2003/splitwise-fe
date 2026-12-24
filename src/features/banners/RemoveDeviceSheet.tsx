@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import type { RemovableDevice } from "@/core/deviceLimit";
-import { formatShortDate } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
+import type { RemovableDevice } from "@/domain/deviceLimit";
+import { formatShortDate } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
 
 /**
  * Shown when adding a device to a full account: pick the one to sign out.

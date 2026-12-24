@@ -1,7 +1,7 @@
 import { motion } from "motion/react";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { Icon } from "@/ui/Icon";
-import { FADE_TRANSITION, SNAPPY_SPRING } from "@/ui/motion";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Icon } from "@/components/Icon";
+import { FADE_TRANSITION, SNAPPY_SPRING } from "@/components/motion";
 
 interface SidebarBrandHeaderProps {
   collapsed: boolean;

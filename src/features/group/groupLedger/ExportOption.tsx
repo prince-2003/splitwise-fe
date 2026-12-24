@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { Icon, type IconName } from "@/ui/Icon";
-import { KineticDots } from "@/ui/Button";
+import { Icon, type IconName } from "@/components/Icon";
+import { KineticDots } from "@/components/Button";
 
 export interface OptionProps {
   icon: IconName;

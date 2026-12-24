@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { expenseStatusOf } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Expense, Person } from "@/core/types";
+import { expenseStatusOf } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Expense, Person } from "@/domain/types";
 import {
   isAwaitingMyConfirmation,
   pendingStatusLabel,
   rejectedStatusLabel,
 } from "@/features/group/expenseConfirmationLabels";
-import { StatusTag } from "@/ui/StatusTag";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
+import { StatusTag } from "@/components/StatusTag";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 
 /**
  * Short status marker for pending / rejected expenses (nothing for active ones).

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, sanitizeApiMessage } from "@/core/api";
-import { EXPIRED_INVITE_MESSAGE, formatLinkExpiry } from "@/core/inviteExpiry";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { ApiError, api, sanitizeApiMessage } from "@/lib/api";
+import { EXPIRED_INVITE_MESSAGE, formatLinkExpiry } from "@/domain/inviteExpiry";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
 import { InviteLandingView } from "@/features/onboarding/InviteLandingView";
 
@@ -17,9 +17,9 @@ const mockHookState = vi.hoisted(() => ({
 }));
 
 const clipboard = vi.hoisted(() => ({ copyToClipboard: vi.fn<(text: string) => Promise<boolean>>(async () => true) }));
-vi.mock("@/core/clipboard", () => clipboard);
+vi.mock("@/lib/clipboard", () => clipboard);
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useSplitrData: () => ({
     groups: mockHookState.groups,
     people: mockHookState.people,

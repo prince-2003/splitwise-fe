@@ -1,4 +1,4 @@
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
 
 export const GROUP_ID = "g1";
 

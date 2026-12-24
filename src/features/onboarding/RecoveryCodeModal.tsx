@@ -1,11 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 import {
   formatRecoveryCodeInput,
   recoverAccountWithBackupCode,
-} from "@/utils/accountRecovery";
+} from "@/lib/accountRecovery";
 
 export interface RecoveryCodeModalProps {
   isOpen: boolean;

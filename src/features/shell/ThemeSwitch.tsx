@@ -4,8 +4,8 @@ import {
   setThemePreference,
   useThemePreference,
   type ThemePreference,
-} from "@/core/theme";
-import { Icon, type IconName } from "@/ui/Icon";
+} from "@/lib/theme";
+import { Icon, type IconName } from "@/components/Icon";
 
 const OPTIONS: { value: ThemePreference; label: string; icon: IconName }[] = [
   { value: "system", label: "System", icon: "monitor" },

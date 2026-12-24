@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "motion/react";
-import { useAppStore } from "@/core/store";
-import { haptic } from "@/ui/haptics";
-import { Icon } from "@/ui/Icon";
-import { SHEET_SPRING } from "@/ui/motion";
+import { useAppStore } from "@/store";
+import { haptic } from "@/components/haptics";
+import { Icon } from "@/components/Icon";
+import { SHEET_SPRING } from "@/components/motion";
 import {
   BLOCKED_TARGET,
   HOLD_OFFSET,

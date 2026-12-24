@@ -7,22 +7,22 @@ import {
   formatINR,
   kittyNoteFor,
   pendingSettlementAmount,
-} from "@/core/ledger";
-import type { KittySetAside } from "@/core/ledger";
-import { readGuestSecret } from "@/core/storageConstants";
-import { isTokenForUser, useAppStore } from "@/core/store";
+} from "@/domain/ledger";
+import type { KittySetAside } from "@/domain/ledger";
+import { readGuestSecret } from "@/lib/storageConstants";
+import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
   Group,
   Person,
   Settlement,
-} from "@/core/types";
-import { Button } from "@/ui/Button";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { EmptyArt } from "@/ui/EmptyArt";
-import { Icon } from "@/ui/Icon";
-import { FADE_TRANSITION } from "@/ui/motion";
+} from "@/domain/types";
+import { Button } from "@/components/Button";
+import { CurrencyText } from "@/components/CurrencyText";
+import { EmptyArt } from "@/components/EmptyArt";
+import { Icon } from "@/components/Icon";
+import { FADE_TRANSITION } from "@/components/motion";
 import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
 import {
   PendingSettlementsList,

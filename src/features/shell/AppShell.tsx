@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { hasTrustedAccountToken, isTokenForUser, useAppStore } from "@/core/store";
+import { hasTrustedAccountToken, isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
   Group,
   Person,
   Settlement,
-} from "@/core/types";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { Icon } from "@/ui/Icon";
-import { SNAPPY_SPRING } from "@/ui/motion";
+} from "@/domain/types";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Icon } from "@/components/Icon";
+import { SNAPPY_SPRING } from "@/components/motion";
 import { PullToRefresh } from "@/ui/PullToRefresh";
-import { ToastStack } from "@/ui/ToastStack";
+import { ToastStack } from "@/components/ToastStack";
 import {
   MobileAccountSheet,
   Sidebar,

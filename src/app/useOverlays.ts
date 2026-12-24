@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { runCloseGuard } from "@/core/closeGuard";
-import { clearDraft, STORAGE_KEYS } from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
+import { runCloseGuard } from "@/lib/closeGuard";
+import { clearDraft, STORAGE_KEYS } from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
   Person,
   SyncConflict,
-} from "@/core/types";
+} from "@/domain/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
-import type { ExternalInvitePromptPayload } from "@/core/types";
+import type { ExternalInvitePromptPayload } from "@/domain/types";
 
 /**
  * Modal & sheet state for the whole app, plus the effects that keep the

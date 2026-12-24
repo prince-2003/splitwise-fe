@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
 import { AccountView } from "@/features/account/AccountView";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
 import { MobileAccountSheet } from "@/features/shell/sidebar/MobileAccountSheet";

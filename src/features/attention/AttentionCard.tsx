@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { Expense, Group, Person } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
-import { StatusTag } from "@/ui/StatusTag";
+import type { Expense, Group, Person } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Icon } from "@/components/Icon";
+import { StatusTag } from "@/components/StatusTag";
 
 const COLLAPSED_ROWS = 3;
 

@@ -1,8 +1,8 @@
 import { motion } from "motion/react";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense, Group, Settlement } from "@/core/types";
-import { Icon } from "@/ui/Icon";
-import { SNAPPY_SPRING } from "@/ui/motion";
+import { isTokenForUser, useAppStore } from "@/store";
+import type { Expense, Group, Settlement } from "@/domain/types";
+import { Icon } from "@/components/Icon";
+import { SNAPPY_SPRING } from "@/components/motion";
 import { SidebarBrandHeader } from "@/features/shell/sidebar/SidebarBrandHeader";
 import { SidebarFooter } from "@/features/shell/sidebar/SidebarFooter";
 import { SidebarGroups } from "@/features/shell/sidebar/SidebarGroups";

@@ -9,9 +9,9 @@ import {
   getUserImpactOnExpense,
   isActiveExpense,
   settlementStatusOf,
-} from "@/core/ledger";
+} from "@/domain/ledger";
 import { ExpenseStatusBadge } from "@/features/group/ExpenseConfirmation";
-import { isTokenForUser, useAppStore } from "@/core/store";
+import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
@@ -19,16 +19,16 @@ import type {
   PaymentNudge,
   Person,
   Settlement,
-} from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { EmptyArt } from "@/ui/EmptyArt";
-import { StatusTag } from "@/ui/StatusTag";
-import { CategoryGlyph, Icon } from "@/ui/Icon";
-import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/ui/motion";
+} from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { CurrencyText } from "@/components/CurrencyText";
+import { EmptyArt } from "@/components/EmptyArt";
+import { StatusTag } from "@/components/StatusTag";
+import { CategoryGlyph, Icon } from "@/components/Icon";
+import { LedgerSkeletonRows } from "@/components/Skeleton";
+import { MAX_LAYOUT_ROWS, rowMotionProps, useListReady } from "@/components/motion";
 import {
   PendingSettlementActions,
   SettlementStatusBadge,

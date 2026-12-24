@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { computeMemberSpend, formatINR } from "@/core/ledger";
-import type { Expense, Person } from "@/core/types";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
+import { computeMemberSpend, formatINR } from "@/domain/ledger";
+import type { Expense, Person } from "@/domain/types";
+import { BottomSheet } from "@/components/BottomSheet";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Icon } from "@/components/Icon";
 
 interface SpendShareProps {
   expenses: Expense[];

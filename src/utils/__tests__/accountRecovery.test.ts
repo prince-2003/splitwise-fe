@@ -1,21 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebAuthnError } from "@simplewebauthn/browser";
 import * as simpleWebAuthn from "@simplewebauthn/browser";
-import { api } from "@/core/api";
+import { api } from "@/lib/api";
 import {
   clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
   getAccountKeyKid,
-} from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
+} from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
 import {
   formatRecoveryCodeInput,
   isPasskeyCancelledError,
   loginWithPasskey,
   recoverAccountWithBackupCode,
   registerDevicePasskey,
-} from "@/utils/accountRecovery";
+} from "@/lib/accountRecovery";
 
 vi.mock("@simplewebauthn/browser", async (importOriginal) => {
   const actual =

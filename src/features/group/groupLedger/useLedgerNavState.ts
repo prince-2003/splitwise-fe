@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Expense, Group } from "@/core/types";
+import type { Expense, Group } from "@/domain/types";
 
 export type LedgerMobileTab = "expenses" | "balances";
 

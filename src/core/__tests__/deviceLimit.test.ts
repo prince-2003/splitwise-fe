@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/api";
-import { queryClient } from "@/core/queryClient";
-import { STORAGE_KEYS } from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
-import type { QueuedMutation, SyncConflict } from "@/core/types";
+import { api, ApiError } from "@/lib/api";
+import { queryClient } from "@/lib/queryClient";
+import { STORAGE_KEYS } from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
+import type { QueuedMutation, SyncConflict } from "@/domain/types";
 
 const LIMIT = "max_devices_evicted";
 

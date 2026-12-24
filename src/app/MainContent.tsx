@@ -1,14 +1,14 @@
 import { Suspense } from "react";
 import { motion } from "motion/react";
-import type { NavSection } from "@/core/types";
-import { useAppStore } from "@/core/store";
-import { VIEW_ENTER } from "@/ui/motion";
+import type { NavSection } from "@/domain/types";
+import { useAppStore } from "@/store";
+import { VIEW_ENTER } from "@/components/motion";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import type {
   useAccountDevicesQuery,
   useIncomingApprovalsQuery,
   useSplitrData,
-} from "@/hooks/useSplitrData";
+} from "@/lib/useSplitrData";
 import {
   AccountView,
   ActivityView,

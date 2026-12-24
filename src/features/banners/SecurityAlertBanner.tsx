@@ -1,13 +1,13 @@
 import { AnimatePresence, motion } from "motion/react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import {
   securityAlertMessage,
   useSecurityAlertsStore,
-} from "@/core/securityAlerts";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
-import { SHEET_SPRING } from "@/ui/motion";
+} from "@/lib/securityAlerts";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
+import { SHEET_SPRING } from "@/components/motion";
 
 /**
  * Persistent security warning (does not auto-dismiss) shown when a group owner

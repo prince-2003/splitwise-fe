@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as simpleWebAuthn from "@simplewebauthn/browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/api";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { STORAGE_KEYS } from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
+import { api, ApiError } from "@/lib/api";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { STORAGE_KEYS } from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
 import { SignInDevicePicker } from "@/features/banners/RemoveDeviceSheet";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
@@ -15,7 +15,7 @@ import {
   loginWithPasskey,
   recoverAccountWithBackupCode,
   signInWithRecoveryEmail,
-} from "@/utils/accountRecovery";
+} from "@/lib/accountRecovery";
 
 vi.mock("@simplewebauthn/browser", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@simplewebauthn/browser")>()),

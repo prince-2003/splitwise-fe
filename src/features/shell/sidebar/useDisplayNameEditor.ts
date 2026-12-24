@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 
 /** Inline display-name editing state shared by the sidebar and mobile account sheet. */
 export function useDisplayNameEditor() {

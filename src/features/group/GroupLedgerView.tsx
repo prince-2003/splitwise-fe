@@ -3,9 +3,9 @@ import {
   computeGroupBalancesWithKitty,
   computeMemberSpend,
   fromPaise,
-} from "@/core/ledger";
-import { readGuestSecret } from "@/core/storageConstants";
-import { isTokenForUser, useAppStore } from "@/core/store";
+} from "@/domain/ledger";
+import { readGuestSecret } from "@/lib/storageConstants";
+import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
@@ -13,7 +13,7 @@ import type {
   Person,
   RecurringTemplate,
   Settlement,
-} from "@/core/types";
+} from "@/domain/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
 import { AttentionCard } from "@/features/attention/AttentionCard";
 import { flaggedForMe } from "@/features/attention/attentionItems";

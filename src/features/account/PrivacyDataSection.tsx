@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState } from "react";
-import { useAppStore } from "@/core/store";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
-import { SettingsRow, SettingsSection } from "@/ui/SettingsList";
+import { useAppStore } from "@/store";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
+import { SettingsRow, SettingsSection } from "@/components/SettingsList";
 
 const LazyDeleteAccountModal = lazy(() =>
   import("@/features/modals/DeleteAccountModal").then((m) => ({

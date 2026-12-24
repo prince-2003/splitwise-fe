@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { JOIN_NEEDS_SIGN_IN } from "@/core/store/groupsSlice";
-import { useAppStore } from "@/core/store";
-import type { ExternalInvitePromptPayload } from "@/core/types";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
+import { JOIN_NEEDS_SIGN_IN } from "@/store/groupsSlice";
+import { useAppStore } from "@/store";
+import type { ExternalInvitePromptPayload } from "@/domain/types";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
 
 export interface IdentityModalProps {
   isOpen: boolean;

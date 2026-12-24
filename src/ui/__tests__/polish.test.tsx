@@ -1,7 +1,7 @@
 import { readFileSync } from "fs";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { Button } from "@/ui/Button";
+import { Button } from "@/components/Button";
 
 describe("rupee glyph", () => {
   // The latin font files have no ₹; without these faces the device draws it in another font.
@@ -14,7 +14,7 @@ describe("rupee glyph", () => {
 
 describe("status bar", () => {
   it("matches the page header in both themes", () => {
-    for (const file of ["src/core/theme.ts", "public/theme-init.js", "index.html", "vite.config.ts"]) {
+    for (const file of ["src/lib/theme.ts", "public/theme-init.js", "index.html", "vite.config.ts"]) {
       expect(readFileSync(file, "utf-8"), file).not.toContain("#121316");
     }
   });

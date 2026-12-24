@@ -1,5 +1,5 @@
-import { expenseStatusOf } from "@/core/ledger";
-import type { Expense, Person } from "@/core/types";
+import { expenseStatusOf } from "@/domain/ledger";
+import type { Expense, Person } from "@/domain/types";
 
 function firstName(
   id: string | undefined,

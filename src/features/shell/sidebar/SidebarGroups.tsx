@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { CATEGORY_META } from "@/core/categories";
-import { isDirectLedger } from "@/core/directLedger";
-import { computeGroupBalancesWithKitty, formatINR } from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense, Group, Settlement } from "@/core/types";
-import { Icon } from "@/ui/Icon";
-import { FADE_TRANSITION } from "@/ui/motion";
-import { mapGroupCategory } from "@/features/shell/sidebar/sidebarUtils";
+import { CATEGORY_META } from "@/domain/categories";
+import { isDirectLedger } from "@/domain/directLedger";
+import { computeGroupBalancesWithKitty, formatINR } from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
+import type { Expense, Group, Settlement } from "@/domain/types";
+import { Icon } from "@/components/Icon";
+import { FADE_TRANSITION } from "@/components/motion";
+import { mapGroupCategory } from "@/domain/sidebarUtils";
 
 interface SidebarGroupsProps {
   collapsed: boolean;

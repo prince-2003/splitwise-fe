@@ -1,5 +1,5 @@
-import { deferSwUpdateForSession, applyPendingSwUpdate } from "@/core/swUpdate";
-import { useAppStore } from "@/core/store";
+import { deferSwUpdateForSession, applyPendingSwUpdate } from "@/lib/swUpdate";
+import { useAppStore } from "@/store";
 
 interface SwUpdateBannerProps {
   swUpdateReady: boolean;

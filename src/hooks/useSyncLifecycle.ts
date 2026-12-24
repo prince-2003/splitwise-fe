@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { onlineManager } from "@tanstack/react-query";
-import { api } from "@/core/api";
-import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
-import { invalidateUserGroups, refetchActiveQueries, queryClient, WAKE_DEDUPE_MS } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { readGuestSecret, STORAGE_KEYS } from "@/core/storageConstants";
+import { api } from "@/lib/api";
+import { connectDeviceAuthWs } from "@/lib/deviceAuthWs";
+import { invalidateUserGroups, refetchActiveQueries, queryClient, WAKE_DEDUPE_MS } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { readGuestSecret, STORAGE_KEYS } from "@/lib/storageConstants";
 import {
   getActiveVerifiedToken,
   hasTrustedAccountToken,
   useAppStore,
-} from "@/core/store";
-import type { Group } from "@/core/types";
-import type { ExternalInvitePromptPayload } from "@/core/types";
+} from "@/store";
+import type { Group } from "@/domain/types";
+import type { ExternalInvitePromptPayload } from "@/domain/types";
 import { isRestoredGroupUrl } from "@/app/navUrl";
-import { useAccountKeyReady } from "@/hooks/useSplitrData";
+import { useAccountKeyReady } from "@/lib/useSplitrData";
 
 const REVOCATION_AUTH_ERROR_CODES = new Set([
   "device_revoked",

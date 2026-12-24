@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
 import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { ConfirmAction } from "@/ui/ConfirmAction";
+import { BottomSheet } from "@/components/BottomSheet";
+import { ConfirmAction } from "@/components/ConfirmAction";
 
 describe("critical fixes", () => {
   beforeEach(() => {

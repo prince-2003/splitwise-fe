@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/core/api";
-import { useAppStore } from "@/core/store";
+import { ApiError } from "@/lib/api";
+import { useAppStore } from "@/store";
 import { IncomingApprovalCard } from "@/features/banners/IncomingApprovalCard";
 
 const devices = [

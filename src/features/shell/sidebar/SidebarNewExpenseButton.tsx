@@ -1,6 +1,6 @@
 import { motion } from "motion/react";
-import { Icon } from "@/ui/Icon";
-import { SNAPPY_SPRING } from "@/ui/motion";
+import { Icon } from "@/components/Icon";
+import { SNAPPY_SPRING } from "@/components/motion";
 
 interface SidebarNewExpenseButtonProps {
   collapsed: boolean;

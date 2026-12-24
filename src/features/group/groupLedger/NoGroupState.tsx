@@ -1,9 +1,9 @@
-import { useAppStore } from "@/core/store";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { EmptyArt } from "@/ui/EmptyArt";
-import { Icon } from "@/ui/Icon";
-import { LedgerSkeletonRows, SkeletonLine } from "@/ui/Skeleton";
+import { useAppStore } from "@/store";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { EmptyArt } from "@/components/EmptyArt";
+import { Icon } from "@/components/Icon";
+import { LedgerSkeletonRows, SkeletonLine } from "@/components/Skeleton";
 
 interface NoGroupStateProps {
   isLoading: boolean;

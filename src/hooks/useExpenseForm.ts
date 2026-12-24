@@ -7,24 +7,24 @@ import {
   useState,
   type FormEvent,
 } from "react";
-import { inferCategory } from "@/core/categories";
-import { setCloseGuard } from "@/core/closeGuard";
+import { inferCategory } from "@/domain/categories";
+import { setCloseGuard } from "@/lib/closeGuard";
 import {
   fillExactMap,
   buildEvenPctMap,
   computeSplitPreview,
   kittyExpenseError,
   type SplitPreviewResult,
-} from "@/core/ledger";
+} from "@/domain/ledger";
 import {
   clearDraft,
   readDraft,
   STORAGE_KEYS,
   writeDraft,
-} from "@/core/storageConstants";
-import { isTokenForUser } from "@/core/store";
-import { SW_APPLYING_EVENT } from "@/core/swUpdate";
-import { haptic } from "@/ui/haptics";
+} from "@/lib/storageConstants";
+import { isTokenForUser } from "@/store";
+import { SW_APPLYING_EVENT } from "@/lib/swUpdate";
+import { haptic } from "@/components/haptics";
 import type {
   Expense,
   ExpenseCategory,
@@ -35,7 +35,7 @@ import type {
   Person,
   SplitMethod,
   TemplateCadence,
-} from "@/core/types";
+} from "@/domain/types";
 
 export function getTodayYmd(): string {
   const d = new Date();

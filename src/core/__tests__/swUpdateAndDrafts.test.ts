@@ -4,7 +4,7 @@ import {
   readDraft,
   STORAGE_KEYS,
   writeDraft,
-} from "@/core/storageConstants";
+} from "@/lib/storageConstants";
 import {
   _resetSwUpdateStateForTests,
   applyPendingSwUpdate,
@@ -18,7 +18,7 @@ import {
   snoozeSwUpdateBanner,
   SW_APPLYING_EVENT,
   SW_UPDATE_EVENT,
-} from "@/core/swUpdate";
+} from "@/lib/swUpdate";
 
 describe("swUpdate gate & auto-enforcer helpers", () => {
   beforeEach(() => {

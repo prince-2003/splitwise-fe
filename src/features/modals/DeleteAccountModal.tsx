@@ -1,10 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ApiError } from "@/core/api";
-import { formatINR } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
+import { ApiError } from "@/lib/api";
+import { formatINR } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 
 export interface DeleteAccountModalProps {
   isOpen: boolean;

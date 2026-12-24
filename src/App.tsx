@@ -4,19 +4,19 @@ import {
   hasTrustedAccountToken,
   isTokenForUser,
   useAppStore,
-} from "@/core/store";
-import { readGuestSecret } from "@/core/storageConstants";
-import type { NavSection } from "@/core/types";
+} from "@/store";
+import { readGuestSecret } from "@/lib/storageConstants";
+import type { NavSection } from "@/domain/types";
 import { usePwaBackStack } from "@/hooks/usePwaBackStack";
 import {
   useAccountDevicesQuery,
   useAccountKeyReady,
   useIncomingApprovalsQuery,
   useSplitrData,
-} from "@/hooks/useSplitrData";
+} from "@/lib/useSplitrData";
 import { useSyncLifecycle } from "@/hooks/useSyncLifecycle";
 import { AppShell } from "@/features/shell/AppShell";
-import { ToastStack } from "@/ui/ToastStack";
+import { ToastStack } from "@/components/ToastStack";
 import { AppModals } from "@/app/AppModals";
 import {
   DeviceVerifyView,
@@ -34,7 +34,7 @@ import { useDraftRestore } from "@/app/useDraftRestore";
 import { usePendingJoin } from "@/app/usePendingJoin";
 import { useApprovalDeepLink } from "@/app/useApprovalDeepLink";
 import { useFullLedgerHydration } from "@/app/useFullLedgerHydration";
-import { useIsDesktop } from "@/app/useIsDesktop";
+import { useIsDesktop } from "@/lib/useIsDesktop";
 import { useOverlayActions } from "@/app/useOverlayActions";
 import { useOverlays } from "@/app/useOverlays";
 import { useSwUpdate } from "@/app/useSwUpdate";

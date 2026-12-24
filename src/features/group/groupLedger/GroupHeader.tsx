@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { AnimatedAmount } from "@/ui/AnimatedAmount";
-import { formatINR } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Group } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
+import { AnimatedAmount } from "@/components/AnimatedAmount";
+import { formatINR } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Group } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
 import { ExportMenu } from "@/features/group/groupLedger/ExportMenu";
 import { GroupOptionsSheet } from "@/features/group/groupLedger/GroupOptionsSheet";
 import { getGroupIconName } from "@/features/group/groupLedger/getGroupIconName";

@@ -1,10 +1,10 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
-import { useAppStore } from "@/core/store";
+import { connectDeviceAuthWs } from "@/lib/deviceAuthWs";
+import { useAppStore } from "@/store";
 import { useSyncLifecycle } from "@/hooks/useSyncLifecycle";
 
-vi.mock("@/core/deviceAuthWs", () => ({ connectDeviceAuthWs: vi.fn(() => () => {}) }));
+vi.mock("@/lib/deviceAuthWs", () => ({ connectDeviceAuthWs: vi.fn(() => () => {}) }));
 
 describe("a new device waiting for approval", () => {
   afterEach(() => vi.restoreAllMocks());

@@ -1,19 +1,19 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/api";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
-import { redact } from "@/core/logger";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { useAppStore } from "@/core/store";
-import type { Group } from "@/core/types";
+import { api, ApiError } from "@/lib/api";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/lib/deviceAuth";
+import { redact } from "@/lib/logger";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { useAppStore } from "@/store";
+import type { Group } from "@/domain/types";
 import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
 import { DashboardView } from "@/features/dashboard/DashboardView";
-import { LEGAL_VERSION } from "@/core/legalVersion";
+import { LEGAL_VERSION } from "@/domain/legalVersion";
 import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
 import { EmailVerificationSheet } from "@/features/onboarding/EmailVerificationSheet";
 import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
-import { STORAGE_KEYS } from "@/core/storageConstants";
+import { STORAGE_KEYS } from "@/lib/storageConstants";
 
 const PROOF = "proof-token-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const CODE = "482916";

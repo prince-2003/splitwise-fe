@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { formatINR } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { Group, SyncConflict } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { Icon } from "@/ui/Icon";
-import { LIST_SPRING, SHEET_SPRING } from "@/ui/motion";
+import { formatINR } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { Group, SyncConflict } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { Icon } from "@/components/Icon";
+import { LIST_SPRING, SHEET_SPRING } from "@/components/motion";
 
 export interface ConflictBannerProps {
   groups: Group[];

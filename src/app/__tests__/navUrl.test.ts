@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import {
   buildNavUrl,
   isRestoredGroupUrl,

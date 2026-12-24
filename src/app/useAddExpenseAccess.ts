@@ -1,5 +1,5 @@
-import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/core/store";
-import type { Group } from "@/core/types";
+import { getActiveVerifiedToken, isTokenForUser, useAppStore } from "@/store";
+import type { Group } from "@/domain/types";
 
 /** Whether the user may add an expense from the current screen, and why not. */
 export function useAddExpenseAccess(groups: Group[]) {

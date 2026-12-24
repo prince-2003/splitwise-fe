@@ -1,24 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { copyToClipboard } from "@/core/clipboard";
-import { formatINR } from "@/core/ledger";
-import { haptic } from "@/ui/haptics";
+import { copyToClipboard } from "@/lib/clipboard";
+import { formatINR } from "@/domain/ledger";
+import { haptic } from "@/components/haptics";
 import {
   clearDraft,
   readDraft,
   STORAGE_KEYS,
   writeDraft,
-} from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
-import { SW_APPLYING_EVENT } from "@/core/swUpdate";
-import type { DebtEdge } from "@/core/types";
-import { useSplitrData } from "@/hooks/useSplitrData";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { Icon } from "@/ui/Icon";
-import { EASE_TACTILE } from "@/ui/motion";
-import { QR_BG, QR_FG } from "@/ui/qrColors";
+} from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
+import { SW_APPLYING_EVENT } from "@/lib/swUpdate";
+import type { DebtEdge } from "@/domain/types";
+import { useSplitrData } from "@/lib/useSplitrData";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { Icon } from "@/components/Icon";
+import { EASE_TACTILE } from "@/components/motion";
+import { QR_BG, QR_FG } from "@/components/qrColors";
 
 export interface SettleDraft {
   userId: string;

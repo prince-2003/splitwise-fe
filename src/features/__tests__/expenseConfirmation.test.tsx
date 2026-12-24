@@ -5,8 +5,8 @@ import {
   computeGroupBalances,
   computeKittyRemainingPaise,
   kittyExpenseError,
-} from "@/core/ledger";
-import { useAppStore } from "@/core/store";
+} from "@/domain/ledger";
+import { useAppStore } from "@/store";
 import type {
   Expense,
   Group,
@@ -14,7 +14,7 @@ import type {
   Person,
   RecurringTemplate,
   Settlement,
-} from "@/core/types";
+} from "@/domain/types";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
 import { GroupLedgerView } from "@/features/group/GroupLedgerView";
 import { ExpenseDetailModal } from "@/features/modals/ExpenseDetailModal";
@@ -29,7 +29,7 @@ const mockHookState = vi.hoisted(() => ({
   activeGroupTemplates: [] as RecurringTemplate[],
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useAccountDevicesQuery: () => ({
     data: [],

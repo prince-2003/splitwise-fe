@@ -1,15 +1,15 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/core/api";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
-import type { Group } from "@/core/types";
+import { api } from "@/lib/api";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/lib/deviceAuth";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
+import type { Group } from "@/domain/types";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
 import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
 import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
-import * as accountRecovery from "@/utils/accountRecovery";
+import * as accountRecovery from "@/lib/accountRecovery";
 
 describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
   beforeEach(async () => {

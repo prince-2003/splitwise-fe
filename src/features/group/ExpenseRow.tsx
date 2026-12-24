@@ -6,18 +6,18 @@ import {
   formatShortDate,
   getUserImpactOnExpense,
   isExpenseLocked,
-} from "@/core/ledger";
-import type { Expense, Person } from "@/core/types";
+} from "@/domain/ledger";
+import type { Expense, Person } from "@/domain/types";
 import {
   ExpenseConfirmationPanel,
   ExpenseStatusBadge,
 } from "@/features/group/ExpenseConfirmation";
-import { Button } from "@/ui/Button";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { CategoryGlyph, Icon } from "@/ui/Icon";
-import { rowMotionProps } from "@/ui/motion";
-import { StatusTag } from "@/ui/StatusTag";
+import { Button } from "@/components/Button";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { CurrencyText } from "@/components/CurrencyText";
+import { CategoryGlyph, Icon } from "@/components/Icon";
+import { rowMotionProps } from "@/components/motion";
+import { StatusTag } from "@/components/StatusTag";
 
 export interface ExpenseRowProps {
   expense: Expense;

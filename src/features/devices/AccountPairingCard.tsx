@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { copyToClipboard } from "@/core/clipboard";
-import { useAppStore } from "@/core/store";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
-import { QR_BG, QR_FG } from "@/ui/qrColors";
+import { copyToClipboard } from "@/lib/clipboard";
+import { useAppStore } from "@/store";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
+import { QR_BG, QR_FG } from "@/components/qrColors";
 
 export interface AccountPairingCardProps {
   refreshTrigger?: number;

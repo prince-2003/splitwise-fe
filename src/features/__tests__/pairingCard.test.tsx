@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/core/api";
-import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
-import { useAppStore } from "@/core/store";
+import { api } from "@/lib/api";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/lib/deviceAuth";
+import { useAppStore } from "@/store";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
 
 describe("AccountPairingCard", () => {

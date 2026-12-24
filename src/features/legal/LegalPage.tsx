@@ -1,5 +1,5 @@
 import { Fragment, useEffect, type ReactNode } from "react";
-import { BrandLogo } from "@/ui/BrandLogo";
+import { BrandLogo } from "@/components/BrandLogo";
 import {
   LEGAL_CONTACT,
   LEGAL_LAST_UPDATED,

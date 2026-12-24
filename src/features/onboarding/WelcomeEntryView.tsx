@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
 import { startEmailCode } from "@/features/onboarding/emailCode";
 import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { Icon } from "@/ui/Icon";
-import { EASE_TACTILE } from "@/ui/motion";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { CurrencyText } from "@/components/CurrencyText";
+import { Icon } from "@/components/Icon";
+import { EASE_TACTILE } from "@/components/motion";
 import {
   isPasskeyCancelledError,
   isPasskeySupported,
   loginWithPasskey,
-} from "@/utils/accountRecovery";
+} from "@/lib/accountRecovery";
 
 const QUIET_LINK =
   "inline-flex items-center justify-center min-h-tap md:min-h-control-sm px-3 rounded-md text-body-sm font-semibold text-light-on-surface underline underline-offset-4 cursor-pointer disabled:opacity-50 disabled:pointer-events-none focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian";

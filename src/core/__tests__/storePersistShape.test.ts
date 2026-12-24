@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { STORAGE_KEYS } from "@/core/storageConstants";
-import { STORE_PERSIST_VERSION } from "@/core/persistMigrations";
-import { useAppStore } from "@/core/store";
+import { STORAGE_KEYS } from "@/lib/storageConstants";
+import { STORE_PERSIST_VERSION } from "@/lib/persistMigrations";
+import { useAppStore } from "@/store";
 
 describe("store persist config", () => {
   beforeEach(() => {

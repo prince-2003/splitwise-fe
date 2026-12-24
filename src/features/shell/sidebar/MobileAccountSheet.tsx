@@ -1,8 +1,8 @@
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
 import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Icon } from "@/ui/Icon";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Icon } from "@/components/Icon";
 
 export interface MobileAccountSheetProps {
   isOpen: boolean;

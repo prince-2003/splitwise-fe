@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { devicesToChooseFrom, type RemovableDevice } from "@/core/deviceLimit";
-import { useAppStore } from "@/core/store";
-import type { IncomingApprovalRequest } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
+import { devicesToChooseFrom, type RemovableDevice } from "@/domain/deviceLimit";
+import { useAppStore } from "@/store";
+import type { IncomingApprovalRequest } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
 import { RemoveDeviceSheet } from "@/features/banners/RemoveDeviceSheet";
 
 function normalizeCode(code: string): string {

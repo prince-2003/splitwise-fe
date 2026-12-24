@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { queryClient } from "@/core/queryClient";
-import { useAppStore } from "@/core/store";
+import { queryClient } from "@/lib/queryClient";
+import { useAppStore } from "@/store";
 
 /**
  * Tapping a "sign-in request" push opens the app and refreshes pending

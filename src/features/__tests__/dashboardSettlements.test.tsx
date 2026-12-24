@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { useAppStore } from "@/core/store";
-import type { Expense } from "@/core/types";
+import { useAppStore } from "@/store";
+import type { Expense } from "@/domain/types";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 
 const people = ["Asha", "Bala", "Chitra"].map((name, i) => ({

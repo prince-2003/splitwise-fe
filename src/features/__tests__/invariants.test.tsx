@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person } from "@/core/types";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person } from "@/domain/types";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { FriendsView } from "@/features/friends/FriendsView";
@@ -10,8 +10,8 @@ import { GroupLedgerView } from "@/features/group/GroupLedgerView";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import { RightInspector } from "@/features/shell/RightInspector";
 import { Sidebar } from "@/features/shell/Sidebar";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { ConfirmAction } from "@/ui/ConfirmAction";
+import { BottomSheet } from "@/components/BottomSheet";
+import { ConfirmAction } from "@/components/ConfirmAction";
 
 function FocusRetentionHarness() {
   const [tick, setTick] = useState(0);

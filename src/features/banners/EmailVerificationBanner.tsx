@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { useEmailVerification } from "@/hooks/useEmailVerification";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
 
 export const VERIFY_BANNER_COPY = {
   verify: {

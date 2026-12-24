@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import type { StatementFontBytes } from "@/core/statement/statementFonts";
-import { buildGroupStatement } from "@/core/statement/statementModel";
-import { renderStatementPdf } from "@/core/statement/statementPdf";
+import type { StatementFontBytes } from "@/domain/statement/statementFonts";
+import { buildGroupStatement } from "@/domain/statement/statementModel";
+import { renderStatementPdf } from "@/domain/statement/statementPdf";
 import { GROUP, PEOPLE, longLedger, smallLedger } from "@/core/statement/__tests__/fixtures";
 
 const dir = "node_modules/@fontsource/plus-jakarta-sans/files/";

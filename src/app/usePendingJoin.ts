@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 
 /**
  * Joining by group link needs an account: signed-out visitors sign up / sign

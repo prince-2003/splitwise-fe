@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fetch } from "@/core/api/http";
+import { fetch } from "@/lib/api/http";
 
 describe("api request time limit", () => {
   afterEach(() => vi.unstubAllGlobals());

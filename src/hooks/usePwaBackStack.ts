@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import type { NavSection } from "@/core/types";
+import type { NavSection } from "@/domain/types";
 import { buildNavUrl } from "@/app/navUrl";
 
 export interface UsePwaBackStackOptions {

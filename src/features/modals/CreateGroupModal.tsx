@@ -4,13 +4,13 @@ import {
   readDraft,
   STORAGE_KEYS,
   writeDraft,
-} from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
-import { SW_APPLYING_EVENT } from "@/core/swUpdate";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { haptic } from "@/ui/haptics";
-import { Icon, type IconName } from "@/ui/Icon";
+} from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
+import { SW_APPLYING_EVENT } from "@/lib/swUpdate";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { haptic } from "@/components/haptics";
+import { Icon, type IconName } from "@/components/Icon";
 
 export interface GroupDraft {
   userId: string;

@@ -4,7 +4,7 @@ import {
   emailErrorInfo,
   isEmailCodeUnsupported,
   type EmailCodePurpose,
-} from "@/core/api";
+} from "@/lib/api";
 
 export type StartEmailCodeResult =
   | { kind: "sent"; resendAfterSeconds: number }

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { handleRenderRequest } from "@/core/statement/renderRequest";
-import type { StatementFontBytes } from "@/core/statement/statementFonts";
-import { buildGroupStatement } from "@/core/statement/statementModel";
+import { handleRenderRequest } from "@/domain/statement/renderRequest";
+import type { StatementFontBytes } from "@/domain/statement/statementFonts";
+import { buildGroupStatement } from "@/domain/statement/statementModel";
 import { GROUP, PEOPLE, smallLedger } from "@/core/statement/__tests__/fixtures";
 
 const dir = "node_modules/@fontsource/plus-jakarta-sans/files/";

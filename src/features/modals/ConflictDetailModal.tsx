@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
-import { CATEGORY_META } from "@/core/categories";
-import { formatINR, formatShortDate } from "@/core/ledger";
-import { useAppStore } from "@/core/store";
-import type { SyncConflict } from "@/core/types";
-import { useSplitrData } from "@/hooks/useSplitrData";
-import { Badge } from "@/ui/Badge";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { Icon } from "@/ui/Icon";
+import { CATEGORY_META } from "@/domain/categories";
+import { formatINR, formatShortDate } from "@/domain/ledger";
+import { useAppStore } from "@/store";
+import type { SyncConflict } from "@/domain/types";
+import { useSplitrData } from "@/lib/useSplitrData";
+import { Badge } from "@/components/Badge";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { Icon } from "@/components/Icon";
 
 export interface ConflictDetailModalProps {
   conflict: SyncConflict | null;

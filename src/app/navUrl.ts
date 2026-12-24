@@ -1,5 +1,5 @@
-import type { NavSection } from "@/core/types";
-import { useAppStore } from "@/core/store";
+import type { NavSection } from "@/domain/types";
+import { useAppStore } from "@/store";
 
 /**
  * The page the user is on is mirrored into the URL (`?group=<id>` or

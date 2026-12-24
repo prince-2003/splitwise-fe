@@ -1,5 +1,5 @@
 import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
-import { BottomSheet } from "@/ui/BottomSheet";
+import { BottomSheet } from "@/components/BottomSheet";
 import { ExportOption } from "@/features/group/groupLedger/ExportOption";
 
 interface GroupOptionsSheetProps {

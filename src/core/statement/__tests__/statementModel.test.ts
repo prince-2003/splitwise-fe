@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { buildGroupCsvContent } from "@/core/exportLedger";
+import { buildGroupCsvContent } from "@/domain/exportLedger";
 import {
   computeGroupBalances,
   computeGroupBalancesWithKitty,
   computeMemberSpend,
   isActiveExpense,
   isAppliedSettlement,
-} from "@/core/ledger";
-import { buildGroupStatement } from "@/core/statement/statementModel";
+} from "@/domain/ledger";
+import { buildGroupStatement } from "@/domain/statement/statementModel";
 import { GROUP, PEOPLE, smallLedger } from "@/core/statement/__tests__/fixtures";
 
 const NOW = new Date(2026, 11, 13, 16, 5);

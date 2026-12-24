@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { EmptyArt } from "@/ui/EmptyArt";
+import { BrandLogo } from "@/components/BrandLogo";
+import { EmptyArt } from "@/components/EmptyArt";
 
 const LINK_CLASS =
   "font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm";

@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { inferCategory } from "@/core/categories";
-import { buildGroupCsvContent } from "@/core/exportLedger";
-import { readDraft, STORAGE_KEYS } from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { inferCategory } from "@/domain/categories";
+import { buildGroupCsvContent } from "@/domain/exportLedger";
+import { readDraft, STORAGE_KEYS } from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { AccountView } from "@/features/account/AccountView";
@@ -21,8 +21,8 @@ import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
 import { RightInspector } from "@/features/shell/RightInspector";
 import { Sidebar } from "@/features/shell/Sidebar";
 import type { ExpenseDraft } from "@/hooks/useExpenseForm";
-import { SelectDropdown } from "@/ui/SelectDropdown";
-import { ToastStack } from "@/ui/ToastStack";
+import { SelectDropdown } from "@/components/SelectDropdown";
+import { ToastStack } from "@/components/ToastStack";
 
 const mockHookState = vi.hoisted(() => ({
   groups: [] as Group[],
@@ -31,7 +31,7 @@ const mockHookState = vi.hoisted(() => ({
   settlements: [] as Settlement[],
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useAccountDevicesQuery: () => ({
     data: [],

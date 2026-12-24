@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { describeEmailError, emailErrorInfo } from "@/core/api";
-import { useAppStore } from "@/core/store";
+import { describeEmailError, emailErrorInfo } from "@/lib/api";
+import { useAppStore } from "@/store";
 import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
 
 type Phase = "intro" | "claiming" | "code" | "verify" | "mismatch";
 

@@ -1,7 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthFlowState } from "@/app/useAuthFlowState";
-import type { Person } from "@/core/types";
+import type { Person } from "@/domain/types";
 
 function mockMedia(matching: string[]) {
   vi.spyOn(window, "matchMedia").mockImplementation(

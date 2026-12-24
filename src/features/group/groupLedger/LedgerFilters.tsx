@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
-import { CATEGORY_META } from "@/core/categories";
-import type { ExpenseCategory, Person } from "@/core/types";
-import { Icon, type IconName } from "@/ui/Icon";
+import { CATEGORY_META } from "@/domain/categories";
+import type { ExpenseCategory, Person } from "@/domain/types";
+import { Icon, type IconName } from "@/components/Icon";
 import type { LedgerFilters as LedgerFilterState } from "@/features/group/groupLedger/useLedgerFilters";
 
 interface LedgerFiltersProps {

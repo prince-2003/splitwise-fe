@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Expense, Group } from "@/core/types";
+import type { Expense, Group } from "@/domain/types";
 
 /**
  * Tracks expenses whose server version/amount/title changed after the first

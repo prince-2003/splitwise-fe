@@ -1,7 +1,7 @@
 import { useCallback } from "react";
-import { copyToClipboard } from "@/core/clipboard";
-import { useAppStore } from "@/core/store";
-import type { Person } from "@/core/types";
+import { copyToClipboard } from "@/lib/clipboard";
+import { useAppStore } from "@/store";
+import type { Person } from "@/domain/types";
 import type { Overlays } from "@/app/useOverlays";
 
 interface OverlayActionsContext {

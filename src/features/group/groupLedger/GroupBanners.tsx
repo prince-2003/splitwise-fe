@@ -1,7 +1,7 @@
-import type { Group } from "@/core/types";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
+import type { Group } from "@/domain/types";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
 
 interface GroupBannersProps {
   activeGroup: Group;

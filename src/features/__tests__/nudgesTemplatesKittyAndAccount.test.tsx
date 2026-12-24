@@ -1,8 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/api";
-import { useAppStore } from "@/core/store";
+import { api, ApiError } from "@/lib/api";
+import { useAppStore } from "@/store";
 import type {
   Expense,
   Group,
@@ -10,7 +10,7 @@ import type {
   Person,
   RecurringTemplate,
   Settlement,
-} from "@/core/types";
+} from "@/domain/types";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { AccountView } from "@/features/account/AccountView";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
@@ -30,7 +30,7 @@ const mockHookState = vi.hoisted(() => ({
   activeGroupTemplates: [] as RecurringTemplate[],
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useAccountDevicesQuery: () => ({
     data: [],

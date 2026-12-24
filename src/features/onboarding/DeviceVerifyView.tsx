@@ -1,21 +1,21 @@
 import { useCallback, useState, type FormEvent, type ReactNode } from "react";
-import type { LoginOutcome } from "@/core/store/types";
+import type { LoginOutcome } from "@/store/types";
 import { motion } from "motion/react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
 import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
 import { RecoveryEmailSheet } from "@/features/onboarding/RecoveryEmailSheet";
-import { Badge } from "@/ui/Badge";
-import { BrandLogo } from "@/ui/BrandLogo";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { Icon } from "@/ui/Icon";
-import { SNAPPY_SPRING, staggerDelay } from "@/ui/motion";
+import { Badge } from "@/components/Badge";
+import { BrandLogo } from "@/components/BrandLogo";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { Icon } from "@/components/Icon";
+import { SNAPPY_SPRING, staggerDelay } from "@/components/motion";
 import {
   isPasskeyCancelledError,
   isPasskeySupported,
   loginWithPasskey,
-} from "@/utils/accountRecovery";
+} from "@/lib/accountRecovery";
 
 export interface DeviceVerifyViewProps {
   wsConnected?: boolean;

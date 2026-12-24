@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { NavSection } from "@/core/types";
+import type { NavSection } from "@/domain/types";
 import { usePwaBackStack } from "@/hooks/usePwaBackStack";
 
 type Page = { nav: NavSection; groupId: string | null; overlay: boolean };

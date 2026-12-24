@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import { clearDraft, readDraft, STORAGE_KEYS } from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group } from "@/core/types";
+import { clearDraft, readDraft, STORAGE_KEYS } from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
+import type { Expense, Group } from "@/domain/types";
 import type { ExpenseDraft } from "@/hooks/useExpenseForm";
 import type { GroupDraft } from "@/features/modals/CreateGroupModal";
 import type { SettleDraft } from "@/features/modals/SettleModal";

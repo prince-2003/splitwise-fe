@@ -6,8 +6,8 @@ import {
   readDraft,
   STORAGE_KEYS,
   writeDraft,
-} from "@/core/storageConstants";
-import { useAppStore } from "@/core/store";
+} from "@/lib/storageConstants";
+import { useAppStore } from "@/store";
 import {
   _resetSwUpdateStateForTests,
   hasPendingSwUpdate,
@@ -15,7 +15,7 @@ import {
   isUpdateBlocked,
   registerPendingSwUpdate,
   SW_APPLYING_EVENT,
-} from "@/core/swUpdate";
+} from "@/lib/swUpdate";
 import { CreateGroupModal } from "@/features/modals/CreateGroupModal";
 import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
 import { SettleModal } from "@/features/modals/SettleModal";
@@ -53,7 +53,7 @@ const mockData = vi.hoisted(() => ({
   ],
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useAccountDevicesQuery: () => ({ data: [], isLoading: false, isFetching: false, refetch: vi.fn() }),
   useIncomingApprovalsQuery: () => ({ data: [], refetch: vi.fn() }),

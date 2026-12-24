@@ -1,4 +1,4 @@
-import type { IconName } from "@/ui/Icon";
+import type { IconName } from "@/components/Icon";
 
 export function getGroupIconName(category: string): IconName {
   const c = category.toLowerCase();

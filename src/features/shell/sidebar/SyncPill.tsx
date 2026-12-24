@@ -1,4 +1,4 @@
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 
 /**
  * Offline / syncing / pending status pill. Renders nothing while in sync:

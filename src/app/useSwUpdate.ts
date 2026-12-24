@@ -5,7 +5,7 @@ import {
   isSwUpdateBannerSnoozed,
   setUpdateBlocked,
   SW_UPDATE_EVENT,
-} from "@/core/swUpdate";
+} from "@/lib/swUpdate";
 
 /**
  * Service-worker update lifecycle: tracks readiness/snooze. While the app is on

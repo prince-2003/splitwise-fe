@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useAppStore } from "@/core/store";
-import type { Group } from "@/core/types";
+import { useAppStore } from "@/store";
+import type { Group } from "@/domain/types";
 import { GroupHeader } from "@/features/group/groupLedger/GroupHeader";
 import type { LedgerExporter } from "@/features/group/groupLedger/useLedgerExport";
 

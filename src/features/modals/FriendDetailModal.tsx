@@ -1,24 +1,24 @@
 import { useMemo, useState } from "react";
-import { CATEGORY_META } from "@/core/categories";
-import { directLedgerConversionMessage } from "@/core/directLedger";
+import { CATEGORY_META } from "@/domain/categories";
+import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
   computeDirectDebts,
   formatShortDate,
   getUserImpactOnExpense,
   pendingSettlementAmount,
-} from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
+} from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
   Expense,
   Group,
   Person,
   Settlement,
-} from "@/core/types";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { CategoryGlyph, Icon } from "@/ui/Icon";
+} from "@/domain/types";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { CurrencyText } from "@/components/CurrencyText";
+import { CategoryGlyph, Icon } from "@/components/Icon";
 import { PendingSettlementsList } from "@/features/settlements/PendingSettlements";
 
 function getInitials(name?: string | null): string {

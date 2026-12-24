@@ -1,6 +1,6 @@
 import { render, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { EmptyArt } from "@/ui/EmptyArt";
+import { EmptyArt } from "@/components/EmptyArt";
 
 describe("EmptyArt", () => {
   it("renders a reserved, aria-hidden box and mounts the figure without throwing", async () => {

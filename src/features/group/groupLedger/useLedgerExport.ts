@@ -3,10 +3,10 @@ import {
   deliverStatementFile,
   exportGroupCsv,
   prepareGroupStatementPdf,
-} from "@/core/exportLedger";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
-import { haptic } from "@/ui/haptics";
+} from "@/domain/exportLedger";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
+import { haptic } from "@/components/haptics";
 
 export interface LedgerExporter {
   exportingCsv: boolean;

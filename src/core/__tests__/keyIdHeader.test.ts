@@ -3,7 +3,7 @@ import { HEADER_KEY_ID, HEADER_SIGNATURE, buildCanonicalRequest } from "@/contra
 import {
   buildSignedAccountHeaders,
   buildSignedGroupHeaders,
-} from "@/core/api/http";
+} from "@/lib/api/http";
 import {
   clearAllDeviceKeys,
   computeKidFromJwk,
@@ -12,8 +12,8 @@ import {
   getCurrentGroupKeyKid,
   prepareGroupKeyForRegistration,
   sha256Hex,
-} from "@/core/deviceAuth";
-import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
+} from "@/lib/deviceAuth";
+import { connectDeviceAuthWs } from "@/lib/deviceAuthWs";
 import vectors from "@/contract/vectors.json";
 
 function b64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
@@ -156,8 +156,8 @@ describe("x-key-id on signed requests", () => {
 });
 
 async function clearAccountOnly() {
-  const { ACCOUNT_KEY_SLOT } = await import("@/core/deviceAuth");
-  const { STORAGE_KEYS } = await import("@/core/storageConstants");
+  const { ACCOUNT_KEY_SLOT } = await import("@/lib/deviceAuth");
+  const { STORAGE_KEYS } = await import("@/lib/storageConstants");
   await new Promise<void>((resolve, reject) => {
     const open = indexedDB.open(STORAGE_KEYS.AUTH_IDB_NAME, STORAGE_KEYS.AUTH_IDB_VERSION);
     open.onsuccess = () => {

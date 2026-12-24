@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { ErrorBoundary } from "@/ui/ErrorBoundary";
-import { clearRecentLogs, getRecentLogs } from "@/core/logger";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { clearRecentLogs, getRecentLogs } from "@/lib/logger";
 
 function Boom(): never {
   throw new Error("kaboom token=supersecretvalue");

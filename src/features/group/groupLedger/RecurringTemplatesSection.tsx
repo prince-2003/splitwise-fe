@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { formatINR, formatShortDate } from "@/core/ledger";
-import type { Group, RecurringTemplate } from "@/core/types";
+import { formatINR, formatShortDate } from "@/domain/ledger";
+import type { Group, RecurringTemplate } from "@/domain/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
-import { StatusTag } from "@/ui/StatusTag";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { Icon } from "@/ui/Icon";
+import { StatusTag } from "@/components/StatusTag";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { Icon } from "@/components/Icon";
 import { useRecurringTemplates } from "@/features/group/groupLedger/useRecurringTemplates";
 
 interface RecurringTemplatesSectionProps {

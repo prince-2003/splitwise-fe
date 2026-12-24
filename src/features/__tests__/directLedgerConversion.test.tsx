@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type RawGroupDetail, type RawUserGroup } from "@/core/api";
-import { isDirectLedger } from "@/core/directLedger";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { useAppStore } from "@/core/store";
-import type { Expense, Group, Person, Settlement } from "@/core/types";
+import { api, type RawGroupDetail, type RawUserGroup } from "@/lib/api";
+import { isDirectLedger } from "@/domain/directLedger";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { useAppStore } from "@/store";
+import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { FriendsView } from "@/features/friends/FriendsView";
 import { FriendDetailModal } from "@/features/modals/FriendDetailModal";
@@ -20,7 +20,7 @@ const mockHookState = vi.hoisted(() => ({
   settlements: [] as Settlement[],
 }));
 
-vi.mock("@/hooks/useSplitrData", () => ({
+vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useAccountDevicesQuery: () => ({
     data: [],

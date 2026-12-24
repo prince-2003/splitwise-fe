@@ -1,15 +1,15 @@
 import { useCallback, useMemo } from "react";
 import { AnimatePresence } from "motion/react";
-import { useAppStore } from "@/core/store";
-import type { Expense, Person } from "@/core/types";
+import { useAppStore } from "@/store";
+import type { Expense, Person } from "@/domain/types";
 import { ExpenseRow } from "@/features/group/ExpenseRow";
-import { Button } from "@/ui/Button";
-import { Card } from "@/ui/Card";
-import { EmptyArt } from "@/ui/EmptyArt";
-import { Icon } from "@/ui/Icon";
-import { MAX_LAYOUT_ROWS, useListReady } from "@/ui/motion";
-import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { SkeletonHandoff } from "@/ui/SkeletonHandoff";
+import { Button } from "@/components/Button";
+import { Card } from "@/components/Card";
+import { EmptyArt } from "@/components/EmptyArt";
+import { Icon } from "@/components/Icon";
+import { MAX_LAYOUT_ROWS, useListReady } from "@/components/motion";
+import { LedgerSkeletonRows } from "@/components/Skeleton";
+import { SkeletonHandoff } from "@/components/SkeletonHandoff";
 
 interface ExpensesSectionProps {
   expenses: Expense[];

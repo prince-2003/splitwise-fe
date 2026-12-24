@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
 import { startEmailCode } from "@/features/onboarding/emailCode";
-import { Button } from "@/ui/Button";
+import { Button } from "@/components/Button";
 
 /** Types a recovery email and enters the code sent to it. Used to add one and to sign in with one. */
 export function RecoveryEmailForm({

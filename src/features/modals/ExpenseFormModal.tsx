@@ -1,23 +1,23 @@
 import { useEffect, useState } from "react";
-import { CATEGORY_META } from "@/core/categories";
+import { CATEGORY_META } from "@/domain/categories";
 import {
   computeNextDueDate,
   formatINR,
   formatShortDate,
-} from "@/core/ledger";
-import { isTokenForUser, useAppStore } from "@/core/store";
-import type { Expense, ExpenseCategory, SplitMethod } from "@/core/types";
+} from "@/domain/ledger";
+import { isTokenForUser, useAppStore } from "@/store";
+import type { Expense, ExpenseCategory, SplitMethod } from "@/domain/types";
 import {
   useExpenseForm,
   type ExpenseFormPrefill,
 } from "@/hooks/useExpenseForm";
-import { useSplitrData } from "@/hooks/useSplitrData";
-import { Badge } from "@/ui/Badge";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { CurrencyText } from "@/ui/CurrencyText";
-import { CategoryGlyph, Icon } from "@/ui/Icon";
-import { SelectDropdown } from "@/ui/SelectDropdown";
+import { useSplitrData } from "@/lib/useSplitrData";
+import { Badge } from "@/components/Badge";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { CurrencyText } from "@/components/CurrencyText";
+import { CategoryGlyph, Icon } from "@/components/Icon";
+import { SelectDropdown } from "@/components/SelectDropdown";
 
 function formatDatePillLabel(ymd: string, todayYmd: string): string {
   if (!ymd || ymd === todayYmd) return "Today";

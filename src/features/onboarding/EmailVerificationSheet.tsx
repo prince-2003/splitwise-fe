@@ -1,7 +1,7 @@
 import { useCallback } from "react";
-import { useAppStore } from "@/core/store";
+import { useAppStore } from "@/store";
 import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
-import { BottomSheet } from "@/ui/BottomSheet";
+import { BottomSheet } from "@/components/BottomSheet";
 
 /**
  * Sheet that runs the email-code flow for an already signed-in user:

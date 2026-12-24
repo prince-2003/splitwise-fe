@@ -1,25 +1,25 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api } from "@/core/api";
-import { copyToClipboard } from "@/core/clipboard";
-import { generateNonce } from "@/core/deviceAuth";
-import { formatShortDate } from "@/core/ledger";
-import { queryClient } from "@/core/queryClient";
-import { queryKeys } from "@/core/queryKeys";
-import { useAppStore } from "@/core/store";
+import { api } from "@/lib/api";
+import { copyToClipboard } from "@/lib/clipboard";
+import { generateNonce } from "@/lib/deviceAuth";
+import { formatShortDate } from "@/domain/ledger";
+import { queryClient } from "@/lib/queryClient";
+import { queryKeys } from "@/lib/queryKeys";
+import { useAppStore } from "@/store";
 import { RecoveryEmailForm } from "@/features/onboarding/RecoveryEmailForm";
 import {
   useAccountPasskeysQuery,
   useAccountRecoveryCodesStatusQuery,
   useAccountRecoveryEmailQuery,
 } from "@/hooks/useAccountRecoveryQueries";
-import { BottomSheet } from "@/ui/BottomSheet";
-import { Button } from "@/ui/Button";
-import { ConfirmAction } from "@/ui/ConfirmAction";
-import { Icon } from "@/ui/Icon";
-import { LIST_SPRING, staggerDelay } from "@/ui/motion";
-import { LedgerSkeletonRows } from "@/ui/Skeleton";
-import { SettingsRow, SettingsSection } from "@/ui/SettingsList";
+import { BottomSheet } from "@/components/BottomSheet";
+import { Button } from "@/components/Button";
+import { ConfirmAction } from "@/components/ConfirmAction";
+import { Icon } from "@/components/Icon";
+import { LIST_SPRING, staggerDelay } from "@/components/motion";
+import { LedgerSkeletonRows } from "@/components/Skeleton";
+import { SettingsRow, SettingsSection } from "@/components/SettingsList";
 import {
   downloadRecoveryCodesTxt,
   generateBackupRecoveryCodes,
@@ -28,7 +28,7 @@ import {
   isPasskeySupported,
   registerDevicePasskey,
   removeDevicePasskey,
-} from "@/utils/accountRecovery";
+} from "@/lib/accountRecovery";
 
 export interface SecurityRecoverySectionsProps {
   hasTrustedAccountAccess: boolean;
