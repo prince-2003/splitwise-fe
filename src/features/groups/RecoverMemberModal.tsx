@@ -61,7 +61,7 @@ export function RecoverMemberModal({
       <div className="p-4 sm:p-5 space-y-4">
         <div className="flex justify-center">
           <Badge variant="amber" dot>
-            Expires in 5 minutes
+            Expires in 15 minutes
           </Badge>
         </div>
 
