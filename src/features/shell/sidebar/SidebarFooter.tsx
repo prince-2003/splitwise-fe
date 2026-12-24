@@ -4,9 +4,9 @@ import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
 import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION } from "@/ui/motion";
-import { getInitials } from "./sidebarUtils";
-import { SyncPill } from "./SyncPill";
-import { useSyncNeedsAttention } from "./useSyncNeedsAttention";
+import { getInitials } from "@/features/shell/sidebar/sidebarUtils";
+import { SyncPill } from "@/features/shell/sidebar/SyncPill";
+import { useSyncNeedsAttention } from "@/features/shell/sidebar/useSyncNeedsAttention";
 
 interface SidebarFooterProps {
   collapsed: boolean;

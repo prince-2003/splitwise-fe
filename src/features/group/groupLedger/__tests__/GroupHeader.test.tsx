@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
-import { GroupHeader } from "../GroupHeader";
-import type { LedgerExporter } from "../useLedgerExport";
+import { GroupHeader } from "@/features/group/groupLedger/GroupHeader";
+import type { LedgerExporter } from "@/features/group/groupLedger/useLedgerExport";
 
 const group: Group = {
   id: "g1",

@@ -5,7 +5,7 @@ import type { Expense, Group } from "@/core/types";
 import type { ExpenseDraft } from "@/hooks/useExpenseForm";
 import type { GroupDraft } from "@/features/modals/CreateGroupModal";
 import type { SettleDraft } from "@/features/modals/SettleModal";
-import type { Overlays } from "./useOverlays";
+import type { Overlays } from "@/app/useOverlays";
 
 /** Re-opens the form that had an unsaved draft when the app was reloaded. */
 export function useDraftRestore(

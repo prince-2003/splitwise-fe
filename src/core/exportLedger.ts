@@ -455,7 +455,7 @@ export async function prepareGroupStatementPdf({
     simplify,
   });
 
-  const { renderStatementInWorker } = await import("./statement/pdfClient");
+  const { renderStatementInWorker } = await import("@/core/statement/pdfClient");
   const bytes = await renderStatementInWorker(statement);
 
   const filename = `splitr-${slugifyGroupName(group.name)}-statement-${formatLocalYmd()}.pdf`;

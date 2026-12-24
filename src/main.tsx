@@ -16,7 +16,7 @@ import { initErrorReporting } from "@/core/errorReporting";
 import { restoreNavFromUrl } from "@/app/navUrl";
 import { resolvePublicRoute } from "@/app/publicRoutes";
 import App from "@/App";
-import "./index.css";
+import "@/index.css";
 
 if (typeof navigator !== "undefined") {
   navigator.storage?.persist?.().catch(() => {});

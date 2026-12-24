@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Loupe over a blank receipt: a long paper receipt with a torn bottom edge lies
  * flat, holding a header and a total and no items. A magnifying glass rests on

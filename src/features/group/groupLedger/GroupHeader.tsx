@@ -5,10 +5,10 @@ import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
 import { Button } from "@/ui/Button";
 import { Icon } from "@/ui/Icon";
-import { ExportMenu } from "./ExportMenu";
-import { GroupOptionsSheet } from "./GroupOptionsSheet";
-import { getGroupIconName } from "./getGroupIconName";
-import type { LedgerExporter } from "./useLedgerExport";
+import { ExportMenu } from "@/features/group/groupLedger/ExportMenu";
+import { GroupOptionsSheet } from "@/features/group/groupLedger/GroupOptionsSheet";
+import { getGroupIconName } from "@/features/group/groupLedger/getGroupIconName";
+import type { LedgerExporter } from "@/features/group/groupLedger/useLedgerExport";
 
 interface GroupHeaderProps {
   activeGroup: Group;

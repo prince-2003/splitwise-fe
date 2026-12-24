@@ -1,11 +1,11 @@
-import { PdfDoc, rgb, type PdfFont, type PdfPage, type RGB } from "./pdf/pdfWriter";
-import { loadStatementFonts, type StatementFontBytes } from "./statementFonts";
+import { PdfDoc, rgb, type PdfFont, type PdfPage, type RGB } from "@/core/statement/pdf/pdfWriter";
+import { loadStatementFonts, type StatementFontBytes } from "@/core/statement/statementFonts";
 import type {
   GroupStatement,
   StatementExpenseRow,
   StatementMember,
   StatementTransfer,
-} from "./statementModel";
+} from "@/core/statement/statementModel";
 
 /**
  * Renders a GroupStatement as a branded, multi-page A4 PDF. Pure presentation:

@@ -1,5 +1,5 @@
-import type { RenderResponse } from "./renderRequest";
-import type { GroupStatement } from "./statementModel";
+import type { RenderResponse } from "@/core/statement/renderRequest";
+import type { GroupStatement } from "@/core/statement/statementModel";
 
 const RENDER_TIMEOUT_MS = 20_000;
 const IDLE_TERMINATE_MS = 30_000;
@@ -91,7 +91,7 @@ function renderInWorker(statement: GroupStatement): Promise<Uint8Array> {
 }
 
 async function renderOnMainThread(statement: GroupStatement): Promise<Uint8Array> {
-  const { renderStatementPdf } = await import("./statementPdf");
+  const { renderStatementPdf } = await import("@/core/statement/statementPdf");
   return renderStatementPdf(statement);
 }
 

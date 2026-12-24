@@ -2,7 +2,7 @@ import { useCallback } from "react";
 import { copyToClipboard } from "@/core/clipboard";
 import { useAppStore } from "@/core/store";
 import type { Person } from "@/core/types";
-import type { Overlays } from "./useOverlays";
+import type { Overlays } from "@/app/useOverlays";
 
 interface OverlayActionsContext {
   canAddExpense: boolean;

@@ -7,7 +7,7 @@ import { isTokenForUser, useAppStore } from "@/core/store";
 import type { Expense, Group, Settlement } from "@/core/types";
 import { Icon } from "@/ui/Icon";
 import { FADE_TRANSITION } from "@/ui/motion";
-import { mapGroupCategory } from "./sidebarUtils";
+import { mapGroupCategory } from "@/features/shell/sidebar/sidebarUtils";
 
 interface SidebarGroupsProps {
   collapsed: boolean;

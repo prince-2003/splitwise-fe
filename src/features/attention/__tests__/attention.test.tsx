@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { Expense, Person } from "@/core/types";
-import { AttentionCard } from "../AttentionCard";
-import { flaggedForMe } from "../attentionItems";
+import { AttentionCard } from "@/features/attention/AttentionCard";
+import { flaggedForMe } from "@/features/attention/attentionItems";
 
 const exp = (over: Partial<Expense>): Expense =>
   ({

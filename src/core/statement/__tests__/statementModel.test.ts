@@ -7,8 +7,8 @@ import {
   isActiveExpense,
   isAppliedSettlement,
 } from "@/core/ledger";
-import { buildGroupStatement } from "../statementModel";
-import { GROUP, PEOPLE, smallLedger } from "./fixtures";
+import { buildGroupStatement } from "@/core/statement/statementModel";
+import { GROUP, PEOPLE, smallLedger } from "@/core/statement/__tests__/fixtures";
 
 const NOW = new Date(2026, 11, 13, 16, 5);
 

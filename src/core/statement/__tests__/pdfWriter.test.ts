@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it } from "vitest";
-import { PdfDoc, rgb } from "../pdf/pdfWriter";
+import { PdfDoc, rgb } from "@/core/statement/pdf/pdfWriter";
 
 const font400 = new Uint8Array(
   readFileSync("node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-400-normal.woff")

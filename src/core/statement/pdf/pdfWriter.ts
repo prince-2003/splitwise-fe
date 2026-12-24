@@ -1,4 +1,4 @@
-import { bytesStream, parseTrueType, type TrueTypeFont } from "./ttf";
+import { bytesStream, parseTrueType, type TrueTypeFont } from "@/core/statement/pdf/ttf";
 
 /**
  * A small PDF 1.7 writer covering exactly what the statement draws: text in

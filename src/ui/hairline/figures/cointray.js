@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Coin tray: a shared change tray with six round wells of different sizes, all
  * empty. The well under the pointer sinks and lights; its neighbours settle a

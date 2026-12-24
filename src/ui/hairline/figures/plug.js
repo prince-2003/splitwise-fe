@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Unplugged: an Indian wall socket (Type D: three round holes in a triangle,
  * a rocker switch beside them) and a 3-pin plug lying a short gap from it,

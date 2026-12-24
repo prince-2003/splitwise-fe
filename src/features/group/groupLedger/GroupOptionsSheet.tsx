@@ -1,6 +1,6 @@
 import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
 import { BottomSheet } from "@/ui/BottomSheet";
-import { ExportOption } from "./ExportOption";
+import { ExportOption } from "@/features/group/groupLedger/ExportOption";
 
 interface GroupOptionsSheetProps {
   isOpen: boolean;

@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Signpost: a square post on a small base with three blank arrow boards at
  * different heights. The board nearest the pointer swings round the post to

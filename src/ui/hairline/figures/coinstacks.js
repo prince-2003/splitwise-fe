@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Coin stacks: three stacks of rupee coins, all the same height. The stack under
  * the pointer lifts its top coin and seats it back with a critically damped

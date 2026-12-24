@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Empty plate: a laid place setting on a table mat, a fork on the left and a
  * spoon on the right, nothing served. The plate's empty well is the bright

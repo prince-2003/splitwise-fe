@@ -1,6 +1,6 @@
-import { loadStatementFonts, type StatementFontBytes } from "./statementFonts";
-import type { GroupStatement } from "./statementModel";
-import { renderStatementPdf } from "./statementPdf";
+import { loadStatementFonts, type StatementFontBytes } from "@/core/statement/statementFonts";
+import type { GroupStatement } from "@/core/statement/statementModel";
+import { renderStatementPdf } from "@/core/statement/statementPdf";
 
 /** Message sent from the main thread to the statement worker. */
 export interface RenderRequest {

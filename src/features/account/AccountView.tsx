@@ -4,8 +4,8 @@ import { useDisplayNameEditor } from "@/features/shell/sidebar/useDisplayNameEdi
 import { getInitials } from "@/features/shell/sidebar/sidebarUtils";
 import { Button } from "@/ui/Button";
 import { SettingsRow, SettingsSection } from "@/ui/SettingsList";
-import { PrivacyDataSection } from "./PrivacyDataSection";
-import { UpiIdEditor } from "./UpiIdEditor";
+import { PrivacyDataSection } from "@/features/account/PrivacyDataSection";
+import { UpiIdEditor } from "@/features/account/UpiIdEditor";
 
 export interface AccountViewProps {
   onOpenDeleteAccount?: () => void;

@@ -8,7 +8,7 @@ import {
   splitEvenPaise,
   CONTRACT_HASH,
 } from "@/contract";
-import vectors from "../vectors.json";
+import vectors from "@/contract/vectors.json";
 
 describe("shared contract vectors", () => {
   it("builds canonical request strings and matches sha256 body hashes", async () => {

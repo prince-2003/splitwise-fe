@@ -7,7 +7,7 @@ import { Button } from "@/ui/Button";
 import { Card } from "@/ui/Card";
 import { ConfirmAction } from "@/ui/ConfirmAction";
 import { Icon } from "@/ui/Icon";
-import { useRecurringTemplates } from "./useRecurringTemplates";
+import { useRecurringTemplates } from "@/features/group/groupLedger/useRecurringTemplates";
 
 interface RecurringTemplatesSectionProps {
   activeGroup: Group;

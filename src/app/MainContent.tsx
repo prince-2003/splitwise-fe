@@ -16,9 +16,9 @@ import {
   FriendsView,
   GroupLedgerView,
   WorkspaceSuspenseFallback,
-} from "./lazyViews";
-import type { OverlayActions } from "./useOverlayActions";
-import type { Overlays } from "./useOverlays";
+} from "@/app/lazyViews";
+import type { OverlayActions } from "@/app/useOverlayActions";
+import type { Overlays } from "@/app/useOverlays";
 
 interface MainContentProps {
   activeNav: NavSection;

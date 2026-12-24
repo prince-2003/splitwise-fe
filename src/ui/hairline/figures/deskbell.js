@@ -1,4 +1,4 @@
-import HL from '../kernel.js';
+import HL from '@/ui/hairline/kernel.js';
 /**
  * Service bell: a counter bell, a domed bell on a round base with a plunger
  * button on top, with nothing to announce. As the pointer nears, the plunger

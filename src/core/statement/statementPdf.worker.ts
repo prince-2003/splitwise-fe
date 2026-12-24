@@ -3,7 +3,7 @@ import {
   handleRenderRequest,
   type RenderRequest,
   type RenderResponse,
-} from "./renderRequest";
+} from "@/core/statement/renderRequest";
 
 /** Module worker: renders statement PDFs off the main thread. */
 const scope = self as unknown as DedicatedWorkerGlobalScope;
