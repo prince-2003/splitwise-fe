@@ -238,7 +238,7 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **What It Does:**
   - Group owners can enable **Trip Kitty Pool** and assign a `kittyHolder` in `GroupShareMembersModal` Settings (`PATCH /groups/:groupId`).
   - Expenses carry optional `kind` (`'standard' | 'kitty_topup' | 'kitty_refund'`) and `source` (`'personal' | 'kitty'`) metadata preserved across drafts and offline conflicts.
-  - `GroupLedgerView` displays a **Trip Kitty Pool** card computing remaining integer-paise pool balance (`computeKittyRemainingPaise` in `domain/ledger.ts`: top-ups minus kitty-sourced expenses and refunds) with quick **Top up Kitty**, **Pay from Kitty**, and **Refund Kitty** actions.
+  - `GroupLedgerView` displays a **Trip Kitty Pool** card computing remaining integer-paise pool balance (`computeKittyRemainingPaise` in `domain/ledger/kitty.ts`: top-ups minus kitty-sourced expenses and refunds) with quick **Top up Kitty**, **Pay from Kitty**, and **Refund Kitty** actions.
   - **Server-enforced rules:** the backend rejects (`400`) top-ups not paid by the contributor or not split 100% to the holder, holder self-top-ups, and kitty spends/refunds not recorded and paid by the holder; refunds above the remaining pool return `409`. The UI mirrors these rules but the server is authoritative.
 
 ### 7.5 GDPR Data Export & Two-Step Account Deletion

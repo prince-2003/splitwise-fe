@@ -1,6 +1,6 @@
 # Folder structure migration
 
-Status: phases 0 to 5 done on `refactor/folder-structure`. Phase 6 (splitting large files) is still to do.
+Status: phases 0 to 5 are live. Phase 6 (splitting large files) is done on `refactor/split-large-files`.
 Written at commit 7a13139.
 File-by-file destinations: [007-moves.json](007-moves.json) (`null` means delete).
 
