@@ -667,7 +667,11 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
       .mockRejectedValueOnce(
         new ApiError(403, "This now needs a code.", { code: "ACCOUNT_CHANGE_NEEDS_CODE" })
       )
-      .mockResolvedValue(undefined);
+      // Deleting signs this device out before the sheet closes.
+      .mockImplementation(async () => {
+        useAppStore.setState({ currentUser: null });
+        await new Promise((r) => setTimeout(r, 20));
+      });
     useAppStore.setState({ deleteMyAccount });
     vi.spyOn(api, "getRecoveryEmail").mockResolvedValue({ maskedEmail: null, addedAt: null });
     const request = vi
@@ -703,6 +707,7 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
       confirmUnsettled: false,
       emailProofToken: "proof",
     });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });

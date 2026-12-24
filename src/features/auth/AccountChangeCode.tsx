@@ -23,7 +23,8 @@ export function AccountChangeCode({
   finish: (emailProofToken: string) => Promise<void>;
   onDone: () => void;
 }) {
-  const user = useAppStore((s) => s.currentUser);
+  // Fixed for this step: deleting the account clears the store, which must not send another code.
+  const [user] = useState(() => useAppStore.getState().currentUser);
   const recoveryEmail = useAccountRecoveryEmailQuery(true).data?.maskedEmail;
   const [inbox, setInbox] = useState<AccountChange["inbox"]>("main");
   const userId = user?.id ?? "";
