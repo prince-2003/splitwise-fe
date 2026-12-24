@@ -389,7 +389,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                 variant="secondary"
                 size="sm"
                 onClick={() => void handleCopyUpi()}
-                className="flex-1 min-h-control gap-1.5"
+                className="flex-1 gap-1.5"
               >
                 <Icon
                   name={copiedField === "upi" ? "check" : "content_copy"}
@@ -405,7 +405,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                 size="sm"
                 disabled={amt <= 0}
                 onClick={() => void handleCopyAmount()}
-                className="flex-1 min-h-control gap-1.5"
+                className="flex-1 gap-1.5"
               >
                 <Icon
                   name={copiedField === "amount" ? "check" : "content_copy"}
@@ -443,7 +443,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                     type="button"
                     aria-expanded={mobileQrOpen}
                     onClick={() => setMobileQrOpen((prev) => !prev)}
-                    className="inline-flex items-center gap-1.5 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer"
+                    className="min-h-tap inline-flex items-center gap-1.5 text-label-sm font-semibold text-light-on-surface-muted hover:text-light-on-surface cursor-pointer"
                   >
                     <Icon name="qr_code_2" size={15} />
                     <span>{mobileQrOpen ? "Hide QR" : "Show QR"}</span>
@@ -581,7 +581,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             </>
           ) : (
             <>
-              <span>{receiverMode ? "Record payment received" : "Mark as settled"}</span>
+              <span>{receiverMode ? "Record payment received" : "I've paid"}</span>
             </>
           )}
         </Button>

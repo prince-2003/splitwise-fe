@@ -85,7 +85,7 @@ export function SettlementsSection({
         await voidSettlement(groupId, settlementId);
       } catch (err) {
         pushToast(
-          err instanceof Error ? err.message : "Could not void settlement",
+          err instanceof Error ? err.message : "Could not undo the payment",
           "error"
         );
       } finally {
@@ -115,7 +115,7 @@ export function SettlementsSection({
             <button
               type="button"
               onClick={() => setShowAllSettlements((prev) => !prev)}
-              className="no-print text-label-sm font-semibold text-light-on-surface hover:underline cursor-pointer"
+              className="no-print min-h-tap md:min-h-control-sm text-label-sm font-semibold text-light-on-surface hover:underline cursor-pointer"
             >
               {showAllSettlements
                 ? "Show fewer"
@@ -205,16 +205,16 @@ export function SettlementsSection({
                     idleLabel={
                       <>
                         <Icon name="delete" size={13} />
-                        <span>Void</span>
+                        <span>Undo payment</span>
                       </>
                     }
-                    confirmLabel="Confirm void"
+                    confirmLabel="Confirm undo"
                     cancelLabel="Cancel"
                     variant="danger"
                     compact
                     busy={voidingId === s.id}
-                    busyLabel="Voiding..."
-                    ariaLabel={`Void settlement from ${fromName} to ${toName}`}
+                    busyLabel="Undoing..."
+                    ariaLabel={`Undo payment from ${fromName} to ${toName}`}
                     onConfirm={() =>
                       handleVoidSettlement(activeGroup.id, s.id)
                     }

@@ -223,14 +223,14 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(
       screen.getByRole("button", { name: /Use a passkey/i })
     ).toBeInTheDocument();
-    fireEvent.click(
-      screen.getByRole("button", { name: /More options/i })
-    );
-    expect(
-      screen.getByRole("button", { name: /Use a backup code/i })
-    ).toBeInTheDocument();
+    // The link works with or without your devices, so it is never hidden.
     expect(
       screen.getByRole("button", { name: /Paste a sign-in link/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Use a backup code/i })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /have my devices/i }));
+    expect(
+      screen.getByRole("button", { name: /Use a backup code/i })
     ).toBeInTheDocument();
     unmount();
 

@@ -230,7 +230,7 @@ export function ExpenseRow({
               </div>
             )}
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+              <div className="flex flex-wrap items-center gap-1.5 max-w-full">
                 {expense.splits.map((s) => {
                   const member = people.find((p) => p.id === s.personId);
                   const displayName =
@@ -299,7 +299,7 @@ export function ExpenseRow({
                   onClick={() => onInspect(expense)}
                 >
                   <Icon name="flag" size={14} />
-                  <span>{isDisputed ? "Review flags" : "Flag / Dispute"}</span>
+                  <span>{isDisputed ? "Review flags" : "Flag"}</span>
                 </Button>
               )}
             </div>

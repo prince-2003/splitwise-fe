@@ -125,7 +125,7 @@ describe("creditor-confirmed settlements", () => {
     expect(screen.getByText(/Bob will be asked to confirm/i)).toBeInTheDocument();
     await act(async () => {
       fireEvent.submit(
-        screen.getByRole("button", { name: /Mark as Settled/i }).closest("form")!
+        screen.getByRole("button", { name: /I've paid/i }).closest("form")!
       );
     });
     expect(recordSettlement).toHaveBeenCalledWith(
@@ -202,7 +202,7 @@ describe("creditor-confirmed settlements", () => {
       />
     );
     expect(screen.getByText("Pending")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Void settlement/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Undo payment/i })).not.toBeInTheDocument();
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: /Confirm payment from Ananya/i }));

@@ -215,7 +215,7 @@ export function ActivityView({
         await voidSettlement(groupId, settlementId);
       } catch (err) {
         pushToast(
-          err instanceof Error ? err.message : "Could not void settlement",
+          err instanceof Error ? err.message : "Could not undo the payment",
           "error"
         );
       } finally {
@@ -556,16 +556,16 @@ export function ActivityView({
                               idleLabel={
                                 <>
                                   <Icon name="delete" size={13} />
-                                  <span>Void</span>
+                                  <span>Undo payment</span>
                                 </>
                               }
-                              confirmLabel="Confirm void"
+                              confirmLabel="Confirm undo"
                               cancelLabel="Cancel"
                               variant="danger"
                               compact
                               busy={voidingId === s.id}
-                              busyLabel="Voiding..."
-                              ariaLabel={`Void settlement from ${fromName} to ${toName}`}
+                              busyLabel="Undoing..."
+                              ariaLabel={`Undo payment from ${fromName} to ${toName}`}
                               onConfirm={() =>
                                 handleVoidSettlement(s.groupId, s.id)
                               }

@@ -466,7 +466,7 @@ export const createLedgerSlice: StateCreator<
       generateNonce()
     );
     await invalidateGroupQueries(groupId);
-    get().pushToast("Settlement voided", "info");
+    get().pushToast("Payment undone", "info");
   },
 
   confirmSettlement: (groupId, settlementId) =>

@@ -78,4 +78,18 @@ describe("exact split fills in the amounts nobody typed", () => {
     fireEvent.blur(field("Bala"));
     expect(amounts()).toEqual(["400", "150.00", "300", "150"]);
   });
+
+  it("fills in the percentages nobody typed, the same way", () => {
+    fireEvent.click(screen.getByRole("button", { name: /percent/i }));
+    const pct = (n: string) => screen.getByLabelText(`Percentage for ${n}`) as HTMLInputElement;
+    const all = () => ["Asha", "Bala", "Chitra", "Dev"].map((n) => pct(n).value);
+    fireEvent.change(pct("Asha"), { target: { value: "40" } });
+    expect(all()).toEqual(["40", "20.00", "20.00", "20.00"]);
+    fireEvent.change(pct("Bala"), { target: { value: "30" } });
+    expect(all()).toEqual(["40", "30", "15.00", "15.00"]);
+    fireEvent.change(pct("Bala"), { target: { value: "" } });
+    expect(pct("Bala").value).toBe("");
+    fireEvent.blur(pct("Bala"));
+    expect(all()).toEqual(["40", "20.00", "20.00", "20.00"]);
+  });
 });

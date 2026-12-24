@@ -499,11 +499,10 @@ export function DashboardView({
                           <div className="text-right">
                             {!hasAccess ? (
                               <span className="text-label-sm font-semibold text-light-on-surface-muted">
-                                {needsEmailVerification
-                                  ? "Verify email to open"
-                                  : isTrustedAccount
-                                    ? "Loading"
-                                    : "Locked"}
+                                {/* The subtitle already says why, or that it is loading. */}
+                                {needsEmailVerification || !isTrustedAccount
+                                  ? "Locked"
+                                  : null}
                               </span>
                             ) : Math.abs(net) < 0.01 ? (
                               <span className="text-label-sm font-semibold text-light-on-surface-muted">

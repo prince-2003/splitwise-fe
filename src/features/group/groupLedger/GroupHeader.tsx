@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AnimatedAmount } from "@/ui/AnimatedAmount";
+import { formatINR } from "@/core/ledger";
 import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
 import { Button } from "@/ui/Button";
@@ -12,6 +13,8 @@ import type { LedgerExporter } from "./useLedgerExport";
 interface GroupHeaderProps {
   activeGroup: Group;
   totalSpend: number;
+  /** What the signed-in member is owed (positive) or owes (negative). */
+  myBalance?: number;
   spendShare?: ReactNode;
   hasWriteAccess: boolean;
   isDirectGroup: boolean;
@@ -27,6 +30,7 @@ interface GroupHeaderProps {
 export function GroupHeader({
   activeGroup,
   totalSpend,
+  myBalance,
   spendShare,
   hasWriteAccess,
   isDirectGroup,
@@ -69,6 +73,21 @@ export function GroupHeader({
             </span>{" "}
             spent
           </p>
+          {myBalance !== undefined && (
+            <p
+              className={`md:hidden text-label-lg font-semibold ${
+                Math.abs(myBalance) < 0.01
+                  ? "text-light-on-surface-muted"
+                  : myBalance > 0
+                    ? "text-light-success"
+                    : "text-light-error"
+              }`}
+            >
+              {Math.abs(myBalance) < 0.01
+                ? "You're settled up"
+                : `${myBalance > 0 ? "Owed to you" : "You owe"} ${formatINR(Math.abs(myBalance))}`}
+            </p>
+          )}
           {spendShare}
         </div>
 

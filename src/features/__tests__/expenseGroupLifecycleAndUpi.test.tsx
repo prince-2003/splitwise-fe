@@ -282,7 +282,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Flag \/ Dispute/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^Flag$/ }));
     fireEvent.change(screen.getByLabelText(/Why are you flagging/i), {
       target: { value: "Wrong room total" },
     });
@@ -639,7 +639,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
       target: { value: "600" },
     });
     fireEvent.submit(
-      screen.getByRole("button", { name: /Mark as Settled/i }).closest("form")!
+      screen.getByRole("button", { name: /I've paid/i }).closest("form")!
     );
     expect(screen.getByRole("alert")).toHaveTextContent(/cannot exceed/i);
 

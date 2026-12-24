@@ -185,11 +185,11 @@ export function ExpenseFormModal({
         editingExpense
           ? "Edit expense"
           : prefill?.kind === "kitty_topup"
-            ? "Contribute to Kitty"
+            ? "Top up Kitty"
             : prefill?.kind === "kitty_refund"
-              ? "Kitty closeout refund"
+              ? "Refund Kitty"
               : prefill?.source === "kitty"
-                ? "Spend from Kitty"
+                ? "Pay from Kitty"
                 : "New expense"
       }
       maxWidthClass="md:max-w-[520px]"
@@ -612,7 +612,7 @@ export function ExpenseFormModal({
           </div>
 
           {/* Member Checklist */}
-          <div className="bg-alabaster border border-warm-stone rounded-xl divide-y divide-warm-stone max-h-52 overflow-y-auto">
+          <div className="bg-alabaster border border-warm-stone rounded-xl divide-y divide-warm-stone overflow-hidden">
             {form.groupMembers.map((m) => {
               const isInc = !!form.included[m.id];
               const computed = form.splitPreview.splits.find(
@@ -702,9 +702,15 @@ export function ExpenseFormModal({
                               onChange={(e) =>
                                 form.handlePctChange(m.id, e.target.value)
                               }
+                              onFocus={(e) => e.currentTarget.select()}
+                              onBlur={form.handlePctBlur}
                               placeholder="0"
                               aria-label={`Percentage for ${m.name}`}
-                              className="w-11 sm:w-14 bg-transparent border-0 p-0 text-right text-mono-sm text-light-on-surface focus:outline-none focus:ring-0"
+                              className={`w-11 sm:w-14 bg-transparent border-0 p-0 text-right text-mono-sm focus:outline-none focus:ring-0 ${
+                                form.pctTyped.includes(m.id)
+                                  ? "text-light-on-surface"
+                                  : "text-light-on-surface-muted"
+                              }`}
                             />
                             <span className="text-mono-sm text-light-on-surface-muted">
                               %
@@ -814,6 +820,8 @@ export function ExpenseFormModal({
           )}
         </div>
 
+        {/* Pinned so the error and the buttons stay in view on a long form. */}
+        <div className="sticky bottom-0 z-10 -mx-4 sm:-mx-5 -mb-4 sm:-mb-5 px-4 sm:px-5 py-3 space-y-2.5 bg-light-surface-card border-t border-warm-stone">
         {form.error && (
           <p
             role="alert"
@@ -829,7 +837,7 @@ export function ExpenseFormModal({
             role="alertdialog"
             aria-labelledby="expense-discard-title"
             ref={(el) => el?.scrollIntoView?.({ block: "nearest" })}
-            className="pt-1 space-y-2.5"
+            className="space-y-2.5"
           >
             <p
               id="expense-discard-title"
@@ -849,7 +857,7 @@ export function ExpenseFormModal({
             </div>
           </div>
         ) : (
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex items-center justify-end gap-2">
           <Button
             variant="ghost"
             disabled={form.submitting}
@@ -867,6 +875,7 @@ export function ExpenseFormModal({
           </Button>
         </div>
         )}
+        </div>
       </form>
     </BottomSheet>
   );

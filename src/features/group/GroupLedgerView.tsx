@@ -1,5 +1,9 @@
 import { useCallback, useMemo } from "react";
-import { computeMemberSpend, fromPaise } from "@/core/ledger";
+import {
+  computeGroupBalancesWithKitty,
+  computeMemberSpend,
+  fromPaise,
+} from "@/core/ledger";
 import { readGuestSecret } from "@/core/storageConstants";
 import { isTokenForUser, useAppStore } from "@/core/store";
 import type {
@@ -163,6 +167,15 @@ export function GroupLedgerView({
     [groupExpenses]
   );
 
+  // Same figure as the dashboard card. Members only: others have no balance.
+  const myBalance = activeGroup?.memberIds.includes(currentUserId)
+    ? computeGroupBalancesWithKitty(
+        activeGroup,
+        groupExpenses,
+        settlements.filter((s) => s.groupId === activeGroup.id)
+      ).balances[currentUserId] ?? 0
+    : undefined;
+
   if (!activeGroup) {
     return (
       <NoGroupState
@@ -179,6 +192,7 @@ export function GroupLedgerView({
       <GroupHeader
         activeGroup={activeGroup}
         totalSpend={totalSpend}
+        myBalance={myBalance}
         spendShare={
           <SpendShare
             expenses={groupExpenses}

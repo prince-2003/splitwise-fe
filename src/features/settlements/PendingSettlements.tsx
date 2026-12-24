@@ -14,7 +14,7 @@ export function SettlementStatusBadge({ settlement }: { settlement: Settlement }
   if (status === "pending") return <StatusTag tone="amber">Pending</StatusTag>;
   if (status === "rejected") return <StatusTag tone="coral">Rejected</StatusTag>;
   if (status === "cancelled") return <StatusTag>Cancelled</StatusTag>;
-  if (status === "voided") return <StatusTag>Voided</StatusTag>;
+  if (status === "voided") return <StatusTag>Undone</StatusTag>;
   return null;
 }
 

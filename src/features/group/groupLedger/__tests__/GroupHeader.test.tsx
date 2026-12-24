@@ -82,3 +82,24 @@ describe("GroupHeader overflow sheet", () => {
     expect(screen.queryByText("Group settings")).toBeNull();
   });
 });
+
+describe("GroupHeader balance", () => {
+  it.each([
+    [-250, "You owe ₹250"],
+    [120, "Owed to you ₹120"],
+    [0, "You're settled up"],
+  ])("says where you stand (%s)", (myBalance, text) => {
+    const { container } = render(
+      <GroupHeader
+        activeGroup={group}
+        totalSpend={100}
+        myBalance={myBalance}
+        hasWriteAccess
+        isDirectGroup={false}
+        exporter={exporter()}
+        onShareGroup={() => {}}
+      />
+    );
+    expect(container.textContent?.replace(/\.00/g, "")).toContain(text);
+  });
+});

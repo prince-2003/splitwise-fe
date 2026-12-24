@@ -675,32 +675,30 @@ export function WelcomeEntryView({
                         onClick={() => setShowRecoverOptions((prev) => !prev)}
                         className={`${QUIET_LINK} gap-1.5 no-underline text-light-on-surface-muted hover:text-light-on-surface`}
                       >
-                        <span>More options</span>
+                        <span>I don&apos;t have my devices</span>
                         <Icon
                           name={showRecoverOptions ? "expand_less" : "expand_more"}
                           size={16}
                         />
                       </button>
                       {showRecoverOptions && (
-                        <div className="flex flex-col items-center">
-                          <button
-                            type="button"
-                            disabled={submitting || passkeyLoading}
-                            onClick={() => setBackupCodeOpen(true)}
-                            className={QUIET_LINK}
-                          >
-                            Use a backup code
-                          </button>
-                          <button
-                            type="button"
-                            disabled={submitting || passkeyLoading}
-                            onClick={handlePairTrigger}
-                            className={QUIET_LINK}
-                          >
-                            Paste a sign-in link
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          disabled={submitting || passkeyLoading}
+                          onClick={() => setBackupCodeOpen(true)}
+                          className={QUIET_LINK}
+                        >
+                          Use a backup code
+                        </button>
                       )}
+                      <button
+                        type="button"
+                        disabled={submitting || passkeyLoading}
+                        onClick={handlePairTrigger}
+                        className={QUIET_LINK}
+                      >
+                        Paste a sign-in link
+                      </button>
                     </div>
                   </div>
                 </>

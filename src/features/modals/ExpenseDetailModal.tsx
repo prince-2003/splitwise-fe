@@ -448,7 +448,7 @@ export function ExpenseDetailModal({
                 onClick={() => setDisputeOpen((prev) => !prev)}
               >
                 <Icon name="flag" size={14} />
-                <span>{disputeOpen ? "Hide flag" : "Flag / Dispute"}</span>
+                <span>{disputeOpen ? "Hide flag" : "Flag"}</span>
               </Button>
             ) : locked ? (
               <p className="text-label-sm text-light-on-surface-muted min-w-0 flex-1">

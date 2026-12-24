@@ -604,7 +604,7 @@ describe("locked groups", () => {
         onNewGroup={() => {}}
       />
     );
-    expect(screen.getByText("Verify email to open")).toBeInTheDocument();
+    expect(screen.getByText("Locked")).toBeInTheDocument();
     expect(screen.getByText(/Verify your email to open/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("Goa trip"));

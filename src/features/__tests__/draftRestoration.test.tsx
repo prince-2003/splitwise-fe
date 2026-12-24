@@ -226,7 +226,7 @@ describe("Zero-loss draft persistence & SW update enforcement", () => {
 
     await act(async () => {
       fireEvent.submit(
-        screen.getByRole("button", { name: /Mark as Settled/i }).closest("form")!
+        screen.getByRole("button", { name: /I've paid/i }).closest("form")!
       );
     });
 
