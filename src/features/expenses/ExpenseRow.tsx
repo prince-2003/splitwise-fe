@@ -11,7 +11,7 @@ import type { Expense, Person } from "@/domain/types";
 import {
   ExpenseConfirmationPanel,
   ExpenseStatusBadge,
-} from "@/features/group/ExpenseConfirmation";
+} from "@/features/expenses/ExpenseConfirmation";
 import { Button } from "@/components/Button";
 import { ConfirmAction } from "@/components/ConfirmAction";
 import { CurrencyText } from "@/components/CurrencyText";

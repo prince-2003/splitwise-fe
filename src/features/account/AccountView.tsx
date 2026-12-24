@@ -1,6 +1,6 @@
 import { useAppStore } from "@/store";
-import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
-import { useDisplayNameEditor } from "@/features/shell/sidebar/useDisplayNameEditor";
+import { EmailVerificationBanner } from "@/features/auth/EmailVerificationBanner";
+import { useDisplayNameEditor } from "@/features/account/useDisplayNameEditor";
 import { getInitials } from "@/domain/sidebarUtils";
 import { Button } from "@/components/Button";
 import { SettingsRow, SettingsSection } from "@/components/SettingsList";

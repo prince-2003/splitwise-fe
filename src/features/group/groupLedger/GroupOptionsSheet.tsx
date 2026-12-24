@@ -1,4 +1,4 @@
-import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
+import { SimplifySwitch } from "@/features/settlements/SimplifySwitch";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExportOption } from "@/features/group/groupLedger/ExportOption";
 

@@ -15,10 +15,10 @@ import type {
   RecurringTemplate,
   Settlement,
 } from "@/domain/types";
-import { ExpenseRow } from "@/features/group/ExpenseRow";
+import { ExpenseRow } from "@/features/expenses/ExpenseRow";
 import { GroupLedgerView } from "@/features/group/GroupLedgerView";
-import { ExpenseDetailModal } from "@/features/modals/ExpenseDetailModal";
-import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
+import { ExpenseDetailModal } from "@/features/expenses/ExpenseDetailModal";
+import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
 
 const mockHookState = vi.hoisted(() => ({
   groups: [] as Group[],

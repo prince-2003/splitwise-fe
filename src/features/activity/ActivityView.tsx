@@ -10,7 +10,7 @@ import {
   isActiveExpense,
   settlementStatusOf,
 } from "@/domain/ledger";
-import { ExpenseStatusBadge } from "@/features/group/ExpenseConfirmation";
+import { ExpenseStatusBadge } from "@/features/expenses/ExpenseConfirmation";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,

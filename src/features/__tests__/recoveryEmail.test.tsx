@@ -6,11 +6,11 @@ import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/lib/deviceAuth"
 import { queryClient } from "@/lib/queryClient";
 import { STORAGE_KEYS } from "@/lib/storageConstants";
 import { useAppStore } from "@/store";
-import { SignInDevicePicker } from "@/features/banners/RemoveDeviceSheet";
+import { SignInDevicePicker } from "@/features/devices/RemoveDeviceSheet";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
-import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
-import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
+import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 import {
   loginWithPasskey,
   recoverAccountWithBackupCode,

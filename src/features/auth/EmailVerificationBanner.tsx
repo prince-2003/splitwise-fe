@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAppStore } from "@/store";
-import { useEmailVerification } from "@/hooks/useEmailVerification";
+import { useEmailVerification } from "@/features/auth/useEmailVerification";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";

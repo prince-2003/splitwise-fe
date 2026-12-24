@@ -26,32 +26,32 @@ export const GroupLedgerView = lazy(() =>
   }))
 );
 export const AddFriendModal = lazy(() =>
-  import("@/features/modals/AddFriendModal").then((m) => ({
+  import("@/features/groups/AddFriendModal").then((m) => ({
     default: m.AddFriendModal,
   }))
 );
 export const ConflictDetailModal = lazy(() =>
-  import("@/features/modals/ConflictDetailModal").then((m) => ({
+  import("@/features/expenses/ConflictDetailModal").then((m) => ({
     default: m.ConflictDetailModal,
   }))
 );
 export const CreateGroupModal = lazy(() =>
-  import("@/features/modals/CreateGroupModal").then((m) => ({
+  import("@/features/groups/CreateGroupModal").then((m) => ({
     default: m.CreateGroupModal,
   }))
 );
 export const DeleteAccountModal = lazy(() =>
-  import("@/features/modals/DeleteAccountModal").then((m) => ({
+  import("@/features/account/DeleteAccountModal").then((m) => ({
     default: m.DeleteAccountModal,
   }))
 );
 export const ExpenseDetailModal = lazy(() =>
-  import("@/features/modals/ExpenseDetailModal").then((m) => ({
+  import("@/features/expenses/ExpenseDetailModal").then((m) => ({
     default: m.ExpenseDetailModal,
   }))
 );
 export const ExpenseFormModal = lazy(() =>
-  import("@/features/modals/ExpenseFormModal").then((m) => ({
+  import("@/features/expenses/ExpenseFormModal").then((m) => ({
     default: m.ExpenseFormModal,
   }))
 );
@@ -61,62 +61,62 @@ export const FriendDetailModal = lazy(() =>
   }))
 );
 export const GroupShareMembersModal = lazy(() =>
-  import("@/features/modals/GroupShareMembersModal").then((m) => ({
+  import("@/features/groups/GroupShareMembersModal").then((m) => ({
     default: m.GroupShareMembersModal,
   }))
 );
 export const ExternalInviteGuardModal = lazy(() =>
-  import("@/features/modals/IdentityModals").then((m) => ({
+  import("@/features/account/IdentityModals").then((m) => ({
     default: m.ExternalInviteGuardModal,
   }))
 );
 export const IdentityModal = lazy(() =>
-  import("@/features/modals/IdentityModals").then((m) => ({
+  import("@/features/account/IdentityModals").then((m) => ({
     default: m.IdentityModal,
   }))
 );
 export const JoinGroupModal = lazy(() =>
-  import("@/features/modals/IdentityModals").then((m) => ({
+  import("@/features/account/IdentityModals").then((m) => ({
     default: m.JoinGroupModal,
   }))
 );
 export const RecoverMemberModal = lazy(() =>
-  import("@/features/modals/RecoverMemberModal").then((m) => ({
+  import("@/features/groups/RecoverMemberModal").then((m) => ({
     default: m.RecoverMemberModal,
   }))
 );
 export const SettleModal = lazy(() =>
-  import("@/features/modals/SettleModal").then((m) => ({
+  import("@/features/settlements/SettleModal").then((m) => ({
     default: m.SettleModal,
   }))
 );
 export const ClaimInviteSheet = lazy(() =>
-  import("@/features/onboarding/ClaimInviteSheet").then((m) => ({
+  import("@/features/auth/ClaimInviteSheet").then((m) => ({
     default: m.ClaimInviteSheet,
   }))
 );
 export const EmailVerificationSheet = lazy(() =>
-  import("@/features/onboarding/EmailVerificationSheet").then((m) => ({
+  import("@/features/auth/EmailVerificationSheet").then((m) => ({
     default: m.EmailVerificationSheet,
   }))
 );
 export const DeviceVerifyView = lazy(() =>
-  import("@/features/onboarding/DeviceVerifyView").then((m) => ({
+  import("@/features/auth/DeviceVerifyView").then((m) => ({
     default: m.DeviceVerifyView,
   }))
 );
 export const InviteLandingView = lazy(() =>
-  import("@/features/onboarding/InviteLandingView").then((m) => ({
+  import("@/features/auth/InviteLandingView").then((m) => ({
     default: m.InviteLandingView,
   }))
 );
 export const OnboardingCarousel = lazy(() =>
-  import("@/features/onboarding/OnboardingCarousel").then((m) => ({
+  import("@/features/auth/OnboardingCarousel").then((m) => ({
     default: m.OnboardingCarousel,
   }))
 );
 export const WelcomeEntryView = lazy(() =>
-  import("@/features/onboarding/WelcomeEntryView").then((m) => ({
+  import("@/features/auth/WelcomeEntryView").then((m) => ({
     default: m.WelcomeEntryView,
   }))
 );

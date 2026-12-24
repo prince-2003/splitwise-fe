@@ -7,7 +7,7 @@ import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 import { ExportMenu } from "@/features/group/groupLedger/ExportMenu";
 import { GroupOptionsSheet } from "@/features/group/groupLedger/GroupOptionsSheet";
-import { getGroupIconName } from "@/features/group/groupLedger/getGroupIconName";
+import { getGroupIconName } from "@/features/groups/getGroupIconName";
 import type { LedgerExporter } from "@/features/group/groupLedger/useLedgerExport";
 
 interface GroupHeaderProps {

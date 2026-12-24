@@ -10,7 +10,7 @@ import type { Expense, ExpenseCategory, SplitMethod } from "@/domain/types";
 import {
   useExpenseForm,
   type ExpenseFormPrefill,
-} from "@/hooks/useExpenseForm";
+} from "@/features/expenses/useExpenseForm";
 import { useSplitrData } from "@/lib/useSplitrData";
 import { Badge } from "@/components/Badge";
 import { BottomSheet } from "@/components/BottomSheet";

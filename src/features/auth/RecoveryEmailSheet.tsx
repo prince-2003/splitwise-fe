@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import { RecoveryEmailForm } from "@/features/onboarding/RecoveryEmailForm";
+import { RecoveryEmailForm } from "@/features/auth/RecoveryEmailForm";
 import { BottomSheet } from "@/components/BottomSheet";
 import { signInWithRecoveryEmail } from "@/lib/accountRecovery";
 

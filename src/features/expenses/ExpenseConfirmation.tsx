@@ -6,7 +6,7 @@ import {
   isAwaitingMyConfirmation,
   pendingStatusLabel,
   rejectedStatusLabel,
-} from "@/features/group/expenseConfirmationLabels";
+} from "@/features/expenses/expenseConfirmationLabels";
 import { StatusTag } from "@/components/StatusTag";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";

@@ -10,7 +10,7 @@ import {
 } from "@/domain/ledger";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person } from "@/domain/types";
-import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
+import type { ExpenseFormPrefill } from "@/features/expenses/useExpenseForm";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";

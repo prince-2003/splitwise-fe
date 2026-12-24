@@ -7,7 +7,7 @@ import {
   PRIVACY_POLICY,
   TERMS_OF_SERVICE,
 } from "@/features/legal/legalContent";
-import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 
 describe("LegalPage", () => {
   it.each([PRIVACY_POLICY, TERMS_OF_SERVICE])(

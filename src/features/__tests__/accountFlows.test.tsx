@@ -13,10 +13,10 @@ import { queryClient } from "@/lib/queryClient";
 import { useAppStore } from "@/store";
 import { usePendingJoin } from "@/app/usePendingJoin";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
-import { ClaimInviteSheet } from "@/features/onboarding/ClaimInviteSheet";
-import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
-import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
-import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
+import { ClaimInviteSheet } from "@/features/auth/ClaimInviteSheet";
+import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
+import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
+import { SwitchAccountControl } from "@/features/account/SwitchAccountControl";
 
 const PROOF = "proof-token-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
 

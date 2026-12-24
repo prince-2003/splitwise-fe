@@ -14,9 +14,9 @@ import type {
   RecurringTemplate,
   Settlement,
 } from "@/domain/types";
-import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
-import { AttentionCard } from "@/features/attention/AttentionCard";
-import { flaggedForMe } from "@/features/attention/attentionItems";
+import type { ExpenseFormPrefill } from "@/features/expenses/useExpenseForm";
+import { AttentionCard } from "@/features/expenses/AttentionCard";
+import { flaggedForMe } from "@/features/expenses/attentionItems";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import { ExpensesSection } from "@/features/group/groupLedger/ExpensesSection";
 import { GroupBanners } from "@/features/group/groupLedger/GroupBanners";
@@ -26,7 +26,7 @@ import { KittyPoolCard } from "@/features/group/groupLedger/KittyPoolCard";
 import { LedgerFilters } from "@/features/group/groupLedger/LedgerFilters";
 import { MobileTabs } from "@/features/group/groupLedger/MobileTabs";
 import { NoGroupState } from "@/features/group/groupLedger/NoGroupState";
-import { RecurringTemplatesSection } from "@/features/group/groupLedger/RecurringTemplatesSection";
+import { RecurringTemplatesSection } from "@/features/expenses/RecurringTemplatesSection";
 import { SettlementsSection } from "@/features/group/groupLedger/SettlementsSection";
 import { useLedgerExport } from "@/features/group/groupLedger/useLedgerExport";
 import { useLedgerFilters } from "@/features/group/groupLedger/useLedgerFilters";

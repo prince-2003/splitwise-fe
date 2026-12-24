@@ -6,7 +6,7 @@ import type { IncomingApprovalRequest } from "@/domain/types";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";
-import { RemoveDeviceSheet } from "@/features/banners/RemoveDeviceSheet";
+import { RemoveDeviceSheet } from "@/features/devices/RemoveDeviceSheet";
 
 function normalizeCode(code: string): string {
   return code.replace(/\D+/g, "");

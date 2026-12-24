@@ -8,7 +8,7 @@ import type {
   Person,
   SyncConflict,
 } from "@/domain/types";
-import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
+import type { ExpenseFormPrefill } from "@/features/expenses/useExpenseForm";
 import type { ExternalInvitePromptPayload } from "@/domain/types";
 
 /**

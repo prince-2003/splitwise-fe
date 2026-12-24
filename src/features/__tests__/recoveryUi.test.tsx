@@ -7,8 +7,8 @@ import { useAppStore } from "@/store";
 import type { Group } from "@/domain/types";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
-import { DeviceVerifyView } from "@/features/onboarding/DeviceVerifyView";
-import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
+import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 import * as accountRecovery from "@/lib/accountRecovery";
 
 describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {

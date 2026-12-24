@@ -3,11 +3,11 @@ import type { EmailCodePurpose } from "@/lib/api";
 import {
   EmailCodeFlow,
   type EmailCodeFlowProps,
-} from "@/features/onboarding/EmailCodeFlow";
+} from "@/features/auth/EmailCodeFlow";
 import {
   startEmailCode,
   type StartEmailCodeResult,
-} from "@/features/onboarding/emailCode";
+} from "@/features/auth/emailCode";
 
 export interface EmailCodeSessionProps
   extends Omit<

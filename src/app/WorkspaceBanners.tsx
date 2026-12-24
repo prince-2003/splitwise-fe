@@ -1,8 +1,8 @@
 import type { ComponentProps } from "react";
-import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
-import { ConflictBanner } from "@/features/banners/ConflictBanner";
-import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
-import { SecurityAlertBanner } from "@/features/banners/SecurityAlertBanner";
+import { ApprovalBanners } from "@/features/devices/ApprovalBanners";
+import { ConflictBanner } from "@/features/expenses/ConflictBanner";
+import { EmailVerificationBanner } from "@/features/auth/EmailVerificationBanner";
+import { SecurityAlertBanner } from "@/features/devices/SecurityAlertBanner";
 
 type ApprovalBannersProps = ComponentProps<typeof ApprovalBanners>;
 

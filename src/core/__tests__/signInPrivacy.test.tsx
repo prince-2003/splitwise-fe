@@ -10,7 +10,7 @@ import {
 } from "@/lib/securityAlerts";
 import { useAppStore } from "@/store";
 import { LEGAL_VERSION } from "@/domain/legalVersion";
-import { SecurityAlertBanner } from "@/features/banners/SecurityAlertBanner";
+import { SecurityAlertBanner } from "@/features/devices/SecurityAlertBanner";
 
 function resetStore(overrides: Partial<ReturnType<typeof useAppStore.getState>> = {}) {
   useAppStore.setState({

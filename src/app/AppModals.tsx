@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Settlement } from "@/domain/types";
-import { SignInDevicePicker } from "@/features/banners/RemoveDeviceSheet";
+import { SignInDevicePicker } from "@/features/devices/RemoveDeviceSheet";
 import {
   AddFriendModal,
   ClaimInviteSheet,

@@ -6,7 +6,7 @@ import { useIncomingApprovalsQuery } from "@/lib/useSplitrData";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";
-import { IncomingApprovalCard } from "@/features/banners/IncomingApprovalCard";
+import { IncomingApprovalCard } from "@/features/devices/IncomingApprovalCard";
 import { SHEET_SPRING } from "@/components/motion";
 
 function formatCode(code: string): string {

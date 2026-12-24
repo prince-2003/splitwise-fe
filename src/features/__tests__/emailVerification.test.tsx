@@ -7,12 +7,12 @@ import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
 import type { Group } from "@/domain/types";
-import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
+import { EmailVerificationBanner } from "@/features/auth/EmailVerificationBanner";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { LEGAL_VERSION } from "@/domain/legalVersion";
-import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
-import { EmailVerificationSheet } from "@/features/onboarding/EmailVerificationSheet";
-import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";
+import { EmailCodeFlow } from "@/features/auth/EmailCodeFlow";
+import { EmailVerificationSheet } from "@/features/auth/EmailVerificationSheet";
+import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 import { STORAGE_KEYS } from "@/lib/storageConstants";
 
 const PROOF = "proof-token-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { motion } from "motion/react";
 import { useAppStore } from "@/store";
-import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
-import { startEmailCode } from "@/features/onboarding/emailCode";
-import { RecoveryCodeModal } from "@/features/onboarding/RecoveryCodeModal";
+import { EmailCodeFlow } from "@/features/auth/EmailCodeFlow";
+import { startEmailCode } from "@/features/auth/emailCode";
+import { RecoveryCodeModal } from "@/features/auth/RecoveryCodeModal";
 import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";

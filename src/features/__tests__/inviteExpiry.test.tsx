@@ -6,8 +6,8 @@ import { EXPIRED_INVITE_MESSAGE, formatLinkExpiry } from "@/domain/inviteExpiry"
 import { queryClient } from "@/lib/queryClient";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
-import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
-import { InviteLandingView } from "@/features/onboarding/InviteLandingView";
+import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
+import { InviteLandingView } from "@/features/auth/InviteLandingView";
 
 const mockHookState = vi.hoisted(() => ({
   groups: [] as Group[],

@@ -29,7 +29,7 @@ import { MainContent } from "@/app/MainContent";
 import { WorkspaceBanners } from "@/app/WorkspaceBanners";
 import { useAddExpenseAccess } from "@/app/useAddExpenseAccess";
 import { SwUpdateBanner } from "@/app/SwUpdateBanner";
-import { useAuthFlowState } from "@/app/useAuthFlowState";
+import { useAuthFlowState } from "@/features/auth/useAuthFlowState";
 import { useDraftRestore } from "@/app/useDraftRestore";
 import { usePendingJoin } from "@/app/usePendingJoin";
 import { useApprovalDeepLink } from "@/app/useApprovalDeepLink";

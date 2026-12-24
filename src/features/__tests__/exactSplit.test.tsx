@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/store";
-import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
+import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
 
 const mockData = vi.hoisted(() => ({
   groups: [{ id: "g1", name: "Goa", category: "trip", memberIds: ["u1", "u2", "u3", "u4"] }],

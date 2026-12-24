@@ -2,7 +2,7 @@ import { useCallback, useMemo } from "react";
 import { AnimatePresence } from "motion/react";
 import { useAppStore } from "@/store";
 import type { Expense, Person } from "@/domain/types";
-import { ExpenseRow } from "@/features/group/ExpenseRow";
+import { ExpenseRow } from "@/features/expenses/ExpenseRow";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { EmptyArt } from "@/components/EmptyArt";

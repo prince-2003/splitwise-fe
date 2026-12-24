@@ -1,6 +1,6 @@
 import { useAppStore } from "@/store";
-import { SwitchAccountControl } from "@/features/shell/SwitchAccountControl";
-import { ThemeSwitch } from "@/features/shell/ThemeSwitch";
+import { SwitchAccountControl } from "@/features/account/SwitchAccountControl";
+import { ThemeSwitch } from "@/features/account/ThemeSwitch";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Icon } from "@/components/Icon";
 

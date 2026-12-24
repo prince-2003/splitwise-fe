@@ -2,9 +2,9 @@ import { useEffect, useRef } from "react";
 import { clearDraft, readDraft, STORAGE_KEYS } from "@/lib/storageConstants";
 import { useAppStore } from "@/store";
 import type { Expense, Group } from "@/domain/types";
-import type { ExpenseDraft } from "@/hooks/useExpenseForm";
-import type { GroupDraft } from "@/features/modals/CreateGroupModal";
-import type { SettleDraft } from "@/features/modals/SettleModal";
+import type { ExpenseDraft } from "@/features/expenses/useExpenseForm";
+import type { GroupDraft } from "@/features/groups/CreateGroupModal";
+import type { SettleDraft } from "@/features/settlements/SettleModal";
 import type { Overlays } from "@/app/useOverlays";
 
 /** Re-opens the form that had an unsaved draft when the app was reloaded. */

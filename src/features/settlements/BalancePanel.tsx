@@ -23,7 +23,7 @@ import { CurrencyText } from "@/components/CurrencyText";
 import { EmptyArt } from "@/components/EmptyArt";
 import { Icon } from "@/components/Icon";
 import { FADE_TRANSITION } from "@/components/motion";
-import { SimplifySwitch } from "@/features/shell/SimplifySwitch";
+import { SimplifySwitch } from "@/features/settlements/SimplifySwitch";
 import {
   PendingSettlementsList,
 } from "@/features/settlements/PendingSettlements";

@@ -16,10 +16,10 @@ import {
   registerPendingSwUpdate,
   SW_APPLYING_EVENT,
 } from "@/lib/swUpdate";
-import { CreateGroupModal } from "@/features/modals/CreateGroupModal";
-import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
-import { SettleModal } from "@/features/modals/SettleModal";
-import type { ExpenseDraft } from "@/hooks/useExpenseForm";
+import { CreateGroupModal } from "@/features/groups/CreateGroupModal";
+import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
+import { SettleModal } from "@/features/settlements/SettleModal";
+import type { ExpenseDraft } from "@/features/expenses/useExpenseForm";
 
 const mockData = vi.hoisted(() => ({
   groups: [

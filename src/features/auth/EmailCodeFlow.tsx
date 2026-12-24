@@ -16,7 +16,7 @@ import {
   type EmailErrorInfo,
 } from "@/lib/api";
 import type { LoginOutcome } from "@/store/types";
-import { startEmailCode } from "@/features/onboarding/emailCode";
+import { startEmailCode } from "@/features/auth/emailCode";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
 

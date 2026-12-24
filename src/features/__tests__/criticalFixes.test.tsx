@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { queryClient } from "@/lib/queryClient";
 import { useAppStore } from "@/store";
-import { ApprovalBanners } from "@/features/banners/ApprovalBanners";
+import { ApprovalBanners } from "@/features/devices/ApprovalBanners";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ConfirmAction } from "@/components/ConfirmAction";
 

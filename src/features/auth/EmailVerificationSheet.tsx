@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useAppStore } from "@/store";
-import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
+import { EmailCodeSession } from "@/features/auth/EmailCodeSession";
 import { BottomSheet } from "@/components/BottomSheet";
 
 /**

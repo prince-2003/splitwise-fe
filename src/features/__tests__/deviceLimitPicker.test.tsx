@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/api";
 import { useAppStore } from "@/store";
-import { IncomingApprovalCard } from "@/features/banners/IncomingApprovalCard";
+import { IncomingApprovalCard } from "@/features/devices/IncomingApprovalCard";
 
 const devices = [
   { kid: "kid-old", label: "Old laptop", lastUsedAt: "2026-01-05T10:00:00.000Z" },

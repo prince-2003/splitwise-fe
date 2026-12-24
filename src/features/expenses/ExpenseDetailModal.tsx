@@ -10,7 +10,7 @@ import {
 import {
   ExpenseConfirmationPanel,
   ExpenseStatusBadge,
-} from "@/features/group/ExpenseConfirmation";
+} from "@/features/expenses/ExpenseConfirmation";
 import { isTokenForUser, useAppStore } from "@/store";
 import type { Expense } from "@/domain/types";
 import { useSplitrData } from "@/lib/useSplitrData";

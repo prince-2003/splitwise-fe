@@ -1,6 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useAuthFlowState } from "@/app/useAuthFlowState";
+import { useAuthFlowState } from "@/features/auth/useAuthFlowState";
 import type { Person } from "@/domain/types";
 
 function mockMedia(matching: string[]) {

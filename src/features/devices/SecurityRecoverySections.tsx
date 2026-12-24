@@ -7,12 +7,12 @@ import { formatShortDate } from "@/domain/ledger";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
-import { RecoveryEmailForm } from "@/features/onboarding/RecoveryEmailForm";
+import { RecoveryEmailForm } from "@/features/auth/RecoveryEmailForm";
 import {
   useAccountPasskeysQuery,
   useAccountRecoveryCodesStatusQuery,
   useAccountRecoveryEmailQuery,
-} from "@/hooks/useAccountRecoveryQueries";
+} from "@/features/auth/useAccountRecoveryQueries";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { ConfirmAction } from "@/components/ConfirmAction";

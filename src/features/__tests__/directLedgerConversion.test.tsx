@@ -10,7 +10,7 @@ import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { DashboardView } from "@/features/dashboard/DashboardView";
 import { FriendsView } from "@/features/friends/FriendsView";
 import { FriendDetailModal } from "@/features/modals/FriendDetailModal";
-import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
+import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
 import { Sidebar } from "@/features/shell/Sidebar";
 
 const mockHookState = vi.hoisted(() => ({

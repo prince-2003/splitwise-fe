@@ -15,9 +15,9 @@ import { ActivityView } from "@/features/activity/ActivityView";
 import { AccountView } from "@/features/account/AccountView";
 import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
 import { GroupLedgerView } from "@/features/group/GroupLedgerView";
-import { DeleteAccountModal } from "@/features/modals/DeleteAccountModal";
-import { ExpenseFormModal } from "@/features/modals/ExpenseFormModal";
-import { GroupShareMembersModal } from "@/features/modals/GroupShareMembersModal";
+import { DeleteAccountModal } from "@/features/account/DeleteAccountModal";
+import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
+import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
 import { RightInspector } from "@/features/shell/RightInspector";
 import { Sidebar } from "@/features/shell/Sidebar";
 

@@ -17,14 +17,14 @@ import {
   useAppStore,
 } from "@/store";
 import type { DebtEdge, Expense, Group, Person, Settlement } from "@/domain/types";
-import { AttentionCard } from "@/features/attention/AttentionCard";
-import { flaggedForMe } from "@/features/attention/attentionItems";
+import { AttentionCard } from "@/features/expenses/AttentionCard";
+import { flaggedForMe } from "@/features/expenses/attentionItems";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import {
   useAccountPasskeysQuery,
   useAccountRecoveryCodesStatusQuery,
   useAccountRecoveryEmailQuery,
-} from "@/hooks/useAccountRecoveryQueries";
+} from "@/features/auth/useAccountRecoveryQueries";
 import { useAccountKeyReady } from "@/lib/useSplitrData";
 import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
