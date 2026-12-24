@@ -1,0 +1,509 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`expense form starting values > editing 1`] = `
+{
+  "amount": "90",
+  "category": "food",
+  "date": "2026-03-04",
+  "exact": {
+    "u1": "60",
+    "u2": "30",
+    "u3": "",
+  },
+  "exactTyped": [
+    "u1",
+    "u2",
+  ],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+    "u3": false,
+  },
+  "kind": "standard",
+  "label": "Allocated 100%",
+  "method": "exact",
+  "notes": "late",
+  "paidBy": "u2",
+  "pct": {
+    "u1": "50.00",
+    "u2": "50.00",
+  },
+  "pctTyped": [],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "Dinner",
+}
+`;
+
+exports[`expense form starting values > kitty top up gives it all to the holder 1`] = `
+{
+  "amount": "",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g2",
+  "included": {
+    "u1": false,
+    "u2": true,
+  },
+  "kind": "kitty_topup",
+  "label": "100% allocated",
+  "method": "percentage",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "0",
+    "u2": "100",
+  },
+  "pctTyped": [
+    "u1",
+    "u2",
+  ],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+  },
+  "source": "personal",
+  "title": "",
+}
+`;
+
+exports[`expense form starting values > new expense 1`] = `
+{
+  "amount": "",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+    "u3": true,
+  },
+  "kind": "standard",
+  "label": "Select members",
+  "method": "equal",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "33.34",
+    "u2": "33.33",
+    "u3": "33.33",
+  },
+  "pctTyped": [],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "",
+}
+`;
+
+exports[`expense form starting values > prefill: 100% to one person 1`] = `
+{
+  "amount": "50",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g1",
+  "included": {
+    "u1": false,
+    "u2": true,
+    "u3": false,
+  },
+  "kind": "standard",
+  "label": "100% allocated",
+  "method": "percentage",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "0",
+    "u2": "100",
+    "u3": "0",
+  },
+  "pctTyped": [
+    "u1",
+    "u2",
+    "u3",
+  ],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "Top up",
+}
+`;
+
+exports[`expense form starting values > prefill: equal 1`] = `
+{
+  "amount": "100",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+    "u3": false,
+  },
+  "kind": "standard",
+  "label": "₹50 / person",
+  "method": "equal",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "50.00",
+    "u2": "50.00",
+  },
+  "pctTyped": [],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "",
+}
+`;
+
+exports[`expense form starting values > prefill: exact 1`] = `
+{
+  "amount": "100",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {
+    "u1": "40",
+    "u2": "60",
+    "u3": "",
+  },
+  "exactTyped": [
+    "u1",
+    "u2",
+  ],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+    "u3": false,
+  },
+  "kind": "standard",
+  "label": "Allocated 100%",
+  "method": "exact",
+  "notes": "n",
+  "paidBy": "u2",
+  "pct": {
+    "u1": "50.00",
+    "u2": "50.00",
+  },
+  "pctTyped": [],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "",
+}
+`;
+
+exports[`expense form starting values > prefill: no splits 1`] = `
+{
+  "amount": "",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g2",
+  "included": {
+    "u1": true,
+    "u2": true,
+  },
+  "kind": "kitty_topup",
+  "label": "Select members",
+  "method": "equal",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "50.00",
+    "u2": "50.00",
+  },
+  "pctTyped": [],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+  },
+  "source": "personal",
+  "title": "",
+}
+`;
+
+exports[`expense form starting values > prefill: percentage 1`] = `
+{
+  "amount": "",
+  "category": "transport",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+    "u3": false,
+  },
+  "kind": "standard",
+  "label": "100% allocated",
+  "method": "percentage",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "40",
+    "u2": "60",
+    "u3": "0",
+  },
+  "pctTyped": [
+    "u1",
+    "u2",
+    "u3",
+  ],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "1",
+    "u2": "1",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "Cab",
+}
+`;
+
+exports[`expense form starting values > prefill: shares 1`] = `
+{
+  "amount": "",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {},
+  "exactTyped": [],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+    "u3": false,
+  },
+  "kind": "standard",
+  "label": "100 total shares",
+  "method": "shares",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "50.00",
+    "u2": "50.00",
+  },
+  "pctTyped": [],
+  "repeat": "false/monthly",
+  "shares": {
+    "u1": "40",
+    "u2": "60",
+    "u3": "1",
+  },
+  "source": "personal",
+  "title": "",
+}
+`;
+
+exports[`expense form starting values > restores a draft saved before exactTyped and pctTyped existed 1`] = `
+{
+  "amount": "12",
+  "category": "other",
+  "date": "2026-05-06",
+  "exact": {
+    "u1": "5",
+  },
+  "exactTyped": [],
+  "groupId": "g1",
+  "included": {
+    "u1": true,
+    "u2": true,
+  },
+  "kind": "standard",
+  "label": "100% allocated",
+  "method": "percentage",
+  "notes": "",
+  "paidBy": "u1",
+  "pct": {
+    "u1": "70",
+    "u2": "30",
+  },
+  "pctTyped": [
+    "u1",
+    "u2",
+  ],
+  "repeat": "false/monthly",
+  "shares": {},
+  "source": "personal",
+  "title": "Old draft",
+}
+`;
+
+exports[`expense form starting values > saves a repeating exact split 1`] = `
+[
+  [
+    {
+      "amount": 100,
+      "cadence": "monthly",
+      "category": "stay",
+      "dayOfMonth": 6,
+      "expenseDate": "2026-05-06",
+      "groupId": "g1",
+      "notes": undefined,
+      "paidBy": "u1",
+      "repeatMonthly": true,
+      "splitMethod": "exact",
+      "splits": [
+        {
+          "personId": "u1",
+          "share": 33.34,
+        },
+        {
+          "personId": "u2",
+          "share": 33.33,
+        },
+        {
+          "personId": "u3",
+          "share": 33.33,
+        },
+      ],
+      "templateSplits": [
+        {
+          "personId": "u1",
+          "share": 33.34,
+        },
+        {
+          "personId": "u2",
+          "share": 33.33,
+        },
+        {
+          "personId": "u3",
+          "share": 33.33,
+        },
+      ],
+      "title": "Rent",
+    },
+  ],
+]
+`;
+
+exports[`expense form starting values > saves a repeating percentage split 1`] = `
+[
+  [
+    {
+      "amount": 100,
+      "cadence": "monthly",
+      "category": "stay",
+      "dayOfMonth": 6,
+      "expenseDate": "2026-05-06",
+      "groupId": "g1",
+      "notes": undefined,
+      "paidBy": "u1",
+      "repeatMonthly": true,
+      "splitMethod": "percentage",
+      "splits": [
+        {
+          "personId": "u1",
+          "share": 33.34,
+        },
+        {
+          "personId": "u2",
+          "share": 33.33,
+        },
+        {
+          "personId": "u3",
+          "share": 33.33,
+        },
+      ],
+      "templateSplits": [
+        {
+          "personId": "u1",
+          "share": 33.34,
+        },
+        {
+          "personId": "u2",
+          "share": 33.33,
+        },
+        {
+          "personId": "u3",
+          "share": 33.33,
+        },
+      ],
+      "title": "Rent",
+    },
+  ],
+]
+`;
+
+exports[`expense form starting values > saves a repeating shares split 1`] = `
+[
+  [
+    {
+      "amount": 100,
+      "cadence": "monthly",
+      "category": "stay",
+      "dayOfMonth": 6,
+      "expenseDate": "2026-05-06",
+      "groupId": "g1",
+      "notes": undefined,
+      "paidBy": "u1",
+      "repeatMonthly": true,
+      "splitMethod": "shares",
+      "splits": [
+        {
+          "personId": "u1",
+          "share": 33.33,
+        },
+        {
+          "personId": "u2",
+          "share": 33.33,
+        },
+        {
+          "personId": "u3",
+          "share": 33.34,
+        },
+      ],
+      "templateSplits": [
+        {
+          "personId": "u1",
+          "share": 1,
+        },
+        {
+          "personId": "u2",
+          "share": 1,
+        },
+        {
+          "personId": "u3",
+          "share": 1,
+        },
+      ],
+      "title": "Rent",
+    },
+  ],
+]
+`;
