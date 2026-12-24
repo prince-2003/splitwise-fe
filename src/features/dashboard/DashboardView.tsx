@@ -750,7 +750,7 @@ export function DashboardView({
                         {expenseStatusOf(e) === "rejected" ? "Rejected" : "Pending"}
                       </StatusTag>
                     ) : Math.abs(impact) < 0.01 ? (
-                      <span className="font-mono text-mono-md text-light-on-surface-muted block">
+                      <span className="text-mono-md text-light-on-surface-muted block">
                         <span aria-hidden="true">—</span>
                         <span className="sr-only">No change for you</span>
                       </span>

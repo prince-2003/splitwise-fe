@@ -49,7 +49,7 @@ export function SidebarNav({
           animate={{ opacity: 1 }}
           transition={FADE_TRANSITION}
         >
-          <p className="px-2.5 pb-1 text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
+          <p className="px-2.5 pb-1 text-caption leading-4 font-semibold text-light-on-surface-muted">
             Workspace
           </p>
         </motion.div>

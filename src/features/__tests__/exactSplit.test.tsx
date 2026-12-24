@@ -92,4 +92,12 @@ describe("exact split fills in the amounts nobody typed", () => {
     fireEvent.blur(pct("Bala"));
     expect(all()).toEqual(["40", "20.00", "20.00", "20.00"]);
   });
+
+  it("names the dropdowns with the chosen value and makes each box focus its input", () => {
+    expect(screen.getByRole("button", { name: "Group: Goa" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Paid by: Asha (You)" })).toBeInTheDocument();
+    expect(field("Asha").closest("label")).not.toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /percent/i }));
+    expect(screen.getByLabelText("Percentage for Asha").closest("label")).not.toBeNull();
+  });
 });

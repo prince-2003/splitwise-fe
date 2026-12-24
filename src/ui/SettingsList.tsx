@@ -27,7 +27,7 @@ export function SettingsSection({
       <div className="flex items-center justify-between gap-2 px-1 min-h-[32px]">
         <h2
           id={titleId}
-          className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted"
+          className="text-label-sm font-semibold text-light-on-surface-muted"
         >
           {title}
         </h2>

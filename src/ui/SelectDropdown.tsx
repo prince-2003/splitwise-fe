@@ -178,7 +178,8 @@ export function SelectDropdown({
         id={id}
         type="button"
         disabled={disabled}
-        aria-label={ariaLabel}
+        // A label replaces the button's text, so it has to carry the value too.
+        aria-label={selected ? `${ariaLabel}: ${selected.label}` : ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-controls={open ? listboxId : undefined}

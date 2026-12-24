@@ -72,7 +72,7 @@ export function SidebarGroups({
           </div>
         ) : (
           <div className="flex items-center justify-between px-2.5">
-            <p className="text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted">
+            <p className="text-caption leading-4 font-semibold text-light-on-surface-muted">
               Groups
             </p>
             <button
@@ -200,7 +200,7 @@ export function SidebarGroups({
                 type="button"
                 aria-expanded={archivedOpen}
                 onClick={() => setArchivedOpen((prev) => !prev)}
-                className="w-full min-h-tap md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
+                className="w-full min-h-tap md:min-h-[34px] px-2.5 rounded-lg flex items-center justify-between gap-2 text-caption leading-4 font-semibold text-light-on-surface-muted hover:text-light-on-surface hover:bg-light-surface-subtle transition-colors cursor-pointer"
               >
                 <span>Archived ({archivedVisibleGroups.length})</span>
                 <Icon

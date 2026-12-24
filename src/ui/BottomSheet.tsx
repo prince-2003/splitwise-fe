@@ -145,7 +145,7 @@ export function BottomSheet({
               <div className="w-9 h-1 rounded-full bg-light-outline-strong" />
             </div>
 
-            <header className="px-5 py-3 md:py-4 border-b border-warm-stone flex items-center justify-between gap-3 shrink-0">
+            <div className="px-5 py-3 md:py-4 border-b border-warm-stone flex items-center justify-between gap-3 shrink-0">
               <div className="min-w-0 flex-1">
                 <h2
                   id={titleId}
@@ -178,7 +178,7 @@ export function BottomSheet({
                   )}
                 </div>
               )}
-            </header>
+            </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom,0px)] md:pb-0 flex flex-col">
               {children}

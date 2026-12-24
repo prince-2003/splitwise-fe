@@ -302,7 +302,7 @@ export function WelcomeEntryView({
             >
               <div className="px-4 py-3 border-b border-warm-stone bg-alabaster/70 flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <span className="text-caption leading-4 font-semibold uppercase tracking-wider text-light-on-surface-muted block">
+                  <span className="text-caption leading-4 font-semibold text-light-on-surface-muted block">
                     Ledger Specimen
                   </span>
                   <p className="text-title-md font-semibold text-light-on-surface truncate">
@@ -358,7 +358,7 @@ export function WelcomeEntryView({
 
               <div className="px-4 py-2.5 border-t border-warm-stone bg-light-surface-subtle/60 flex items-center justify-between gap-2 text-label-sm">
                 <span className="text-light-on-surface-muted">Simplified net</span>
-                <span className="font-mono text-mono-sm font-semibold text-light-on-surface">
+                <span className="text-mono-sm font-semibold text-light-on-surface">
                   1 transfer settles all
                 </span>
               </div>

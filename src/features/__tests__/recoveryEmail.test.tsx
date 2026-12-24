@@ -294,8 +294,8 @@ describe("recovery email on the Devices page", () => {
       .mockRejectedValueOnce(apiError("EMAIL_CODE_INVALID"))
       .mockResolvedValue({ maskedEmail: "r•••i@example.com", addedAt: "2026-12-23T00:00:00.000Z" });
     render(<SecurityRecoverySections hasTrustedAccountAccess />);
-    await screen.findByRole("button", { name: "Add recovery email" });
-    await click("Add recovery email");
+    await screen.findByRole("button", { name: "Add email for account recovery" });
+    await click("Add email for account recovery");
     expect(screen.getByText(/a code sent to this address signs you in/)).toBeInTheDocument();
     type("Recovery email", BACKUP);
     await click("Send code");
@@ -322,7 +322,7 @@ describe("recovery email on the Devices page", () => {
     expect(remove).not.toHaveBeenCalled();
     await click("Confirm");
     expect(remove).toHaveBeenCalledWith("u1", expect.any(String));
-    expect(await screen.findByRole("button", { name: "Add recovery email" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Add email for account recovery" })).toBeInTheDocument();
   });
 
   it("says so when the status cannot be loaded, and offers a retry", async () => {
@@ -333,7 +333,7 @@ describe("recovery email on the Devices page", () => {
     render(<SecurityRecoverySections hasTrustedAccountAccess />);
     await screen.findByRole("button", { name: "Check recovery email again" });
     await click("Check recovery email again");
-    expect(await screen.findByRole("button", { name: "Add recovery email" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Add email for account recovery" })).toBeInTheDocument();
     expect(get).toHaveBeenCalledTimes(2);
   });
 

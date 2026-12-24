@@ -310,7 +310,7 @@ export function ActivityView({
                 type="button"
                 aria-pressed={active}
                 onClick={() => setFilter(opt.id)}
-                className={`min-h-tap md:min-h-control-sm px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+                className={`min-h-tap md:min-h-control-sm min-w-tap md:min-w-0 px-3.5 rounded-full text-label-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                   active
                     ? "bg-obsidian text-on-obsidian"
                     : "bg-light-surface-subtle text-light-on-surface-muted hover:text-light-on-surface"
@@ -327,7 +327,7 @@ export function ActivityView({
       {incomingReminders.length > 0 && (
         <section aria-label="Payment reminders" className="space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
+            <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
               Reminders
             </h2>
           </div>
@@ -450,7 +450,7 @@ export function ActivityView({
               aria-label={group.label}
               className="space-y-2"
             >
-              <h2 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
+              <h2 className="text-label-sm font-semibold text-light-on-surface-muted">
                 {group.label}
               </h2>
 
@@ -495,7 +495,7 @@ export function ActivityView({
                         <button
                           type="button"
                           onClick={() => setActiveNav("group", s.groupId)}
-                          className="w-full flex items-center gap-3 min-w-0 rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
+                          className="w-full min-h-tap flex items-center gap-3 min-w-0 rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
                         >
                           <div
                             className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full flex items-center justify-center shrink-0 ${
@@ -633,7 +633,7 @@ export function ActivityView({
                             currentUserId={currentUserId}
                           />
                         ) : Math.abs(impact) < 0.01 ? (
-                          <span className="font-mono text-mono-md text-light-on-surface-muted block">
+                          <span className="text-mono-md text-light-on-surface-muted block">
                             <span aria-hidden="true">—</span>
                             <span className="sr-only">No change for you</span>
                           </span>

@@ -464,7 +464,7 @@ function RecoveryEmailRow({ userId }: { userId: string }) {
               <Button
                 variant="secondary"
                 size="sm"
-                aria-label="Add recovery email"
+                aria-label="Add email for account recovery"
                 onClick={() => setEditing(true)}
                 className="!px-3.5"
               >

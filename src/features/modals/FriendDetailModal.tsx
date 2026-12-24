@@ -187,7 +187,7 @@ export function FriendDetailModal({
           />
 
           <section aria-label="Balances by group" className="space-y-2">
-            <h3 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
+            <h3 className="text-label-sm font-semibold text-light-on-surface-muted">
               By group
             </h3>
             {groupRows.length === 0 ? (
@@ -267,7 +267,7 @@ export function FriendDetailModal({
           {/* Last 5 Shared Expenses */}
           {recentSharedExpenses.length > 0 && (
             <section aria-label="Recent shared expenses" className="space-y-2">
-              <h3 className="text-label-sm font-semibold uppercase tracking-wider text-light-on-surface-muted">
+              <h3 className="text-label-sm font-semibold text-light-on-surface-muted">
                 Recent shared expenses
               </h3>
               <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone overflow-hidden">

@@ -651,6 +651,7 @@ export function GroupShareMembersModal({
                   </div>
                 ) : (
                   <QRCodeSVG
+                    title="QR code to join the group"
                     value={link}
                     size={152}
                     fgColor={QR_FG}
@@ -722,7 +723,7 @@ export function GroupShareMembersModal({
             } md:col-span-7 flex-col gap-3`}
           >
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-label-sm uppercase tracking-wider text-light-on-surface-muted">
+              <h3 className="text-label-sm text-light-on-surface-muted">
                 Members ({memberRows.length})
               </h3>
               {hasWriteAccess && onAddMember && (

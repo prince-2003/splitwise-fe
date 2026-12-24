@@ -45,7 +45,7 @@ function SlideSplitReceipt({ onInteract }: SlideSplitReceiptProps) {
     <Card variant="elevated" padding="none" className="w-full overflow-hidden">
       <div className="px-4 py-[clamp(0.45rem,1.1dvh,0.75rem)] border-b border-warm-stone bg-alabaster/80 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <span className="text-caption font-semibold uppercase tracking-wider text-light-on-surface-muted block">
+          <span className="text-caption font-semibold text-light-on-surface-muted block">
             Ledger Receipt
           </span>
           <p className="text-title-md font-semibold text-obsidian truncate">

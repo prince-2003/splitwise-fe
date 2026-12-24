@@ -85,6 +85,7 @@ export function RecoverMemberModal({
               </div>
             ) : url ? (
               <QRCodeSVG
+                title="QR code to recover this member"
                 value={url}
                 size={152}
                 fgColor={QR_FG}

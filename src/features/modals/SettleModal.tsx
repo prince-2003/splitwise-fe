@@ -339,7 +339,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
               *
             </span>
           </label>
-          <div className="flex items-center bg-alabaster border border-light-outline-input rounded-xl px-4 py-3 focus-within:border-obsidian focus-within:ring-1 focus-within:ring-obsidian">
+          <label className="flex items-center bg-alabaster border border-light-outline-input rounded-xl px-4 py-3 focus-within:border-obsidian focus-within:ring-1 focus-within:ring-obsidian">
             <span
               aria-hidden="true"
               className="text-mono-xl text-light-on-surface-muted mr-2 select-none"
@@ -361,7 +361,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
               placeholder="0.00"
               className="w-full bg-transparent border-0 p-0 text-mono-xl text-light-on-surface placeholder:text-light-on-surface-muted/50 focus:outline-none focus:ring-0"
             />
-          </div>
+          </label>
           {maxAmount > 0 && (
             <p className="text-body-sm text-light-on-surface-muted">
               Up to{" "}
@@ -427,6 +427,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                     style={{ backgroundColor: QR_BG }}
                   >
                     <QRCodeSVG
+                      title="UPI payment QR code"
                       value={upiQrPayload}
                       size={128}
                       fgColor={QR_FG}
@@ -456,6 +457,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                         style={{ backgroundColor: QR_BG }}
                       >
                         <QRCodeSVG
+                          title="UPI payment QR code"
                           value={upiQrPayload}
                           size={128}
                           fgColor={QR_FG}

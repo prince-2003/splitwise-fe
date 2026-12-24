@@ -77,6 +77,7 @@ export function ExpensesSection({
 
   return (
     <section aria-label="Group expenses" className="space-y-3">
+      <h2 className="sr-only">Expenses</h2>
       <SkeletonHandoff
         loading={isLoading && filteredExpenses.length === 0}
         skeleton={<LedgerSkeletonRows count={4} />}

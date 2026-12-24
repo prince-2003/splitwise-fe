@@ -219,14 +219,14 @@ export function FriendsView({
                         {net > 0.01 ? (
                           <span className="text-body-sm text-light-success">
                             Owes you{" "}
-                            <span className="font-mono font-semibold whitespace-nowrap">
+                            <span className="font-semibold whitespace-nowrap">
                               {formatINR(net)}
                             </span>
                           </span>
                         ) : net < -0.01 ? (
                           <span className="text-body-sm text-light-error">
                             You owe{" "}
-                            <span className="font-mono font-semibold whitespace-nowrap">
+                            <span className="font-semibold whitespace-nowrap">
                               {formatINR(Math.abs(net))}
                             </span>
                           </span>

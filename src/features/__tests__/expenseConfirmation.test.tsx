@@ -257,7 +257,7 @@ describe("payer-confirmed expenses (UI)", () => {
   it("warns in the form that another payer must confirm", () => {
     renderWithQuery(<ExpenseFormModal isOpen={true} onClose={vi.fn()} />);
     expect(screen.queryByTestId("pending-payer-note")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Paid by" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Paid by:/ }));
     fireEvent.click(screen.getByRole("option", { name: "Bob" }));
     expect(screen.getByTestId("pending-payer-note")).toHaveTextContent(
       "Bob confirms it before it counts."

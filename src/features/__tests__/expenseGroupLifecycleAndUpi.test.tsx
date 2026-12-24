@@ -189,7 +189,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     });
 
     // Change Paid by to Bob -> provenance helper shows
-    fireEvent.click(screen.getByRole("button", { name: "Paid by" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Paid by:/ }));
     fireEvent.click(screen.getByRole("option", { name: "Bob" }));
     expect(
       screen.getByText(/Bob confirms it before it counts/i)
@@ -674,7 +674,7 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     );
 
     // SelectDropdown keyboard navigation + aria-activedescendant
-    const trigger = screen.getByRole("button", { name: "Choose member" });
+    const trigger = screen.getByRole("button", { name: /^Choose member/ });
     fireEvent.keyDown(trigger, { key: "ArrowDown" });
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(trigger.getAttribute("aria-activedescendant")).toBeTruthy();
