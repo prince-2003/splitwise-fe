@@ -196,7 +196,7 @@ describe("signing in with a recovery email", () => {
     vi.spyOn(api, "requestEmailCode").mockResolvedValue(SENT);
     const onUnlocked = vi.fn();
     render(<DeviceVerifyView onUnlocked={onUnlocked} />);
-    await click(/have my devices/);
+    await click("Email me a code instead");
     await click("Try another way");
     await click("Try another way");
     return onUnlocked;

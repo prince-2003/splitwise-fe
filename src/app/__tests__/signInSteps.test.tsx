@@ -4,7 +4,7 @@ import * as webAuthn from "@simplewebauthn/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "@/app/App";
 import { api, ApiError } from "@/lib/api";
-import { clearAllDeviceKeys, getAccountKeyKid } from "@/lib/deviceAuth";
+import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid } from "@/lib/deviceAuth";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
@@ -105,13 +105,44 @@ async function toApproval() {
   await heading("Approve on another device");
 }
 async function enterEmailedCode() {
-  await click("I don't have my devices");
+  await click("Email me a code instead");
   fireEvent.change(await screen.findByLabelText("6-digit code"), { target: { value: "482916" } });
   await click("Verify");
 }
 const signedIn = () => waitFor(() => expect(st()).toMatchObject({ accountKeyTrusted: true, currentUser: { id: "u1" } }));
 
 describe("signing in, one step at a time", () => {
+  const removeThisBrowser = async (others: typeof devices) => {
+    vi.spyOn(api, "cancelAccountLinks").mockResolvedValue({ cancelled: 0 });
+    vi.spyOn(api, "revokeAccountDevice").mockResolvedValue(undefined as never);
+    useAppStore.setState({ currentUser: { id: "u1", name: "Asha", email: EMAIL }, accountKeyTrusted: true });
+    await exportAccountPublicKeyJwk();
+    devices = [{ kid: (await getAccountKeyKid())!, label: "This laptop", addedAt: null }, ...others];
+    await st().signOutDevice();
+  };
+  const startSignIn = async () => {
+    openApp();
+    fireEvent.click(await screen.findByRole("button", { name: "Sign in" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Try another way" }));
+    type("Email address", EMAIL);
+    await click("Continue");
+  };
+
+  it("goes straight to the email code after this browser removed the last device", async () => {
+    await removeThisBrowser([]);
+    // Signed out of a shared computer: the address itself must not stay behind.
+    expect(JSON.stringify(localStorage)).not.toContain(EMAIL);
+    await startSignIn();
+    await heading("Use your email");
+    expect(approval).not.toHaveBeenCalled();
+  });
+
+  it("still offers approval first when another device remains", async () => {
+    await removeThisBrowser([{ kid: "kid-phone", label: "Phone", addedAt: null }]);
+    await startSignIn();
+    await heading("Approve on another device");
+  });
+
   it("scenario 2: a new phone with the synced passkey needs only the passkey", async () => {
     vi.spyOn(api, "getPasskeyLoginOptions").mockResolvedValue({ challengeId: "c1", options: { challenge: "abc" } });
     vi.mocked(webAuthn.startAuthentication).mockResolvedValue({ id: "cred" } as never);
@@ -205,7 +236,7 @@ describe("signing in, one step at a time", () => {
 
   it("scenario 8: without the main inbox, the main address and the recovery email are enough", async () => {
     await toApproval();
-    await click("I don't have my devices");
+    await click("Email me a code instead");
     await screen.findByLabelText("6-digit code");
     await click("Try another way");
     await heading("Use a backup code");

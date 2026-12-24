@@ -17,6 +17,7 @@ export const createIdentityActions: StateCreator<
     | "currentUser"
     | "accountKeyTrusted"
     | "oneMoreStep"
+    | "noDeviceLeft"
     | "askAboutOldDevice"
     | "accountKeyOwnerEmail"
     | "accountKeyOwnerId"
@@ -31,6 +32,8 @@ export const createIdentityActions: StateCreator<
   accountKeyTrusted: false,
 
   oneMoreStep: null,
+
+  noDeviceLeft: false,
 
   askAboutOldDevice: false,
 

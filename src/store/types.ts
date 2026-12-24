@@ -118,6 +118,8 @@ export interface SessionSlice {
   startApprovalSignIn: (email: string, oneMoreStep?: OneMoreStep) => Promise<LoginOutcome>;
   /** The emailed code was right but the account is protected: what it can still use. In memory only. */
   oneMoreStep: OneMoreStep | null;
+  /** This browser removed the last device, so sign-in starts at the email code. */
+  noDeviceLeft: boolean;
   /** Signed in without a device or passkey: ask whether the old device is still theirs. In memory only. */
   askAboutOldDevice: boolean;
   /** One-tap switch to an account remembered on this browser (no approval). */

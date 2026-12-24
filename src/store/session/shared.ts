@@ -32,6 +32,7 @@ export function signedOutState(s: AppStore): Partial<AppStore> {
     pendingApprovalRequest: null,
     approvalStatus: null,
     oneMoreStep: null,
+    noDeviceLeft: false,
     askAboutOldDevice: false,
     accountPairingCache: null,
     sentNudgeCooldowns: {},

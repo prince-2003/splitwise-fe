@@ -1,3 +1,4 @@
+import { rememberNoDeviceLeft } from "@/lib/noDeviceHint";
 import { api } from "@/lib/api";
 import {
   clearActiveAccountKeys,
@@ -84,9 +85,13 @@ export const createSignOutActions: StateCreator<
     // Kill any live pairing link while this key can still sign requests.
     await get().cancelAccountPairingLink();
     await dropPushSubscription(user.id);
+    const devices = await api.listAccountDevices(user.id, generateNonce()).catch(() => []);
     // Revoke this device's key on the server, so the stored key can never
     // be used to sign back in from this browser.
     await api.revokeAccountDevice(kid, user.id, generateNonce());
+    if (devices.length === 1 && devices[0].kid === kid && user.email) {
+      await rememberNoDeviceLeft(user.email);
+    }
     clearDraft(STORAGE_KEYS.DRAFT_EXPENSE);
     clearDraft(STORAGE_KEYS.DRAFT_SETTLE);
     clearDraft(STORAGE_KEYS.DRAFT_GROUP);

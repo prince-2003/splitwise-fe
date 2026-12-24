@@ -1,3 +1,4 @@
+import { hasNoDeviceLeft } from "@/lib/noDeviceHint";
 import type { OneMoreStep } from "@/contract";
 import type { DeviceChoice } from "@/domain/deviceLimit";
 import { api } from "@/lib/api";
@@ -328,6 +329,7 @@ export const createSignInActions: StateCreator<
     }
     const pubJwk = await exportAccountPublicKeyJwk();
     const label = getDeviceLabel();
+    const noDeviceLeft = !oneMoreStep && (await hasNoDeviceLeft(normalizedEmail));
     set((s) => ({
       // The server never reveals the stored name/id for an existing account
       // here: both are learned once the device is approved.
@@ -339,11 +341,12 @@ export const createSignInActions: StateCreator<
       accountKeyTrusted: false,
       accountKeyOwnerEmail: normalizedEmail,
       pendingApprovalRequest: null,
-      approvalStatus: oneMoreStep ? null : "waiting",
+      approvalStatus: oneMoreStep || noDeviceLeft ? null : "waiting",
       oneMoreStep: oneMoreStep ?? null,
+      noDeviceLeft,
       ...(s.accountPairingCache ? { accountPairingCache: null } : {}),
     }));
-    if (oneMoreStep) return "needs_approval";
+    if (oneMoreStep || noDeviceLeft) return "needs_approval";
     await requestApprovalFor(get, set, normalizedEmail, pubJwk, label);
     // Could not ask: the screen offers to try again.
     if (!get().pendingApprovalRequest && get().approvalStatus === "waiting") {

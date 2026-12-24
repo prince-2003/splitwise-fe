@@ -31,7 +31,7 @@ const COPY: Record<Step, { title: string; text: string }> = {
   passkey: { title: "Use your passkey", text: "Your fingerprint, face or screen lock." },
   approve: {
     title: "Approve on another device",
-    text: "Enter this code on a device where you're signed in.",
+    text: "Have a signed-in device? Enter this code on it.",
   },
   code: { title: "Use your email", text: "We send a code to your account's email address." },
   backup: { title: "Use a backup code", text: "One of the codes you saved from the Devices page." },
@@ -57,6 +57,7 @@ export function DeviceVerifyView({
   const pendingApprovalRequest = useAppStore((s) => s.pendingApprovalRequest);
   const approvalStatus = useAppStore((s) => s.approvalStatus);
   const oneMoreStep = useAppStore((s) => s.oneMoreStep);
+  const noDeviceLeft = useAppStore((s) => s.noDeviceLeft);
   const resendOutgoingApproval = useAppStore((s) => s.resendOutgoingApproval);
   const switchAccountCleanly = useAppStore((s) => s.switchAccountCleanly);
   const loginUser = useAppStore((s) => s.loginUser);
@@ -71,7 +72,9 @@ export function DeviceVerifyView({
   const [step, setStep] = useState<Step>(() =>
     oneMoreStep
       ? "more"
-      : // "" comes from the sign-in screen, where the passkey was already offered.
+      : noDeviceLeft
+        ? "code"
+        : // "" comes from the sign-in screen, where the passkey was already offered.
         pendingApprovalRequest || approvalStatus || currentUser?.id === ""
         ? "approve"
         : steps[0]
@@ -208,7 +211,7 @@ export function DeviceVerifyView({
       ? { label: "I can't use any of these", to: "support" }
       : { label: "Try another way", to: "more" }
     : step === "approve"
-      ? { label: "I don't have my devices", to: "code" }
+      ? null // the button under the code takes its place
       : step === "support"
         ? { label: "Start again", to: steps[0] }
         : { label: "Try another way", to: steps[at + 1] };
@@ -257,6 +260,8 @@ export function DeviceVerifyView({
             </div>
 
             {renderStep()}
+
+            {step === "approve" && !oneMoreStep && option("shield", "Email me a code instead", "code")}
 
             <div className="flex flex-col items-center gap-0.5 text-center">
               {next && (

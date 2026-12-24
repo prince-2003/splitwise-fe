@@ -3,6 +3,8 @@ export const STORAGE_KEYS = {
   ZUSTAND_STORE: "splitr-backend-v1",
   /** Tab-scoped sessionStorage map holding pre-claim guest groupSecrets */
   GUEST_SECRETS: "splitr:guest-secrets:v1",
+  /** Fingerprint of the email whose last device this browser removed */
+  NO_DEVICE_HINT: "splitr:no-device:v1",
   /** Tab-scoped sessionStorage draft keys for zero-loss SW updates */
   DRAFT_EXPENSE: "splitr:draft:expense:v1",
   DRAFT_SETTLE: "splitr:draft:settle:v1",
