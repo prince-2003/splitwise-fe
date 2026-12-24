@@ -151,11 +151,11 @@ export function AccountPairingCard({
 
   const body = (
     <>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <span className="w-9 h-9 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0 text-light-on-surface">
           <Icon name="qr_code_2" size={18} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_10rem]">
           <h2 className="text-body-md font-semibold text-light-on-surface">
             Sign in on another device
           </h2>
