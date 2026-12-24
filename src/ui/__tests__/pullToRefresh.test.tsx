@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render } from "@testing-library/react";
-import { PullToRefresh } from "@/ui/PullToRefresh";
+import { PullToRefresh } from "@/app/shell/PullToRefresh";
 import {
   PULL_MAX_OFFSET,
   PULL_THRESHOLD,
@@ -8,7 +8,7 @@ import {
   isThresholdReached,
   pullOffset,
   shouldStartPull,
-} from "@/ui/pullToRefreshLogic";
+} from "@/app/shell/pullToRefreshLogic";
 
 const base = {
   scrollTop: 0,

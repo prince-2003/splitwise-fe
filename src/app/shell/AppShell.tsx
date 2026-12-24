@@ -11,13 +11,13 @@ import type {
 import { BrandLogo } from "@/components/BrandLogo";
 import { Icon } from "@/components/Icon";
 import { SNAPPY_SPRING } from "@/components/motion";
-import { PullToRefresh } from "@/ui/PullToRefresh";
+import { PullToRefresh } from "@/app/shell/PullToRefresh";
 import { ToastStack } from "@/components/ToastStack";
 import {
   MobileAccountSheet,
   Sidebar,
-} from "@/features/shell/Sidebar";
-import { RightInspector } from "@/features/shell/RightInspector";
+} from "@/app/shell/Sidebar";
+import { RightInspector } from "@/app/shell/RightInspector";
 
 /** The mark over the selected tab; it slides to the next tab selected. */
 function TabIndicator() {

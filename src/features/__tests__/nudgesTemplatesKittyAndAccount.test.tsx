@@ -11,15 +11,15 @@ import type {
   RecurringTemplate,
   Settlement,
 } from "@/domain/types";
-import { ActivityView } from "@/features/activity/ActivityView";
-import { AccountView } from "@/features/account/AccountView";
-import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
-import { GroupLedgerView } from "@/features/group/GroupLedgerView";
+import { ActivityView } from "@/pages/activity/ActivityView";
+import { AccountView } from "@/pages/account/AccountView";
+import { DevicesVaultView } from "@/pages/devices/DevicesVaultView";
+import { GroupLedgerView } from "@/pages/group/GroupLedgerView";
 import { DeleteAccountModal } from "@/features/account/DeleteAccountModal";
 import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
 import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
-import { RightInspector } from "@/features/shell/RightInspector";
-import { Sidebar } from "@/features/shell/Sidebar";
+import { RightInspector } from "@/app/shell/RightInspector";
+import { Sidebar } from "@/app/shell/Sidebar";
 
 const mockHookState = vi.hoisted(() => ({
   groups: [] as Group[],

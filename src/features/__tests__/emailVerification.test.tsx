@@ -8,7 +8,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
 import type { Group } from "@/domain/types";
 import { EmailVerificationBanner } from "@/features/auth/EmailVerificationBanner";
-import { DashboardView } from "@/features/dashboard/DashboardView";
+import { DashboardView } from "@/pages/dashboard/DashboardView";
 import { LEGAL_VERSION } from "@/domain/legalVersion";
 import { EmailCodeFlow } from "@/features/auth/EmailCodeFlow";
 import { EmailVerificationSheet } from "@/features/auth/EmailVerificationSheet";

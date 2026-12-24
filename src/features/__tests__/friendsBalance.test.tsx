@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useAppStore } from "@/store";
 import type { Expense } from "@/domain/types";
-import { FriendsView } from "@/features/friends/FriendsView";
+import { FriendsView } from "@/pages/friends/FriendsView";
 
 const people = ["Asha", "Bala"].map((name, i) => ({
   id: `u${i + 1}`,

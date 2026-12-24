@@ -4,7 +4,7 @@ import { useDisplayNameEditor } from "@/features/account/useDisplayNameEditor";
 import { getInitials } from "@/domain/sidebarUtils";
 import { Button } from "@/components/Button";
 import { SettingsRow, SettingsSection } from "@/components/SettingsList";
-import { PrivacyDataSection } from "@/features/account/PrivacyDataSection";
+import { PrivacyDataSection } from "@/pages/account/PrivacyDataSection";
 import { UpiIdEditor } from "@/features/account/UpiIdEditor";
 
 export interface AccountViewProps {

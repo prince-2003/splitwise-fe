@@ -16,7 +16,7 @@ import type {
   Settlement,
 } from "@/domain/types";
 import { ExpenseRow } from "@/features/expenses/ExpenseRow";
-import { GroupLedgerView } from "@/features/group/GroupLedgerView";
+import { GroupLedgerView } from "@/pages/group/GroupLedgerView";
 import { ExpenseDetailModal } from "@/features/expenses/ExpenseDetailModal";
 import { ExpenseFormModal } from "@/features/expenses/ExpenseFormModal";
 

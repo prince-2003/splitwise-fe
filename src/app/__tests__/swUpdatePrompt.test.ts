@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { useSwUpdate } from "@/app/useSwUpdate";
+import { useSwUpdate } from "@/app/lifecycle/useSwUpdate";
 import {
   _resetSwUpdateStateForTests,
   applyPendingSwUpdate,

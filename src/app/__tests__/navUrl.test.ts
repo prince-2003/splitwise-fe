@@ -5,7 +5,7 @@ import {
   isRestoredGroupUrl,
   readNavFromUrl,
   restoreNavFromUrl,
-} from "@/app/navUrl";
+} from "@/app/routing/navUrl";
 
 function setUrl(search: string) {
   window.history.replaceState(null, "", `/${search}`);

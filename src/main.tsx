@@ -13,9 +13,9 @@ import {
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { initTheme } from "@/lib/theme";
 import { initErrorReporting } from "@/lib/errorReporting";
-import { restoreNavFromUrl } from "@/app/navUrl";
-import { resolvePublicRoute } from "@/app/publicRoutes";
-import App from "@/App";
+import { restoreNavFromUrl } from "@/app/routing/navUrl";
+import { resolvePublicRoute } from "@/app/routing/publicRoutes";
+import App from "@/app/App";
 import "@/index.css";
 
 if (typeof navigator !== "undefined") {
@@ -62,7 +62,7 @@ const root = createRoot(document.getElementById("root")!);
 
 if (publicRoute) {
   const PublicRouteView = lazy(
-    () => import("@/features/legal/PublicRouteView")
+    () => import("@/app/routing/PublicRouteView")
   );
   root.render(
     <StrictMode>

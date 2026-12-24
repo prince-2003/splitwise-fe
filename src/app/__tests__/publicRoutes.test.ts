@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePublicRoute } from "@/app/publicRoutes";
+import { resolvePublicRoute } from "@/app/routing/publicRoutes";
 
 describe("resolvePublicRoute", () => {
   it("leaves the app root alone", () => {

@@ -13,7 +13,7 @@ import {
   isThresholdReached,
   pullOffset,
   shouldStartPull,
-} from "@/ui/pullToRefreshLogic";
+} from "@/app/shell/pullToRefreshLogic";
 
 const BADGE_SIZE = 40;
 

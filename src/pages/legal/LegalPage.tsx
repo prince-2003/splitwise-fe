@@ -4,7 +4,7 @@ import {
   LEGAL_CONTACT,
   LEGAL_LAST_UPDATED,
   type LegalDoc,
-} from "@/features/legal/legalContent";
+} from "@/pages/legal/legalContent";
 
 const LINK_CLASS =
   "font-semibold underline underline-offset-2 hover:text-light-on-surface focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian rounded-sm";

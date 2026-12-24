@@ -3,14 +3,14 @@ import { isTokenForUser, useAppStore } from "@/store";
 import type { Expense, Group, Settlement } from "@/domain/types";
 import { Icon } from "@/components/Icon";
 import { SNAPPY_SPRING } from "@/components/motion";
-import { SidebarBrandHeader } from "@/features/shell/sidebar/SidebarBrandHeader";
-import { SidebarFooter } from "@/features/shell/sidebar/SidebarFooter";
-import { SidebarGroups } from "@/features/shell/sidebar/SidebarGroups";
-import { SidebarNav } from "@/features/shell/sidebar/SidebarNav";
-import { SidebarNewExpenseButton } from "@/features/shell/sidebar/SidebarNewExpenseButton";
+import { SidebarBrandHeader } from "@/app/shell/sidebar/SidebarBrandHeader";
+import { SidebarFooter } from "@/app/shell/sidebar/SidebarFooter";
+import { SidebarGroups } from "@/app/shell/sidebar/SidebarGroups";
+import { SidebarNav } from "@/app/shell/sidebar/SidebarNav";
+import { SidebarNewExpenseButton } from "@/app/shell/sidebar/SidebarNewExpenseButton";
 
-export { MobileAccountSheet } from "@/features/shell/sidebar/MobileAccountSheet";
-export type { MobileAccountSheetProps } from "@/features/shell/sidebar/MobileAccountSheet";
+export { MobileAccountSheet } from "@/app/shell/sidebar/MobileAccountSheet";
+export type { MobileAccountSheetProps } from "@/app/shell/sidebar/MobileAccountSheet";
 
 export interface SidebarProps {
   groups: Group[];

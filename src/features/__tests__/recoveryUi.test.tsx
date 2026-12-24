@@ -5,8 +5,8 @@ import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/lib/deviceAuth"
 import { queryClient } from "@/lib/queryClient";
 import { useAppStore } from "@/store";
 import type { Group } from "@/domain/types";
-import { DashboardView } from "@/features/dashboard/DashboardView";
-import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
+import { DashboardView } from "@/pages/dashboard/DashboardView";
+import { DevicesVaultView } from "@/pages/devices/DevicesVaultView";
 import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
 import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 import * as accountRecovery from "@/lib/accountRecovery";

@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { connectDeviceAuthWs } from "@/lib/deviceAuthWs";
 import { useAppStore } from "@/store";
-import { useSyncLifecycle } from "@/hooks/useSyncLifecycle";
+import { useSyncLifecycle } from "@/app/lifecycle/useSyncLifecycle";
 
 vi.mock("@/lib/deviceAuthWs", () => ({ connectDeviceAuthWs: vi.fn(() => () => {}) }));
 

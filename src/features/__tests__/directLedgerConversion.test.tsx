@@ -7,11 +7,11 @@ import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
-import { DashboardView } from "@/features/dashboard/DashboardView";
-import { FriendsView } from "@/features/friends/FriendsView";
-import { FriendDetailModal } from "@/features/modals/FriendDetailModal";
+import { DashboardView } from "@/pages/dashboard/DashboardView";
+import { FriendsView } from "@/pages/friends/FriendsView";
+import { FriendDetailModal } from "@/pages/friends/FriendDetailModal";
 import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
-import { Sidebar } from "@/features/shell/Sidebar";
+import { Sidebar } from "@/app/shell/Sidebar";
 
 const mockHookState = vi.hoisted(() => ({
   groups: [] as Group[],

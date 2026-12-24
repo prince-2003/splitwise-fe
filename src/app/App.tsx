@@ -7,15 +7,15 @@ import {
 } from "@/store";
 import { readGuestSecret } from "@/lib/storageConstants";
 import type { NavSection } from "@/domain/types";
-import { usePwaBackStack } from "@/hooks/usePwaBackStack";
+import { usePwaBackStack } from "@/app/routing/usePwaBackStack";
 import {
   useAccountDevicesQuery,
   useAccountKeyReady,
   useIncomingApprovalsQuery,
   useSplitrData,
 } from "@/lib/useSplitrData";
-import { useSyncLifecycle } from "@/hooks/useSyncLifecycle";
-import { AppShell } from "@/features/shell/AppShell";
+import { useSyncLifecycle } from "@/app/lifecycle/useSyncLifecycle";
+import { AppShell } from "@/app/shell/AppShell";
 import { ToastStack } from "@/components/ToastStack";
 import { AppModals } from "@/app/AppModals";
 import {
@@ -28,16 +28,16 @@ import {
 import { MainContent } from "@/app/MainContent";
 import { WorkspaceBanners } from "@/app/WorkspaceBanners";
 import { useAddExpenseAccess } from "@/app/useAddExpenseAccess";
-import { SwUpdateBanner } from "@/app/SwUpdateBanner";
+import { SwUpdateBanner } from "@/app/lifecycle/SwUpdateBanner";
 import { useAuthFlowState } from "@/features/auth/useAuthFlowState";
-import { useDraftRestore } from "@/app/useDraftRestore";
-import { usePendingJoin } from "@/app/usePendingJoin";
-import { useApprovalDeepLink } from "@/app/useApprovalDeepLink";
-import { useFullLedgerHydration } from "@/app/useFullLedgerHydration";
+import { useDraftRestore } from "@/app/lifecycle/useDraftRestore";
+import { usePendingJoin } from "@/app/lifecycle/usePendingJoin";
+import { useApprovalDeepLink } from "@/app/lifecycle/useApprovalDeepLink";
+import { useFullLedgerHydration } from "@/app/lifecycle/useFullLedgerHydration";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { useOverlayActions } from "@/app/useOverlayActions";
 import { useOverlays } from "@/app/useOverlays";
-import { useSwUpdate } from "@/app/useSwUpdate";
+import { useSwUpdate } from "@/app/lifecycle/useSwUpdate";
 
 export default function App() {
   const {

@@ -5,7 +5,7 @@ import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
 import type { Expense, Group, PaymentNudge, Person } from "@/domain/types";
-import { ActivityView } from "@/features/activity/ActivityView";
+import { ActivityView } from "@/pages/activity/ActivityView";
 
 const group: Group = {
   id: "g1",

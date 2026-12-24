@@ -1,4 +1,4 @@
-import type { LedgerMobileTab } from "@/features/group/groupLedger/useLedgerNavState";
+import type { LedgerMobileTab } from "@/pages/group/useLedgerNavState";
 
 interface MobileTabsProps {
   mobileTab: LedgerMobileTab;

@@ -1,27 +1,27 @@
 import { lazy } from "react";
 
 export const ActivityView = lazy(() =>
-  import("@/features/activity/ActivityView").then((m) => ({
+  import("@/pages/activity/ActivityView").then((m) => ({
     default: m.ActivityView,
   }))
 );
 export const AccountView = lazy(() =>
-  import("@/features/account/AccountView").then((m) => ({
+  import("@/pages/account/AccountView").then((m) => ({
     default: m.AccountView,
   }))
 );
 export const DevicesVaultView = lazy(() =>
-  import("@/features/devices/DevicesVaultView").then((m) => ({
+  import("@/pages/devices/DevicesVaultView").then((m) => ({
     default: m.DevicesVaultView,
   }))
 );
 export const FriendsView = lazy(() =>
-  import("@/features/friends/FriendsView").then((m) => ({
+  import("@/pages/friends/FriendsView").then((m) => ({
     default: m.FriendsView,
   }))
 );
 export const GroupLedgerView = lazy(() =>
-  import("@/features/group/GroupLedgerView").then((m) => ({
+  import("@/pages/group/GroupLedgerView").then((m) => ({
     default: m.GroupLedgerView,
   }))
 );
@@ -56,7 +56,7 @@ export const ExpenseFormModal = lazy(() =>
   }))
 );
 export const FriendDetailModal = lazy(() =>
-  import("@/features/modals/FriendDetailModal").then((m) => ({
+  import("@/pages/friends/FriendDetailModal").then((m) => ({
     default: m.FriendDetailModal,
   }))
 );

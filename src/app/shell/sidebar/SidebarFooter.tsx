@@ -5,8 +5,8 @@ import { ThemeSwitch } from "@/features/account/ThemeSwitch";
 import { Icon } from "@/components/Icon";
 import { FADE_TRANSITION } from "@/components/motion";
 import { getInitials } from "@/domain/sidebarUtils";
-import { SyncPill } from "@/features/shell/sidebar/SyncPill";
-import { useSyncNeedsAttention } from "@/features/shell/sidebar/useSyncNeedsAttention";
+import { SyncPill } from "@/app/shell/sidebar/SyncPill";
+import { useSyncNeedsAttention } from "@/app/shell/sidebar/useSyncNeedsAttention";
 
 interface SidebarFooterProps {
   collapsed: boolean;

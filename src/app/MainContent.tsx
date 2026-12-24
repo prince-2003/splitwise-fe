@@ -3,7 +3,7 @@ import { motion } from "motion/react";
 import type { NavSection } from "@/domain/types";
 import { useAppStore } from "@/store";
 import { VIEW_ENTER } from "@/components/motion";
-import { DashboardView } from "@/features/dashboard/DashboardView";
+import { DashboardView } from "@/pages/dashboard/DashboardView";
 import type {
   useAccountDevicesQuery,
   useIncomingApprovalsQuery,

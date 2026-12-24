@@ -9,7 +9,7 @@ import {
 } from "@/domain/ledger";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
-import { ActivityView } from "@/features/activity/ActivityView";
+import { ActivityView } from "@/pages/activity/ActivityView";
 import { SettleModal } from "@/features/settlements/SettleModal";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 

@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { LegalPage } from "@/features/legal/LegalPage";
-import { NotFoundPage } from "@/features/legal/NotFoundPage";
+import { LegalPage } from "@/pages/legal/LegalPage";
+import { NotFoundPage } from "@/pages/legal/NotFoundPage";
 import {
   LEGAL_CONTACT,
   PRIVACY_POLICY,
   TERMS_OF_SERVICE,
-} from "@/features/legal/legalContent";
+} from "@/pages/legal/legalContent";
 import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 
 describe("LegalPage", () => {

@@ -11,7 +11,7 @@ import { formatShortDate } from "@/domain/ledger";
 import { getActiveVerifiedToken, useAppStore } from "@/store";
 import type { Group, LinkedDevice } from "@/domain/types";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";
-import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
+import { SecurityRecoverySections } from "@/pages/devices/SecurityRecoverySections";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { ConfirmAction } from "@/components/ConfirmAction";

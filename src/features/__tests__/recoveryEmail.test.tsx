@@ -7,8 +7,8 @@ import { queryClient } from "@/lib/queryClient";
 import { STORAGE_KEYS } from "@/lib/storageConstants";
 import { useAppStore } from "@/store";
 import { SignInDevicePicker } from "@/features/devices/RemoveDeviceSheet";
-import { DashboardView } from "@/features/dashboard/DashboardView";
-import { SecurityRecoverySections } from "@/features/devices/SecurityRecoverySections";
+import { DashboardView } from "@/pages/dashboard/DashboardView";
+import { SecurityRecoverySections } from "@/pages/devices/SecurityRecoverySections";
 import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
 import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
 import {

@@ -11,8 +11,8 @@ import {
 } from "@/lib/deviceAuth";
 import { queryClient } from "@/lib/queryClient";
 import { useAppStore } from "@/store";
-import { usePendingJoin } from "@/app/usePendingJoin";
-import { DevicesVaultView } from "@/features/devices/DevicesVaultView";
+import { usePendingJoin } from "@/app/lifecycle/usePendingJoin";
+import { DevicesVaultView } from "@/pages/devices/DevicesVaultView";
 import { ClaimInviteSheet } from "@/features/auth/ClaimInviteSheet";
 import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
 import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";

@@ -12,7 +12,7 @@ import {
 } from "@/store";
 import type { Group } from "@/domain/types";
 import type { ExternalInvitePromptPayload } from "@/domain/types";
-import { isRestoredGroupUrl } from "@/app/navUrl";
+import { isRestoredGroupUrl } from "@/app/routing/navUrl";
 import { useAccountKeyReady } from "@/lib/useSplitrData";
 
 const REVOCATION_AUTH_ERROR_CODES = new Set([
