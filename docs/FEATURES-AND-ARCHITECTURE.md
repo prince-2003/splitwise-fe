@@ -190,7 +190,7 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **What It Does:**
   - `paid_by` can be any active group member (`Paid by` dropdown in `ExpenseFormModal`), while `created_by` is locked server-side to the creator and never overwritten on edits (`last_edited_by` tracks edits; soft-deletes preserve `deletedAt` for `409` conflict detection).
   - Only `(created_by ?? paid_by) === verifiedPersonId` can edit or delete the expense (`403` otherwise); UI displays `"Paid by X · Added by Y"` provenance.
-  - Non-creators (except when archived/offline/pending sync) can flag an expense via `POST /groups/:groupId/expenses/:expenseId/dispute` (`reason` up to `200` chars). Clicking `"Resolve"` (`DELETE .../dispute`) lets the creator clear all disputes or a disputer withdraw their own flag, updating `ExpenseDetailModal` live.
+  - Non-creators (except when archived/offline/pending sync) can flag an expense via `POST /groups/:groupId/expenses/:expenseId/dispute` (`reason` up to `200` chars). Only the person who raised a flag can clear it (`"Clear my flag"`, `DELETE .../dispute`), updating `ExpenseDetailModal` live.
 
 ### 6.2 Rich Categories, Noon-UTC Dates & Notes
 - **What It Does:**
@@ -218,13 +218,14 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **What It Does:**
   - `POST /groups/:groupId/nudges` checks simplified debts (`computeGroupSimplifiedDebts`) and allows nudging only when the recipient owes at least **`₹1.00` (`NUDGE_MIN_PAISE = 100`)**, blocking self-nudges and archived groups, and enforcing a strict **24-hour cooldown (`429`)** per `(group, from, to)`. Nudges auto-expire after `30` days (`Nudge` TTL index).
   - Unread nudges show an Activity badge in `Sidebar` and `AppShell`, appear as actionable reminder cards in `ActivityView` (`Settle` opens prefilled `SettleModal` + marks read via `PATCH /users/me/nudges/:id/read`), and disable `Remind` buttons (`Reminded (24h)`) in `RightInspector` during cooldown.
+  - **Change notices:** the same inbox carries notices (`kind` set) when someone else adds, changes or deletes an expense that involves you, or undoes one of your payments. `ChangeNotices` lists them in `ActivityView` apart from reminders; they count toward the badge and settling up doesn't clear them.
 
 ### 7.2 Zero-Dependency Web Push & Privacy Guards
 - **Why It Was Created:** Users wanted mobile/desktop OS reminders for nudges without relying on heavy third-party push SDKs or exposing financial figures on lock screens.
 - **What It Does:**
   - `D:\Projects\DevDynamics\src\utils\webPush.ts` implements VAPID ES256 JWT signing and RFC 8291 (`aes128gcm` / P-256 ECDH / HKDF-SHA256) payload encryption using solely Node's built-in `crypto` and `fetch`, with automatic `404`/`410` endpoint pruning (`MAX_PUSH_SUBSCRIPTIONS = 5` per person).
   - **SSRF Defense:** `isValidPushEndpointUrl` + `assertPushEndpointResolvesPublicly` block HTTP, embedded credentials, non-443 ports, raw IPs, `.localhost`/`.local`/`.internal` hostnames, and DNS-resolved private/loopback/CGNAT/link-local IPs (`redirect: 'error'`, `5s` timeout).
-  - **Zero-PII Notifications:** Server payload contains only `"You have a new payment reminder"` + `/?group=<groupId>`, and [`public/sw-push.js`](../public/sw-push.js) enforces a secondary currency-stripping check plus same-origin relative URL validation (`startsWith("/") && !startsWith("//")`).
+  - **Zero-PII Notifications:** Server payload contains only a fixed sentence per kind (such as `"You have a new payment reminder"`; no names, titles or amounts) + `/?group=<groupId>`, and [`public/sw-push.js`](../public/sw-push.js) enforces a secondary currency-stripping check plus same-origin relative URL validation (`startsWith("/") && !startsWith("//")`).
   - **PWA UX:** `DevicesVaultView` detects unpinned iOS Safari (`detectIosUnpinned`) to guide users to **Add to Home Screen**, handles disabled server VAPID gracefully, and avoids Service Worker hangs via `getRegistration()` + timeout guards.
 
 ### 7.3 Recurring Flatmate Templates

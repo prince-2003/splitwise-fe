@@ -116,6 +116,7 @@ export function mapRawNudge(n: RawPaymentNudge): PaymentNudge {
   const toName = n.toName || extractName(n.to);
   return {
     id: n._id,
+    ...(n.kind ? { kind: n.kind, expenseId: n.expenseId, expenseTitle: n.expenseTitle } : {}),
     groupId,
     ...(groupName ? { groupName } : {}),
     from,

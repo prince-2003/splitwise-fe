@@ -38,7 +38,7 @@ export function useReminderDebts({
   const incomingReminders = useMemo(
     () =>
       nudges
-        .filter((n) => !n.readAt && (!currentUserId || n.to === currentUserId))
+        .filter((n) => !n.kind && !n.readAt && (!currentUserId || n.to === currentUserId))
         .slice()
         .sort((a, b) =>
           a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0

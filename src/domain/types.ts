@@ -121,6 +121,10 @@ export type ExpenseStatus = "active" | "pending" | "rejected";
 
 export interface PaymentNudge {
   id: string;
+  /** Set on notices about a changed expense or undone payment; absent on payment reminders. */
+  kind?: NoticeKind;
+  expenseId?: string;
+  expenseTitle?: string;
   groupId: string;
   groupName?: string;
   from: string;
@@ -132,6 +136,8 @@ export interface PaymentNudge {
   readAt: string | null;
   createdAt: string;
 }
+
+export type NoticeKind = "expense_added" | "expense_edited" | "expense_deleted" | "payment_voided";
 
 export type TemplateCadence = "weekly" | "monthly";
 

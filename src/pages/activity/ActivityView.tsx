@@ -17,6 +17,7 @@ import { MAX_LAYOUT_ROWS, useListReady } from "@/components/motion";
 import type { ActivityFilter } from "@/pages/activity/activityFeed";
 import { buildActivityFeed } from "@/pages/activity/activityFeed";
 import { useReminderDebts } from "@/pages/activity/useReminderDebts";
+import { ChangeNotices } from "@/pages/activity/ChangeNotices";
 import { PaymentReminders } from "@/pages/activity/PaymentReminders";
 import { SettlementItem } from "@/pages/activity/SettlementItem";
 import { ExpenseItem } from "@/pages/activity/ExpenseItem";
@@ -97,6 +98,7 @@ export function ActivityView({
         !!currentUserId &&
         // Only confirmed settlements can be voided; pending ones are cancelled/rejected instead.
         settlementStatusOf(s) === "confirmed" &&
+        !group?.archivedAt &&
         !s.id.startsWith("offline_") &&
         isTokenForUser(tokens[s.groupId], currentUserId, true) &&
         (s.from === currentUserId ||
@@ -183,6 +185,15 @@ export function ActivityView({
           onSettleEdge={onSettleEdge}
         />
       )}
+
+      <ChangeNotices
+        notices={nudges.filter(
+          (n) => n.kind && !n.readAt && (!currentUserId || n.to === currentUserId)
+        )}
+        expenses={expenses}
+        groupById={groupById}
+        onInspectExpense={onInspectExpense}
+      />
 
       {/* Chronological Grouped Stream */}
       {isLoading && groupedItems.length === 0 ? (

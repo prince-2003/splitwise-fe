@@ -125,12 +125,7 @@ export function ExpenseDetailModal({
 
   const hasDisputes = Boolean(expense?.disputes && expense.disputes.length > 0);
   const myDispute = expense?.disputes?.find((d) => d.by === currentUserId);
-  const canClearDispute = Boolean(
-    hasDisputes &&
-      hasWriteAccess &&
-      !isArchived &&
-      (isOwner || myDispute)
-  );
+  const canClearDispute = Boolean(myDispute && hasWriteAccess && !isArchived);
 
   const impact =
     expense && currentUserId
@@ -341,7 +336,7 @@ export function ExpenseDetailModal({
                     onClick={() => void handleClearDispute()}
                     className="!min-h-tap md:!min-h-[32px] !px-2.5"
                   >
-                    Resolve
+                    Clear my flag
                   </Button>
                 )}
               </div>
@@ -364,6 +359,11 @@ export function ExpenseDetailModal({
                   );
                 })}
               </div>
+              {isOwner && (
+                <p className="text-body-sm text-on-coral-tint">
+                  Only the person who flagged it can clear it.
+                </p>
+              )}
             </div>
           )}
 

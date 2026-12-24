@@ -1,4 +1,4 @@
-import type { ExpenseCategory, ExpenseKind, ExpenseSource, SplitMethod, TemplateCadence } from "@/domain/types";
+import type { ExpenseCategory, ExpenseKind, ExpenseSource, NoticeKind, SplitMethod, TemplateCadence } from "@/domain/types";
 
 export interface RawMember {
   _id: string;
@@ -77,6 +77,10 @@ export interface RawExpense {
 
 export interface RawPaymentNudge {
   _id: string;
+  /** Set on notices about a changed expense or undone payment; absent on payment reminders. */
+  kind?: NoticeKind;
+  expenseId?: string;
+  expenseTitle?: string;
   group: string | { _id: string; name?: string };
   groupName?: string;
   from: string | { _id: string; name?: string };

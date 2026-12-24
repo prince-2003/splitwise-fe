@@ -101,7 +101,7 @@ export function ExpenseRow({
   const isInactive = status !== "active";
   const isCreator =
     Boolean(currentUserId) && (expense.createdBy || expense.paidBy) === currentUserId;
-  // Same rule as ExpenseDetailModal, which holds the flag form and the Resolve button.
+  // Same rule as ExpenseDetailModal, which holds the flag form and the button to clear a flag.
   const canFlag =
     !locked && !isCreator && !isInactive && hasWriteAccess && !isArchived && !isPendingSync;
 

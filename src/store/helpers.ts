@@ -141,7 +141,7 @@ export function getCachedUserGroups(userId: string): RawUserGroup[] {
 
 /**
  * After the current user pays `creditorId` in `groupId`, mark that person's
- * unread payment reminders for the group as read. Reminders are cleared only
+ * unread payment reminders for the group as read (change notices stay). Reminders are cleared only
  * once a settlement is recorded (or queued), never just for opening the sheet.
  */
 export function clearRemindersSettledBy(
@@ -163,6 +163,7 @@ export function clearRemindersSettledBy(
     if (
       n &&
       !n.readAt &&
+      !n.kind &&
       idOf(n.group) === groupId &&
       idOf(n.from) === creditorId &&
       idOf(n.to) === userId

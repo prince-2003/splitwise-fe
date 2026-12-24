@@ -413,7 +413,7 @@ export function DevicesVaultView({
       <SettingsSection title="Notifications" titleId="push-reminders-heading">
         <SettingsRow
           icon={<Icon name="notifications" size={18} />}
-          title="Payment reminders"
+          title="Push notifications"
           description={
             iosUnpinned
               ? "Add Splitr to your Home Screen to get these."
@@ -421,7 +421,7 @@ export function DevicesVaultView({
                 ? "Not supported in this browser. In-app reminders still work."
                 : notificationPermission === "denied"
                   ? "Blocked for this site. Allow notifications in your browser's site settings, then reload."
-                  : "When a friend reminds you. Amounts stay hidden."
+                  : "Payment reminders and changes that involve you. Amounts stay hidden."
           }
           trailing={
             !iosUnpinned && pushSupported && notificationPermission !== "denied" ? (

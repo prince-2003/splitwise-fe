@@ -43,12 +43,14 @@ export const nudgesApi = {
       cache: "no-store",
     });
     const data = await handleJson<
-      RawPaymentNudge[] | { items?: RawPaymentNudge[]; nudges?: RawPaymentNudge[] } | null
+      | RawPaymentNudge[]
+      | { items?: RawPaymentNudge[]; nudges?: RawPaymentNudge[]; notices?: RawPaymentNudge[] }
+      | null
     >(res);
     if (!data) return [];
     if (Array.isArray(data)) return data;
     if (Array.isArray(data.items)) return data.items;
-    if (Array.isArray(data.nudges)) return data.nudges;
+    if (Array.isArray(data.nudges)) return [...data.nudges, ...(data.notices ?? [])];
     return [];
   },
 
