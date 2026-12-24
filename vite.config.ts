@@ -55,7 +55,7 @@ function absoluteOrigin(raw: string): URL | null {
 }
 
 /**
- * connect-src sources mirroring src/core/env.ts: 'self' + the exact API
+ * connect-src sources mirroring src/lib/env.ts: 'self' + the exact API
  * origin + its ws(s) counterpart (or VITE_WS_URL's origin). Same-origin
  * relative URLs ("/api") need nothing beyond 'self'.
  */

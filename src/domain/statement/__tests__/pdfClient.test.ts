@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { buildGroupStatement } from "@/domain/statement/statementModel";
-import { GROUP, PEOPLE, smallLedger } from "@/core/statement/__tests__/fixtures";
+import { GROUP, PEOPLE, smallLedger } from "@/domain/statement/__tests__/fixtures";
 
 vi.mock("@/domain/statement/statementFonts", () => {
   const dir = "node_modules/@fontsource/plus-jakarta-sans/files/";

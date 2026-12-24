@@ -51,7 +51,7 @@ flowchart TD
 ## 2. Device Pairing & Trusted Vault (`AccountPairingCard`)
 
 **Primary files:**
-- Frontend: [`src/features/devices/AccountPairingCard.tsx`](../src/features/devices/AccountPairingCard.tsx), [`src/features/devices/DevicesVaultView.tsx`](../src/features/devices/DevicesVaultView.tsx), [`src/features/shell/RightInspector.tsx`](../src/features/shell/RightInspector.tsx), [`src/core/store/pairing.ts`](../src/core/store/pairing.ts), [`src/core/store/devicesSlice.ts`](../src/core/store/devicesSlice.ts)
+- Frontend: [`src/features/devices/AccountPairingCard.tsx`](../src/features/devices/AccountPairingCard.tsx), [`src/pages/devices/DevicesVaultView.tsx`](../src/pages/devices/DevicesVaultView.tsx), [`src/app/shell/RightInspector.tsx`](../src/app/shell/RightInspector.tsx), [`src/store/pairing.ts`](../src/store/pairing.ts), [`src/store/devicesSlice.ts`](../src/store/devicesSlice.ts)
 - Backend: `D:\Projects\DevDynamics\src\services\deviceAuth\accountLinks.ts`, `D:\Projects\DevDynamics\src\services\deviceAuth\devices.ts`, `D:\Projects\DevDynamics\src\services\deviceAuth\shared.ts`
 
 ### Why It Was Created
@@ -70,8 +70,8 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 ### How It Works & Guardrails
 
 1. **Dual-Slot Responsive Placement (Trusted Devices Only)**
-   - **Mobile:** Rendered inline at the top of [`DevicesVaultView.tsx`](../src/features/devices/DevicesVaultView.tsx) (`md:hidden`).
-   - **Desktop:** Rendered cleanly in the Obsidian side rail inside [`RightInspector.tsx`](../src/features/shell/RightInspector.tsx) when `activeNav === "devices"`.
+   - **Mobile:** Rendered inline at the top of [`DevicesVaultView.tsx`](../src/pages/devices/DevicesVaultView.tsx) (`md:hidden`).
+   - **Desktop:** Rendered cleanly in the Obsidian side rail inside [`RightInspector.tsx`](../src/app/shell/RightInspector.tsx) when `activeNav === "devices"`.
    - **Strict Trust Gate:** Both surfaces and store actions require `hasTrustedAccountAccess` (`hasTrustedAccountToken`). Group-scoped (`trustedForAccount: false`) devices cannot mint account-wide pairing links.
 
 2. **5-Minute Cache, Auto-Refresh & Stale-Response Protection**
@@ -95,7 +95,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 ## 3. Passwordless Onboarding, Verification & Recovery
 
 **Primary files:**
-- Frontend: [`src/features/onboarding/OnboardingCarousel.tsx`](../src/features/onboarding/OnboardingCarousel.tsx), [`src/features/onboarding/WelcomeEntryView.tsx`](../src/features/onboarding/WelcomeEntryView.tsx), [`src/features/onboarding/DeviceVerifyView.tsx`](../src/features/onboarding/DeviceVerifyView.tsx), [`src/features/onboarding/RecoveryCodeModal.tsx`](../src/features/onboarding/RecoveryCodeModal.tsx), [`src/features/devices/SecurityRecoverySections.tsx`](../src/features/devices/SecurityRecoverySections.tsx), [`src/features/modals/RecoverMemberModal.tsx`](../src/features/modals/RecoverMemberModal.tsx), [`src/utils/accountRecovery.ts`](../src/utils/accountRecovery.ts)
+- Frontend: [`src/features/auth/OnboardingCarousel.tsx`](../src/features/auth/OnboardingCarousel.tsx), [`src/features/auth/WelcomeEntryView.tsx`](../src/features/auth/WelcomeEntryView.tsx), [`src/features/auth/DeviceVerifyView.tsx`](../src/features/auth/DeviceVerifyView.tsx), [`src/features/auth/RecoveryCodeModal.tsx`](../src/features/auth/RecoveryCodeModal.tsx), [`src/pages/devices/SecurityRecoverySections.tsx`](../src/pages/devices/SecurityRecoverySections.tsx), [`src/features/groups/RecoverMemberModal.tsx`](../src/features/groups/RecoverMemberModal.tsx), [`src/lib/accountRecovery.ts`](../src/lib/accountRecovery.ts)
 - Backend: `D:\Projects\DevDynamics\src\services\deviceAuth\approvals.ts`, `D:\Projects\DevDynamics\src\services\passkey\{registration,authentication,config}.ts`, `D:\Projects\DevDynamics\src\services\recoveryCodes.ts`, `D:\Projects\DevDynamics\src\services\user.ts`
 
 ### 3.1 Onboarding Carousel & Welcome Entry
@@ -164,13 +164,13 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 
 ### What It Does
 
-1. **Prompt-Based Service Worker Updates (`vite.config.ts`, `swUpdate.ts`, `main.tsx`, `App.tsx`)**
+1. **Prompt-Based Service Worker Updates (`vite.config.ts`, `swUpdate.ts`, `main.tsx`, `app/App.tsx`)**
    - Uses `VitePWA({ registerType: "prompt" })` instead of forced reloads.
-   - `App.tsx` marks updates blocked whenever an overlay/modal is open or `pendingQueue.length > 0`. When blocked (or snoozed for `120_000ms` via `"Later"`), it waits; once clear (or when the user clicks `"Update now"`), `markSwApplying()` synchronously fires `SW_APPLYING_EVENT` so forms flush drafts before reload.
+   - `app/App.tsx` marks updates blocked whenever an overlay/modal is open or `pendingQueue.length > 0`. When blocked (or snoozed for `120_000ms` via `"Later"`), it waits; once clear (or when the user clicks `"Update now"`), `markSwApplying()` synchronously fires `SW_APPLYING_EVENT` so forms flush drafts before reload.
 
 2. **Tab-Scoped Draft Persistence (`storageConstants.ts`, `useExpenseForm.ts`, `SettleModal.tsx`, `CreateGroupModal.tsx`)**
    - Expense (including `kind` and `source` for Trip Kitty), Settlement, and New Group forms debounce snapshots (`150ms`) to `sessionStorage` (`DRAFT_EXPENSE`, `DRAFT_SETTLE`, `DRAFT_GROUP`, `24h` TTL) and flush synchronously on `pagehide` and `SW_APPLYING_EVENT`.
-   - After reload or PWA update, `App.tsx` automatically reopens the interrupted modal with its unsaved inputs and toasts `"App updated — unsaved draft restored"`.
+   - After reload or PWA update, `app/App.tsx` automatically reopens the interrupted modal with its unsaved inputs and toasts `"App updated — unsaved draft restored"`.
 
 3. **FIFO Offline Queue & Sync Conflict Resolution (`store/queueSlice.ts`, `ConflictDetailModal.tsx`, `useSyncLifecycle.ts`)**
    - Offline `ADD_EXPENSE`, `UPDATE_EXPENSE`, `DELETE_EXPENSE`, and `RECORD_SETTLEMENT` calls queue in FIFO order with optimistic overlays and temporary IDs (`offline_exp_...`, `offline_stl_...`).
@@ -207,7 +207,7 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 ### 6.4 UPI Payments, Cursor Pagination & Safe Exports
 - **UPI Assist:** Users can save or clear their UPI ID in `DevicesVaultView` (`PATCH /users/me/upi`, allowing valid `handle@provider` strings or empty/`null` to clear; propagated via `getMyGroups` and `formatSafeGroup`, and hydrated automatically on new devices via `useSplitrData`). When settling someone with a saved `upiId`, `SettleModal` offers one-tap `Copy UPI ID`, `Copy ₹Amount`, an on-demand `upi://` QR code (`<= ₹2,000` gallery-scan warning noted on mobile), and strict client/server `amount <= maxAmount` validation.
 - **Cursor Pagination:** Expenses, settlements, and groups support `?paginated=1&limit=50&before=<objectId>` (`1..100`), powering `"Load older expenses"` / `"Load older settlements"` buttons and `ensureFullGroupLedgerLoaded` (fetching up to 50 pages before exporting).
-- **CSV & Print PDF Export:** [`exportLedger.ts`](../src/core/exportLedger.ts) exports UTF-8 BOM (`\uFEFF`) RFC-4180 CSV files with `escapeCsvCell` neutralizing stored spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) via a leading `'`, alongside clean `@media print` `window.print()` PDF layouts.
+- **CSV & Print PDF Export:** [`exportLedger.ts`](../src/domain/exportLedger.ts) exports UTF-8 BOM (`\uFEFF`) RFC-4180 CSV files with `escapeCsvCell` neutralizing stored spreadsheet formula injection (`=`, `+`, `-`, `@`, `\t`, `\r`) via a leading `'`, alongside clean `@media print` `window.print()` PDF layouts.
 
 ---
 
@@ -238,14 +238,14 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **What It Does:**
   - Group owners can enable **Trip Kitty Pool** and assign a `kittyHolder` in `GroupShareMembersModal` Settings (`PATCH /groups/:groupId`).
   - Expenses carry optional `kind` (`'standard' | 'kitty_topup' | 'kitty_refund'`) and `source` (`'personal' | 'kitty'`) metadata preserved across drafts and offline conflicts.
-  - `GroupLedgerView` displays a **Trip Kitty Pool** card computing remaining integer-paise pool balance (`computeKittyRemainingPaise` in `core/ledger.ts`: top-ups minus kitty-sourced expenses and refunds) with quick **Top up Kitty**, **Pay from Kitty**, and **Refund Kitty** actions.
+  - `GroupLedgerView` displays a **Trip Kitty Pool** card computing remaining integer-paise pool balance (`computeKittyRemainingPaise` in `domain/ledger.ts`: top-ups minus kitty-sourced expenses and refunds) with quick **Top up Kitty**, **Pay from Kitty**, and **Refund Kitty** actions.
   - **Server-enforced rules:** the backend rejects (`400`) top-ups not paid by the contributor or not split 100% to the holder, holder self-top-ups, and kitty spends/refunds not recorded and paid by the holder; refunds above the remaining pool return `409`. The UI mirrors these rules but the server is authoritative.
 
 ### 7.5 GDPR Data Export & Two-Step Account Deletion
 - **Why It Was Created:** Users must be able to take a portable copy of their financial data and erase personal identity from the platform without falsifying friends' active group balances.
 - **What It Does:**
   - **JSON Export (`GET /users/me/export`):** Trusted devices can download `splitr-export-YYYY-MM-DD.json` from `DevicesVaultView` containing their profile, devices, sanitized passkey summaries, group memberships/balances, involved expenses, and settlements — with **zero** co-member emails, device keys, or `groupSecret`s.
-  - **Two-Step Account Deletion (`DELETE /users/me`, lazy [`DeleteAccountModal.tsx`](../src/features/modals/DeleteAccountModal.tsx)):**
+  - **Two-Step Account Deletion (`DELETE /users/me`, lazy [`DeleteAccountModal.tsx`](../src/features/account/DeleteAccountModal.tsx)):**
     1. Requires exact case-insensitive email match (`confirmEmail`).
     2. If any group has an unsettled balance (`>= 1` paisa), returns `409 UNSETTLED_BALANCES` listing every unsettled group and amount, requiring explicit checkbox confirmation (`confirmUnsettled: true`).
     3. Runs an atomic `runInTransaction` cascade: anonymizes `Person` (`name: 'Deleted user'`, `email: 'deleted_<id>@deleted.splitr.local'`, `upiId: null`), clears all keys, passkeys, recovery codes, the recovery email, push subscriptions, OTP requests, nudges, and `Balance` auth fields; removes the name from generated 1:1 group titles; removes the user from settled groups; and **transfers `group.owner` to the longest-standing remaining member, clears `kittyHolder`, and rotates `groupSecret` on both settled and unsettled groups** (retaining the anonymized ID only inside unsettled `group.members` so co-members' debt math stays exact).
@@ -256,21 +256,21 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 
 ## 8. Confirmations, Expiring Links & Group Evolution
 
-**Primary files:** [`src/features/group/ExpenseConfirmation.tsx`](../src/features/group/ExpenseConfirmation.tsx), [`src/features/settlements/PendingSettlements.tsx`](../src/features/settlements/PendingSettlements.tsx), [`src/core/inviteExpiry.ts`](../src/core/inviteExpiry.ts), [`src/features/modals/GroupShareMembersModal.tsx`](../src/features/modals/GroupShareMembersModal.tsx). Backend: `src/services/ledger/{settlements,expenseConfirmation}.ts`, `src/utils/inviteExpiry.ts`.
+**Primary files:** [`src/features/expenses/ExpenseConfirmation.tsx`](../src/features/expenses/ExpenseConfirmation.tsx), [`src/features/settlements/PendingSettlements.tsx`](../src/features/settlements/PendingSettlements.tsx), [`src/domain/inviteExpiry.ts`](../src/domain/inviteExpiry.ts), [`src/features/groups/GroupShareMembersModal.tsx`](../src/features/groups/GroupShareMembersModal.tsx). Backend: `src/services/ledger/{settlements,expenseConfirmation}.ts`, `src/utils/inviteExpiry.ts`.
 
 - **Creditor-confirmed settlements:** a settlement recorded by the debtor is `pending` (balances untouched) until the creditor confirms or rejects it in `PendingSettlements`; the debtor can cancel. A settlement recorded by the creditor is confirmed immediately. Confirmed settlements can be voided (the button reads "Undo payment"), unless either side has left the group or deleted their account (`409`, shown as a toast). Statuses: `pending | confirmed | rejected | cancelled | voided`.
 - **Payer-confirmed expenses:** an expense that names someone other than its creator as payer is `pending` until that payer confirms or rejects it (`ExpenseConfirmation`); only `active` expenses affect balances. Status labels come from `expenseConfirmationLabels.ts`.
 - **Departure:** when a member leaves, is removed, or deletes their account, their pending settlements are cancelled and pending expenses involving them are rejected server-side.
 - **Expiring links:** per-member claim links expire (backend `CLAIM_TOKEN_TTL_DAYS`, default 14) and the group invite secret expires (`GROUP_INVITE_TTL_DAYS`, default 30; fetching an expired invite auto-rotates it). The UI shows "Link expires in N days", an expired-link message (`EXPIRED_INVITE_MESSAGE`), and a **Send new invite link** action (`POST /groups/:groupId/members/:personId/invite`) shown for members whose server-provided `claimed` flag is not true. Account and device pairing links stay at 5 minutes.
 - **1:1 to group conversion:** adding someone to a direct ledger makes the server convert it into a normal group; the client (`membersSlice`) moves it out of the Friends/direct list accordingly.
-- **Persisted state versioning:** the Zustand persisted store carries `STORE_PERSIST_VERSION` with migrations in `core/persistMigrations.ts`.
+- **Persisted state versioning:** the Zustand persisted store carries `STORE_PERSIST_VERSION` with migrations in `lib/persistMigrations.ts`.
 
 ---
 
 ## 9. Source Layout, Shared Contract & Operations
 
-- **Barrels over modules:** `src/core/store.ts` re-exports `src/core/store/*` (one Zustand slice per concern: `session`, `ui`, `devices`, `queue`, `nudges`, `ledger`, `groups`, `members`, plus `pairing.ts`, `helpers.ts`, `types.ts`). `src/core/apiClient.ts` composes `src/core/api/*` (`users`, `groups`, `members`, `expenses`, `settlements`, `devices`, `auth`, `nudges`, `templates`, `account`, `http`, `types`) into the `api` object. Imports of `@/core/store` and `@/core/apiClient` keep working.
-- **Other `src/` areas:** `core/` (deviceAuth, deviceAuthWs, ledger, queryClient, logger, storageConstants), `hooks/`, `features/`, `ui/`, `utils/`.
+- **Barrels over modules:** `src/store/index.ts` re-exports `src/store/*` (one Zustand slice per concern: `session`, `ui`, `devices`, `queue`, `nudges`, `ledger`, `groups`, `members`, plus `pairing.ts`, `helpers.ts`, `types.ts`). `src/lib/api/index.ts` composes `src/lib/api/*` (`users`, `groups`, `members`, `expenses`, `settlements`, `devices`, `auth`, `nudges`, `templates`, `account`, `http`, `types`) into the `api` object. Imports of `@/core/store` and `@/core/apiClient` keep working.
+- **Folders under `src/`:** `app/` (routing, shell, app-wide lifecycle), `pages/` (one per screen), `features/` (account, auth, devices, expenses, groups, settlements), `components/` (design-system parts), `domain/` (ledger, types, statement, export), `lib/` (API client, device keys, query client, logging), `store/`, `contract/`. Imports only go `app` → `pages` → `features` → shared, and features and pages never import each other (`eslint.config.js` enforces this). Tests sit in a `__tests__/` folder beside what they test.
 - **Shared contract:** `src/contract/*` is a generated copy of the backend's top-level `contract/` (signing canonical string, money rules, WS event names, error messages, `vectors.json`, `CONTRACT_HASH`). Do not edit it here: change `../DevDynamics/contract`, then run `npm run contract:sync` there (`contract:check` verifies both sides; `src/contract/__tests__/contract.test.ts` checks the shared vectors).
 - **Scripts and CI:** `npm run dev | build (tsc -b && vite build) | lint | test (vitest)`. CI (`.github/workflows/ci.yml`) runs `tsc -b`, ESLint, vitest, `vite build`, `npm audit --omit=dev --audit-level=high`, and a Docker image build. The image serves the PWA with nginx and proxies `/api` and `/api/ws` to the backend.
 - **Deploy order:** deploy the backend before or with the frontend (the client relies on newer endpoints and on the contract version).

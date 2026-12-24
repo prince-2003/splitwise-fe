@@ -1,6 +1,7 @@
 # Folder structure migration
 
-Status: proposed. Nothing has been moved. Written at commit 7a13139.
+Status: phases 0 to 5 done on `refactor/folder-structure`. Phase 6 (splitting large files) is still to do.
+Written at commit 7a13139.
 File-by-file destinations: [007-moves.json](007-moves.json) (`null` means delete).
 
 ## What is wrong today

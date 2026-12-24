@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { StatementFontBytes } from "@/domain/statement/statementFonts";
 import { buildGroupStatement } from "@/domain/statement/statementModel";
 import { renderStatementPdf } from "@/domain/statement/statementPdf";
-import { GROUP, PEOPLE, longLedger, smallLedger } from "@/core/statement/__tests__/fixtures";
+import { GROUP, PEOPLE, longLedger, smallLedger } from "@/domain/statement/__tests__/fixtures";
 
 const dir = "node_modules/@fontsource/plus-jakarta-sans/files/";
 const read = (name: string) => new Uint8Array(readFileSync(`${dir}plus-jakarta-sans-${name}-normal.woff`));

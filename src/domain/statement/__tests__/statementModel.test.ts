@@ -8,7 +8,7 @@ import {
   isAppliedSettlement,
 } from "@/domain/ledger";
 import { buildGroupStatement } from "@/domain/statement/statementModel";
-import { GROUP, PEOPLE, smallLedger } from "@/core/statement/__tests__/fixtures";
+import { GROUP, PEOPLE, smallLedger } from "@/domain/statement/__tests__/fixtures";
 
 const NOW = new Date(2026, 11, 13, 16, 5);
 

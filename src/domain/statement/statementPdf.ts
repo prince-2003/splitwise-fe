@@ -244,7 +244,7 @@ function roundRect(
   });
 }
 
-/** Splitr mark (see src/ui/BrandLogo.tsx), drawn as vectors. `top` is the y of the mark's top edge. */
+/** Splitr mark (see src/components/BrandLogo.tsx), drawn as vectors. `top` is the y of the mark's top edge. */
 function drawLogo(page: PdfPage, x: number, top: number, size: number, onDark: boolean): void {
   const s = size / 32;
   roundRect(page, x, top, size, size, 8 * s, {
