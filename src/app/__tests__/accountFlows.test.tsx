@@ -71,21 +71,21 @@ afterEach(() => {
 });
 
 describe("welcome: two buttons", () => {
-  it("offers 'I'm new' and 'I already use Splitr' first", () => {
+  it("offers creating an account and signing in first", () => {
     render(<WelcomeEntryView />);
     expect(screen.getByRole("button", { name: "Create account" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Email address")).not.toBeInTheDocument();
   });
 
-  it("'I'm new' asks for name + email", () => {
+  it("creating an account asks for name + email", () => {
     render(<WelcomeEntryView />);
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(screen.getByLabelText("Your name")).toBeInTheDocument();
     expect(screen.getByLabelText("Email address")).toBeInTheDocument();
   });
 
-  it("'I already use Splitr' asks for the email only and goes straight to approval (no email code)", async () => {
+  it("signing in asks for the email only and goes straight to approval (no email code)", async () => {
     const approval = vi.spyOn(api, "requestDeviceApproval").mockResolvedValue({
       requiresApproval: true,
       hasRegisteredDevices: true,

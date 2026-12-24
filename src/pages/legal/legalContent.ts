@@ -34,7 +34,7 @@ const CONTACT_LINE = `${LEGAL_CONTACT.name}, ${LEGAL_CONTACT.email}`;
 export const PRIVACY_POLICY: LegalDoc = {
   title: "Privacy Policy",
   summary:
-    "Splitr keeps only what it needs to split expenses with the people you choose. No passwords, no bank details, no ads, no tracking. You can download or delete your data at any time from Devices → Privacy & Data.",
+    "Splitr keeps only what it needs to split expenses with the people you choose. No passwords, no bank details, no ads, no tracking. You can download or delete your data at any time from Account → Privacy & Data.",
   sections: [
     {
       heading: "Who we are",
@@ -140,9 +140,9 @@ export const PRIVACY_POLICY: LegalDoc = {
         {
           type: "ul",
           items: [
-            "Access: download a copy of your data from Devices → Privacy & Data → Download my data.",
+            "Access: download a copy of your data from Account → Privacy & Data → Download my data.",
             "Correction: edit your name and UPI ID in the app, or ask us to fix anything else.",
-            "Deletion: delete your account from Devices → Privacy & Data. We confirm it's you with a code sent to your email or recovery email; if you can't read either inbox, email us.",
+            "Deletion: delete your account from Account → Privacy & Data. We confirm it's you with a code sent to your email or recovery email; if you can't read either inbox, email us.",
             "Withdraw consent: turn off push notifications, or delete your account.",
             "Nomination: name someone who may exercise these rights for you if you die or cannot act, by emailing us.",
           ],
@@ -158,7 +158,7 @@ export const PRIVACY_POLICY: LegalDoc = {
       blocks: [
         {
           type: "p",
-          text: "Data is encrypted in transit (HTTPS). Changes to your account are signed by your trusted devices, sign-in uses passkeys, device approval or codes sent to two different email addresses instead of passwords, and recovery codes are stored only as hashes. No system is perfectly secure; if a breach affects your data, we will tell you and the authorities as the law requires.",
+          text: "Data is encrypted in transit (HTTPS). Changes to your account are signed by your trusted devices, sign-in uses passkeys, approval on another device, backup codes or codes sent to your email instead of passwords, and recovery codes are stored only as hashes. No system is perfectly secure; if a breach affects your data, we will tell you and the authorities as the law requires.",
         },
       ],
     },
@@ -216,7 +216,7 @@ export const TERMS_OF_SERVICE: LegalDoc = {
         {
           type: "ul",
           items: [
-            "Your account is tied to your trusted devices, passkeys, recovery codes and recovery email. Keep them safe: if you lose all of them, we may not be able to restore your access.",
+            "Your account is tied to your trusted devices, passkeys, recovery codes and recovery email. Keep them safe: if you set some up and lose all of them, we may not be able to restore your access. If you set none up, a code sent to your email is enough to sign in, so anyone who can read your inbox could get in.",
             "You are responsible for what is done from your devices.",
             "Give accurate details, and only add people to groups or as friends if they would expect it.",
           ],
@@ -282,7 +282,7 @@ export const TERMS_OF_SERVICE: LegalDoc = {
       blocks: [
         {
           type: "p",
-          text: "You can delete your account at any time from Devices → Privacy & Data. We may suspend or close accounts that break these terms or put other users at risk.",
+          text: "You can delete your account at any time from Account → Privacy & Data. We may suspend or close accounts that break these terms or put other users at risk.",
         },
       ],
     },

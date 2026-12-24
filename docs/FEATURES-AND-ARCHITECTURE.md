@@ -39,7 +39,7 @@ flowchart TD
     NewBrowser -->|"AccountPairingCard 5-min QR/Link"| TrustedKey
     NewBrowser -->|"WebAuthn Discoverable Passkey"| TrustedKey
     NewBrowser -->|"One-Time Backup Recovery Code"| TrustedKey
-    NewBrowser -->|"Codes from the main and the recovery inbox"| TrustedKey
+    NewBrowser -->|"Emailed code, plus one more step if the account has one set up"| TrustedKey
     GroupKey -->|"Allowed"| GroupLedger["Group Expenses, Settlements, Templates, Nudges"]
     GroupKey -->|"Blocked 403"| AccountAPIs["Create Group, Account Devices, Passkeys, Backup Codes, GDPR Export/Delete"]
     TrustedKey -->|"Allowed"| GroupLedger
@@ -86,7 +86,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
    - Inside `runInTransaction`, `authorizeKeyAcrossAllGroups` adds the new device key to `Person.publicKeys[]`, authorizes it (`trustedForAccount: true`) across every `Balance` in every group the user belongs to, returns the user's `groupSecret`s to hydrate the new device session, and cancels open pending OTP approval requests (`clearPendingApprovalsForPerson`).
 
 4. **Trusted Device Vault & Revocation (`DevicesVaultView.tsx`)**
-   - Enforces `MAX_DEVICES = 5` registered keys per person (`device.length/5` badge); on a full account the user picks the device to remove (`RemoveDeviceSheet`, least recently used preselected). When a trusted device approves a new one, the list shows only on the trusted device. On every other route (passkey, backup code, account link, device link, recovery email) the new device shows it after its proof is accepted: `withDeviceChoice` (`devicesSlice.ts`) sends `canChooseDevice: true`, opens the picker on `409 DEVICE_LIMIT_REACHED` and repeats the request with `removeKid`. Cancelling sends nothing and uses up no code or link. The removed device gets a `revocation` notice and WebSocket `device:revoked`.
+   - Enforces `MAX_DEVICES = 5` registered keys per person (`device.length/5` badge); on a full account the user picks the device to remove (`RemoveDeviceSheet`, least recently used preselected). When a trusted device approves a new one, the list shows only on the trusted device. On every other route (emailed code, passkey, backup code, account link, device link, recovery email) the new device shows it after its proof is accepted: `withDeviceChoice` (`devicesSlice.ts`) sends `canChooseDevice: true`, opens the picker on `409 DEVICE_LIMIT_REACHED` and repeats the request with `removeKid`. Cancelling sends nothing and uses up no code or link. The removed device gets a `revocation` notice and WebSocket `device:revoked`.
    - Each device row keeps label + metadata (`Current device`, added date) inline with a single-tap 2-step `ConfirmAction` revoke button (`DELETE /users/device-auth/devices/:kid`).
    - Revoking an account device in a transaction removes that `kid` from `Person.publicKeys[]`, strips it from *all* `Balance.publicKeys[]`, **prunes matching `pushSubscriptions` (`{ $pull: { pushSubscriptions: { kid } } }`)**, records a `device:revoked` notice, and disconnects live WebSockets for that device.
 
@@ -95,14 +95,17 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 ## 3. Passwordless Onboarding, Verification & Recovery
 
 **Primary files:**
-- Frontend: [`src/features/auth/OnboardingCarousel.tsx`](../src/features/auth/OnboardingCarousel.tsx), [`src/features/auth/WelcomeEntryView.tsx`](../src/features/auth/WelcomeEntryView.tsx), [`src/features/auth/DeviceVerifyView.tsx`](../src/features/auth/DeviceVerifyView.tsx), [`src/features/auth/RecoveryCodeModal.tsx`](../src/features/auth/RecoveryCodeModal.tsx), [`src/pages/devices/SecurityRecoverySections.tsx`](../src/pages/devices/SecurityRecoverySections.tsx), [`src/features/groups/RecoverMemberModal.tsx`](../src/features/groups/RecoverMemberModal.tsx), [`src/lib/accountRecovery.ts`](../src/lib/accountRecovery.ts)
+- Frontend: [`src/features/auth/OnboardingCarousel.tsx`](../src/features/auth/OnboardingCarousel.tsx), [`src/features/auth/WelcomeEntryView.tsx`](../src/features/auth/WelcomeEntryView.tsx), [`src/features/auth/DeviceVerifyView.tsx`](../src/features/auth/DeviceVerifyView.tsx), [`src/features/auth/PasskeyPrompt.tsx`](../src/features/auth/PasskeyPrompt.tsx), [`src/pages/devices/SecurityRecoverySections.tsx`](../src/pages/devices/SecurityRecoverySections.tsx), [`src/features/groups/RecoverMemberModal.tsx`](../src/features/groups/RecoverMemberModal.tsx), [`src/lib/accountRecovery.ts`](../src/lib/accountRecovery.ts)
 - Backend: `D:\Projects\DevDynamics\src\services\deviceAuth\approvals.ts`, `D:\Projects\DevDynamics\src\services\passkey\{registration,authentication,config}.ts`, `D:\Projects\DevDynamics\src\services\recoveryCodes.ts`, `D:\Projects\DevDynamics\src\services\user.ts`
 
 ### 3.1 Onboarding Carousel & Welcome Entry
 - **Why It Was Created:** New users opening the PWA lacked context on how passwordless cryptographic splitting, settlement simplification, and offline drafts work, and earlier layouts overflowed `100dvh` or shifted layout vertically when recovery controls opened.
 - **What It Does:**
   - `OnboardingCarousel` presents 3 interactive slides (`ledger` with interactive `Equal`/`By shares` preview, `simplify` Obsidian debt simplification specimen, and `offline` vault highlights for Passkeys / Backup Codes / 5-min QR) fitting cleanly within viewport bounds (`clamp(...)`), auto-advancing every `4200ms`, supporting touch swipe (`±45px` / `±300` velocity) and keyboard arrows, and transitioning cleanly into `WelcomeEntryView` (`Get started` / `Skip`).
-  - `WelcomeEntryView` provides left-aligned Name + Email sign-in, **Sign in with Passkey**, and side-by-side **Recover account** options (**Use a backup code** + **Sign in with a link**) without shifting page content.
+  - `WelcomeEntryView` offers **Create account** and **Sign in**. **Sign in** starts with "Sign in with passkey"; "Try another way" asks for the email and opens the steps below. Browsers without passkeys (some in-app browsers) start with the email. "Paste a sign-in link" is on the email form.
+- **Signing in, one step per screen (`DeviceVerifyView`):** approve on another device ("I don't have my devices" goes on), emailed code, backup code, recovery email, contact support. The order is the same for everyone and the text never says what the account has; a step asks the server for something only when it is reached. After a right emailed code the server either signs the device in or answers `oneMoreStep`; then only what the account really has is offered. `ClaimInviteSheet` follows the same rule. The rule itself is in the backend's `docs/EMAIL_VERIFICATION.md` (1, 3.0, 3.10).
+- **After signing in without a device or passkey**, `OldDeviceSheet` asks "Still have your old device?" and can remove it.
+- **Contact support** shows `VITE_SUPPORT_EMAIL`; without it the step only says that we can't confirm the account.
 
 ### 3.2 OTP Device Verification & Anti-Enumeration
 - **Why It Was Created:** If an existing user enters their email on a brand-new device, unauthenticated `POST /users` must *never* silently overwrite their keys or leak whether that email is registered or how many devices exist.
@@ -125,17 +128,43 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
   - Trusted devices can generate a fresh set of `RECOVERY_CODE_COUNT = 8` single-use 12-character Crockford Base32 codes (`XXXX-XXXX-XXXX`, stored only as HMAC-SHA256 hashes keyed by the server-side `RECOVERY_CODE_PEPPER`, with `select: false`).
   - Plaintext codes are shown **once** in `SecurityRecoverySections` via an animated `BottomSheet` with Copy All and Download `.txt` (`splitr-recovery-codes.txt`).
   - Recovering via `POST /users/recovery-codes/recover` (`recoveryAttemptLimiter`: 10/15m IP + 8/15m email) verifies `publicKeyJwk` *before* burning one unused `codeHash` (with transactional rollback if recovery fails).
-  - The dashboard shows "You have no way back in if you lose this device." when the account has no passkey, no unused backup code and no recovery email. "Not now" hides it for 7 days.
+  - **Ways back (`useWaysBack`):** a synced passkey, unused backup codes and a recovery email count; a passkey that stays on one device does not. With none, `PasskeyPrompt` asks to add a passkey after signing up or joining, and then once a week ("Not now"). If the new passkey is not synced it suggests a recovery email. `RecoveryNudge` on the dashboard covers the rest, also with a one-week "Not now": browsers without passkeys, a passkey only on this device, and exactly one way back (add a second).
+  - Another passkey, or replacing the backup codes, needs an existing passkey or an emailed code (`ConfirmNewWayInSheet`, opened when the server answers `ACCOUNT_CHANGE_NEEDS_CODE`). The first ones do not.
   - Separately, a group owner can issue a 5-minute **group-only recovery link** (`POST /groups/:groupId/members/:personId/recover`, blocked for deleted `@deleted.local` accounts), granting strictly `trustedForAccount: false` access for that single group. The owner can see the link, so opening it also needs a code sent to the member's own email (`409 LINK_REQUIRES_EMAIL_VERIFICATION` opens `ClaimInviteSheet`, purpose `group_recovery`); without the code the link does nothing and stays usable. Links a member makes for their own device need no code.
 
 ### 3.5 Recovery Email
 - **Why It Was Created:** Many people have neither a passkey nor saved backup codes, but do have a second inbox.
 - **What It Does:**
   - On the Devices page a trusted device can add, change or remove a second address (`SecurityRecoverySections`, `/users/me/recovery-email`), confirmed with a code sent to it. Changing or removing one first needs a code from the main email or the current recovery email (`AccountChangeCode`; a recovery email younger than 7 days cannot approve changes yet); adding the first does not. The API only ever returns it masked (`r•••i@gmail.com`).
-  - On the approval screen, "I don't have my devices" lists the recovery email, a backup code and an email code (which only works when no device, passkey or backup code is left). The first opens `RecoveryEmailSheet`: the recovery address, then the code sent to it. The main email typed on the sign-in screen only names the account; no code goes to it, so a lost main inbox is fine. The text never says whether the address matched.
+  - Signing in with it is one of the steps in 3.1: the recovery address, then the code sent to it. The main email typed before only names the account, so a lost main inbox is fine. The text never says whether the address matched.
   - Both addresses get an email after a change or a sign-in, and the other devices get a push and a dismissible alert (`account:recovery_sign_in`, `SecurityAlertBanner`).
-  - The same email, push and alert follow every other new way in (`account:security_alert`): a sign-in with a passkey, backup code or link/QR, a passkey added, and new backup codes. After a device is removed, the Devices page asks the user to check their passkeys and backup codes.
+  - The same email, push and alert follow every other new way in (`account:security_alert`): a sign-in with an emailed code, passkey, backup code or link/QR, a passkey added, and new backup codes. After a device is removed, the Devices page asks the user to check their passkeys and backup codes.
   - Rules, limits and endpoints: `docs/EMAIL_VERIFICATION.md` 3.8 in the backend repo.
+
+### 3.6 A Browser That Lost Its Key
+- **Why It Was Created:** Browsers can clear IndexedDB while the rest of the app's storage survives. That used to look like "another device signed you out" and dropped unsynced changes.
+- **What It Does:**
+  - Only signing in creates an account key (`exportAccountPublicKeyJwk`); signing a request never does and fails with `MissingDeviceKeyError`.
+  - `useAccountKeyGuard` checks the key and asks the browser to keep the storage (`navigator.storage.persist()`). When the key is gone the account, its groups and the unsynced changes stay, and `DeviceVerifyView` says "This browser needs to confirm it's you". The user is signed out only when the server says the key was removed (a 403 with a `reason`).
+  - The old key id is remembered (`accountKids`), so signing back in replaces the dead device instead of adding one.
+
+### 3.7 Sign-In Scenarios and Their Tests
+The table with how each one gets in is in the backend's `docs/EMAIL_VERIFICATION.md` 3.10.
+
+| # | Situation | Test |
+| :--- | :--- | :--- |
+| 1 | Same browser | `src/store/__tests__/lostKey.test.tsx` |
+| 2 | New phone, synced passkey | `src/app/__tests__/signInSteps.test.tsx` |
+| 3 | New laptop, still has the phone | `signInSteps.test.tsx`, `accountFlows.test.tsx` |
+| 4 | The browser lost its key | `lostKey.test.tsx`, `signInSteps.test.tsx` |
+| 5 | Lost the only phone, nothing set up | `signInSteps.test.tsx` |
+| 6 | Lost the phone, backup codes | `signInSteps.test.tsx` |
+| 7 | Lost the phone, recovery email | `signInSteps.test.tsx` |
+| 8 | Lost the phone and the main inbox | `signInSteps.test.tsx` |
+| 9, 10, 11 | No usable way in | `signInSteps.test.tsx`; what the server refuses: backend `tests/signInScenarios.test.ts` |
+| 12 | Someone else reads the inbox, nothing set up | backend `tests/signInScenarios.test.ts` (the app shows the same screens as 5) |
+| 13 | In-app browser without passkeys | `signInSteps.test.tsx`, `passkeyPrompt.test.tsx` |
+| 14 | Invited, no account yet | `signInSteps.test.tsx` |
 
 ---
 
