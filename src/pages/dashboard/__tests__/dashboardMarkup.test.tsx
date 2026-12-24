@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComponentProps } from "react";
 import { useAppStore } from "@/store";
 import { DashboardView } from "@/pages/dashboard/DashboardView";
@@ -49,7 +49,11 @@ function show(props: Partial<ComponentProps<typeof DashboardView>> = {}, trusted
 }
 
 describe("dashboard markup", () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    // Dates print differently once the year changes.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-24T12:00:00"));
     localStorage.clear();
     useAppStore.setState({
       ...useAppStore.getInitialState(),

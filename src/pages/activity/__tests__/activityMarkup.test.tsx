@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAppStore } from "@/store";
 import { ActivityView } from "@/pages/activity/ActivityView";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
@@ -18,7 +18,11 @@ const settlement = (id: string, extra: Partial<Settlement> = {}): Settlement => 
 });
 
 describe("activity markup", () => {
+  afterEach(() => vi.useRealTimers());
   beforeEach(() => {
+    // Dates print differently once the year changes.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-24T12:00:00"));
     localStorage.clear();
     useAppStore.setState(useAppStore.getInitialState(), true);
     useAppStore.setState({
