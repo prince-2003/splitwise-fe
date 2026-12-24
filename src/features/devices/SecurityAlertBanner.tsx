@@ -11,8 +11,7 @@ import { SHEET_SPRING } from "@/components/motion";
 
 /**
  * Persistent security warning (does not auto-dismiss) shown when a group owner
- * created a device-recovery link for the signed-in account, or a device signed in with its
- * recovery email.
+ * created a device-recovery link for the signed-in account, or another way into it was used or made.
  */
 export function SecurityAlertBanner() {
   const currentUserId = useAppStore((s) => s.currentUser?.id);

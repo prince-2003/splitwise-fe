@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
+import { SECURITY_ALERT_EVENTS, type SecurityAlertEvent } from "@/contract";
 
 interface AlertBase {
   id: string;
@@ -22,11 +23,18 @@ export interface RecoverySignInAlert extends AlertBase {
   deviceLabel?: string;
 }
 
+/** Another way into the account was used or made (`account:security_alert`). */
+export interface AccountAccessAlert extends AlertBase {
+  kind: "security_alert";
+  event: SecurityAlertEvent;
+  deviceLabel?: string;
+}
+
 /**
  * Security alerts that must stay on screen until the user dismisses them
  * (unlike toasts, which auto-expire).
  */
-export type SecurityAlert = MemberRecoveryAlert | RecoverySignInAlert;
+export type SecurityAlert = MemberRecoveryAlert | RecoverySignInAlert | AccountAccessAlert;
 
 export interface MemberRecoveryIssuedEvent {
   groupId: string;
@@ -41,6 +49,8 @@ interface SecurityAlertsState {
     event: MemberRecoveryIssuedEvent
   ) => void;
   addRecoverySignInAlert: (personId: string, deviceLabel?: string) => void;
+  /** Ignores an event this version has no words for. */
+  addAccountAccessAlert: (personId: string, event: unknown, deviceLabel?: unknown) => void;
   dismissAlert: (id: string) => void;
   clearAlertsFor: (personId: string) => void;
 }
@@ -88,6 +98,17 @@ export const useSecurityAlertsStore = create<SecurityAlertsState>()(
         };
         set((s) => ({ alerts: [...s.alerts, alert].slice(-MAX_ALERTS) }));
       },
+      addAccountAccessAlert: (personId, event, deviceLabel) => {
+        const known = SECURITY_ALERT_EVENTS.find((e) => e === event);
+        if (!known) return;
+        const alert: AccountAccessAlert = {
+          ...alertBase(personId),
+          kind: "security_alert",
+          event: known,
+          deviceLabel: clip(deviceLabel, 80),
+        };
+        set((s) => ({ alerts: [...s.alerts, alert].slice(-MAX_ALERTS) }));
+      },
       dismissAlert: (id) =>
         set((s) => ({ alerts: s.alerts.filter((a) => a.id !== id) })),
       clearAlertsFor: (personId) =>
@@ -102,10 +123,21 @@ export const useSecurityAlertsStore = create<SecurityAlertsState>()(
   )
 );
 
+const ACCESS_COPY: Record<SecurityAlertEvent, (device: string) => string> = {
+  passkey_sign_in: (device) => `${device} signed in with a passkey.`,
+  backup_code_sign_in: (device) => `${device} signed in with a backup code.`,
+  link_sign_in: (device) => `${device} signed in with a link or QR code from one of your devices.`,
+  passkey_added: () => "A passkey was added to your account.",
+  backup_codes_created: () => "New backup codes were created for your account. Older ones no longer work.",
+};
+
 /** Banner copy. */
 export function securityAlertMessage(alert: SecurityAlert): string {
   if (alert.kind === "recovery_sign_in") {
     return `${alert.deviceLabel || "A new device"} signed in with your recovery email. If this wasn't you, review your devices.`;
+  }
+  if (alert.kind === "security_alert") {
+    return `${ACCESS_COPY[alert.event](alert.deviceLabel || "A new device")} If this wasn't you, review your devices, passkeys and backup codes.`;
   }
   const owner = alert.issuedByName || "A group owner";
   const group = alert.groupName ? ` in ${alert.groupName}` : "";

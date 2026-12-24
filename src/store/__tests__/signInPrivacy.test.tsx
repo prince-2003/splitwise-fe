@@ -1,3 +1,4 @@
+import { SECURITY_ALERT_EVENTS } from "@/contract";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
@@ -254,6 +255,31 @@ describe("group:member_recovery_issued security alert", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Chrome on Android signed in with your recovery email. If this wasn't you, review your devices."
     );
+  });
+
+  it("warns about every other new way into the account, and ignores ones it does not know", () => {
+    const disconnect = connectDeviceAuthWs({
+      personId: "u1",
+      onPendingApprovals: () => {},
+      onResolved: () => {},
+    });
+    const send = (event: unknown) =>
+      act(() => {
+        FakeWebSocket.instances[0].onmessage?.({
+          data: JSON.stringify({ type: "account:security_alert", event, deviceLabel: "Chrome on Android" }),
+        });
+      });
+    [...SECURITY_ALERT_EVENTS, "from_a_newer_server", undefined].forEach(send);
+    disconnect();
+
+    const messages = useSecurityAlertsStore.getState().alerts.map(securityAlertMessage);
+    expect(messages).toHaveLength(SECURITY_ALERT_EVENTS.length);
+    expect(messages[0]).toBe(
+      "Chrome on Android signed in with a passkey. If this wasn't you, review your devices, passkeys and backup codes."
+    );
+    expect(messages.join()).not.toContain("undefined");
+    render(<SecurityAlertBanner />);
+    expect(screen.getAllByRole("alert")).toHaveLength(SECURITY_ALERT_EVENTS.length);
   });
 
   it("does not show another account's alert", () => {

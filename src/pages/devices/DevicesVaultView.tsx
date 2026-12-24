@@ -96,6 +96,7 @@ export function DevicesVaultView({
 
   const [currentKid, setCurrentKid] = useState<string | null>(null);
   const [revokingKid, setRevokingKid] = useState<string | null>(null);
+  const [showRemovedNote, setShowRemovedNote] = useState(false);
   const [pushSubscribed, setPushSubscribed] = useState(false);
   const [pushBusy, setPushBusy] = useState(false);
   const [pushSupported] = useState<boolean>(() => {
@@ -191,6 +192,7 @@ export function DevicesVaultView({
     setRevokingKid(kid);
     try {
       await revokeAccountDevice(kid);
+      setShowRemovedNote(true);
       await onRefreshDevices?.();
     } catch (err) {
       pushToast(
@@ -404,6 +406,26 @@ export function DevicesVaultView({
           <AccountPairingCard refreshTrigger={pairingRefreshKey} embedded />
         </div>
       </SettingsSection>
+
+      {showRemovedNote && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl bg-amber-tint/40 border border-amber/30 px-3.5 py-3 text-body-sm text-light-on-surface"
+        >
+          <p className="flex-1">
+            Device removed. If someone else has it, check the passkeys and
+            backup codes below too: they can still sign in with a passkey or
+            backup code saved on it.
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setShowRemovedNote(false)}
+          >
+            Got it
+          </Button>
+        </div>
+      )}
 
       <SecurityRecoverySections
         hasTrustedAccountAccess={hasTrustedAccountAccess}

@@ -64,6 +64,27 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
     expect(statusSpy).not.toHaveBeenCalled();
   });
 
+  it("asks to check passkeys and backup codes after a device is removed", async () => {
+    vi.spyOn(api, "listPasskeys").mockResolvedValue({ count: 0, max: 10, passkeys: [] });
+    const revokeAccountDevice = vi.fn(async () => {});
+    useAppStore.setState({ revokeAccountDevice });
+    render(
+      <DevicesVaultView
+        hasTrustedAccountAccess
+        devices={[{ kid: "dev1", label: "Old phone", addedAt: "2026-12-01" }]}
+        loading={false}
+      />
+    );
+    const prompt = /can still sign in with a passkey or backup code/;
+    expect(screen.queryByText(prompt)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Old phone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByText(prompt)).toBeInTheDocument();
+    expect(revokeAccountDevice).toHaveBeenCalledWith("dev1");
+    fireEvent.click(screen.getByRole("button", { name: "Got it" }));
+    expect(screen.queryByText(prompt)).toBeNull();
+  });
+
   it("renders Passkeys (X/10), Backup Codes status, and one-time reveal BottomSheet on trusted devices", async () => {
     await exportAccountPublicKeyJwk();
 

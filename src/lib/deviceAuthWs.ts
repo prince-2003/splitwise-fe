@@ -239,6 +239,10 @@ export function connectDeviceAuthWs(cb: DeviceAuthWsCallbacks): () => void {
           cb.onMemberRecoveryIssued?.(event);
         } else if (msg?.type === WS_SERVER_EVENTS.ACCOUNT_RECOVERY_SIGN_IN) {
           useSecurityAlertsStore.getState().addRecoverySignInAlert(cb.personId, msg.deviceLabel);
+        } else if (msg?.type === WS_SERVER_EVENTS.ACCOUNT_SECURITY_ALERT) {
+          useSecurityAlertsStore
+            .getState()
+            .addAccountAccessAlert(cb.personId, msg.event, msg.deviceLabel);
         } else if (msg?.type === WS_SERVER_EVENTS.AUTH_ERROR) {
           cb.onAuthError?.(
             typeof msg.message === "string" ? msg.message : "Device authentication failed",
