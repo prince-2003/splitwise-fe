@@ -42,7 +42,7 @@ export const createExpenseReviewActions: StateCreator<
 
   clearExpenseDispute: async (groupId, expenseId) => {
     if (!navigator.onLine) {
-      throw new Error("You're offline. Reconnect to clear your flag.");
+      throw new Error("You're offline. Reconnect to clear this flag.");
     }
     const t = get().tokens[groupId];
     const personId = t?.personId || get().currentUser?.id;

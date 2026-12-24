@@ -190,7 +190,7 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 - **What It Does:**
   - `paid_by` can be any active group member (`Paid by` dropdown in `ExpenseFormModal`), while `created_by` is locked server-side to the creator and never overwritten on edits (`last_edited_by` tracks edits; soft-deletes preserve `deletedAt` for `409` conflict detection).
   - Only `(created_by ?? paid_by) === verifiedPersonId` can edit or delete the expense (`403` otherwise); UI displays `"Paid by X · Added by Y"` provenance.
-  - Non-creators (except when archived/offline/pending sync) can flag an expense via `POST /groups/:groupId/expenses/:expenseId/dispute` (`reason` up to `200` chars). Only the person who raised a flag can clear it (`"Clear my flag"`, `DELETE .../dispute`), updating `ExpenseDetailModal` live.
+  - Non-creators (except when archived/offline/pending sync) can flag an expense via `POST /groups/:groupId/expenses/:expenseId/dispute` (`reason` up to `200` chars). Only the person who raised a flag can clear it (`"Clear my flag"`, `DELETE .../dispute`); if that person has left the group or deleted their account, whoever added the expense can (`"Clear flag"`). `ExpenseDetailModal` updates live.
 
 ### 6.2 Rich Categories, Noon-UTC Dates & Notes
 - **What It Does:**

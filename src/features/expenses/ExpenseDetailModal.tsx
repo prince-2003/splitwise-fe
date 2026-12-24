@@ -125,7 +125,15 @@ export function ExpenseDetailModal({
 
   const hasDisputes = Boolean(expense?.disputes && expense.disputes.length > 0);
   const myDispute = expense?.disputes?.find((d) => d.by === currentUserId);
-  const canClearDispute = Boolean(myDispute && hasWriteAccess && !isArchived);
+  // Nobody else can clear the flag of someone who left or deleted their account.
+  const leftDisputes = (isOwner && group && expense?.disputes?.filter(
+    (d) =>
+      !group.memberIds.includes(d.by) ||
+      people.find((p) => p.id === d.by)?.deleted
+  )) || [];
+  const canClearDispute =
+    leftDisputes.length > 0 ||
+    Boolean(myDispute && hasWriteAccess && !isArchived);
 
   const impact =
     expense && currentUserId
@@ -336,7 +344,7 @@ export function ExpenseDetailModal({
                     onClick={() => void handleClearDispute()}
                     className="!min-h-tap md:!min-h-[32px] !px-2.5"
                   >
-                    Clear my flag
+                    {leftDisputes.length > 0 ? "Clear flag" : "Clear my flag"}
                   </Button>
                 )}
               </div>
@@ -359,9 +367,11 @@ export function ExpenseDetailModal({
                   );
                 })}
               </div>
-              {isOwner && (
+              {isOwner && leftDisputes.length < expense.disputes.length && (
                 <p className="text-body-sm text-on-coral-tint">
-                  Only the person who flagged it can clear it.
+                  {leftDisputes.length > 0
+                    ? "You can clear flags from people who have left. The others can only be cleared by the person who raised them."
+                    : "Only the person who flagged it can clear it."}
                 </p>
               )}
             </div>
