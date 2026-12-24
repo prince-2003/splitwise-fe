@@ -1,5 +1,5 @@
-export * from '@/contract/signing';
-export * from '@/contract/money';
-export * from '@/contract/wsEvents';
-export * from '@/contract/errors';
-export { CONTRACT_HASH } from '@/contract/hash';
+export * from './signing';
+export * from './money';
+export * from './wsEvents';
+export * from './errors';
+export { CONTRACT_HASH } from './hash';
