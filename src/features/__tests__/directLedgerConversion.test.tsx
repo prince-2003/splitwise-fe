@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
+import { api, type RawGroupDetail, type RawUserGroup } from "@/core/api";
 import { isDirectLedger } from "@/core/directLedger";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";

@@ -1,5 +1,5 @@
 import { QueryClient, onlineManager } from "@tanstack/react-query";
-import { ApiError } from "@/core/apiClient";
+import { ApiError } from "@/core/api";
 import { queryKeys } from "@/core/queryKeys";
 import { STORAGE_KEYS } from "@/core/storageConstants";
 import { APP_VERSION } from "@/core/env";

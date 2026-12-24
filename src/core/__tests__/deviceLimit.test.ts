@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError } from "@/core/api";
 import { queryClient } from "@/core/queryClient";
 import { STORAGE_KEYS } from "@/core/storageConstants";
 import { useAppStore } from "@/core/store";

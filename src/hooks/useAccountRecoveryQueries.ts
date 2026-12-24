@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, isDeviceRevokedError, revokedReason } from "@/core/apiClient";
+import { api, isDeviceRevokedError, revokedReason } from "@/core/api";
 import { generateNonce } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";

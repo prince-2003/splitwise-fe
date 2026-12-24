@@ -19,7 +19,7 @@ import {
 import type { DebtEdge, Expense, Group, Person, Settlement } from "@/core/types";
 import { AttentionCard } from "@/features/attention/AttentionCard";
 import { flaggedForMe } from "@/features/attention/attentionItems";
-import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
+import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import {
   useAccountPasskeysQuery,
   useAccountRecoveryCodesStatusQuery,

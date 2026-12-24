@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import {
   generateNonce,
   getAccountKeyKid,

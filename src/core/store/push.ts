@@ -1,4 +1,4 @@
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import { generateNonce } from "@/core/deviceAuth";
 
 /** Resolves to undefined if `p` doesn't settle in time (never rejects). */

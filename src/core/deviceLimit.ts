@@ -1,5 +1,5 @@
 import { DEVICE_LIMIT_REACHED_CODE } from "@/contract";
-import { ApiError } from "@/core/apiClient";
+import { ApiError } from "@/core/api";
 
 export interface RemovableDevice {
   kid: string;

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebAuthnError } from "@simplewebauthn/browser";
 import * as simpleWebAuthn from "@simplewebauthn/browser";
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import {
   clearAllDeviceKeys,
   exportAccountPublicKeyJwk,

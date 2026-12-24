@@ -17,7 +17,7 @@ import type {
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
 import { AttentionCard } from "@/features/attention/AttentionCard";
 import { flaggedForMe } from "@/features/attention/attentionItems";
-import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
+import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import { ExpensesSection } from "@/features/group/groupLedger/ExpensesSection";
 import { GroupBanners } from "@/features/group/groupLedger/GroupBanners";
 import { GroupHeader } from "@/features/group/groupLedger/GroupHeader";

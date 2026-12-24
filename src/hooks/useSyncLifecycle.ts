@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { onlineManager } from "@tanstack/react-query";
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import { connectDeviceAuthWs } from "@/core/deviceAuthWs";
 import { invalidateUserGroups, refetchActiveQueries, queryClient, WAKE_DEDUPE_MS } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
@@ -11,6 +11,7 @@ import {
   useAppStore,
 } from "@/core/store";
 import type { Group } from "@/core/types";
+import type { ExternalInvitePromptPayload } from "@/core/types";
 import { isRestoredGroupUrl } from "@/app/navUrl";
 import { useAccountKeyReady } from "@/hooks/useSplitrData";
 
@@ -21,14 +22,6 @@ const REVOCATION_AUTH_ERROR_CODES = new Set([
   "unauthorized",
   "account_mismatch",
 ]);
-
-export interface ExternalInvitePromptPayload {
-  groupId?: string;
-  groupSecret?: string;
-  claimToken?: string;
-  linkToken?: string;
-  accountLinkToken?: string;
-}
 
 export interface UseSyncLifecycleOptions {
   groups: Group[];

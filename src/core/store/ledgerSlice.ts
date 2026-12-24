@@ -1,4 +1,4 @@
-import { api, unwrapPaginated, type PaginatedResponse, type RawExpense } from "@/core/apiClient";
+import { api, unwrapPaginated, type PaginatedResponse, type RawExpense } from "@/core/api";
 import { resolveTemplateInrSplits } from "@/core/ledger";
 import { generateNonce } from "@/core/deviceAuth";
 import { isDeviceRevokedError } from "@/core/api";

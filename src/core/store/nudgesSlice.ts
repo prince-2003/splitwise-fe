@@ -1,4 +1,4 @@
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError } from "@/core/api";
 import { generateNonce } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";

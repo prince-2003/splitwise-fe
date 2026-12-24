@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { EmailCodePurpose } from "@/core/apiClient";
+import type { EmailCodePurpose } from "@/core/api";
 import {
   EmailCodeFlow,
   type EmailCodeFlowProps,

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import { copyToClipboard } from "@/core/clipboard";
 import { generateNonce } from "@/core/deviceAuth";
 import { formatShortDate } from "@/core/ledger";

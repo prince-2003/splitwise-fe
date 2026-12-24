@@ -1,5 +1,5 @@
 import { DEVICE_LIMIT_REVOKE_REASON } from "@/contract";
-import { api, ApiError, isDeviceRevokedError, revokedReason } from "@/core/apiClient";
+import { api, ApiError, isDeviceRevokedError, revokedReason } from "@/core/api";
 import { generateNonce } from "@/core/deviceAuth";
 import { invalidateGroupQueries, invalidateUserGroups } from "@/core/queryClient";
 import type { SyncConflict } from "@/core/types";

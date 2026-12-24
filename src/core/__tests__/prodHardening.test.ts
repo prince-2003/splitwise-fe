@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError } from "@/core/api";
 import { resolveApiBaseUrl, resolveWsUrl } from "@/core/env";
 import {
   clearRecentLogs,

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError, isDeviceRevokedError } from "@/core/apiClient";
+import { api, ApiError, isDeviceRevokedError } from "@/core/api";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk, getAccountKeyKid, hasAccountKey, hasStashedAccountKey } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { describeEmailError, emailErrorInfo } from "@/core/apiClient";
+import { describeEmailError, emailErrorInfo } from "@/core/api";
 import { useAppStore } from "@/core/store";
 import { EmailCodeSession } from "@/features/onboarding/EmailCodeSession";
 import { BottomSheet } from "@/ui/BottomSheet";

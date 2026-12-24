@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import {
   computeDirectDebts,
   computeGroupBalances,
@@ -11,7 +11,7 @@ import { useAppStore } from "@/core/store";
 import type { Expense, Group, Person, Settlement } from "@/core/types";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { SettleModal } from "@/features/modals/SettleModal";
-import { NetPositionAndSettlementsPanel } from "@/features/shell/RightInspector";
+import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 
 const mockHookState = vi.hoisted(() => ({
   groups: [] as Group[],

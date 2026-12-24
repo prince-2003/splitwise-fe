@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { api, isDeviceRevokedError, revokedReason, type RawUserGroup } from "@/core/apiClient";
+import { api, isDeviceRevokedError, revokedReason, type RawUserGroup } from "@/core/api";
 import {
   bindAccountKeyToGroup,
   exportAccountPublicKeyJwk,

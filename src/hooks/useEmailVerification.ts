@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { api, isEmailCodeUnsupported } from "@/core/apiClient";
+import { api, isEmailCodeUnsupported } from "@/core/api";
 import { generateNonce } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";

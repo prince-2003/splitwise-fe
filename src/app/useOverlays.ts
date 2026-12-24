@@ -9,7 +9,7 @@ import type {
   SyncConflict,
 } from "@/core/types";
 import type { ExpenseFormPrefill } from "@/hooks/useExpenseForm";
-import type { ExternalInvitePromptPayload } from "@/hooks/useSyncLifecycle";
+import type { ExternalInvitePromptPayload } from "@/core/types";
 
 /**
  * Modal & sheet state for the whole app, plus the effects that keep the

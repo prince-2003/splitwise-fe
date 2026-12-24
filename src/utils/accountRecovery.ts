@@ -4,7 +4,7 @@ import {
   startRegistration,
   WebAuthnError,
 } from "@simplewebauthn/browser";
-import { api, type RecoveryAttempt } from "@/core/apiClient";
+import { api, type RecoveryAttempt } from "@/core/api";
 import {
   exportAccountPublicKeyJwk,
   generateNonce,

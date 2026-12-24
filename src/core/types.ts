@@ -346,3 +346,12 @@ export interface SyncConflict {
   originalNonce?: string;
   createdAt: string;
 }
+
+/** An invite link opened while another account is signed in. */
+export interface ExternalInvitePromptPayload {
+  groupId?: string;
+  groupSecret?: string;
+  claimToken?: string;
+  linkToken?: string;
+  accountLinkToken?: string;
+}

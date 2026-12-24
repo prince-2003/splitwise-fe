@@ -7,10 +7,8 @@ import { DashboardView } from "@/features/dashboard/DashboardView";
 import { ActivityView } from "@/features/activity/ActivityView";
 import { FriendsView } from "@/features/friends/FriendsView";
 import { GroupLedgerView } from "@/features/group/GroupLedgerView";
-import {
-  NetPositionAndSettlementsPanel,
-  RightInspector,
-} from "@/features/shell/RightInspector";
+import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
+import { RightInspector } from "@/features/shell/RightInspector";
 import { Sidebar } from "@/features/shell/Sidebar";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { ConfirmAction } from "@/ui/ConfirmAction";

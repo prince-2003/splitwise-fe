@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { JOIN_NEEDS_SIGN_IN } from "@/core/store/groupsSlice";
 import { useAppStore } from "@/core/store";
-import type { ExternalInvitePromptPayload } from "@/hooks/useSyncLifecycle";
+import type { ExternalInvitePromptPayload } from "@/core/types";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { Button } from "@/ui/Button";
 

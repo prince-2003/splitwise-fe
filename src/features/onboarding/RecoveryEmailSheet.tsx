@@ -1,4 +1,4 @@
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import { RecoveryEmailForm } from "@/features/onboarding/RecoveryEmailForm";
 import { BottomSheet } from "@/ui/BottomSheet";
 import { signInWithRecoveryEmail } from "@/utils/accountRecovery";

@@ -4,7 +4,7 @@
  * LEGAL_LAST_UPDATED whenever either document changes in substance.
  */
 
-import { LEGAL_LAST_UPDATED, LEGAL_VERSION } from "@/features/legal/legalVersion";
+import { LEGAL_LAST_UPDATED, LEGAL_VERSION } from "@/core/legalVersion";
 
 export { LEGAL_LAST_UPDATED, LEGAL_VERSION };
 

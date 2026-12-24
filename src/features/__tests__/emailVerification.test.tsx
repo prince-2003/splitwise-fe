@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError } from "@/core/api";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
 import { redact } from "@/core/logger";
 import { queryClient } from "@/core/queryClient";
@@ -9,7 +9,7 @@ import { useAppStore } from "@/core/store";
 import type { Group } from "@/core/types";
 import { EmailVerificationBanner } from "@/features/banners/EmailVerificationBanner";
 import { DashboardView } from "@/features/dashboard/DashboardView";
-import { LEGAL_VERSION } from "@/features/legal/legalVersion";
+import { LEGAL_VERSION } from "@/core/legalVersion";
 import { EmailCodeFlow } from "@/features/onboarding/EmailCodeFlow";
 import { EmailVerificationSheet } from "@/features/onboarding/EmailVerificationSheet";
 import { WelcomeEntryView } from "@/features/onboarding/WelcomeEntryView";

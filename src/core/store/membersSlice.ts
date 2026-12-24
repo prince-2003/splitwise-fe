@@ -1,4 +1,4 @@
-import { api, describeEmailError, getEmailErrorCode, type RawGroupDetail, type RawUserGroup } from "@/core/apiClient";
+import { api, describeEmailError, getEmailErrorCode, type RawGroupDetail, type RawUserGroup } from "@/core/api";
 import { copyToClipboard } from "@/core/clipboard";
 import { formatLinkExpiry } from "@/core/inviteExpiry";
 import { generateNonce } from "@/core/deviceAuth";

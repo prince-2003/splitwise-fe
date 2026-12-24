@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, api, sanitizeApiMessage } from "@/core/apiClient";
+import { ApiError, api, sanitizeApiMessage } from "@/core/api";
 import { EXPIRED_INVITE_MESSAGE, formatLinkExpiry } from "@/core/inviteExpiry";
 import { queryClient } from "@/core/queryClient";
 import { useAppStore } from "@/core/store";

@@ -1,4 +1,4 @@
-import { api, ApiError, type RawPaymentNudge, type RawUserGroup } from "@/core/apiClient";
+import { api, ApiError, type RawPaymentNudge, type RawUserGroup } from "@/core/api";
 import { generateNonce } from "@/core/deviceAuth";
 import { invalidateGroupQueries, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";

@@ -1,6 +1,6 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { api, type RawUserGroup } from "@/core/apiClient";
+import { api, type RawUserGroup } from "@/core/api";
 import * as deviceAuth from "@/core/deviceAuth";
 import { useAppStore } from "@/core/store";
 import { useUnlockInvitedGroups } from "@/hooks/useUnlockInvitedGroups";

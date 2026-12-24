@@ -1,5 +1,5 @@
 import { DEVICE_LIMIT_REVOKE_REASON } from "@/contract";
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getCurrentGroupKeyKid, getDeviceLabel, hasAccountKey } from "@/core/deviceAuth";
 import { deviceChoiceCancelled, devicesToChooseFrom, isDeviceChoiceCancelled } from "@/core/deviceLimit";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";

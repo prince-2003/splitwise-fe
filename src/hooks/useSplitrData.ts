@@ -14,7 +14,7 @@ import {
   type RawRecurringTemplate,
   type RawSettlementHistoryItem,
   type RawUserGroup,
-} from "@/core/apiClient";
+} from "@/core/api";
 import {
   generateNonce,
   hasAccountKey,

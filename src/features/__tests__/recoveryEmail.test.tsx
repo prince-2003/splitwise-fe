@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import * as simpleWebAuthn from "@simplewebauthn/browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError } from "@/core/api";
 import { clearAllDeviceKeys, exportAccountPublicKeyJwk } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";
 import { STORAGE_KEYS } from "@/core/storageConstants";

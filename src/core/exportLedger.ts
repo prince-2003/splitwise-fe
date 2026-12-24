@@ -1,4 +1,4 @@
-import { api, unwrapPaginated, type PaginatedResponse, type RawExpense, type RawSettlementHistoryItem } from "@/core/apiClient";
+import { api, unwrapPaginated, type PaginatedResponse, type RawExpense, type RawSettlementHistoryItem } from "@/core/api";
 import { inferCategory } from "@/core/categories";
 import { generateNonce } from "@/core/deviceAuth";
 import { queryClient } from "@/core/queryClient";

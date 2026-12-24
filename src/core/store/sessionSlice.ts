@@ -1,4 +1,4 @@
-import { api } from "@/core/apiClient";
+import { api } from "@/core/api";
 import { bindAccountKeyToGroup, clearActiveAccountKeys, exportAccountPublicKeyJwk, forgetAccountKey, generateNonce, getAccountKeyKid, getDeviceLabel, hasAccountKey, restoreAccountKey, stashAccountKey } from "@/core/deviceAuth";
 import { clearPersistedQueryCache, invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/core/queryClient";
 import { queryKeys } from "@/core/queryKeys";
@@ -9,7 +9,7 @@ import { getCachedUserGroups, omitGroupSecret, purgeForeignSessionTokens, isToke
 import { clearPairingInFlight } from "@/core/store/pairing";
 import type { AppStore, RememberedAccount, SessionSlice } from "@/core/store/types";
 import { dropPushSubscription } from "@/core/store/push";
-import { LEGAL_VERSION } from "@/features/legal/legalVersion";
+import { LEGAL_VERSION } from "@/core/legalVersion";
 
 type Get = () => AppStore;
 type Set = (partial: Partial<AppStore> | ((s: AppStore) => Partial<AppStore>)) => void;

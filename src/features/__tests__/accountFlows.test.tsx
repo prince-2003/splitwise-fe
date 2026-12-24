@@ -1,7 +1,7 @@
 import { queryKeys } from "@/core/queryKeys";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { api, ApiError } from "@/core/apiClient";
+import { api, ApiError } from "@/core/api";
 import {
   clearAllDeviceKeys,
   exportAccountPublicKeyJwk,
