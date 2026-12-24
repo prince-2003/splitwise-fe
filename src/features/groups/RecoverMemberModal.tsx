@@ -71,7 +71,8 @@ export function RecoverMemberModal({
             {memberName || "this member"}
           </strong>{" "}
           to scan this QR code or open the link below on their new phone or
-          browser. It can only be used once.
+          browser. They then enter a code we send to their email, so they need
+          access to it. The link can only be used once.
         </p>
 
         <div className="bg-light-surface-subtle rounded-xl p-5 flex flex-col items-center gap-4">

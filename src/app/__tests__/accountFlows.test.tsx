@@ -16,6 +16,7 @@ import { DevicesVaultView } from "@/pages/devices/DevicesVaultView";
 import { ClaimInviteSheet } from "@/features/auth/ClaimInviteSheet";
 import { DeviceVerifyView } from "@/features/auth/DeviceVerifyView";
 import { WelcomeEntryView } from "@/features/auth/WelcomeEntryView";
+import { RecoverMemberModal } from "@/features/groups/RecoverMemberModal";
 import { SwitchAccountControl } from "@/features/account/SwitchAccountControl";
 
 const PROOF = "proof-token-BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
@@ -358,6 +359,69 @@ describe("claim links", () => {
     const opts = claim.mock.calls[1][5] as Record<string, unknown>;
     expect(opts.replaceExistingDevices).toBe(true);
     expect(opts.emailProofToken).toBe(PROOF);
+  });
+});
+
+describe("recovery links from the group owner", () => {
+  const linked = {
+    personId: "p9",
+    person: { _id: "p9", name: "Asha", email: "asha@gmail.com" },
+    trustedForAccount: false,
+  };
+
+  it("asks for a code from the member's inbox, then opens the group with the proof", async () => {
+    const complete = vi
+      .spyOn(api, "completeDeviceLink")
+      .mockRejectedValueOnce(
+        apiError(409, { code: "LINK_REQUIRES_EMAIL_VERIFICATION", maskedEmail: "as***@gmail.com" })
+      )
+      .mockRejectedValueOnce(apiError(400, { code: "EMAIL_PROOF_INVALID" }))
+      .mockResolvedValue(linked);
+    vi.spyOn(api, "getGroup").mockResolvedValue({ members: [], _id: "g1" } as never);
+
+    expect(await useAppStore.getState().openInviteGroup("g1", "sec", undefined, "link")).toBe(true);
+    expect(useAppStore.getState().toasts).toEqual([]);
+    expect(useAppStore.getState().currentUser).toBeNull();
+
+    render(<ClaimInviteSheet />);
+    expect(await screen.findByRole("dialog", { name: "Restore your access" })).toBeInTheDocument();
+    expect(screen.getByText("as***@gmail.com")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Type the full email address"), {
+      target: { value: "asha@gmail.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code" }));
+    const enterCode = async () => {
+      fireEvent.change(await screen.findByLabelText("6-digit code"), { target: { value: "482916" } });
+      fireEvent.click(screen.getByRole("button", { name: "Verify" }));
+    };
+    await enterCode();
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Request a new code/);
+    expect(useAppStore.getState().pendingClaim).not.toBeNull();
+    await enterCode();
+
+    await waitFor(() => expect(useAppStore.getState().pendingClaim).toBeNull());
+    expect(api.requestEmailCode).toHaveBeenCalledWith("asha@gmail.com", "group_recovery");
+    expect(api.verifyEmailCode).toHaveBeenCalledWith("asha@gmail.com", "482916", "group_recovery");
+    expect(complete.mock.calls.map((c) => c[6])).toEqual([undefined, PROOF, PROOF]);
+    const st = useAppStore.getState();
+    expect(st.currentUser?.id).toBe("p9");
+    expect(st.accountKeyTrusted).toBe(false);
+    expect(st.tokens.g1).toMatchObject({ keyRegistered: true, trustedForAccount: false, personId: "p9" });
+    await waitFor(() => expect(useAppStore.getState().activeGroupId).toBe("g1"));
+  });
+
+  it("a link the member made needs no code", async () => {
+    vi.spyOn(api, "completeDeviceLink").mockResolvedValue({ ...linked, trustedForAccount: true });
+    vi.spyOn(api, "getGroup").mockResolvedValue({ members: [], _id: "g1" } as never);
+    expect(await useAppStore.getState().openInviteGroup("g1", "sec", undefined, "link")).toBe(true);
+    expect(useAppStore.getState().pendingClaim).toBeNull();
+    expect(useAppStore.getState().currentUser?.id).toBe("p9");
+    expect(api.requestEmailCode).not.toHaveBeenCalled();
+  });
+
+  it("tells the owner that the member needs their email", () => {
+    render(<RecoverMemberModal isOpen onClose={() => {}} memberName="Asha" url="https://x.test/?link=l" />);
+    expect(screen.getByText(/code we send to their email/)).toBeInTheDocument();
   });
 });
 

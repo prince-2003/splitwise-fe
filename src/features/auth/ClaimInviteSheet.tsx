@@ -23,6 +23,7 @@ function matchesMaskedEmail(email: string, masked: string): boolean {
  * identity comes from either:
  * - this device already being signed in (the claim is signed by the account), or
  * - an email code for the invitee's inbox.
+ * A recovery link made by the group owner always takes the email code.
  */
 export function ClaimInviteSheet() {
   const claim = useAppStore((s) => s.pendingClaim);
@@ -40,8 +41,9 @@ export function ClaimInviteSheet() {
   const [codeEmail, setCodeEmail] = useState("");
   const retryingRef = useRef(false);
 
-  const signedIn = !!currentUser?.id && accountKeyTrusted;
-  const claimKey = claim ? `${claim.groupId}:${claim.claimToken}` : "";
+  const isRecovery = claim?.linkToken !== undefined;
+  const signedIn = !isRecovery && !!currentUser?.id && accountKeyTrusted;
+  const claimKey = claim ? `${claim.groupId}:${claim.claimToken ?? claim.linkToken}` : "";
 
   useEffect(() => {
     setPhase("intro");
@@ -127,7 +129,11 @@ export function ClaimInviteSheet() {
     if (!claim) return;
     const typed = email.trim();
     if (!typed) {
-      setError("Enter the email address this invite was sent to.");
+      setError(
+        isRecovery
+          ? "Enter the email address you use in this group."
+          : "Enter the email address this invite was sent to."
+      );
       return;
     }
     if (!matchesMaskedEmail(typed, claim.maskedEmail)) {
@@ -156,13 +162,13 @@ export function ClaimInviteSheet() {
     <BottomSheet
       isOpen={!hidden}
       onClose={() => setPendingClaim(null)}
-      title="Accept your invite"
+      title={isRecovery ? "Restore your access" : "Accept your invite"}
       maxWidthClass="md:max-w-[440px]"
     >
       {claim && (
         <div className="p-4 sm:p-5 space-y-4" data-testid="claim-invite-sheet">
           <p className="text-body-md text-light-on-surface">
-            This invite is for{" "}
+            This {isRecovery ? "link" : "invite"} is for{" "}
             <strong className="font-semibold">{claim.maskedEmail}</strong>
             {claim.inviteeName ? ` (${claim.inviteeName})` : ""}.
           </p>
@@ -236,9 +242,9 @@ export function ClaimInviteSheet() {
             <EmailCodeSession
               key={codeEmail}
               email={codeEmail}
-              purpose="sign_in"
+              purpose={isRecovery ? "group_recovery" : "sign_in"}
               finish={finishWithProof}
-              onApproveElsewhere={() => routeToApproval(codeEmail)}
+              onApproveElsewhere={isRecovery ? undefined : () => routeToApproval(codeEmail)}
               onComplete={() => {}}
               onChangeEmail={() => setPhase("intro")}
             />

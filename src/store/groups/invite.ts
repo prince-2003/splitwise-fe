@@ -2,6 +2,7 @@ import {
   api,
   ApiError,
   describeEmailError,
+  emailErrorInfo,
   getEmailErrorCode,
   type RawGroupDetail,
 } from "@/lib/api";
@@ -30,8 +31,80 @@ import {
   removedDeviceMessage,
 } from "@/store/helpers";
 import { clearPairingInFlight } from "@/store/pairing";
+import type { Get, Set } from "@/store/session/shared";
 import type { AppStore, GroupsSlice } from "@/store/types";
 import { JOIN_NEEDS_SIGN_IN, readPendingJoin, writePendingJoin } from "@/store/groups/shared";
+
+/** Signs this device in with a device link or, with the emailed code's proof, an owner's recovery link. */
+async function completeLink(
+  get: Get,
+  set: Set,
+  groupId: string,
+  linkToken: string,
+  groupSecret: string,
+  emailProofToken?: string
+): Promise<void> {
+  const prevUserId = get().currentUser?.id;
+  // A recovery link signs in as the member it was made for: never let
+  // it reuse the key of the account that is active here.
+  if (get().currentUser && get().accountKeyTrusted) {
+    await get().switchAccountCleanly();
+  }
+  const pubJwk = await prepareGroupKeyForRegistration(groupId);
+  const linked = await get().withDeviceChoice((choice) =>
+    api.completeDeviceLink(
+      groupId,
+      linkToken,
+      groupSecret,
+      pubJwk,
+      getDeviceLabel(),
+      choice,
+      emailProofToken
+    )
+  );
+  const switchedAccount = !!prevUserId && prevUserId !== linked.person._id;
+  if (switchedAccount) {
+    await clearPersistedQueryCache();
+    clearPairingInFlight();
+  }
+  set((s) => ({
+    currentUser: {
+      id: linked.person._id,
+      name: linked.person.name,
+      email: linked.person.email,
+    },
+    accountKeyTrusted: linked.trustedForAccount ?? false,
+    accountKeyOwnerEmail: linked.person.email.trim().toLowerCase(),
+    ...(s.accountPairingCache &&
+    s.accountPairingCache.userId !== linked.person._id
+      ? { accountPairingCache: null }
+      : {}),
+    ...(switchedAccount
+      ? {
+          tokens: purgeForeignSessionTokens(s.tokens, linked.person._id),
+          pendingQueue: [],
+          pendingNudgeReads: [],
+          conflicts: [],
+          pendingApprovalRequest: null,
+          approvalStatus: null,
+          accountPairingCache: null,
+          sentNudgeCooldowns: {},
+        }
+      : {}),
+  }));
+  get().setGroupTokens(groupId, {
+    keyRegistered: true,
+    trustedForAccount: linked.trustedForAccount ?? false,
+    personId: linked.personId,
+  });
+  get().pushToast(
+    `Device linked as ${linked.person.name}`,
+    "success"
+  );
+  if (linked.removedDevice) {
+    get().pushToast(removedDeviceMessage(linked.removedDevice), "info");
+  }
+}
 
 export const createInviteActions: StateCreator<
   AppStore,
@@ -67,6 +140,12 @@ export const createInviteActions: StateCreator<
     if (!secret) throw new Error("Please open the invite link again.");
     if (!navigator.onLine) {
       throw new Error("You're offline. Reconnect to accept this invite.");
+    }
+    if (claim.linkToken !== undefined) {
+      await completeLink(get, set, claim.groupId, claim.linkToken, secret, opts.emailProofToken);
+      set({ pendingClaim: null });
+      await get().openInviteGroup(claim.groupId);
+      return;
     }
 
     const user = get().currentUser;
@@ -149,66 +228,15 @@ export const createInviteActions: StateCreator<
 
       if (linkToken && activeSecret) {
         try {
-          const prevUserId = get().currentUser?.id;
-          // A recovery link signs in as the member it was made for: never let
-          // it reuse the key of the account that is active here.
-          if (get().currentUser && get().accountKeyTrusted) {
-            await get().switchAccountCleanly();
-          }
-          const pubJwk = await prepareGroupKeyForRegistration(groupId);
-          const linked = await get().withDeviceChoice((choice) =>
-            api.completeDeviceLink(
-              groupId,
-              linkToken,
-              activeSecret,
-              pubJwk,
-              getDeviceLabel(),
-              choice
-            )
-          );
-          const switchedAccount = !!prevUserId && prevUserId !== linked.person._id;
-          if (switchedAccount) {
-            await clearPersistedQueryCache();
-            clearPairingInFlight();
-          }
-          set((s) => ({
-            currentUser: {
-              id: linked.person._id,
-              name: linked.person.name,
-              email: linked.person.email,
-            },
-            accountKeyTrusted: linked.trustedForAccount ?? false,
-            accountKeyOwnerEmail: linked.person.email.trim().toLowerCase(),
-            ...(s.accountPairingCache &&
-            s.accountPairingCache.userId !== linked.person._id
-              ? { accountPairingCache: null }
-              : {}),
-            ...(switchedAccount
-              ? {
-                  tokens: purgeForeignSessionTokens(s.tokens, linked.person._id),
-                  pendingQueue: [],
-                  pendingNudgeReads: [],
-                  conflicts: [],
-                  pendingApprovalRequest: null,
-                  approvalStatus: null,
-                  accountPairingCache: null,
-                  sentNudgeCooldowns: {},
-                }
-              : {}),
-          }));
-          get().setGroupTokens(groupId, {
-            keyRegistered: true,
-            trustedForAccount: linked.trustedForAccount ?? false,
-            personId: linked.personId,
-          });
-          get().pushToast(
-            `Device linked as ${linked.person.name}`,
-            "success"
-          );
-          if (linked.removedDevice) {
-            get().pushToast(removedDeviceMessage(linked.removedDevice), "info");
-          }
+          await completeLink(get, set, groupId, linkToken, activeSecret);
         } catch (err) {
+          const info = emailErrorInfo(err);
+          if (info?.code === "LINK_REQUIRES_EMAIL_VERIFICATION" && info.maskedEmail) {
+            // The group owner made this link: the sheet asks for the emailed code first.
+            get().setGroupTokens(groupId, { groupSecret: activeSecret });
+            set({ pendingClaim: { groupId, linkToken, maskedEmail: info.maskedEmail } });
+            return true;
+          }
           get().pushToast(
             err instanceof Error
               ? err.message

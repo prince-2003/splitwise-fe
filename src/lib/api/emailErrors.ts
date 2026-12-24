@@ -16,6 +16,7 @@ export type EmailErrorCode =
   | "CLAIM_REQUIRES_DEVICE_APPROVAL"
   | "CLAIM_REQUIRES_EMAIL_VERIFICATION"
   | "CLAIM_ACCOUNT_MISMATCH"
+  | "LINK_REQUIRES_EMAIL_VERIFICATION"
   | "INVITE_REISSUE_RATE_LIMITED";
 
 const KNOWN_CODES: ReadonlySet<string> = new Set<EmailErrorCode>([
@@ -33,6 +34,7 @@ const KNOWN_CODES: ReadonlySet<string> = new Set<EmailErrorCode>([
   "CLAIM_REQUIRES_DEVICE_APPROVAL",
   "CLAIM_REQUIRES_EMAIL_VERIFICATION",
   "CLAIM_ACCOUNT_MISMATCH",
+  "LINK_REQUIRES_EMAIL_VERIFICATION",
   "INVITE_REISSUE_RATE_LIMITED",
 ]);
 
@@ -44,7 +46,7 @@ export interface EmailErrorInfo {
   otherDeviceCount?: number;
   passkeyCount?: number;
   hasRecoveryCodes?: boolean;
-  /** Claim 409s: the invitee's masked email, e.g. "as***@gmail.com". */
+  /** Claim and recovery link 409s: the member's masked email, e.g. "as***@gmail.com". */
   maskedEmail?: string;
 }
 

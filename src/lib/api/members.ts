@@ -221,12 +221,14 @@ export const membersApi = {
     groupSecret: string,
     publicKeyJwk: JsonWebKey,
     deviceLabel?: string,
-    choice?: DeviceChoice
+    choice?: DeviceChoice,
+    /** Code proof (purpose group_recovery); only for a link the group owner made. */
+    emailProofToken?: string
   ) {
     const res = await fetch(`${BASE}/groups/${groupId}/devices/complete`, {
       method: "POST",
       headers: buildHeaders(groupSecret),
-      body: JSON.stringify({ linkToken, publicKeyJwk, deviceLabel, ...choice }),
+      body: JSON.stringify({ linkToken, publicKeyJwk, deviceLabel, emailProofToken, ...choice }),
     });
     return handleJson<{
       personId: string;

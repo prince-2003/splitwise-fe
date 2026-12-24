@@ -37,16 +37,18 @@ export interface RememberedAccount {
   lastUsedAt: number;
 }
 
-/** An invite (claim) link being accepted. In memory only; never persisted. */
-export interface PendingClaim {
+/** A personal invite (claim) or owner recovery link being accepted. In memory only; never persisted. */
+export type PendingClaim = {
   groupId: string;
-  claimToken: string;
-  /** From POST /groups/:id/claim/preview, e.g. "as***@gmail.com". */
+  /** From the server, e.g. "as***@gmail.com". */
   maskedEmail: string;
   inviteeName?: string;
   /** Set while the user signs in (approval) so the sheet retries the claim, signed. */
   resumeSigned?: boolean;
-}
+} & (
+  | { claimToken: string; linkToken?: undefined }
+  | { linkToken: string; claimToken?: undefined }
+);
 
 export interface EmailProofInput {
   /** Bearer secret from POST /users/email-code/verify. Memory only. */
@@ -354,7 +356,7 @@ export interface GroupsSlice {
   setPendingClaim: (claim: PendingClaim | null) => void;
   /**
    * Accepts the pending claim. Signed with the account key when this device is
-   * signed in; otherwise needs `emailProofToken` for the invitee's inbox.
+   * signed in; otherwise needs `emailProofToken` for the invitee's inbox. A recovery link always needs it.
    */
   completeClaim: (opts?: {
     emailProofToken?: string;

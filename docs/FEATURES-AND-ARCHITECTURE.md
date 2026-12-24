@@ -126,7 +126,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
   - Plaintext codes are shown **once** in `SecurityRecoverySections` via an animated `BottomSheet` with Copy All and Download `.txt` (`splitr-recovery-codes.txt`).
   - Recovering via `POST /users/recovery-codes/recover` (`recoveryAttemptLimiter`: 10/15m IP + 8/15m email) verifies `publicKeyJwk` *before* burning one unused `codeHash` (with transactional rollback if recovery fails).
   - The dashboard shows "You have no way back in if you lose this device." when the account has no passkey, no unused backup code and no recovery email. "Not now" hides it for 7 days.
-  - Separately, a group owner can issue a 5-minute **group-only recovery link** (`POST /groups/:groupId/members/:personId/recover`, blocked for deleted `@deleted.local` accounts), granting strictly `trustedForAccount: false` access for that single group.
+  - Separately, a group owner can issue a 5-minute **group-only recovery link** (`POST /groups/:groupId/members/:personId/recover`, blocked for deleted `@deleted.local` accounts), granting strictly `trustedForAccount: false` access for that single group. The owner can see the link, so opening it also needs a code sent to the member's own email (`409 LINK_REQUIRES_EMAIL_VERIFICATION` opens `ClaimInviteSheet`, purpose `group_recovery`); without the code the link does nothing and stays usable. Links a member makes for their own device need no code.
 
 ### 3.5 Recovery Email
 - **Why It Was Created:** Many people have neither a passkey nor saved backup codes, but do have a second inbox.

@@ -1,6 +1,6 @@
 import { BASE, fetch, buildHeaders, buildSignedAccountHeaders, handleJson } from "@/lib/api/http";
 
-export type EmailCodePurpose = "sign_in" | "verify_email";
+export type EmailCodePurpose = "sign_in" | "verify_email" | "group_recovery";
 
 /**
  * One-time email codes (see the backend's docs/EMAIL_VERIFICATION.md).
