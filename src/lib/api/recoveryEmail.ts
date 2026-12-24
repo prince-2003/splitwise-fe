@@ -21,7 +21,7 @@ export interface RecoveryAttempt {
 
 /** A change that needs a code from one of the account's own inboxes, and which inbox gets it. */
 export interface AccountChange {
-  action: "change_recovery" | "delete_account";
+  action: "change_recovery" | "delete_account" | "add_passkey" | "new_backup_codes";
   inbox: "main" | "recovery";
 }
 

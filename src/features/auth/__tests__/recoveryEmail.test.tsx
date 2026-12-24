@@ -46,6 +46,7 @@ const type = (label: string, value: string) =>
   fireEvent.change(screen.getByRole("textbox", { name: label }), { target: { value } });
 
 beforeEach(async () => {
+  vi.mocked(simpleWebAuthn.browserSupportsWebAuthn).mockReturnValue(true);
   localStorage.clear();
   queryClient.clear();
   await clearAllDeviceKeys();
@@ -419,8 +420,10 @@ describe("recovery email on the Devices page", () => {
   });
 
   describe("dashboard banner", () => {
-    const BANNER = "You have no way back in if you lose this device.";
+    const BANNER = "Your email is the only way back into your account.";
     const DAY = 24 * 60 * 60 * 1000;
+    // With passkeys, `PasskeyPrompt` covers this case.
+    beforeEach(() => void vi.mocked(simpleWebAuthn.browserSupportsWebAuthn).mockReturnValue(false));
     const show = () =>
       render(
         <DashboardView

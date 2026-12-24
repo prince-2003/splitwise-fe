@@ -40,6 +40,11 @@ export const CreateGroupModal = lazy(() =>
     default: m.CreateGroupModal,
   }))
 );
+export const PasskeyPrompt = lazy(() =>
+  import("@/features/auth/PasskeyPrompt").then((m) => ({
+    default: m.PasskeyPrompt,
+  }))
+);
 export const DeleteAccountModal = lazy(() =>
   import("@/features/auth/DeleteAccountModal").then((m) => ({
     default: m.DeleteAccountModal,

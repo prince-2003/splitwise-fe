@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { api, describeEmailError, getEmailErrorCode } from "@/lib/api";
+import { api, describeEmailError, getEmailErrorCode, type NewWayInProof } from "@/lib/api";
 import { copyToClipboard } from "@/lib/clipboard";
 import { generateNonce } from "@/lib/deviceAuth";
 import { formatShortDate } from "@/domain/ledger/format";
@@ -27,9 +27,13 @@ import {
   isPasskeyAlreadyRegisteredError,
   isPasskeyCancelledError,
   isPasskeySupported,
+  needsNewWayInProof,
   registerDevicePasskey,
   removeDevicePasskey,
+  startPasskeyRegistration,
+  type PasskeyRegistration,
 } from "@/lib/accountRecovery";
+import { ConfirmNewWayInSheet, type NewWayIn } from "@/pages/devices/ConfirmNewWayInSheet";
 
 export interface SecurityRecoverySectionsProps {
   hasTrustedAccountAccess: boolean;
@@ -54,6 +58,14 @@ export function SecurityRecoverySections({
   const [generatingCodes, setGeneratingCodes] = useState(false);
   const [revealedCodes, setRevealedCodes] = useState<string[] | null>(null);
   const [copiedCodes, setCopiedCodes] = useState(false);
+  /** The change the server wants confirmed first. */
+  const [confirming, setConfirming] = useState<NewWayIn | null>(null);
+  /** Confirmed: the new passkey only needs a tap. Browsers refuse a second passkey dialog without one. */
+  const [registration, setRegistration] = useState<PasskeyRegistration | undefined>();
+  const stopConfirming = () => {
+    setConfirming(null);
+    setRegistration(undefined);
+  };
 
   if (!canManageRecovery || !currentUser) {
     return null;
@@ -77,12 +89,18 @@ export function SecurityRecoverySections({
     }
     setAddingPasskey(true);
     try {
-      await registerDevicePasskey(currentUser.id);
+      await registerDevicePasskey(currentUser.id, registration);
+      stopConfirming();
       pushToast("Passkey added to your account", "success");
     } catch (err) {
       if (isPasskeyCancelledError(err)) {
         return;
       }
+      if (needsNewWayInProof(err)) {
+        setConfirming("add_passkey");
+        return;
+      }
+      stopConfirming();
       if (isPasskeyAlreadyRegisteredError(err)) {
         pushToast(
           "This authenticator already has a passkey saved for your account.",
@@ -118,6 +136,21 @@ export function SecurityRecoverySections({
     }
   };
 
+  const revealNewCodes = async (proof?: NewWayInProof) => {
+    const res = await generateBackupRecoveryCodes(currentUser.id, proof);
+    setCopiedCodes(false);
+    setRevealedCodes(res.codes);
+  };
+
+  const handleProof = async (proof: NewWayInProof) => {
+    if (confirming === "add_passkey") {
+      setRegistration(await startPasskeyRegistration(currentUser.id, proof));
+    } else {
+      await revealNewCodes(proof);
+      stopConfirming();
+    }
+  };
+
   const handleGenerateCodes = async () => {
     if (generatingCodes) return;
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -129,10 +162,12 @@ export function SecurityRecoverySections({
     }
     setGeneratingCodes(true);
     try {
-      const res = await generateBackupRecoveryCodes(currentUser.id);
-      setCopiedCodes(false);
-      setRevealedCodes(res.codes);
+      await revealNewCodes();
     } catch (err) {
+      if (needsNewWayInProof(err)) {
+        setConfirming("new_backup_codes");
+        return;
+      }
       pushToast(
         err instanceof Error
           ? err.message
@@ -328,6 +363,27 @@ export function SecurityRecoverySections({
 
         <RecoveryEmailRow userId={currentUser.id} />
       </SettingsSection>
+
+      <ConfirmNewWayInSheet
+        action={confirming}
+        userId={currentUser.id}
+        hasPasskey={passkeySupported && passkeyCount > 0}
+        onProof={handleProof}
+        onClose={stopConfirming}
+      >
+        {registration && (
+          <Button
+            variant="primary"
+            loading={addingPasskey}
+            loadingText="Adding..."
+            disabled={addingPasskey}
+            onClick={() => void handleAddPasskey()}
+            className="w-full min-h-tap-lg"
+          >
+            Create passkey
+          </Button>
+        )}
+      </ConfirmNewWayInSheet>
 
       {/* One-Time Reveal BottomSheet */}
       <BottomSheet

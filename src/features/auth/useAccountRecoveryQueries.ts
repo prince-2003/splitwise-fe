@@ -62,3 +62,28 @@ export const useAccountRecoveryEmailQuery = (enabled: boolean) =>
   useTrustedAccountQuery(enabled, queryKeys.accountRecoveryEmail, (id) =>
     api.getRecoveryEmail(id, generateNonce())
   );
+
+export interface WaysBack {
+  passkeys: number;
+  /**
+   * Ways to sign in without this device: a synced passkey, backup codes, a recovery email. The same
+   * rule as the server's `oneMoreStep`: a passkey that stays on one device does not count.
+   */
+  count: number;
+}
+
+/** Undefined until all of it is known. */
+export function useWaysBack(enabled: boolean): WaysBack | undefined {
+  const passkeys = useAccountPasskeysQuery(enabled).data;
+  const codes = useAccountRecoveryCodesStatusQuery(enabled).data;
+  const recoveryEmail = useAccountRecoveryEmailQuery(enabled).data;
+  if (!passkeys || !codes || !recoveryEmail) return undefined;
+  return {
+    passkeys: passkeys.count,
+    count: [
+      passkeys.passkeys.some((p) => p.backedUp),
+      codes.remainingCount > 0,
+      !!recoveryEmail.maskedEmail,
+    ].filter(Boolean).length,
+  };
+}

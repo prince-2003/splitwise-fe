@@ -22,6 +22,7 @@ import {
   DeviceVerifyView,
   InviteLandingView,
   OnboardingCarousel,
+  PasskeyPrompt,
   RouteSuspenseFallback,
   WelcomeEntryView,
 } from "@/app/lazyViews";
@@ -399,6 +400,11 @@ export default function App() {
         />
       </AppShell>
       {modals}
+      {hasTrustedAccountAccess && currentUser && (
+        <Suspense fallback={null}>
+          <PasskeyPrompt key={currentUser.id} userId={currentUser.id} blocked={anyOverlayOpen} />
+        </Suspense>
+      )}
       {swUpdateBanner}
       </>
     </MotionConfig>

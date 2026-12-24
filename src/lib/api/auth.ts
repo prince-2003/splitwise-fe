@@ -3,6 +3,11 @@ import type { DeviceChoice } from "@/domain/deviceLimit";
 import type { PasskeyMetadata, RecoveryCodesStatus } from "@/domain/types";
 import { BASE, fetch, buildHeaders, buildSignedAccountHeaders, handleJson } from "@/lib/api/http";
 
+/** What the server wants before it adds another passkey or replaces the backup codes. */
+export type NewWayInProof =
+  | { emailProofToken: string }
+  | { passkeyProof: { challengeId: string; assertion: AuthenticationResponseJSON } };
+
 export const authApi = {
   // Multi-Passkey Backup & One-Time Recovery Codes
   async listPasskeys(personId: string, nonce: string) {
@@ -26,9 +31,9 @@ export const authApi = {
     }>(res);
   },
 
-  async getPasskeyRegisterOptions(personId: string, nonce: string) {
+  async getPasskeyRegisterOptions(personId: string, nonce: string, proof?: NewWayInProof) {
     const apiPath = "/users/passkeys/register/options";
-    const bodyString = "{}";
+    const bodyString = JSON.stringify(proof ?? {});
     const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,
@@ -44,6 +49,17 @@ export const authApi = {
     return handleJson<{
       challengeId: string;
       options: PublicKeyCredentialCreationOptionsJSON;
+    }>(res);
+  },
+
+  /** For a signed-in user to confirm a change with one of their own passkeys. */
+  async getPasskeyConfirmOptions(personId: string, nonce: string) {
+    const apiPath = "/users/passkeys/confirm/options";
+    const headers = await buildSignedAccountHeaders("POST", apiPath, "{}", personId, nonce);
+    const res = await fetch(`${BASE}${apiPath}`, { method: "POST", headers, body: "{}" });
+    return handleJson<{
+      challengeId: string;
+      options: PublicKeyCredentialRequestOptionsJSON;
     }>(res);
   },
 
@@ -140,9 +156,9 @@ export const authApi = {
     return handleJson<RecoveryCodesStatus>(res);
   },
 
-  async generateRecoveryCodes(personId: string, nonce: string) {
+  async generateRecoveryCodes(personId: string, nonce: string, proof?: NewWayInProof) {
     const apiPath = "/users/recovery-codes/generate";
-    const bodyString = "{}";
+    const bodyString = JSON.stringify(proof ?? {});
     const headers = await buildSignedAccountHeaders(
       "POST",
       apiPath,

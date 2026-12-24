@@ -18,6 +18,7 @@ export type { RecoveryAttempt } from "@/lib/api/recoveryEmail";
 export * from "@/lib/api/emailErrors";
 export * from "@/lib/api/types";
 export type { AccountChange } from "@/lib/api/recoveryEmail";
+export type { NewWayInProof } from "@/lib/api/auth";
 
 export const api = {
   ...usersApi,

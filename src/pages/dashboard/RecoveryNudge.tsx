@@ -1,85 +1,47 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useAppStore } from "@/store";
-import {
-  useAccountPasskeysQuery,
-  useAccountRecoveryCodesStatusQuery,
-  useAccountRecoveryEmailQuery,
-} from "@/features/auth/useAccountRecoveryQueries";
+import { useWaysBack, type WaysBack } from "@/features/auth/useAccountRecoveryQueries";
+import { isPasskeySupported } from "@/lib/accountRecovery";
+import { isSnoozed, snooze } from "@/lib/snooze";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";
 
-const RECOVERY_NUDGE_SNOOZE_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** Asks a trusted account with no way back in to add one. "Not now" snoozes it. */
-export function RecoveryNudge({
-  isTrustedAccount,
-  currentUserId,
-}: {
-  isTrustedAccount: boolean;
-  currentUserId: string;
-}) {
-  const setActiveNav = useAppStore((s) => s.setActiveNav);
-  const [nudgeDismissed, setNudgeDismissed] = useState(false);
-
-  useEffect(() => {
-    if (!currentUserId) {
-      setNudgeDismissed(true);
-      return;
-    }
-    try {
-      // "Not now" snoozes the reminder; it comes back after a week because
-      // without a way back in, losing this device loses the account.
-      const raw = localStorage.getItem(
-        `splitr_recovery_nudge_dismissed_${currentUserId}`
-      );
-      const snoozedAt = raw ? Number(raw) : NaN;
-      setNudgeDismissed(
-        Number.isFinite(snoozedAt) &&
-          snoozedAt > 1 &&
-          Date.now() - snoozedAt < RECOVERY_NUDGE_SNOOZE_MS
-      );
-    } catch {
-      setNudgeDismissed(false);
-    }
-  }, [currentUserId]);
-
-  // Shown from the very first visit (right after onboarding), not only once
-  // the user has a group: without a passkey, backup codes or a recovery email,
-  // this device is the only way into the account.
-  const shouldCheckRecoveryNudge =
-    isTrustedAccount && !!currentUserId && !nudgeDismissed;
-
-  const passkeysQuery = useAccountPasskeysQuery(shouldCheckRecoveryNudge);
-  const recoveryStatusQuery = useAccountRecoveryCodesStatusQuery(
-    shouldCheckRecoveryNudge
-  );
-  const recoveryEmailQuery = useAccountRecoveryEmailQuery(shouldCheckRecoveryNudge);
-
-  const showRecoveryNudge =
-    shouldCheckRecoveryNudge &&
-    passkeysQuery.isSuccess &&
-    passkeysQuery.data.count === 0 &&
-    recoveryStatusQuery.isSuccess &&
-    recoveryStatusQuery.data.remainingCount === 0 &&
-    recoveryEmailQuery.isSuccess &&
-    !recoveryEmailQuery.data.maskedEmail;
-
-  const handleDismissRecoveryNudge = () => {
-    if (currentUserId) {
-      try {
-        localStorage.setItem(
-          `splitr_recovery_nudge_dismissed_${currentUserId}`,
-          String(Date.now())
-        );
-      } catch {
-        // Ignore storage unavailability
-      }
-    }
-    setNudgeDismissed(true);
+/** What to suggest, or null when there is nothing to say (or `PasskeyPrompt` says it). */
+function suggestion({ passkeys, count }: WaysBack): { title: string; body: string } | null {
+  if (count > 1) return null;
+  if (count === 1) {
+    return {
+      title: "Add a second way back into your account.",
+      body: "You have one. If you lose it along with your devices, you could be locked out.",
+    };
+  }
+  if (passkeys > 0) {
+    return {
+      title: "Your passkey only works on this device.",
+      body: "Add a recovery email or backup codes in case you lose it.",
+    };
+  }
+  if (isPasskeySupported()) return null;
+  return {
+    title: "Your email is the only way back into your account.",
+    body: "Add backup codes or a recovery email, so reading your inbox is not enough to get in.",
   };
+}
 
-  if (!showRecoveryNudge) return null;
+/** Asks a trusted account with fewer than two ways back in to add one. "Not now" snoozes it. */
+export function RecoveryNudge(props: { isTrustedAccount: boolean; currentUserId: string }) {
+  if (!props.isTrustedAccount || !props.currentUserId) return null;
+  return <Reminder key={props.currentUserId} userId={props.currentUserId} />;
+}
+
+function Reminder({ userId }: { userId: string }) {
+  const snoozeKey = `splitr_recovery_nudge_dismissed_${userId}`;
+  const setActiveNav = useAppStore((s) => s.setActiveNav);
+  const [snoozed, setSnoozed] = useState(() => isSnoozed(snoozeKey));
+  const waysBack = useWaysBack(!snoozed);
+  const text = !snoozed && waysBack ? suggestion(waysBack) : null;
+  if (!text) return null;
 
   return (
     <section
@@ -96,10 +58,10 @@ export function RecoveryNudge({
           </div>
           <div className="min-w-0 space-y-0.5">
             <h2 className="text-title-md font-semibold text-light-on-surface">
-              You have no way back in if you lose this device.
+              {text.title}
             </h2>
             <p className="text-body-sm text-light-on-surface-muted">
-              Add a passkey, backup codes or a recovery email.
+              {text.body}
             </p>
           </div>
         </div>
@@ -108,7 +70,10 @@ export function RecoveryNudge({
           <Button
             variant="ghost"
             size="sm"
-            onClick={handleDismissRecoveryNudge}
+            onClick={() => {
+              snooze(snoozeKey);
+              setSnoozed(true);
+            }}
             className="md:min-h-control"
           >
             Not now

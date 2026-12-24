@@ -236,8 +236,8 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
       </label>
       {sharedDevice && noWayBack && (
         <p role="alert" className={`${textSize} font-medium text-on-amber-tint`}>
-          This is the only way into this account: you&apos;ll need a passkey, a
-          backup code or an email code to get back in.
+          This is your only signed-in device, and nothing else is set up. To get back
+          in you&apos;ll need a code sent to your email.
         </p>
       )}
       {error && (

@@ -4,7 +4,7 @@ import {
   startRegistration,
   WebAuthnError,
 } from "@simplewebauthn/browser";
-import { api, type RecoveryAttempt } from "@/lib/api";
+import { api, ApiError, type NewWayInProof, type RecoveryAttempt } from "@/lib/api";
 import {
   exportAccountPublicKeyJwk,
   generateNonce,
@@ -115,17 +115,30 @@ async function ensureIsolatedAccountKeySlot(targetEmail?: string): Promise<void>
   }
 }
 
-export async function registerDevicePasskey(personId: string, label?: string) {
-  const { challengeId, options } = await api.getPasskeyRegisterOptions(
-    personId,
-    generateNonce()
-  );
+/** The account already has one of these: the change needs a passkey or an emailed code too. */
+export const needsNewWayInProof = (err: unknown) =>
+  err instanceof ApiError && err.data?.code === "ACCOUNT_CHANGE_NEEDS_CODE";
+
+export type PasskeyRegistration = Awaited<ReturnType<typeof api.getPasskeyRegisterOptions>>;
+
+export const startPasskeyRegistration = (personId: string, proof?: NewWayInProof) =>
+  api.getPasskeyRegisterOptions(personId, generateNonce(), proof);
+
+export async function confirmWithPasskey(personId: string): Promise<NewWayInProof> {
+  const { challengeId, options } = await api.getPasskeyConfirmOptions(personId, generateNonce());
+  const assertion = await startAuthentication({ optionsJSON: options });
+  return { passkeyProof: { challengeId, assertion } };
+}
+
+/** `registration` is from `startPasskeyRegistration`, for when that needed a proof first. */
+export async function registerDevicePasskey(personId: string, registration?: PasskeyRegistration) {
+  const { challengeId, options } = registration ?? (await startPasskeyRegistration(personId));
   const response = await startRegistration({ optionsJSON: options });
   const res = await api.verifyPasskeyRegistration(
     {
       challengeId,
       response,
-      label: label?.trim() || getDeviceLabel(),
+      label: getDeviceLabel(),
     },
     personId,
     generateNonce()
@@ -177,8 +190,8 @@ export async function loginWithPasskey(email?: string) {
   return res;
 }
 
-export async function generateBackupRecoveryCodes(personId: string) {
-  const res = await api.generateRecoveryCodes(personId, generateNonce());
+export async function generateBackupRecoveryCodes(personId: string, proof?: NewWayInProof) {
+  const res = await api.generateRecoveryCodes(personId, generateNonce(), proof);
   await queryClient.invalidateQueries({
     queryKey: queryKeys.accountRecoveryCodes(personId),
     exact: true,

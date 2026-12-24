@@ -211,13 +211,13 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("You have no way back in if you lose this device.")
+        screen.getByText("Your email is the only way back into your account.")
       ).toBeInTheDocument();
     });
 
     fireEvent.click(screen.getByRole("button", { name: "Not now" }));
     expect(
-      screen.queryByText("You have no way back in if you lose this device.")
+      screen.queryByText("Your email is the only way back into your account.")
     ).not.toBeInTheDocument();
     // "Later" snoozes (timestamp), it doesn't hide the reminder forever
     expect(
