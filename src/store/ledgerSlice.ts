@@ -1,5 +1,5 @@
 import { api, unwrapPaginated, type PaginatedResponse, type RawExpense } from "@/lib/api";
-import { resolveTemplateInrSplits } from "@/domain/ledger";
+import { resolveTemplateInrSplits } from "@/domain/ledger/recurring";
 import { generateNonce } from "@/lib/deviceAuth";
 import { isDeviceRevokedError } from "@/lib/api";
 import { invalidateGroupQueries, invalidateUserGroups, queryClient } from "@/lib/queryClient";

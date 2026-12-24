@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { computeDirectDebts } from "@/domain/ledger";
+import { computeDirectDebts } from "@/domain/ledger/balances";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,

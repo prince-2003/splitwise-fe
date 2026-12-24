@@ -1,4 +1,4 @@
-import { computeGroupBalancesWithKitty } from "@/domain/ledger";
+import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
 import { useMemo } from "react";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 

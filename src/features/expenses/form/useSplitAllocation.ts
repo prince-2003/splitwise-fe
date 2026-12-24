@@ -1,5 +1,9 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { buildEvenPctMap, computeSplitPreview, fillExactMap } from "@/domain/ledger";
+import {
+  buildEvenPctMap,
+  computeSplitPreview,
+  fillExactMap,
+} from "@/domain/ledger/splits";
 import type { Person, SplitMethod } from "@/domain/types";
 import type { SplitState } from "@/features/expenses/form/initialValues";
 import { allToOne, buildEvenShareMap } from "@/features/expenses/form/splitMaps";

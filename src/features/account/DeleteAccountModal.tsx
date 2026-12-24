@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ApiError } from "@/lib/api";
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";

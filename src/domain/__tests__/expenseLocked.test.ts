@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isExpenseLocked } from "@/domain/ledger";
+import { isExpenseLocked } from "@/domain/ledger/balances";
 
 const exp = (over: object = {}) => ({
   status: "active" as const,

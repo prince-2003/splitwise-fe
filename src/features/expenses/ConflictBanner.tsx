@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import type { Group, SyncConflict } from "@/domain/types";
 import { Button } from "@/components/Button";

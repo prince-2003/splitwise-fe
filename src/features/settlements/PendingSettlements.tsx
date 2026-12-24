@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { settlementStatusOf } from "@/domain/ledger";
+import { settlementStatusOf } from "@/domain/ledger/balances";
 import { isTokenForUser, useAppStore } from "@/store";
 import type { Group, Person, Settlement } from "@/domain/types";
 import { Button } from "@/components/Button";

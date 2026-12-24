@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { formatShortDate, settlementStatusOf } from "@/domain/ledger";
+import { formatShortDate } from "@/domain/ledger/format";
+import { settlementStatusOf } from "@/domain/ledger/balances";
 import { useAppStore } from "@/store";
 import type { Group, Person, Settlement } from "@/domain/types";
 import {

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import type { RemovableDevice } from "@/domain/deviceLimit";
-import { formatShortDate } from "@/domain/ledger";
+import { formatShortDate } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";

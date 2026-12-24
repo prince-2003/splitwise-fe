@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { isRecurringTemplateDue } from "@/domain/ledger";
+import { isRecurringTemplateDue } from "@/domain/ledger/recurring";
 import { useAppStore } from "@/store";
 import type { Group, RecurringTemplate } from "@/domain/types";
 

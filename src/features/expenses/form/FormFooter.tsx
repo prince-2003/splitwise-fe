@@ -1,4 +1,4 @@
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 import { Button } from "@/components/Button";
 import { CurrencyText } from "@/components/CurrencyText";
 import type { UseExpenseFormResult } from "@/features/expenses/form/types";

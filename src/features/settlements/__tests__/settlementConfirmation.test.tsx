@@ -6,7 +6,7 @@ import {
   computeDirectDebts,
   computeGroupBalances,
   pendingSettlementAmount,
-} from "@/domain/ledger";
+} from "@/domain/ledger/balances";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { ActivityView } from "@/pages/activity/ActivityView";

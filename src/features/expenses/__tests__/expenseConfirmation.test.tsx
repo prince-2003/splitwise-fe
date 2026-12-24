@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { computeGroupBalances } from "@/domain/ledger/balances";
 import {
-  computeGroupBalances,
   computeKittyRemainingPaise,
   kittyExpenseError,
-} from "@/domain/ledger";
+} from "@/domain/ledger/kitty";
 import { useAppStore } from "@/store";
 import type {
   Expense,

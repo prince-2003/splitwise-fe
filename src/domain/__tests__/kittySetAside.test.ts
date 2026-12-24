@@ -3,8 +3,8 @@ import {
   applyKittySetAside,
   computeGroupBalancesWithKitty,
   kittyNoteFor,
-  toPaise,
-} from "@/domain/ledger";
+} from "@/domain/ledger/kitty";
+import { toPaise } from "@/domain/ledger/balances";
 import type { Expense } from "@/domain/types";
 
 const group = { memberIds: ["A", "B", "C"], kittyEnabled: true, kittyHolder: "A" };

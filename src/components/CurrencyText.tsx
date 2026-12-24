@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from "react";
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 
 export interface CurrencyTextProps extends HTMLAttributes<HTMLSpanElement> {
   amount: number;

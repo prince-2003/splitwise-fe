@@ -2,16 +2,18 @@ import { CATEGORY_META, inferCategory } from "@/domain/categories";
 import {
   computeDirectDebts,
   computeGroupBalances,
-  computeGroupBalancesWithKitty,
   computeMemberSpend,
   computeSimplifiedDebts,
-  computeKittyPoolBalance,
   expenseStatusOf,
   fromPaise,
   isActiveExpense,
   isAppliedSettlement,
   toPaise,
-} from "@/domain/ledger";
+} from "@/domain/ledger/balances";
+import {
+  computeGroupBalancesWithKitty,
+  computeKittyPoolBalance,
+} from "@/domain/ledger/kitty";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 
 /**

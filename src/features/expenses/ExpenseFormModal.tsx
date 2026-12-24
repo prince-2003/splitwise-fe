@@ -1,4 +1,4 @@
-import { computeNextDueDate } from "@/domain/ledger";
+import { computeNextDueDate } from "@/domain/ledger/recurring";
 import { useAppStore } from "@/store";
 import type { Expense } from "@/domain/types";
 import {

@@ -2,14 +2,14 @@ import { useCallback, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
-  computeGroupBalancesWithKitty,
   computeSimplifiedDebts,
   expenseStatusOf,
-  formatINR,
   getUserImpactOnExpense,
   isActiveExpense,
   settlementStatusOf,
-} from "@/domain/ledger";
+} from "@/domain/ledger/balances";
+import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
+import { formatINR } from "@/domain/ledger/format";
 import { ExpenseStatusBadge } from "@/features/expenses/ExpenseConfirmation";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {

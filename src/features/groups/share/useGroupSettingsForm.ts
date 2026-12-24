@@ -1,4 +1,5 @@
-import { computeKittyRemainingPaise, formatINR } from "@/domain/ledger";
+import { computeKittyRemainingPaise } from "@/domain/ledger/kitty";
+import { formatINR } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { Expense, Group, Person } from "@/domain/types";

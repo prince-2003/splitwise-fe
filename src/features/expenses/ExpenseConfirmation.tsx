@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { expenseStatusOf } from "@/domain/ledger";
+import { expenseStatusOf } from "@/domain/ledger/balances";
 import { useAppStore } from "@/store";
 import type { Expense, Person } from "@/domain/types";
 import {

@@ -1,4 +1,4 @@
-import { isActiveExpense } from "@/domain/ledger";
+import { isActiveExpense } from "@/domain/ledger/balances";
 import type { Expense } from "@/domain/types";
 
 const latestFlag = (e: Expense, me: string) =>

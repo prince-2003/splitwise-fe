@@ -1,4 +1,5 @@
-import { kittyExpenseError, type SplitPreviewResult } from "@/domain/ledger";
+import { kittyExpenseError } from "@/domain/ledger/kitty";
+import { type SplitPreviewResult } from "@/domain/ledger/splits";
 import type {
   Expense,
   ExpenseCategory,

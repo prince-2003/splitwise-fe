@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import { buildGroupCsvContent } from "@/domain/exportLedger";
 import {
   computeGroupBalances,
-  computeGroupBalancesWithKitty,
   computeMemberSpend,
   isActiveExpense,
   isAppliedSettlement,
-} from "@/domain/ledger";
+} from "@/domain/ledger/balances";
+import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
 import { buildGroupStatement } from "@/domain/statement/statementModel";
 import { GROUP, PEOPLE, smallLedger } from "@/domain/statement/__tests__/fixtures";
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { copyToClipboard } from "@/lib/clipboard";
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 import { haptic } from "@/components/haptics";
 import {
   clearDraft,

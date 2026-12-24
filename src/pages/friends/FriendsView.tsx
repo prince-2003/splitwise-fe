@@ -3,11 +3,11 @@ import { motion } from "motion/react";
 import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
   computeDirectDebts,
-  formatINR,
   fromPaise,
   settlementStatusOf,
   toPaise,
-} from "@/domain/ledger";
+} from "@/domain/ledger/balances";
+import { formatINR } from "@/domain/ledger/format";
 import { isTokenForUser, useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { Button } from "@/components/Button";

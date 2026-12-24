@@ -1,5 +1,5 @@
 import { inferCategory } from "@/domain/categories";
-import { buildEvenPctMap } from "@/domain/ledger";
+import { buildEvenPctMap } from "@/domain/ledger/splits";
 import { isTokenForUser } from "@/store";
 import type {
   Expense,

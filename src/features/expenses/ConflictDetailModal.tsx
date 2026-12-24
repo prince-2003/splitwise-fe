@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CATEGORY_META } from "@/domain/categories";
-import { formatINR, formatShortDate } from "@/domain/ledger";
+import { formatINR, formatShortDate } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import type { SyncConflict } from "@/domain/types";
 import { useSplitrData } from "@/lib/useSplitrData";

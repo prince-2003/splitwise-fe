@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { animate, useReducedMotion } from "motion/react";
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 
 export interface AnimatedAmountProps {
   amount: number;

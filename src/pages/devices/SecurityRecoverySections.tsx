@@ -3,7 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { api } from "@/lib/api";
 import { copyToClipboard } from "@/lib/clipboard";
 import { generateNonce } from "@/lib/deviceAuth";
-import { formatShortDate } from "@/domain/ledger";
+import { formatShortDate } from "@/domain/ledger/format";
 import { queryClient } from "@/lib/queryClient";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { AnimatedAmount } from "@/components/AnimatedAmount";
-import { formatINR } from "@/domain/ledger";
+import { formatINR } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import type { Group } from "@/domain/types";
 import { Button } from "@/components/Button";

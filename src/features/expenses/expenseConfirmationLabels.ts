@@ -1,4 +1,4 @@
-import { expenseStatusOf } from "@/domain/ledger";
+import { expenseStatusOf } from "@/domain/ledger/balances";
 import type { Expense, Person } from "@/domain/types";
 
 function firstName(

@@ -2,13 +2,15 @@ import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
-  computeGroupBalancesWithKitty,
   computeSimplifiedDebts,
-  formatINR,
-  kittyNoteFor,
   pendingSettlementAmount,
-} from "@/domain/ledger";
-import type { KittySetAside } from "@/domain/ledger";
+} from "@/domain/ledger/balances";
+import {
+  computeGroupBalancesWithKitty,
+  kittyNoteFor,
+} from "@/domain/ledger/kitty";
+import { formatINR } from "@/domain/ledger/format";
+import type { KittySetAside } from "@/domain/ledger/kitty";
 import { readGuestSecret } from "@/lib/storageConstants";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {

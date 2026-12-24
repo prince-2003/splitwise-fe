@@ -3,17 +3,23 @@ import { CATEGORY_META, inferCategory } from "@/domain/categories";
 import {
   buildEvenExactMap,
   buildEvenPctMap,
+  computeSplitPreview,
+} from "@/domain/ledger/splits";
+import {
   computeDirectDebts,
   computeGroupBalances,
+  computeSimplifiedDebts,
+} from "@/domain/ledger/balances";
+import {
   computeKittyPoolBalance,
   computeKittyRemainingPaise,
+} from "@/domain/ledger/kitty";
+import {
   computeNextDueDate,
-  computeSimplifiedDebts,
-  computeSplitPreview,
-  formatINR,
   isRecurringTemplateDue,
   resolveTemplateInrSplits,
-} from "@/domain/ledger";
+} from "@/domain/ledger/recurring";
+import { formatINR } from "@/domain/ledger/format";
 import type { Expense, Settlement } from "@/domain/types";
 
 describe("buildEvenExactMap", () => {

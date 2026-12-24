@@ -7,7 +7,7 @@ import {
   getCurrentGroupKeyKid,
   getDeviceLabel,
 } from "@/lib/deviceAuth";
-import { formatShortDate } from "@/domain/ledger";
+import { formatShortDate } from "@/domain/ledger/format";
 import { getActiveVerifiedToken, useAppStore } from "@/store";
 import type { Group, LinkedDevice } from "@/domain/types";
 import { AccountPairingCard } from "@/features/devices/AccountPairingCard";

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CATEGORY_META } from "@/domain/categories";
-import { formatShortDate } from "@/domain/ledger";
+import { formatShortDate } from "@/domain/ledger/format";
 import type { ExpenseCategory } from "@/domain/types";
 import { CategoryGlyph, Icon } from "@/components/Icon";
 import { KittyModePicker } from "@/features/expenses/form/KittyModePicker";

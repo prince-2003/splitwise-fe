@@ -1,9 +1,6 @@
 import { useCallback, useMemo } from "react";
-import {
-  computeGroupBalancesWithKitty,
-  computeMemberSpend,
-  fromPaise,
-} from "@/domain/ledger";
+import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
+import { computeMemberSpend, fromPaise } from "@/domain/ledger/balances";
 import { readGuestSecret } from "@/lib/storageConstants";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {

@@ -1,5 +1,5 @@
 import type { FormEvent } from "react";
-import type { SplitPreviewResult } from "@/domain/ledger";
+import type { SplitPreviewResult } from "@/domain/ledger/splits";
 import type {
   Expense,
   ExpenseCategory,
