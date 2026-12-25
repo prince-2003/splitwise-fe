@@ -51,7 +51,7 @@ export function SimplifySwitch({
             Simplify debts
           </span>
           <span className="block text-body-sm text-light-on-surface-muted">
-            Fewest payments to settle up
+            Fewer payments, maybe to someone new
           </span>
         </span>
         {track}

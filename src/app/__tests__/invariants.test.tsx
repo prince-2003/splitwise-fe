@@ -289,7 +289,7 @@ describe("UI safety invariants", () => {
 
     expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
     expect(
-      screen.getByText("Fewest payments to settle everyone up")
+      screen.getByText("Fewer payments. You may pay someone you didn't split with.")
     ).toBeInTheDocument();
   });
 

@@ -253,8 +253,8 @@ export function NetPositionAndSettlementsPanel({
                   {!inGroup
                     ? "Payments you make or receive"
                     : simplifyDebts
-                      ? "Fewest payments to settle everyone up"
-                      : "Individual balances from each expense"}
+                      ? "Fewer payments. You may pay someone you didn't split with."
+                      : "Pay back exactly the people you split with."}
                 </p>
               ) : (
                 <h2 className="text-label-lg font-semibold text-light-on-surface">

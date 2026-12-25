@@ -327,7 +327,7 @@ const SLIDES: SlideSpec[] = [
     id: "simplify",
     title: "Fewer payments when you settle up",
     description:
-      "Splitr collapses tangled group IOUs into the fewest transfers possible.",
+      "Splitr combines what everyone owes, so your group settles with fewer payments.",
     renderSpecimen: () => <SlideObsidianSettlement />,
   },
   {
