@@ -1,9 +1,8 @@
+import { paymentPlan } from "@/domain/ledger/plan";
 import { CATEGORY_META, inferCategory } from "@/domain/categories";
 import {
-  computeDirectDebts,
   computeGroupBalances,
   computeMemberSpend,
-  computeSimplifiedDebts,
   countingPending,
   expenseStatusOf,
   fromPaise,
@@ -13,7 +12,6 @@ import {
   toPaise,
 } from "@/domain/ledger/balances";
 import {
-  computeGroupBalancesWithKitty,
   computeKittyPoolBalance,
 } from "@/domain/ledger/kitty";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
@@ -115,7 +113,6 @@ export interface GroupStatement {
   /** First and last activity dates (YYYY-MM-DD), null for an empty ledger. */
   periodStart: string | null;
   periodEnd: string | null;
-  simplified: boolean;
   /** Nothing left to send, but some payments are not confirmed yet. */
   awaitingConfirmation: boolean;
   totals: {
@@ -149,8 +146,6 @@ export interface BuildStatementInput {
   expenses: Expense[];
   settlements: Settlement[];
   currentUserId?: string;
-  /** Match the group's "Simplify" toggle so the statement shows the same plan as the app. */
-  simplify?: boolean;
   now?: Date;
 }
 
@@ -186,7 +181,6 @@ export function buildGroupStatement({
   expenses,
   settlements,
   currentUserId = "",
-  simplify = true,
   now = new Date(),
 }: BuildStatementInput): GroupStatement {
   const byId = new Map(people.map((p) => [p.id, p]));
@@ -263,10 +257,7 @@ export function buildGroupStatement({
     )
     .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
 
-  const build = (list: Settlement[]) =>
-    simplify
-      ? computeSimplifiedDebts(computeGroupBalancesWithKitty(group, active, list).balances)
-      : computeDirectDebts(active, list);
+  const build = (list: Settlement[]) => paymentPlan(group, active, list);
   // Pending payments count as sent here too, so the PDF never asks for one twice.
   const edges = build(countingPending(settlements.filter((s) => s.groupId === group.id)));
   const awaitingConfirmation = edges.length === 0 && build(applied).length > 0;
@@ -403,7 +394,6 @@ export function buildGroupStatement({
     generatedAt: now,
     periodStart: dates[0] ?? null,
     periodEnd: dates[dates.length - 1] ?? null,
-    simplified: simplify,
     awaitingConfirmation,
     totals: {
       spend: fromPaise(spendPaise),

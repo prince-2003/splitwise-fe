@@ -8,7 +8,6 @@ import { ActivityView } from "@/pages/activity/ActivityView";
 import { FriendsView } from "@/pages/friends/FriendsView";
 import { GroupLedgerView } from "@/pages/group/GroupLedgerView";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
-import { RightInspector } from "@/app/shell/RightInspector";
 import { Sidebar } from "@/app/shell/Sidebar";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ConfirmAction } from "@/components/ConfirmAction";
@@ -43,7 +42,6 @@ describe("UI safety invariants", () => {
           personId: "u1",
         },
       },
-      simplifyDebts: true,
       activeNav: "dashboard",
       activeGroupId: null,
       pendingQueue: [],
@@ -101,91 +99,6 @@ describe("UI safety invariants", () => {
       fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
     });
     expect(onConfirm).toHaveBeenCalledTimes(1);
-  });
-
-  it("toggles Simplify Debts between Simplified Settlements and Direct Balances", async () => {
-    const people: Person[] = [
-      { id: "u1", name: "Alice", email: "alice@example.com" },
-      { id: "u2", name: "Bob", email: "bob@example.com" },
-      { id: "u3", name: "Charlie", email: "charlie@example.com" },
-    ];
-    const groups: Group[] = [
-      {
-        id: "g1",
-        name: "Trip",
-        category: "trip",
-        memberIds: ["u1", "u2", "u3"],
-      },
-    ];
-    // Bob owes Alice 100, Charlie owes Bob 100 -> simplified: Charlie -> Alice 100 (1 transfer); direct: 2 transfers
-    const expenses: Expense[] = [
-      {
-        id: "e1",
-        groupId: "g1",
-        title: "Hotel",
-        amount: 200,
-        paidBy: "u1",
-        date: "2026-01-01",
-        category: "stay",
-        splitMethod: "exact",
-        splits: [
-          { personId: "u1", share: 100 },
-          { personId: "u2", share: 100 },
-        ],
-        createdAt: "2026-01-01T00:00:00Z",
-      },
-      {
-        id: "e2",
-        groupId: "g1",
-        title: "Dinner",
-        amount: 200,
-        paidBy: "u2",
-        date: "2026-01-01",
-        category: "food",
-        splitMethod: "exact",
-        splits: [
-          { personId: "u2", share: 100 },
-          { personId: "u3", share: 100 },
-        ],
-        createdAt: "2026-01-01T01:00:00Z",
-      },
-    ];
-
-    // Group headings and the Simplify switch live on the group page only.
-    useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
-
-    render(
-      <>
-        <DashboardView
-          groups={groups}
-          people={people}
-          expenses={expenses}
-          settlements={[]}
-          onNewGroup={() => {}}
-        />
-        <RightInspector
-          groups={groups}
-          people={people}
-          expenses={expenses}
-          settlements={[]}
-          hasTrustedAccountAccess={true}
-          onSettleEdge={() => {}}
-        />
-      </>
-    );
-
-    const toggle = screen.getByRole("switch");
-    expect(toggle).toHaveAttribute("aria-checked", "true");
-    expect(screen.getAllByText("Simplified settlements").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("1 transfer").length).toBeGreaterThan(0);
-
-    await act(async () => {
-      fireEvent.click(toggle);
-    });
-
-    expect(toggle).toHaveAttribute("aria-checked", "false");
-    expect(screen.getAllByText("Direct balances").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("2 transfers").length).toBeGreaterThan(0);
   });
 
   it("renders floating expand toggle in collapsed sidebar mode and brand name when expanded", () => {
@@ -253,7 +166,7 @@ describe("UI safety invariants", () => {
       },
     ];
 
-    // Group headings and the Simplify switch live on the group page only.
+    // Group headings live on the group page only.
     useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
 
     render(
@@ -274,12 +187,12 @@ describe("UI safety invariants", () => {
     expect(screen.queryByText("In your favour")).not.toBeInTheDocument();
     expect(screen.queryByText("Net Owed")).not.toBeInTheDocument();
 
-    // Only one "Simplified settlements" heading/toggle label (no duplicate h2 inside drawer)
-    expect(screen.getAllByText("Simplified settlements")).toHaveLength(1);
+    // Only one "Suggested payments" heading/toggle label (no duplicate h2 inside drawer)
+    expect(screen.getAllByText("Suggested payments")).toHaveLength(1);
     expect(screen.getAllByText("1 transfer")).toHaveLength(1);
 
     const toggleBtn = screen.getByRole("button", {
-      name: /Simplified settlements/i,
+      name: /Suggested payments/i,
     });
     expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
 

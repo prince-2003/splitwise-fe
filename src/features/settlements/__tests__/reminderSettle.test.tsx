@@ -58,7 +58,6 @@ describe("payment reminders", () => {
       tokens: {
         g1: { groupSecret: "s", keyRegistered: true, personId: "u1" },
       },
-      simplifyDebts: true,
       pendingQueue: [],
       toasts: [],
       isOnline: true,

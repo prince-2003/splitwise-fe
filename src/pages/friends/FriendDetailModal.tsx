@@ -2,12 +2,10 @@ import { useMemo, useState } from "react";
 import { CATEGORY_META } from "@/domain/categories";
 import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
-  computeDirectDebts,
-  countingPending,
   getUserImpactOnExpense,
   pendingSettlementAmount,
 } from "@/domain/ledger/balances";
-import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
+import { friendBalance } from "@/domain/ledger/plan";
 import { formatShortDate } from "@/domain/ledger/format";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {
@@ -86,53 +84,19 @@ export function FriendDetailModal({
     const rows = sharedGroups.map((g) => {
       const gExp = expenses.filter((e) => e.groupId === g.id);
       const gSet = settlements.filter((s) => s.groupId === g.id);
-      const directEdges = computeDirectDebts(gExp, gSet);
-      let net = 0;
-      for (const edge of directEdges) {
-        if (edge.from === friend.id && edge.to === currentUserId) {
-          net += edge.amount;
-        } else if (edge.from === currentUserId && edge.to === friend.id) {
-          net -= edge.amount;
-        }
-      }
-      net = Math.round(net * 100) / 100;
+      const { net, waiting } = friendBalance(g, gExp, gSet, currentUserId, friend.id);
       totalNet = Math.round((totalNet + net) * 100) / 100;
       const hasWrite =
         !g.archivedAt && isTokenForUser(tokens[g.id], currentUserId, true);
-      // Don't prompt to pay again what is already awaiting the friend's confirmation.
-      const pending = pendingSettlementAmount(
-        settlements,
-        g.id,
-        currentUserId,
-        friend.id
-      );
-      let settleAmount = net < 0 ? Math.abs(net) : 0;
-      // A payment of yours to anyone in the group that awaits confirmation is already sent.
-      const iAmWaiting = gSet.some(
-        (s) => s.from === currentUserId && s.status === "pending"
-      );
-      if (iAmWaiting) {
-        const sent = countingPending(gSet);
-        const planned = computeDirectDebts(gExp, sent).find(
-          (e) => e.from === currentUserId && e.to === friend.id
-        );
-        const { balances } = computeGroupBalancesWithKitty(g, gExp, sent);
-        settleAmount = Math.max(
-          0,
-          Math.min(
-            planned?.amount ?? 0,
-            -(balances[currentUserId] ?? 0),
-            balances[friend.id] ?? 0
-          )
-        );
-      }
+      const pending = pendingSettlementAmount(settlements, g.id, currentUserId, friend.id);
+      const settleAmount = net < 0 ? Math.abs(net) : 0;
       return {
         group: g,
         net,
         pending,
         settleAmount,
-        waiting: iAmWaiting && net < -0.01 && settleAmount < 0.01 && pending < 0.01,
-        canSettle: !friend.deleted && net < -0.01 && settleAmount >= 0.01 && hasWrite,
+        waiting: waiting && pending < 0.01,
+        canSettle: !friend.deleted && settleAmount >= 0.01 && hasWrite,
       };
     });
 
@@ -185,7 +149,7 @@ export function FriendDetailModal({
               </span>
               {Math.abs(totalFriendNet) < 0.01 ? (
                 <span className="block text-title-md font-semibold text-light-on-surface">
-                  Settled up
+                  {groupRows.some((r) => r.waiting) ? "Waiting for confirmation" : "Settled up"}
                 </span>
               ) : (
                 <CurrencyText

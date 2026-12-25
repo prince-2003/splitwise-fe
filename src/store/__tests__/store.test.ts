@@ -25,7 +25,6 @@ describe("useAppStore critical contracts", () => {
       },
       pendingQueue: [],
       conflicts: [],
-      simplifyDebts: true,
       activeNav: "dashboard",
       activeGroupId: null,
       isSyncingQueue: false,
@@ -644,7 +643,6 @@ describe("useAppStore critical contracts", () => {
           },
           pendingQueue: [],
           conflicts: [],
-          simplifyDebts: true,
         },
         version: 0,
       })

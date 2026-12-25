@@ -34,13 +34,12 @@ function renderPanel(activeNav: "dashboard" | "group") {
     },
     activeNav,
     activeGroupId: activeNav === "group" ? "g1" : null,
-    simplifyDebts: false,
   });
   render(
     <NetPositionAndSettlementsPanel
       groups={[group]}
       people={people}
-      expenses={[expense("mine", "u2", "u1"), expense("theirs", "u3", "u2")]}
+      expenses={[expense("mine", "u2", "u1"), expense("theirs", "u2", "u3")]}
       settlements={[]}
       onSettleEdge={() => {}}
     />
@@ -51,16 +50,15 @@ const rows = () =>
   screen.getByRole("region", { name: "Actionable transfers" }).textContent ?? "";
 
 describe("who sees which settlements", () => {
-  it("outside a group lists only payments you make or receive, without the Simplify switch", () => {
+  it("outside a group lists only payments you make or receive, without any switch", () => {
     renderPanel("dashboard");
     expect(rows()).toContain("Bala");
     expect(rows()).not.toContain("Chitra");
     expect(screen.queryByRole("switch")).toBeNull();
   });
 
-  it("inside a group still lists everyone's and keeps the switch", () => {
+  it("inside a group still lists everyone's", () => {
     renderPanel("group");
     expect(rows()).toContain("Chitra");
-    expect(screen.getByRole("switch")).toBeInTheDocument();
   });
 });

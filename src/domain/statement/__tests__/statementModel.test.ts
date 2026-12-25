@@ -13,7 +13,7 @@ import { GROUP, PEOPLE, smallLedger } from "@/domain/statement/__tests__/fixture
 
 const NOW = new Date(2026, 11, 13, 16, 5);
 
-function build(simplify = true) {
+function build() {
   const { expenses, settlements } = smallLedger();
   return {
     expenses,
@@ -24,7 +24,6 @@ function build(simplify = true) {
       expenses,
       settlements,
       currentUserId: "p1",
-      simplify,
       now: NOW,
     }),
   };
@@ -81,26 +80,21 @@ describe("buildGroupStatement", () => {
     for (const m of st.members) expect(m.net).toBeCloseTo(expected[m.id] ?? 0, 2);
   });
 
-  it("transfers settle every net (simplified and direct)", () => {
-    for (const simplify of [true, false]) {
-      const { st, expenses, settlements } = build(simplify);
-      // Simplified transfers settle nets after the kitty set-aside (money still in the kitty stays put).
-      const adjusted = computeGroupBalancesWithKitty(
-        GROUP,
-        expenses.filter(isActiveExpense),
-        countingPending(settlements).filter(isAppliedSettlement)
-      ).balances;
-      const nets = new Map(st.members.map((m) => [m.id, Math.round((adjusted[m.id] ?? 0) * 100)]));
-      if (simplify) {
-        for (const t of st.transfers) {
-          nets.set(t.from, (nets.get(t.from) ?? 0) + Math.round(t.amount * 100));
-          nets.set(t.to, (nets.get(t.to) ?? 0) - Math.round(t.amount * 100));
-        }
-        for (const v of nets.values()) expect(v).toBe(0);
-      }
-      expect(st.simplified).toBe(simplify);
-      expect(st.transfers.length > 0).toBe(!st.allSettled);
+  it("transfers settle every net", () => {
+    const { st, expenses, settlements } = build();
+    // Transfers settle nets after the kitty set-aside (money still in the kitty stays put).
+    const adjusted = computeGroupBalancesWithKitty(
+      GROUP,
+      expenses.filter(isActiveExpense),
+      countingPending(settlements).filter(isAppliedSettlement)
+    ).balances;
+    const nets = new Map(st.members.map((m) => [m.id, Math.round((adjusted[m.id] ?? 0) * 100)]));
+    for (const t of st.transfers) {
+      nets.set(t.from, (nets.get(t.from) ?? 0) + Math.round(t.amount * 100));
+      nets.set(t.to, (nets.get(t.to) ?? 0) - Math.round(t.amount * 100));
     }
+    for (const v of nets.values()) expect(v).toBe(0);
+    expect(st.transfers.length > 0).toBe(!st.allSettled);
   });
 
   it("carries payee UPI ids on transfers", () => {

@@ -120,7 +120,6 @@ describe("Nudges, recurring templates, trip kitty, push and account export", () 
       conflicts: [],
       toasts: [],
       sentNudgeCooldowns: {},
-      simplifyDebts: true,
     });
   });
 

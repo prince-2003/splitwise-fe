@@ -26,7 +26,6 @@ describe("Multi-Passkey & Backup Recovery Codes UI invariants", () => {
       },
       pendingQueue: [],
       conflicts: [],
-      simplifyDebts: true,
       activeNav: "dashboard",
       activeGroupId: null,
       isOnline: true,

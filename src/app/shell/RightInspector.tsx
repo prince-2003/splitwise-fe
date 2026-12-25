@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { computeDirectDebts } from "@/domain/ledger/balances";
+import { friendBalance } from "@/domain/ledger/plan";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
@@ -141,21 +141,9 @@ export function RightInspector({
       const groupRows = sharedGroups.map((g) => {
         const gExp = expenses.filter((e) => e.groupId === g.id);
         const gSet = settlements.filter((s) => s.groupId === g.id);
-        const directEdges = computeDirectDebts(gExp, gSet);
-        let net = 0;
-        for (const edge of directEdges) {
-          if (edge.from === selectedFriend.id && edge.to === currentUserId) {
-            net += edge.amount;
-          } else if (
-            edge.from === currentUserId &&
-            edge.to === selectedFriend.id
-          ) {
-            net -= edge.amount;
-          }
-        }
-        net = Math.round(net * 100) / 100;
+        const { net, waiting } = friendBalance(g, gExp, gSet, currentUserId, selectedFriend.id);
         totalFriendNet = Math.round((totalFriendNet + net) * 100) / 100;
-        return { group: g, net };
+        return { group: g, net, waiting };
       });
 
       return (
@@ -185,7 +173,7 @@ export function RightInspector({
               </p>
               {Math.abs(totalFriendNet) < 0.01 ? (
                 <p className="text-title-md font-semibold text-light-success">
-                  Settled up
+                  {groupRows.some((r) => r.waiting) ? "Waiting for confirmation" : "Settled up"}
                 </p>
               ) : (
                 <CurrencyText
@@ -221,7 +209,7 @@ export function RightInspector({
               </p>
             ) : (
               <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone">
-                {groupRows.map(({ group, net }) => {
+                {groupRows.map(({ group, net, waiting }) => {
                   const canSettle =
                     net < -0.01 &&
                     !selectedFriend.deleted &&
@@ -254,7 +242,7 @@ export function RightInspector({
                         </span>
                         {Math.abs(net) < 0.01 ? (
                           <span className="text-label-sm font-semibold text-light-on-surface-muted shrink-0">
-                            Settled
+                            {waiting ? "Waiting for confirmation" : "Settled"}
                           </span>
                         ) : (
                           <CurrencyText

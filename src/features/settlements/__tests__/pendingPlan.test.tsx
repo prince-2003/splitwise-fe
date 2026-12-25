@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildGroupStatement } from "@/domain/statement/statementModel";
 import { useReminderDebts } from "@/pages/activity/useReminderDebts";
 import { FriendDetailModal } from "@/pages/friends/FriendDetailModal";
+import { FriendsView } from "@/pages/friends/FriendsView";
+import { RightInspector } from "@/app/shell/RightInspector";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
@@ -60,7 +62,6 @@ describe("a pending payment counts as sent when suggesting payments", () => {
       tokens: { g1: { groupSecret: "s", keyRegistered: true, personId: "a" } },
       activeNav: "group",
       activeGroupId: "g1",
-      simplifyDebts: true,
       pendingQueue: [],
       toasts: [],
     });
@@ -84,12 +85,6 @@ describe("a pending payment counts as sent when suggesting payments", () => {
     expect(screen.getByText("You owe")).toBeInTheDocument();
   });
 
-  it("same with Simplify off", () => {
-    useAppStore.setState({ simplifyDebts: false });
-    panel();
-    expect(screen.queryByRole("button", { name: /Settle up/i })).not.toBeInTheDocument();
-  });
-
   it("friend page offers no second payment", () => {
     render(
       <FriendDetailModal
@@ -105,7 +100,7 @@ describe("a pending payment counts as sent when suggesting payments", () => {
       />
     );
     expect(screen.queryByRole("button", { name: /^Settle$/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Waiting for confirmation")).toBeInTheDocument();
+    expect(screen.getAllByText("Waiting for confirmation")).toHaveLength(2);
   });
 
   it("an older reminder shows nothing to pay, because a payment is waiting", () => {
@@ -126,5 +121,75 @@ describe("a pending payment counts as sent when suggesting payments", () => {
   it("the PDF statement lists no payment for them", () => {
     const model = buildGroupStatement({ group, people, expenses, settlements });
     expect(model.transfers.map((x) => x.from)).not.toContain("a");
+  });
+});
+
+describe("one payment plan on every screen", () => {
+  // Divyam owes Ankit 300 and Ankit owes Tanishk 300: Ankit is settled overall.
+  const chain = [expense("c1", "a", 300, [["v", 300]]), expense("c2", "t", 300, [["a", 300]])];
+  const signIn = (extra = {}) =>
+    useAppStore.setState({
+      currentUser: { id: "a", name: "Ankit", email: "a@example.com" },
+      tokens: { g1: { groupSecret: "s", keyRegistered: true, trustedForAccount: true, personId: "a" } },
+      activeNav: "group",
+      activeGroupId: "g1",
+      pendingQueue: [],
+      toasts: [],
+      ...extra,
+    });
+  const friends = (e: Expense[], s: Settlement[]) =>
+    render(
+      <FriendsView
+        groups={[group]}
+        people={people}
+        expenses={e}
+        settlements={s}
+        onAddFriend={vi.fn()}
+        onSplitWithFriend={vi.fn()}
+      />
+    );
+  const sidePanel = (friend: Person, s: Settlement[]) =>
+    render(
+      <RightInspector
+        groups={[group]}
+        people={people}
+        expenses={expenses}
+        settlements={s}
+        selectedFriend={friend}
+        hasTrustedAccountAccess
+        onSettleEdge={vi.fn()}
+      />
+    );
+
+  beforeEach(() => signIn({ activeNav: "friends", activeGroupId: null }));
+
+  it("has no Simplify switch", () => {
+    signIn();
+    panel();
+    expect(screen.queryByRole("switch")).not.toBeInTheDocument();
+  });
+
+  it("friends list shows nothing for someone settled overall", () => {
+    friends(chain, []);
+    expect(screen.getAllByText("Settled up")).toHaveLength(3);
+  });
+
+  it("friends list does not ask again for a payment that is waiting", () => {
+    friends(expenses, settlements);
+    expect(screen.queryByText(/You owe/)).not.toBeInTheDocument();
+    expect(screen.getByText("Waiting for confirmation")).toBeInTheDocument();
+  });
+
+  it("desktop side panel offers no second payment", () => {
+    sidePanel(people[2], settlements);
+    expect(screen.queryByRole("button", { name: "Settle" })).not.toBeInTheDocument();
+    // The headline and the group row both say so; neither claims it is settled.
+    expect(screen.getAllByText("Waiting for confirmation")).toHaveLength(2);
+    expect(screen.queryByText(/^Settled/)).not.toBeInTheDocument();
+  });
+
+  it("desktop side panel still offers a payment that is really due", () => {
+    sidePanel(people[2], []);
+    expect(screen.getByRole("button", { name: "Settle" })).toBeInTheDocument();
   });
 });

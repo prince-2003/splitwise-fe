@@ -40,7 +40,6 @@ describe("accountRecovery utilities & cross-user isolation", () => {
       tokens: {},
       pendingQueue: [],
       conflicts: [],
-      simplifyDebts: true,
       activeNav: "dashboard",
       activeGroupId: null,
       isSyncingQueue: false,

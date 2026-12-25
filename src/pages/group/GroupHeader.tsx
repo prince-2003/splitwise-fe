@@ -25,7 +25,7 @@ interface GroupHeaderProps {
 
 /**
  * Title block with two quiet actions: Share & members, and a "…" menu that
- * holds the rarer options (Simplify, group settings, export).
+ * holds the rarer options (group settings, export) for people who can write.
  */
 export function GroupHeader({
   activeGroup,
@@ -102,23 +102,25 @@ export function GroupHeader({
             <Icon name="person_add" size={17} />
             <span className="hidden md:inline">Share</span>
           </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            aria-label="More group options"
-            aria-haspopup="dialog"
-            onClick={() => setOptionsOpen(true)}
-            className="!min-w-tap !px-0"
-          >
-            <Icon name="more_horiz" size={18} />
-          </Button>
+          {hasWriteAccess && (
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-label="More group options"
+              aria-haspopup="dialog"
+              onClick={() => setOptionsOpen(true)}
+              className="!min-w-tap !px-0"
+            >
+              <Icon name="more_horiz" size={18} />
+            </Button>
+          )}
         </div>
       </div>
 
       <GroupOptionsSheet
         isOpen={optionsOpen}
         onClose={() => setOptionsOpen(false)}
-        onExport={hasWriteAccess ? () => setExportOpen(true) : undefined}
+        onExport={() => setExportOpen(true)}
         onGroupSettings={
           canOpenSettings ? () => onGroupSettings?.(activeGroup.id) : undefined
         }

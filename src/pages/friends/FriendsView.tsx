@@ -1,8 +1,8 @@
+import { friendBalance } from "@/domain/ledger/plan";
 import { useMemo, useState } from "react";
 import { motion } from "motion/react";
 import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
-  computeDirectDebts,
   fromPaise,
   settlementStatusOf,
   toPaise,
@@ -72,19 +72,26 @@ export function FriendsView({
     [groups, tokens, currentUserId]
   );
 
-  // Same calculation as the friend's detail screen, so the two can't disagree.
-  const friendBalances = useMemo(() => {
-    const edges = computeDirectDebts(
-      expenses.filter((e) => accessibleGroupIds.has(e.groupId)),
-      settlements.filter((st) => accessibleGroupIds.has(st.groupId))
-    );
-    const balances: Record<string, number> = {};
-    for (const { from, to, amount } of edges) {
-      if (to === currentUserId) balances[from] = amount;
-      else if (from === currentUserId) balances[to] = -amount;
+  // The same plan as each group page, added up per friend.
+  const { friendBalances, waitingFriends } = useMemo(() => {
+    const paise: Record<string, number> = {};
+    const waiting = new Set<string>();
+    for (const g of groups) {
+      if (!accessibleGroupIds.has(g.id)) continue;
+      const gExp = expenses.filter((e) => e.groupId === g.id);
+      const gSet = settlements.filter((st) => st.groupId === g.id);
+      for (const id of g.memberIds) {
+        if (id === currentUserId) continue;
+        const b = friendBalance(g, gExp, gSet, currentUserId, id);
+        paise[id] = (paise[id] ?? 0) + toPaise(b.net);
+        if (b.waiting) waiting.add(id);
+      }
     }
-    return balances;
-  }, [expenses, settlements, accessibleGroupIds, currentUserId]);
+    return {
+      friendBalances: Object.fromEntries(Object.entries(paise).map(([id, p]) => [id, p / 100])),
+      waitingFriends: waiting,
+    };
+  }, [groups, expenses, settlements, accessibleGroupIds, currentUserId]);
 
   /** Per friend: ₹ awaiting confirmation between you and them (either direction). */
   const pendingByFriend = useMemo(() => {
@@ -232,7 +239,7 @@ export function FriendsView({
                           </span>
                         ) : (
                           <span className="text-body-sm text-light-on-surface-muted">
-                            Settled up
+                            {waitingFriends.has(friend.id) ? "Waiting for confirmation" : "Settled up"}
                           </span>
                         )}
                       </p>

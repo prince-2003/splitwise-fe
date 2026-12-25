@@ -235,7 +235,7 @@ export class StatementRenderer {
     const transfers = st.transfers;
     this.heading(
       "Settle up",
-      transfers.length === 0 ? undefined : st.simplified ? "Simplified to fewer payments" : "Direct balances",
+      transfers.length === 0 ? undefined : "Fewer payments to settle up",
       transfers.length ? 40 : 30
     );
     if (transfers.length === 0) {

@@ -12,7 +12,6 @@ export const createUiSlice: StateCreator<
 > = (set, get) => ({
   activeNav: "dashboard",
   activeGroupId: null,
-  simplifyDebts: true,
   isOnline: typeof navigator !== "undefined" ? navigator.onLine : true,
   toasts: [],
   setActiveNav: (nav, groupId = null) =>
@@ -35,9 +34,6 @@ export const createUiSlice: StateCreator<
       get().pushToast("You are offline. Changes will queue locally", "info");
     }
   },
-
-  toggleSimplifyDebts: () =>
-    set((s) => ({ simplifyDebts: !s.simplifyDebts })),
 
   pushToast: (message, type = "success") => {
     const id = uid("toast");

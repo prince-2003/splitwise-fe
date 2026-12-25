@@ -115,7 +115,6 @@ export interface BuildGroupCsvOptions {
   expenses: Expense[];
   settlements: Settlement[];
   currentUserId?: string;
-  simplify?: boolean;
 }
 
 const money = (n: number) => n.toFixed(2);
@@ -132,7 +131,6 @@ export function buildGroupCsvContent({
   expenses,
   settlements,
   currentUserId = "",
-  simplify = true,
 }: BuildGroupCsvOptions): string {
   const st = buildGroupStatement({
     group,
@@ -140,7 +138,6 @@ export function buildGroupCsvContent({
     expenses,
     settlements,
     currentUserId,
-    simplify,
   });
   const cols = st.members;
 
@@ -371,7 +368,6 @@ export async function exportGroupCsv({
   expenses,
   settlements,
   currentUserId,
-  simplify,
   hasMoreExpenses = false,
   hasMoreSettlements = false,
 }: ExportGroupCsvOptions): Promise<boolean> {
@@ -389,7 +385,6 @@ export async function exportGroupCsv({
     expenses: full.expenses,
     settlements: full.settlements,
     currentUserId,
-    simplify,
   });
   const body = full.complete ? csv : `${csv.slice(0, 1)}${PARTIAL_WARNING}\r\n${csv.slice(1)}`; // slice(0,1) is the BOM
 
@@ -430,7 +425,6 @@ export async function prepareGroupStatementPdf({
   expenses,
   settlements,
   currentUserId,
-  simplify,
   hasMoreExpenses = false,
   hasMoreSettlements = false,
 }: ExportGroupStatementPdfOptions): Promise<File> {
@@ -452,7 +446,6 @@ export async function prepareGroupStatementPdf({
     expenses: full.expenses,
     settlements: full.settlements,
     currentUserId,
-    simplify,
   });
 
   const { renderStatementInWorker } = await import("@/domain/statement/pdfClient");

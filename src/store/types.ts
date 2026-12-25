@@ -63,7 +63,6 @@ export type LoginOutcome = "signed_in" | "needs_approval";
 export interface UiSlice {
   activeNav: NavSection;
   activeGroupId: string | null;
-  simplifyDebts: boolean;
   isOnline: boolean;
   toasts: ToastMessage[];
   setActiveNav: (nav: NavSection, groupId?: string | null) => void;
@@ -76,7 +75,6 @@ export interface UiSlice {
   emailSheet: EmailSheetMode | null;
   openEmailSheet: (mode: EmailSheetMode) => void;
   closeEmailSheet: () => void;
-  toggleSimplifyDebts: () => void;
 
   pushToast: (message: string, type?: ToastMessage["type"]) => void;
   dismissToast: (id: string) => void;

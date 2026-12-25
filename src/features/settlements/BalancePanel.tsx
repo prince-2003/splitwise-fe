@@ -1,8 +1,6 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import {
-  computeDirectDebts,
-  computeSimplifiedDebts,
   countingPending,
   pendingSettlementAmount,
 } from "@/domain/ledger/balances";
@@ -10,6 +8,7 @@ import {
   computeGroupBalancesWithKitty,
   kittyNoteFor,
 } from "@/domain/ledger/kitty";
+import { paymentPlan } from "@/domain/ledger/plan";
 import { formatINR } from "@/domain/ledger/format";
 import type { KittySetAside } from "@/domain/ledger/kitty";
 import { readGuestSecret } from "@/lib/storageConstants";
@@ -26,7 +25,6 @@ import { CurrencyText } from "@/components/CurrencyText";
 import { EmptyArt } from "@/components/EmptyArt";
 import { Icon } from "@/components/Icon";
 import { FADE_TRANSITION } from "@/components/motion";
-import { SimplifySwitch } from "@/features/settlements/SimplifySwitch";
 import {
   PendingSettlementsList,
 } from "@/features/settlements/PendingSettlements";
@@ -64,7 +62,6 @@ export function NetPositionAndSettlementsPanel({
     tokens,
     activeNav,
     activeGroupId,
-    simplifyDebts,
     sentNudgeCooldowns,
     sendNudge,
   } = useAppStore();
@@ -96,7 +93,7 @@ export function NetPositionAndSettlementsPanel({
   for (const g of scopedGroups) {
     const gExp = expenses.filter((e) => e.groupId === g.id);
     const gSet = settlements.filter((s) => s.groupId === g.id);
-    const { balances, kitty } = computeGroupBalancesWithKitty(g, gExp, gSet);
+    const { kitty } = computeGroupBalancesWithKitty(g, gExp, gSet);
     if (kitty.setAsidePaise > 0) kittyNotes.push({ groupName: g.name, kitty });
     // What is owed comes from confirmed payments; what to pay next also counts pending ones.
     const sent = countingPending(gSet);
@@ -106,16 +103,14 @@ export function NetPositionAndSettlementsPanel({
     }
     groupBalancesById.set(g.id, planBalances);
 
-    const edgesFor = (list: typeof gSet, from: Record<string, number>) =>
-      simplifyDebts ? computeSimplifiedDebts(from) : computeDirectDebts(gExp, list);
     const mine = (edge: DebtEdge) =>
       inGroup || edge.from === currentUserId || edge.to === currentUserId;
-    const planned = edgesFor(sent, planBalances).filter(mine);
+    const planned = paymentPlan(g, gExp, sent).filter(mine);
     for (const edge of planned) {
       actionableDebts.push({ edge, groupId: g.id, groupName: g.name });
     }
 
-    const owed = edgesFor(gSet, balances);
+    const owed = paymentPlan(g, gExp, gSet);
     if (planned.length === 0 && owed.some(mine)) awaitingConfirmation = true;
     for (const edge of owed) {
       if (currentUserId && edge.to === currentUserId) {
@@ -139,9 +134,7 @@ export function NetPositionAndSettlementsPanel({
     showSettlementsList || (compactTransfersToggle && transfersExpanded);
   const modeTitle = !inGroup
     ? "Your settlements"
-    : simplifyDebts
-      ? "Simplified settlements"
-      : "Direct balances";
+    : "Suggested payments";
   const transferCount = `${actionableDebts.length} ${
     actionableDebts.length === 1 ? "transfer" : "transfers"
   }`;
@@ -261,16 +254,13 @@ export function NetPositionAndSettlementsPanel({
                 <p className="text-label-sm text-light-on-surface-muted">
                   {!inGroup
                     ? "Payments you make or receive"
-                    : simplifyDebts
-                      ? "Fewer payments. You may pay someone you didn't split with."
-                      : "Pay back exactly the people you split with."}
+                    : "Fewer payments. You may pay someone you didn't split with."}
                 </p>
               ) : (
                 <h2 className="text-label-lg font-semibold text-light-on-surface">
                   {modeTitle}
                 </h2>
               )}
-              {inGroup && <SimplifySwitch />}
             </div>
 
             {actionableDebts.length === 0 && awaitingConfirmation ? (
@@ -304,17 +294,6 @@ export function NetPositionAndSettlementsPanel({
                       fromYou &&
                       !groupBalancesById.get(groupId)?.["__archived__"] &&
                       isTokenForUser(tokens[groupId], currentUserId, true);
-                    const balances = groupBalancesById.get(groupId);
-                    const maxNetSettle = (() => {
-                      if (!hasAccess) return 0;
-                      if (simplifyDebts || !balances) return edge.amount;
-                      const myDebt = Math.max(0, -(balances[currentUserId] ?? 0));
-                      const receiverOwed = Math.max(0, balances[edge.to] ?? 0);
-                      return (
-                        Math.round(Math.min(edge.amount, myDebt, receiverOwed) * 100) /
-                        100
-                      );
-                    })();
                     // Amounts already recorded by the payer and awaiting the receiver's
                     // confirmation: don't prompt to pay them twice.
                     const pendingAmt = pendingSettlementAmount(
@@ -323,27 +302,15 @@ export function NetPositionAndSettlementsPanel({
                       edge.from,
                       edge.to
                     );
-                    // The plan already leaves pending payments out.
-                    const remainingToSettle = maxNetSettle;
                     // A deleted account can never confirm a payment.
                     const payeeDeleted = fromYou && Boolean(toPerson?.deleted);
                     const canSettle =
-                      hasAccess && !payeeDeleted && remainingToSettle >= 0.01;
+                      hasAccess && !payeeDeleted;
                     // Receiver can record a payment they got outside Splitr (confirmed at once).
                     const canRecordReceived =
                       toYou &&
                       !groupBalancesById.get(groupId)?.["__archived__"] &&
                       isTokenForUser(tokens[groupId], currentUserId, true);
-                    const maxReceivable = (() => {
-                      if (!canRecordReceived) return 0;
-                      if (simplifyDebts || !balances) return edge.amount;
-                      const payerDebt = Math.max(0, -(balances[edge.from] ?? 0));
-                      const myOwed = Math.max(0, balances[currentUserId] ?? 0);
-                      return (
-                        Math.round(Math.min(edge.amount, payerDebt, myOwed) * 100) / 100
-                      );
-                    })();
-                    const showRecordReceived = canRecordReceived && maxReceivable >= 0.01;
                     const canRemind =
                       toYou &&
                       !fromPerson?.deleted &&
@@ -357,7 +324,7 @@ export function NetPositionAndSettlementsPanel({
                       Date.now() - cooldownAt < NUDGE_COOLDOWN_MS;
                     const isReminding = remindingKey === nudgeKey;
 
-                    const hasActions = canSettle || showRecordReceived || canRemind;
+                    const hasActions = canSettle || canRecordReceived || canRemind;
 
                     return (
                       <motion.div
@@ -412,14 +379,6 @@ export function NetPositionAndSettlementsPanel({
                           </p>
                         )}
 
-                        {hasAccess && !payeeDeleted && !canSettle && pendingAmt < 0.01 && (
-                          <p className="text-label-sm text-light-on-surface-muted">
-                            {inGroup
-                              ? "Covered by net balances. Turn on Simplify to settle."
-                              : "Covered by net balances. Turn on Simplify in the group to settle."}
-                          </p>
-                        )}
-
                         {hasActions && (
                           <div className="flex flex-wrap items-center justify-end gap-1.5">
                             {canRemind && (
@@ -449,18 +408,11 @@ export function NetPositionAndSettlementsPanel({
                                 </span>
                               </Button>
                             )}
-                            {showRecordReceived && (
+                            {canRecordReceived && (
                               <Button
                                 variant="secondary"
                                 size="sm"
-                                onClick={() =>
-                                  onSettleEdge(
-                                    maxReceivable < edge.amount
-                                      ? { ...edge, amount: maxReceivable }
-                                      : edge,
-                                    groupId
-                                  )
-                                }
+                                onClick={() => onSettleEdge(edge, groupId)}
                                 className="md:!min-h-control-sm !px-3"
                               >
                                 Mark received
@@ -470,19 +422,10 @@ export function NetPositionAndSettlementsPanel({
                               <Button
                                 variant="primary"
                                 size="sm"
-                                onClick={() =>
-                                  onSettleEdge(
-                                    remainingToSettle < edge.amount
-                                      ? { ...edge, amount: remainingToSettle }
-                                      : edge,
-                                    groupId
-                                  )
-                                }
+                                onClick={() => onSettleEdge(edge, groupId)}
                                 className="md:!min-h-control-sm !px-3.5"
                               >
-                                {remainingToSettle < edge.amount
-                                  ? `Settle up (${formatINR(remainingToSettle)})`
-                                  : "Settle up"}
+                                Settle up
                               </Button>
                             )}
                           </div>

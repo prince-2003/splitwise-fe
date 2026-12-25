@@ -34,7 +34,6 @@ interface Prewarm {
   people: Person[];
   expenses: Expense[];
   settlements: Settlement[];
-  simplify: boolean;
   settled: boolean;
   promise: Promise<File>;
 }
@@ -65,7 +64,7 @@ export function useLedgerExport({
   hasMoreExpensesByGroup,
   hasMoreSettlementsByGroup,
 }: LedgerExportInput): LedgerExporter {
-  const { pushToast, simplifyDebts } = useAppStore();
+  const { pushToast } = useAppStore();
   const [exportingCsv, setExportingCsv] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
   const exportingPdfRef = useRef(false);
@@ -77,7 +76,6 @@ export function useLedgerExport({
     expenses,
     settlements,
     currentUserId,
-    simplify: simplifyDebts,
     hasMoreExpenses: Boolean(hasMoreExpensesByGroup[group.id]),
     hasMoreSettlements: Boolean(hasMoreSettlementsByGroup[group.id]),
   });
@@ -90,8 +88,7 @@ export function useLedgerExport({
       p.group === group &&
       p.people === people &&
       p.expenses === expenses &&
-      p.settlements === settlements &&
-      p.simplify === simplifyDebts
+      p.settlements === settlements
     ) {
       return p;
     }
@@ -106,8 +103,7 @@ export function useLedgerExport({
       people,
       expenses,
       settlements,
-      simplify: simplifyDebts,
-      settled: false,
+        settled: false,
       promise: prepareGroupStatementPdf(exportOptions(activeGroup)),
     };
     // Prewarm failures are silent; the tap path retries and reports errors.

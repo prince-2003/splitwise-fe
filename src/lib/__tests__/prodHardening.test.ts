@@ -109,7 +109,7 @@ describe("persisted store migration (offline queue safety)", () => {
     const s = useAppStore.getState();
     expect(s.pendingQueue).toEqual(QUEUE);
     expect(s.conflicts).toEqual(CONFLICTS);
-    expect(s.simplifyDebts).toBe(false);
+    expect("simplifyDebts" in s).toBe(false); // a saved choice for the removed switch is dropped
     const rewritten = JSON.parse(localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE)!);
     expect(rewritten.version).toBe(STORE_PERSIST_VERSION);
     expect(rewritten.state.pendingQueue).toEqual(QUEUE);
@@ -130,7 +130,6 @@ describe("persisted store migration (offline queue safety)", () => {
 
   it("normalises missing collections without inventing data", () => {
     expect(migratePersistedStore({ simplifyDebts: true }, undefined)).toEqual({
-      simplifyDebts: true,
       pendingQueue: [],
       conflicts: [],
     });

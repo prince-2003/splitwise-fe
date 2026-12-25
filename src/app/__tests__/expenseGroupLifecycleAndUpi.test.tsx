@@ -112,7 +112,6 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
       pendingQueue: [],
       conflicts: [],
       toasts: [],
-      simplifyDebts: true,
     });
   });
 

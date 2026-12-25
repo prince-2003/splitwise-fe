@@ -44,7 +44,6 @@ describe("GroupHeader overflow sheet", () => {
   beforeEach(() => {
     useAppStore.setState({
       currentUser: { id: "u1", name: "Alice", email: "alice@example.com" },
-      simplifyDebts: true,
     });
   });
 
@@ -74,12 +73,9 @@ describe("GroupHeader overflow sheet", () => {
     expect(screen.queryByText("Group settings")).toBeNull();
   });
 
-  it("read-only viewers get only the Simplify switch in the menu", () => {
+  it("read-only viewers get no options menu, since it would be empty", () => {
     renderHeader({ hasWriteAccess: false, onGroupSettings: vi.fn() });
-    fireEvent.click(screen.getByRole("button", { name: "More group options" }));
-    expect(screen.getByRole("switch", { name: /Simplify debts/i })).toBeTruthy();
-    expect(screen.queryByText("Export")).toBeNull();
-    expect(screen.queryByText("Group settings")).toBeNull();
+    expect(screen.queryByRole("button", { name: "More group options" })).toBeNull();
   });
 });
 

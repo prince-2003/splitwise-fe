@@ -1,4 +1,3 @@
-import { SimplifySwitch } from "@/features/settlements/SimplifySwitch";
 import { BottomSheet } from "@/components/BottomSheet";
 import { ExportOption } from "@/pages/group/ExportOption";
 
@@ -11,7 +10,7 @@ interface GroupOptionsSheetProps {
   onExport?: () => void;
 }
 
-/** Group "…" menu: Simplify, group settings and export. */
+/** Group "…" menu: group settings and export. */
 export function GroupOptionsSheet({
   isOpen,
   onClose,
@@ -25,7 +24,6 @@ export function GroupOptionsSheet({
       title="Group options"
     >
       <div className="p-2 pb-4 divide-y divide-warm-stone">
-        <SimplifySwitch variant="row" />
         {onGroupSettings && (
           <ExportOption
             icon="settings"

@@ -6,7 +6,6 @@ import {
   computeSplitPreview,
 } from "@/domain/ledger/splits";
 import {
-  computeDirectDebts,
   computeGroupBalances,
   computeSimplifiedDebts,
   getUserImpactOnExpense,
@@ -164,7 +163,7 @@ describe("computeSplitPreview", () => {
   });
 });
 
-describe("computeGroupBalances, computeSimplifiedDebts, computeDirectDebts", () => {
+describe("computeGroupBalances, computeSimplifiedDebts", () => {
   const expenses: Expense[] = [
     {
       id: "e1",
@@ -227,14 +226,6 @@ describe("computeGroupBalances, computeSimplifiedDebts, computeDirectDebts", () 
     expect(computeSimplifiedDebts(balances)).toEqual([
       { from: "c", to: "a", amount: 150 },
       { from: "b", to: "a", amount: 50 },
-    ]);
-  });
-
-  it("computes direct pairwise debts without simplification", () => {
-    expect(computeDirectDebts(expenses, settlements)).toEqual([
-      { from: "b", to: "a", amount: 100 },
-      { from: "c", to: "a", amount: 100 },
-      { from: "c", to: "b", amount: 50 },
     ]);
   });
 
@@ -340,7 +331,6 @@ describe("computeGroupBalances, computeSimplifiedDebts, computeDirectDebts", () 
     const microSettlements: Settlement[] = [
       { id: "ms1", groupId: "g1", from: "b", to: "a", amount: 2, date: "2026-01-06" },
     ];
-    expect(computeDirectDebts(cancellingExpenses, microSettlements)).toEqual([]);
     expect(
       computeGroupBalances(["a", "b"], cancellingExpenses, microSettlements)
     ).toEqual({ a: 0, b: 0 });
@@ -372,7 +362,7 @@ describe("a person stored twice in one split", () => {
   it("shows the whole share in the statement", () => {
     const group = { id: "g1", name: "Trip", memberIds: ["a", "b"] } as Group;
     const st = buildGroupStatement({
-      group, people: [], expenses: [expense], settlements: [], currentUserId: "b", simplify: true, now: new Date(2026, 11, 2),
+      group, people: [], expenses: [expense], settlements: [], currentUserId: "b", now: new Date(2026, 11, 2),
     });
     expect(st.months[0].rows[0].yourShare).toBe(69.9);
   });

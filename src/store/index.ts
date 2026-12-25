@@ -59,7 +59,6 @@ export const useAppStore = create<AppStore>()(
         pendingNudgeReads: state.pendingNudgeReads,
         conflicts: state.conflicts,
         heldChanges: state.heldChanges,
-        simplifyDebts: state.simplifyDebts,
       }),
       onRehydrateStorage: () => (state) => {
         if (!state || !state.tokens) return;

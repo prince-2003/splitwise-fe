@@ -9,7 +9,7 @@ describe("store persist config", () => {
   });
 
   it("persists exactly the expected key set under the expected name/version", () => {
-    useAppStore.setState({ simplifyDebts: false, toasts: [{ id: "t", message: "x", type: "info" }] });
+    useAppStore.setState({ toasts: [{ id: "t", message: "x", type: "info" }] });
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEYS.ZUSTAND_STORE)!);
     expect(raw.version).toBe(STORE_PERSIST_VERSION);
     expect(Object.keys(raw.state).sort()).toEqual(
@@ -24,7 +24,6 @@ describe("store persist config", () => {
         "pendingNudgeReads",
         "pendingQueue",
         "rememberedAccounts",
-        "simplifyDebts",
         "tokens",
         "unconfirmedAccountId",
       ].sort()

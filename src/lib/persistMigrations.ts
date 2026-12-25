@@ -90,9 +90,7 @@ export function migratePersistedStore(
   if ("accountKeyTrusted" in state) {
     state.accountKeyTrusted = state.accountKeyTrusted === true;
   }
-  if ("simplifyDebts" in state && typeof state.simplifyDebts !== "boolean") {
-    delete state.simplifyDebts; // fall back to the store default
-  }
+  delete state.simplifyDebts; // the switch is gone; drop the saved choice
   if ("accountKeyOwnerId" in state && typeof state.accountKeyOwnerId !== "string") {
     state.accountKeyOwnerId = null;
   }

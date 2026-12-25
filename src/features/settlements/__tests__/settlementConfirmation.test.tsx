@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import {
-  computeDirectDebts,
   computeGroupBalances,
   pendingSettlementAmount,
 } from "@/domain/ledger/balances";
@@ -84,7 +83,6 @@ function loginAs(userId: "u1" | "u2") {
     tokens: { g1: { groupSecret: "s", keyRegistered: true, personId: userId } },
     activeNav: "group",
     activeGroupId: "g1",
-    simplifyDebts: true,
     pendingQueue: [],
     toasts: [],
   });
@@ -106,7 +104,6 @@ describe("creditor-confirmed settlements", () => {
     for (const status of ["pending", "rejected", "cancelled", "voided"] as const) {
       const bal = computeGroupBalances(["u1", "u2"], [expense], [pendingStl({ status })]);
       expect(bal.u1).toBe(-200);
-      expect(computeDirectDebts([expense], [pendingStl({ status })])).toHaveLength(1);
     }
     const legacy = pendingStl({ status: undefined });
     expect(computeGroupBalances(["u1", "u2"], [expense], [legacy]).u1).toBe(0);

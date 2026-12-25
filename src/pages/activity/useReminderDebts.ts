@@ -1,11 +1,8 @@
 import { useMemo } from "react";
 import {
-  computeDirectDebts,
-  computeSimplifiedDebts,
   countingPending,
 } from "@/domain/ledger/balances";
-import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
-import { useAppStore } from "@/store";
+import { paymentPlan } from "@/domain/ledger/plan";
 import type {
   DebtEdge,
   Expense,
@@ -34,8 +31,6 @@ export function useReminderDebts({
   expenses,
   settlements,
 }: ReminderDebtOptions) {
-  const simplifyDebts = useAppStore((s) => s.simplifyDebts);
-
   const incomingReminders = useMemo(
     () =>
       nudges
@@ -76,12 +71,7 @@ export function useReminderDebts({
         const groupSettlements = settlements.filter(
           (s) => s.groupId === nudge.groupId
         );
-        const build = (list: Settlement[]) =>
-          simplifyDebts
-            ? computeSimplifiedDebts(
-                computeGroupBalancesWithKitty(group, groupExpenses, list).balances
-              )
-            : computeDirectDebts(groupExpenses, list);
+        const build = (list: Settlement[]) => paymentPlan(group, groupExpenses, list);
         edges = {
           owed: build(groupSettlements),
           planned: build(countingPending(groupSettlements)),
@@ -102,7 +92,6 @@ export function useReminderDebts({
     incompleteGroupIds,
     expenses,
     settlements,
-    simplifyDebts,
   ]);
 
   return { incomingReminders, currentDebtByNudge, awaitingNudgeIds };
