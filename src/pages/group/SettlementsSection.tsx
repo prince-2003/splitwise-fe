@@ -101,11 +101,19 @@ export function SettlementsSection({
 
   if (allGroupSettlements.length === 0) return null;
 
+  // On a phone the "Awaiting confirmation" card above already shows your own pending payments.
+  const inAwaitingCard = (s: Settlement) =>
+    settlementStatusOf(s) === "pending" && (s.from === currentUserId || s.to === currentUserId);
+
   return (
-    <section aria-label="Recorded settlements" className="space-y-3">
+    <section
+      aria-label="Recorded settlements"
+      className={`space-y-3 ${allGroupSettlements.every(inAwaitingCard) ? "max-md:hidden" : ""}`}
+    >
       <div className="flex items-center justify-between gap-2 px-0.5">
         <h2 className="text-headline-md font-semibold text-light-on-surface">
-          Settlements
+          <span className="md:hidden">Payment history</span>
+          <span className="hidden md:inline">Settlements</span>
         </h2>
         {allGroupSettlements.length > 10 && (
         <div className="flex items-center gap-2">
@@ -151,7 +159,7 @@ export function SettlementsSection({
             <motion.div
               key={s.id}
               {...rowMotionProps(idx, listReady, animateLayout)}
-              className="px-3.5 py-3 sm:px-4 space-y-2"
+              className={`px-3.5 py-3 sm:px-4 space-y-2 ${inAwaitingCard(s) ? "max-md:hidden" : ""}`}
             >
               <div className="flex items-center gap-3 min-w-0">
                 <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-emerald-tint flex items-center justify-center shrink-0">

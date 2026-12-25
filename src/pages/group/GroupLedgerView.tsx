@@ -242,7 +242,7 @@ export function GroupLedgerView({
         </div>
       )}
 
-      {/* Expenses Ledger & Settlements History (Always visible on desktop; visible on mobile when Expenses tab active) */}
+      {/* Expenses ledger (always visible on desktop; on mobile, the Expenses tab) */}
       <div
         className={
           mobileTab === "balances" ? "hidden md:block space-y-5" : "space-y-5"
@@ -293,7 +293,10 @@ export function GroupLedgerView({
           onEditExpense={onEditExpense}
           onInspectExpense={onInspectExpense}
         />
+      </div>
 
+      {/* Payment history: below the expenses on desktop, part of Balances & settle on mobile */}
+      <div className={mobileTab === "balances" ? undefined : "hidden md:block"}>
         <SettlementsSection
           activeGroup={activeGroup}
           settlements={settlements}

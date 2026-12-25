@@ -405,3 +405,33 @@ describe("trip kitty rules (UI)", () => {
     expect(kittyExpenseError({ ...base, kind: "standard" })).toBeNull();
   });
 });
+
+describe("payment history on a phone", () => {
+  it("lives under Balances & settle, without repeating a payment the awaiting card shows", () => {
+    mockHookState.people = [alice, bob, charlie];
+    mockHookState.groups = [{ id: "g1", name: "Goa", category: "trip", memberIds: ["u1", "u2", "u3"] }];
+    setUser(alice);
+    const paid = (id: string, from: string, status: "pending" | "confirmed") => ({
+      id, groupId: "g1", from, to: "u2", amount: 10, date: "2026-12-02", status,
+    });
+    render(
+      <GroupLedgerView
+        onInspectExpense={() => {}}
+        {...ledgerProps}
+        groups={mockHookState.groups}
+        expenses={[]}
+        settlements={[paid("mine", "u1", "pending"), paid("theirs", "u3", "pending"), paid("done", "u1", "confirmed")]}
+        onPrefillExpense={vi.fn()}
+      />
+    );
+    const history = screen.getByRole("region", { name: "Recorded settlements" });
+    // jsdom has no media queries, so the classes are the behaviour.
+    expect(history.parentElement).toHaveClass("hidden", "md:block");
+    fireEvent.click(screen.getByRole("button", { name: "Balances & settle" }));
+    expect(history.parentElement).not.toHaveClass("hidden");
+    expect(within(history).getByText("Payment history")).toHaveClass("md:hidden");
+    const hiddenOnPhone = history.querySelectorAll(".max-md\\:hidden");
+    expect(hiddenOnPhone).toHaveLength(1);
+    expect(hiddenOnPhone[0].textContent).toMatch(/You paid Bob/);
+  });
+});
