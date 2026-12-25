@@ -81,7 +81,7 @@ export function ActivityView({
     [groups]
   );
 
-  const { incomingReminders, currentDebtByNudge } = useReminderDebts({
+  const { incomingReminders, currentDebtByNudge, awaitingNudgeIds } = useReminderDebts({
     currentUserId,
     nudges,
     groupById,
@@ -179,6 +179,7 @@ export function ActivityView({
         <PaymentReminders
           reminders={incomingReminders}
           currentDebtByNudge={currentDebtByNudge}
+          awaitingNudgeIds={awaitingNudgeIds}
           people={people}
           groupById={groupById}
           currentUserId={currentUserId}

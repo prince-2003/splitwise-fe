@@ -3,9 +3,11 @@ import { CATEGORY_META } from "@/domain/categories";
 import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
   computeDirectDebts,
+  countingPending,
   getUserImpactOnExpense,
   pendingSettlementAmount,
 } from "@/domain/ledger/balances";
+import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
 import { formatShortDate } from "@/domain/ledger/format";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {
@@ -104,13 +106,32 @@ export function FriendDetailModal({
         currentUserId,
         friend.id
       );
-      const settleAmount =
-        net < 0 ? Math.max(0, Math.round((Math.abs(net) - pending) * 100) / 100) : 0;
+      let settleAmount = net < 0 ? Math.abs(net) : 0;
+      // A payment of yours to anyone in the group that awaits confirmation is already sent.
+      const iAmWaiting = gSet.some(
+        (s) => s.from === currentUserId && s.status === "pending"
+      );
+      if (iAmWaiting) {
+        const sent = countingPending(gSet);
+        const planned = computeDirectDebts(gExp, sent).find(
+          (e) => e.from === currentUserId && e.to === friend.id
+        );
+        const { balances } = computeGroupBalancesWithKitty(g, gExp, sent);
+        settleAmount = Math.max(
+          0,
+          Math.min(
+            planned?.amount ?? 0,
+            -(balances[currentUserId] ?? 0),
+            balances[friend.id] ?? 0
+          )
+        );
+      }
       return {
         group: g,
         net,
         pending,
         settleAmount,
+        waiting: iAmWaiting && net < -0.01 && settleAmount < 0.01 && pending < 0.01,
         canSettle: !friend.deleted && net < -0.01 && settleAmount >= 0.01 && hasWrite,
       };
     });
@@ -196,7 +217,7 @@ export function FriendDetailModal({
               </p>
             ) : (
               <div className="bg-light-surface-subtle rounded-xl divide-y divide-warm-stone">
-                {groupRows.map(({ group, net, pending, settleAmount, canSettle }) => (
+                {groupRows.map(({ group, net, pending, waiting, settleAmount, canSettle }) => (
                   <div
                     key={group.id}
                     className="p-3 flex items-center justify-between gap-2"
@@ -221,6 +242,11 @@ export function FriendDetailModal({
                         <p className="text-caption text-on-amber-tint">
                           <CurrencyText amount={pending} className="text-caption" />{" "}
                           pending confirmation
+                        </p>
+                      )}
+                      {waiting && (
+                        <p className="text-caption text-on-amber-tint">
+                          Waiting for confirmation
                         </p>
                       )}
                     </div>

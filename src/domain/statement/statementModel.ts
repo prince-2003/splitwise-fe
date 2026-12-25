@@ -4,6 +4,7 @@ import {
   computeGroupBalances,
   computeMemberSpend,
   computeSimplifiedDebts,
+  countingPending,
   expenseStatusOf,
   fromPaise,
   isActiveExpense,
@@ -115,6 +116,8 @@ export interface GroupStatement {
   periodStart: string | null;
   periodEnd: string | null;
   simplified: boolean;
+  /** Nothing left to send, but some payments are not confirmed yet. */
+  awaitingConfirmation: boolean;
   totals: {
     /** Real spending: active standard expenses (kitty top-ups/refunds are transfers, not spend). */
     spend: number;
@@ -260,9 +263,13 @@ export function buildGroupStatement({
     )
     .sort((a, b) => b.net - a.net || a.name.localeCompare(b.name));
 
-  const edges = simplify
-    ? computeSimplifiedDebts(computeGroupBalancesWithKitty(group, active, applied).balances)
-    : computeDirectDebts(active, applied);
+  const build = (list: Settlement[]) =>
+    simplify
+      ? computeSimplifiedDebts(computeGroupBalancesWithKitty(group, active, list).balances)
+      : computeDirectDebts(active, list);
+  // Pending payments count as sent here too, so the PDF never asks for one twice.
+  const edges = build(countingPending(settlements.filter((s) => s.groupId === group.id)));
+  const awaitingConfirmation = edges.length === 0 && build(applied).length > 0;
   const transfers: StatementTransfer[] = edges.map((d) => ({
     from: d.from,
     to: d.to,
@@ -397,6 +404,7 @@ export function buildGroupStatement({
     periodStart: dates[0] ?? null,
     periodEnd: dates[dates.length - 1] ?? null,
     simplified: simplify,
+    awaitingConfirmation,
     totals: {
       spend: fromPaise(spendPaise),
       expenseCount: spendRows.length,
@@ -407,7 +415,7 @@ export function buildGroupStatement({
       largestExpense: largest
         ? { title: largest.title, amount: largest.amount, date: ymd(largest.date || largest.createdAt) }
         : null,
-    },
+    },
     you: members.find((m) => m.isYou) ?? null,
     yourSpend,
     members,

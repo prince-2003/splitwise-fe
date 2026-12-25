@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from "motion/react";
 import {
   computeDirectDebts,
   computeSimplifiedDebts,
+  countingPending,
   pendingSettlementAmount,
 } from "@/domain/ledger/balances";
 import {
@@ -88,6 +89,7 @@ export function NetPositionAndSettlementsPanel({
     groupId: string;
     groupName: string;
   }[] = [];
+  let awaitingConfirmation = false;
   const groupBalancesById = new Map<string, Record<string, number>>();
   const kittyNotes: { groupName: string; kitty: KittySetAside }[] = [];
 
@@ -96,24 +98,31 @@ export function NetPositionAndSettlementsPanel({
     const gSet = settlements.filter((s) => s.groupId === g.id);
     const { balances, kitty } = computeGroupBalancesWithKitty(g, gExp, gSet);
     if (kitty.setAsidePaise > 0) kittyNotes.push({ groupName: g.name, kitty });
+    // What is owed comes from confirmed payments; what to pay next also counts pending ones.
+    const sent = countingPending(gSet);
+    const planBalances = computeGroupBalancesWithKitty(g, gExp, sent).balances;
     if (g.archivedAt) {
-      balances["__archived__"] = 1;
+      planBalances["__archived__"] = 1;
     }
-    groupBalancesById.set(g.id, balances);
+    groupBalancesById.set(g.id, planBalances);
 
-    const edges = simplifyDebts
-      ? computeSimplifiedDebts(balances)
-      : computeDirectDebts(gExp, gSet);
+    const edgesFor = (list: typeof gSet, from: Record<string, number>) =>
+      simplifyDebts ? computeSimplifiedDebts(from) : computeDirectDebts(gExp, list);
+    const mine = (edge: DebtEdge) =>
+      inGroup || edge.from === currentUserId || edge.to === currentUserId;
+    const planned = edgesFor(sent, planBalances).filter(mine);
+    for (const edge of planned) {
+      actionableDebts.push({ edge, groupId: g.id, groupName: g.name });
+    }
 
-    for (const edge of edges) {
+    const owed = edgesFor(gSet, balances);
+    if (planned.length === 0 && owed.some(mine)) awaitingConfirmation = true;
+    for (const edge of owed) {
       if (currentUserId && edge.to === currentUserId) {
         totalOwedToYou += edge.amount;
       }
       if (currentUserId && edge.from === currentUserId) {
         totalYouOwe += edge.amount;
-      }
-      if (inGroup || edge.from === currentUserId || edge.to === currentUserId) {
-        actionableDebts.push({ edge, groupId: g.id, groupName: g.name });
       }
     }
   }
@@ -264,7 +273,11 @@ export function NetPositionAndSettlementsPanel({
               {inGroup && <SimplifySwitch />}
             </div>
 
-            {actionableDebts.length === 0 ? (
+            {actionableDebts.length === 0 && awaitingConfirmation ? (
+              <p className="py-2 text-body-sm text-light-on-surface-muted text-center">
+                Waiting for confirmation
+              </p>
+            ) : actionableDebts.length === 0 ? (
               <div className="py-2">
                 <EmptyArt kind="settled" />
                 <p className="mt-1 text-body-sm text-light-on-surface-muted inline-flex items-center gap-1.5 w-full justify-center">
@@ -310,10 +323,8 @@ export function NetPositionAndSettlementsPanel({
                       edge.from,
                       edge.to
                     );
-                    const remainingToSettle = Math.max(
-                      0,
-                      Math.round((maxNetSettle - pendingAmt) * 100) / 100
-                    );
+                    // The plan already leaves pending payments out.
+                    const remainingToSettle = maxNetSettle;
                     // A deleted account can never confirm a payment.
                     const payeeDeleted = fromYou && Boolean(toPerson?.deleted);
                     const canSettle =

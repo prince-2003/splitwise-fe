@@ -4,6 +4,7 @@ import {
   computeGroupBalances,
   computeMemberSpend,
   isActiveExpense,
+  countingPending,
   isAppliedSettlement,
 } from "@/domain/ledger/balances";
 import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
@@ -87,7 +88,7 @@ describe("buildGroupStatement", () => {
       const adjusted = computeGroupBalancesWithKitty(
         GROUP,
         expenses.filter(isActiveExpense),
-        settlements.filter(isAppliedSettlement)
+        countingPending(settlements).filter(isAppliedSettlement)
       ).balances;
       const nets = new Map(st.members.map((m) => [m.id, Math.round((adjusted[m.id] ?? 0) * 100)]));
       if (simplify) {

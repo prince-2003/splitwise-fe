@@ -2,6 +2,7 @@ import { useMemo } from "react";
 import {
   computeDirectDebts,
   computeSimplifiedDebts,
+  countingPending,
 } from "@/domain/ledger/balances";
 import { computeGroupBalancesWithKitty } from "@/domain/ledger/kitty";
 import { useAppStore } from "@/store";
@@ -50,10 +51,12 @@ export function useReminderDebts({
   // debt view as the group screen. A reminder's own amount is a snapshot from
   // when it was sent and can be stale after other expenses or settlements.
   // `null` means the ledger isn't fully loaded, so fall back to the snapshot.
-  const currentDebtByNudge = useMemo(() => {
+  const { currentDebtByNudge, awaitingNudgeIds } = useMemo(() => {
     const out = new Map<string, number | null>();
-    if (!currentUserId || incomingReminders.length === 0) return out;
-    const edgesByGroup = new Map<string, DebtEdge[]>();
+    const awaiting = new Set<string>();
+    const result = { currentDebtByNudge: out, awaitingNudgeIds: awaiting };
+    if (!currentUserId || incomingReminders.length === 0) return result;
+    const edgesByGroup = new Map<string, { owed: DebtEdge[]; planned: DebtEdge[] }>();
     for (const nudge of incomingReminders) {
       const group = groupById(nudge.groupId);
       const groupExpenses = expenses.filter((e) => e.groupId === nudge.groupId);
@@ -73,19 +76,24 @@ export function useReminderDebts({
         const groupSettlements = settlements.filter(
           (s) => s.groupId === nudge.groupId
         );
-        edges = simplifyDebts
-          ? computeSimplifiedDebts(
-              computeGroupBalancesWithKitty(group, groupExpenses, groupSettlements).balances
-            )
-          : computeDirectDebts(groupExpenses, groupSettlements);
+        const build = (list: Settlement[]) =>
+          simplifyDebts
+            ? computeSimplifiedDebts(
+                computeGroupBalancesWithKitty(group, groupExpenses, list).balances
+              )
+            : computeDirectDebts(groupExpenses, list);
+        edges = {
+          owed: build(groupSettlements),
+          planned: build(countingPending(groupSettlements)),
+        };
         edgesByGroup.set(nudge.groupId, edges);
       }
-      const edge = edges.find(
-        (e) => e.from === currentUserId && e.to === nudge.from
-      );
-      out.set(nudge.id, edge ? edge.amount : 0);
+      const toSender = (e: DebtEdge) => e.from === currentUserId && e.to === nudge.from;
+      const amount = edges.planned.find(toSender)?.amount ?? 0;
+      out.set(nudge.id, amount);
+      if (amount === 0 && edges.owed.some(toSender)) awaiting.add(nudge.id);
     }
-    return out;
+    return result;
   }, [
     currentUserId,
     incomingReminders,
@@ -97,5 +105,5 @@ export function useReminderDebts({
     simplifyDebts,
   ]);
 
-  return { incomingReminders, currentDebtByNudge };
+  return { incomingReminders, currentDebtByNudge, awaitingNudgeIds };
 }

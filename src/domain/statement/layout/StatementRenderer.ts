@@ -241,7 +241,7 @@ export class StatementRenderer {
     if (transfers.length === 0) {
       this.ensure(30);
       roundRect(this.page, M, this.y, CW, 28, 6, { fill: C.emeraldTint, border: C.emeraldBorder });
-      t.draw(this.page, "Everyone is settled up.", M + 14, this.y - 18, {
+      t.draw(this.page, st.awaitingConfirmation ? "Nothing to pay. Waiting for confirmation." : "Everyone is settled up.", M + 14, this.y - 18, {
         size: 9.5,
         bold: true,
         color: C.success,

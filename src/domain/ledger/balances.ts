@@ -21,6 +21,16 @@ export function isAppliedSettlement(st: Pick<Settlement, "status">): boolean {
   return settlementStatusOf(st) === "confirmed";
 }
 
+/**
+ * For suggesting payments only: a pending payment counts as sent, so nobody is asked to send it
+ * again (to the same or another person). Balances still move only on confirmation.
+ */
+export function countingPending(settlements: Settlement[]): Settlement[] {
+  return settlements.map((st) =>
+    settlementStatusOf(st) === "pending" ? { ...st, status: "confirmed" } : st
+  );
+}
+
 /** Sum (₹) of pending settlements from `from` to `to` in a group, awaiting `to`'s confirmation. */
 export function pendingSettlementAmount(
   settlements: Settlement[],

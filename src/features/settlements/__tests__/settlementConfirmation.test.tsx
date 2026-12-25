@@ -250,17 +250,19 @@ describe("creditor-confirmed settlements", () => {
   });
 
   it("inspector does not re-prompt to settle an amount that is already pending", () => {
+    const onSettleEdge = vi.fn();
     render(
       <NetPositionAndSettlementsPanel
         groups={[group]}
         people={people}
         expenses={[expense]}
         settlements={[pendingStl({ amount: 150 })]}
-        onSettleEdge={vi.fn()}
+        onSettleEdge={onSettleEdge}
       />
     );
     // 200 owed, 150 pending → only 50 left to settle.
-    expect(screen.getByRole("button", { name: "Settle up (₹50)" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Settle up" }));
+    expect(onSettleEdge).toHaveBeenCalledWith({ from: "u1", to: "u2", amount: 50 }, "g1");
     expect(screen.getAllByText(/pending confirmation/i).length).toBeGreaterThan(0);
   });
 

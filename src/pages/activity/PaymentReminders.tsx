@@ -8,6 +8,7 @@ import { Icon } from "@/components/Icon";
 interface PaymentRemindersProps {
   reminders: PaymentNudge[];
   currentDebtByNudge: Map<string, number | null>;
+  awaitingNudgeIds: ReadonlySet<string>;
   people: Person[];
   groupById: (id: string) => Group | undefined;
   currentUserId: string;
@@ -17,6 +18,7 @@ interface PaymentRemindersProps {
 export function PaymentReminders({
   reminders: incomingReminders,
   currentDebtByNudge,
+  awaitingNudgeIds,
   people,
   groupById,
   currentUserId,
@@ -64,7 +66,9 @@ export function PaymentReminders({
                   </p>
                   {alreadySettled ? (
                     <p className="text-body-sm text-on-amber-tint/90">
-                      You don&rsquo;t owe {senderName} anything now.
+                      {awaitingNudgeIds.has(nudge.id)
+                        ? "A payment is waiting for confirmation, so there's nothing to pay now."
+                        : `You don’t owe ${senderName} anything now.`}
                     </p>
                   ) : (
                     currentDebt !== null &&
