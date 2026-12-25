@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { api, isDeviceRevokedError, type RawUserGroup } from "@/lib/api";
 import {
   bindAccountKeyToGroup,
@@ -8,6 +8,10 @@ import {
 } from "@/lib/deviceAuth";
 import { invalidateGroupQueries } from "@/lib/queryClient";
 import { isTokenForUser, removedDeviceMessage, useAppStore } from "@/store";
+
+// Locked groups already asked about. Shared by every caller: the app and several modals mount this,
+// and one answer covers them all.
+let attempted = new Set<string>();
 
 export function useUnlockInvitedGroups(
   userId: string,
@@ -19,27 +23,25 @@ export function useUnlockInvitedGroups(
 
   // Auto-unlock newly invited/created groups whenever this device holds a trusted account key
   // (works even when starting from 0 prior groups where `tokens` is empty).
-  // Locked groups already asked about. One answer covers them all, so the list shrinking
-  // as each gets its token must not ask again.
-  const attemptedRef = useRef(new Set<string>());
   useEffect(() => {
+    if (!userId) attempted = new Set();
     if (!userId || !enabled) return;
     const lockedIds = rawUserGroups
       .filter((g) => !isTokenForUser(tokens[g._id], userId, true))
       .map((g) => g._id);
     if (lockedIds.length === 0) {
-      attemptedRef.current = new Set();
+      attempted = new Set();
       return;
     }
 
     const keys = lockedIds.map((id) => `${userId}:${id}`);
-    const hasNewGroup = keys.some((key) => !attemptedRef.current.has(key));
-    attemptedRef.current = new Set(keys);
+    // The list shrinking as each group gets its token must not ask again.
+    const hasNewGroup = keys.some((key) => !attempted.has(key));
+    attempted = new Set(keys);
     if (!hasNewGroup) return;
-    const forgetAttempt = () => keys.forEach((key) => attemptedRef.current.delete(key));
 
-    let cancelled = false;
-    let settled = false;
+    // The answer is only good for the account that asked.
+    const stale = () => useAppStore.getState().currentUser?.id !== userId;
     (async () => {
       try {
         const pubJwk = await exportAccountPublicKeyJwk();
@@ -49,8 +51,7 @@ export function useUnlockInvitedGroups(
           userId,
           generateNonce()
         );
-        settled = true;
-        if (cancelled) return;
+        if (stale()) return;
         for (const g of unlocked.groups) {
           const existingTok = useAppStore.getState().tokens[g.groupId];
           if (!isTokenForUser(existingTok, userId, true)) {
@@ -67,21 +68,14 @@ export function useUnlockInvitedGroups(
           useAppStore.getState().pushToast(removedDeviceMessage(unlocked.removedDevice), "info");
         }
       } catch (err) {
-        settled = true;
-        // `cancelled`: the account changed meanwhile, so this answer is not about the current one.
-        if (!cancelled && isDeviceRevokedError(err)) {
+        if (!stale() && isDeviceRevokedError(err)) {
           void useAppStore
             .getState()
             .handleKeyRejected(err);
           return;
         }
-        forgetAttempt();
+        keys.forEach((key) => attempted.delete(key));
       }
     })();
-
-    return () => {
-      cancelled = true;
-      if (!settled) forgetAttempt();
-    };
   }, [userId, enabled, rawUserGroups, tokens, setGroupTokens]);
 }
