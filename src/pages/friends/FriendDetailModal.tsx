@@ -1,12 +1,10 @@
+import { BetweenYouTwo } from "@/features/settlements/BetweenYouTwo";
 import { useMemo, useState } from "react";
-import { CATEGORY_META } from "@/domain/categories";
 import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
-  getUserImpactOnExpense,
   pendingSettlementAmount,
 } from "@/domain/ledger/balances";
 import { friendBalance } from "@/domain/ledger/plan";
-import { formatShortDate } from "@/domain/ledger/format";
 import { isTokenForUser, useAppStore } from "@/store";
 import type {
   DebtEdge,
@@ -18,7 +16,7 @@ import type {
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { CurrencyText } from "@/components/CurrencyText";
-import { CategoryGlyph, Icon } from "@/components/Icon";
+import { Icon } from "@/components/Icon";
 import { PendingSettlementsList } from "@/features/settlements/PendingSettlements";
 
 function getInitials(name?: string | null): string {
@@ -68,9 +66,9 @@ export function FriendDetailModal({
   const tokens = useAppStore((s) => s.tokens);
   const currentUserId = currentUser?.id ?? "";
 
-  const { totalFriendNet, groupRows, recentSharedExpenses } = useMemo(() => {
+  const { totalFriendNet, groupRows, sharedExpenses } = useMemo(() => {
     if (!friend || !currentUserId) {
-      return { totalFriendNet: 0, groupRows: [], recentSharedExpenses: [] };
+      return { totalFriendNet: 0, groupRows: [], sharedExpenses: [] };
     }
 
     const sharedGroups = groups.filter(
@@ -100,29 +98,15 @@ export function FriendDetailModal({
       };
     });
 
-    const sharedExpenses = expenses
-      .filter(
-        (e) =>
-          sharedGroupIds.has(e.groupId) &&
-          (e.paidBy === friend.id ||
-            e.splits.some((s) => s.personId === friend.id))
-      )
-      .slice()
-      .sort((a, b) => {
-        const ka = a.createdAt || a.date;
-        const kb = b.createdAt || b.date;
-        return ka < kb ? 1 : ka > kb ? -1 : 0;
-      })
-      .slice(0, 5);
+    const sharedExpenses = expenses.filter((e) => sharedGroupIds.has(e.groupId));
 
     return {
       totalFriendNet: totalNet,
       groupRows: rows,
-      recentSharedExpenses: sharedExpenses,
+      sharedExpenses,
     };
   }, [friend, currentUserId, groups, tokens, expenses, settlements]);
 
-  const groupById = (id: string) => groups.find((g) => g.id === id);
 
   return (
     <BottomSheet
@@ -254,63 +238,17 @@ export function FriendDetailModal({
             )}
           </section>
 
-          {/* Last 5 Shared Expenses */}
-          {recentSharedExpenses.length > 0 && (
-            <section aria-label="Recent shared expenses" className="space-y-2">
-              <h3 className="text-label-sm font-semibold text-light-on-surface-muted">
-                Recent shared expenses
-              </h3>
-              <div className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone overflow-hidden">
-                {recentSharedExpenses.map((e) => {
-                  const grp = groupById(e.groupId);
-                  const impact = getUserImpactOnExpense(e, currentUserId);
-                  const catMeta = CATEGORY_META[e.category] ?? CATEGORY_META.other;
-                  return (
-                    <button
-                      key={e.id}
-                      type="button"
-                      onClick={() => {
-                        onClose();
-                        onInspectExpense(e);
-                      }}
-                      className="w-full text-left px-3 py-2.5 flex items-center justify-between gap-2.5 hover:bg-alabaster/70 transition-colors cursor-pointer"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div
-                          className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${catMeta.tintClass}`}
-                        >
-                          <CategoryGlyph category={e.category} size={16} />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-body-sm font-semibold text-light-on-surface truncate">
-                            {e.title}
-                          </p>
-                          <p className="text-caption text-light-on-surface-muted truncate">
-                            {formatShortDate(e.date)}
-                            {grp?.name ? ` · ${grp.name}` : ""}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <CurrencyText
-                          amount={Math.abs(impact) < 0.01 ? e.amount : impact}
-                          showSign={Math.abs(impact) >= 0.01}
-                          semantic={Math.abs(impact) >= 0.01}
-                          className="text-mono-sm font-semibold"
-                        />
-                        <Icon
-                          name="chevron_right"
-                          size={15}
-                          className="text-light-on-surface-muted"
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-          )}
+          <BetweenYouTwo
+            key={friend.id}
+            expenses={sharedExpenses}
+            groups={groups}
+            currentUserId={currentUserId}
+            friend={friend}
+            onInspectExpense={(e) => {
+              onClose();
+              onInspectExpense(e);
+            }}
+          />
 
           {/* Primary Split expense CTA */}
           <div className="pt-2 border-t border-warm-stone">

@@ -9,6 +9,7 @@ import {
   kittyNoteFor,
 } from "@/domain/ledger/kitty";
 import { paymentPlan } from "@/domain/ledger/plan";
+import { HowThisAddsUp } from "@/features/settlements/HowThisAddsUp";
 import { formatINR } from "@/domain/ledger/format";
 import type { KittySetAside } from "@/domain/ledger/kitty";
 import { readGuestSecret } from "@/lib/storageConstants";
@@ -199,6 +200,19 @@ export function NetPositionAndSettlementsPanel({
               </span>
               )}
             </p>
+          )}
+
+          {inGroup && currentUser && scopedGroups[0] && (
+            <div>
+              <HowThisAddsUp
+                group={scopedGroups[0]}
+                people={people}
+                expenses={expenses.filter((e) => e.groupId === activeGroupId)}
+                settlements={settlements.filter((s) => s.groupId === activeGroupId)}
+                currentUserId={currentUserId}
+                plan={actionableDebts.map((d) => d.edge)}
+              />
+            </div>
           )}
 
           {compactTransfersToggle && !showSettlementsList && actionableDebts.length > 0 && (

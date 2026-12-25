@@ -1,3 +1,4 @@
+import { BetweenYouTwo } from "@/features/settlements/BetweenYouTwo";
 import { useState } from "react";
 import { friendBalance } from "@/domain/ledger/plan";
 import { isTokenForUser, useAppStore } from "@/store";
@@ -319,6 +320,14 @@ export function RightInspector({
               </div>
             )}
           </section>
+
+          <BetweenYouTwo
+            key={selectedFriend.id}
+            expenses={expenses.filter((e) => sharedGroups.some((g) => g.id === e.groupId))}
+            groups={groups}
+            currentUserId={currentUserId}
+            friend={selectedFriend}
+          />
         </div>
       );
     }

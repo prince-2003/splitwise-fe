@@ -244,6 +244,8 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
 ### 6.5 One Payment Plan
 Every screen that says who should pay whom (group page, dashboard, friends list, friend page, desktop side panel, reminders, PDF statement) uses one calculation, `domain/ledger/plan.ts`: each person's overall balance in the group, then the largest debtor pays the largest creditor until everyone is at zero. A pending payment counts as sent, so nobody is asked to send it twice; balances move only when the receiver confirms. There is no "Simplify" switch: the older pair-by-pair view kept showing debts that third-party payments had already covered. What each person paid and owes per expense stays in the expense history.
 
+**Explaining an amount.** On a group page, "How this adds up" takes your balance apart (your share, what you paid, sent and received, and each expense) and says who you are asked to pay. The friend page lists "Expenses between you two" for reference only: no total and nothing to settle, so it cannot contradict the payment plan.
+
 ## 7. Engagement, Recurring Bills, Trip Kitty & GDPR Privacy (Wave D)
 
 ### 7.1 Gentle Payment Nudges

@@ -1,0 +1,62 @@
+import { useState } from "react";
+import { expensesBetween } from "@/domain/ledger/breakdown";
+import { formatINR, formatShortDate } from "@/domain/ledger/format";
+import type { Expense, Group, Person } from "@/domain/types";
+import { Button } from "@/components/Button";
+
+const FIRST = 5;
+
+interface BetweenYouTwoProps {
+  /** Expenses of the groups you share. */
+  expenses: Expense[];
+  groups: Group[];
+  currentUserId: string;
+  friend: Person;
+  onInspectExpense?: (expense: Expense) => void;
+}
+
+/** What passed between the two of you, expense by expense. For reference: no total, nothing to settle. */
+export function BetweenYouTwo({ expenses, groups, currentUserId, friend, onInspectExpense }: BetweenYouTwoProps) {
+  const [all, setAll] = useState(false);
+  const items = expensesBetween(expenses, currentUserId, friend.id);
+  if (items.length === 0) return null;
+  const name = friend.name.split(" ")[0];
+
+  return (
+    <section aria-label="Expenses between you two" className="space-y-2">
+      <h3 className="text-label-sm font-semibold text-light-on-surface-muted">Expenses between you two</h3>
+      <ul className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone overflow-hidden">
+        {(all ? items : items.slice(0, FIRST)).map(({ expense, youPaid, share }) => {
+          const group = groups.find((g) => g.id === expense.groupId);
+          return (
+            <li key={expense.id}>
+              <button
+                type="button"
+                disabled={!onInspectExpense}
+                onClick={() => onInspectExpense?.(expense)}
+                className="w-full min-h-tap-lg text-left px-3 py-2.5 flex items-center justify-between gap-2.5 enabled:cursor-pointer enabled:hover:bg-alabaster/70 transition-colors"
+              >
+                <span className="min-w-0">
+                  <span className="block text-body-sm font-semibold text-light-on-surface truncate">{expense.title}</span>
+                  <span className="block text-caption text-light-on-surface-muted truncate">
+                    {youPaid ? `You paid, ${name}'s share` : `${name} paid, your share`} · {formatShortDate(expense.date)}
+                    {group?.name ? ` · ${group.name}` : ""}
+                  </span>
+                </span>
+                <span className="text-mono-sm text-light-on-surface shrink-0">{formatINR(share)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {!all && items.length > FIRST && (
+        <Button variant="ghost" size="sm" onClick={() => setAll(true)} className="w-full">
+          Show all {items.length}
+        </Button>
+      )}
+      <p className="px-0.5 text-label-sm text-light-on-surface-muted">
+        For reference only. What to pay comes from each group's suggested payments.
+      </p>
+    </section>
+  );
+}
