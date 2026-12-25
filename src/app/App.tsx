@@ -12,7 +12,7 @@ import {
   useAccountDevicesQuery,
   useAccountKeyReady,
   useIncomingApprovalsQuery,
-  useSplitrData,
+  SplitrDataProvider, useSplitrData,
 } from "@/lib/useSplitrData";
 import { useSyncLifecycle } from "@/app/lifecycle/useSyncLifecycle";
 import { AppShell } from "@/app/shell/AppShell";
@@ -109,6 +109,7 @@ export default function App() {
     setSettleTarget,
     setJoinGroupId,
     setInspectingConflict,
+    setInspectingExpense,
     setPendingExternalInvite,
     closeAllOverlays,
     selectedFriend,
@@ -153,7 +154,7 @@ export default function App() {
     verifiedGroupId,
     activeGroupArchivedAt: activeGroupObj?.archivedAt,
   });
-  const { handleOpenNewExpense, handleSplitWithFriend } = actions;
+  const { handleOpenNewExpense, handleSplitWithFriend, handleAddPeopleWithFriend } = actions;
 
   const handleOpenJoinModal = useCallback(
     (gid: string) => {
@@ -200,14 +201,16 @@ export default function App() {
   const activeGroupTokens = activeGroupId ? tokens[activeGroupId] : undefined;
 
   const modals = (
-    <AppModals
-      overlays={overlays}
-      actions={actions}
-      groups={groups}
-      expenses={expenses}
-      settlements={settlements}
-      setWelcomeRecoveryMode={setWelcomeRecoveryMode}
-    />
+    <SplitrDataProvider value={splitrData}>
+      <AppModals
+        overlays={overlays}
+        actions={actions}
+        groups={groups}
+        expenses={expenses}
+        settlements={settlements}
+        setWelcomeRecoveryMode={setWelcomeRecoveryMode}
+      />
+    </SplitrDataProvider>
   );
 
   const swUpdateBanner = (
@@ -372,6 +375,10 @@ export default function App() {
           onJoinGroup={(gid) => setJoinGroupId(gid)}
           onSplitWithFriend={(friend) => {
             void handleSplitWithFriend(friend);
+          }}
+          onInspectExpense={(expense) => setInspectingExpense(expense)}
+          onAddPeopleWithFriend={(friend) => {
+            void handleAddPeopleWithFriend(friend);
           }}
           banners={
           <WorkspaceBanners

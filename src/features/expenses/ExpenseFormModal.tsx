@@ -5,7 +5,7 @@ import {
   useExpenseForm,
   type ExpenseFormPrefill,
 } from "@/features/expenses/useExpenseForm";
-import { useSplitrData } from "@/lib/useSplitrData";
+import { useSharedSplitrData } from "@/lib/useSplitrData";
 import { BottomSheet } from "@/components/BottomSheet";
 import { AmountField } from "@/features/expenses/form/AmountField";
 import {
@@ -37,7 +37,7 @@ export function ExpenseFormModal({
     createGroupTemplate,
     updateGroupTemplate,
   } = useAppStore();
-  const { people, groups } = useSplitrData();
+  const { people, groups } = useSharedSplitrData();
 
   const currentUserId = currentUser?.id ?? "";
 

@@ -9,7 +9,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 import { DashboardView } from "@/pages/dashboard/DashboardView";
-import { FriendsView } from "@/pages/friends/FriendsView";
+import { RightInspector } from "@/app/shell/RightInspector";
 import { FriendDetailModal } from "@/pages/friends/FriendDetailModal";
 import { GroupShareMembersModal } from "@/features/groups/GroupShareMembersModal";
 import { Sidebar } from "@/app/shell/Sidebar";
@@ -30,7 +30,7 @@ vi.mock("@/lib/useSplitrData", () => ({
     refetch: vi.fn(),
   }),
   useIncomingApprovalsQuery: () => ({ data: [], refetch: vi.fn() }),
-  useSplitrData: () => ({
+  useSharedSplitrData: () => ({
     groups: mockHookState.groups,
     people: mockHookState.people,
     expenses: mockHookState.expenses,
@@ -163,20 +163,23 @@ describe("1:1 ledger -> group conversion UI", () => {
     expect(onAddPeople).toHaveBeenCalledWith(bob);
   });
 
-  it("friends list offers Add people per friend with confirmation", () => {
+  it("desktop friend panel offers Add people with the conversion confirmation", () => {
+    useAppStore.setState({ activeNav: "friends" });
     const onAddPeopleWithFriend = vi.fn();
     render(
-      <FriendsView
+      <RightInspector
         groups={[directGroup]}
         people={[alice, bob]}
         expenses={[]}
         settlements={[]}
-        onAddFriend={vi.fn()}
+        selectedFriend={bob}
+        hasTrustedAccountAccess
+        onSettleEdge={vi.fn()}
         onSplitWithFriend={vi.fn()}
         onAddPeopleWithFriend={onAddPeopleWithFriend}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "Add people with Bob" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add people" }));
     expect(screen.getByText(CONFIRM_TEXT)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(onAddPeopleWithFriend).toHaveBeenCalledWith(bob);

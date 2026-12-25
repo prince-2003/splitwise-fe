@@ -1,4 +1,4 @@
-import { PdfDoc } from "@/domain/statement/pdf/pdfWriter";
+import { PdfDoc } from "@splitr/pdf-writer";
 import { loadStatementFonts, type StatementFontBytes } from "@/domain/statement/statementFonts";
 import type { GroupStatement } from "@/domain/statement/statementModel";
 import { TextKit, makeFace } from "@/domain/statement/layout/textKit";

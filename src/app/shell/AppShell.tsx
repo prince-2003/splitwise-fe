@@ -63,6 +63,8 @@ export interface AppShellProps {
   onSettleEdge: (edge: DebtEdge, groupId: string) => void;
   onJoinGroup?: (groupId: string) => void;
   onSplitWithFriend?: (friend: Person) => void;
+  onAddPeopleWithFriend?: (friend: Person) => void;
+  onInspectExpense?: (expense: Expense) => void;
 }
 
 /**
@@ -93,6 +95,8 @@ export function AppShell({
   onSettleEdge,
   onJoinGroup,
   onSplitWithFriend,
+  onAddPeopleWithFriend,
+  onInspectExpense,
 }: AppShellProps) {
   const {
     currentUser,
@@ -341,6 +345,8 @@ export function AppShell({
         onSettleEdge={onSettleEdge}
         onJoinGroup={onJoinGroup}
         onSplitWithFriend={onSplitWithFriend}
+        onAddPeopleWithFriend={onAddPeopleWithFriend}
+        onInspectExpense={onInspectExpense}
       />
 
       {/* Mobile Fixed 5-Slot Bottom Navigation Dock with Concentric Cradled FAB (< 768px) */}

@@ -46,7 +46,6 @@ describe("friend balance in the list", () => {
         ]}
         settlements={[]}
         onAddFriend={() => {}}
-        onSplitWithFriend={() => {}}
       />
     );
     const list = screen.getByRole("region", { name: "Friends list" }).textContent;

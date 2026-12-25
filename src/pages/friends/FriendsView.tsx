@@ -1,7 +1,7 @@
+import { displayName } from "@/domain/sidebarUtils";
 import { friendBalance } from "@/domain/ledger/plan";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { motion } from "motion/react";
-import { directLedgerConversionMessage } from "@/domain/directLedger";
 import {
   fromPaise,
   settlementStatusOf,
@@ -22,15 +22,11 @@ export interface FriendsViewProps {
   expenses: Expense[];
   settlements: Settlement[];
   selectedFriend?: Person | null;
-  splittingFriendId?: string | null;
   isLoading?: boolean;
   error?: string | null;
   onRetry?: () => void;
   onAddFriend: () => void;
-  onSplitWithFriend: (friend: Person) => void;
   onSelectFriend?: (friend: Person) => void;
-  /** "Add people" from the 1:1 with this friend (converts the 1:1 into a group). */
-  onAddPeopleWithFriend?: (friend: Person) => void;
 }
 
 function getInitials(name?: string | null): string {
@@ -47,16 +43,12 @@ export function FriendsView({
   expenses,
   settlements,
   selectedFriend = null,
-  splittingFriendId = null,
   isLoading = false,
   error = null,
   onRetry,
   onAddFriend,
-  onSplitWithFriend,
   onSelectFriend,
-  onAddPeopleWithFriend,
 }: FriendsViewProps) {
-  const [confirmAddForId, setConfirmAddForId] = useState<string | null>(null);
   const currentUser = useAppStore((s) => s.currentUser);
   const tokens = useAppStore((s) => s.tokens);
 
@@ -93,16 +85,17 @@ export function FriendsView({
     };
   }, [groups, expenses, settlements, accessibleGroupIds, currentUserId]);
 
-  /** Per friend: ₹ awaiting confirmation between you and them (either direction). */
+  /** Per friend: ₹ you sent them, and ₹ they sent you, still awaiting confirmation. */
   const pendingByFriend = useMemo(() => {
-    const paise: Record<string, number> = {};
+    const paise: Record<string, { sent: number; received: number }> = {};
     for (const st of settlements) {
       if (!accessibleGroupIds.has(st.groupId)) continue;
       if (settlementStatusOf(st) !== "pending") continue;
       const other =
         st.from === currentUserId ? st.to : st.to === currentUserId ? st.from : null;
       if (!other) continue;
-      paise[other] = (paise[other] ?? 0) + toPaise(st.amount);
+      const totals = (paise[other] ??= { sent: 0, received: 0 });
+      totals[st.from === currentUserId ? "sent" : "received"] += toPaise(st.amount);
     }
     return paise;
   }, [settlements, accessibleGroupIds, currentUserId]);
@@ -181,16 +174,34 @@ export function FriendsView({
       ) : (
         <section
           aria-label="Friends list"
-          className="grid grid-cols-1 lg:grid-cols-2 gap-3"
+          className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone overflow-hidden"
         >
           {friends.map((friend, idx) => {
             const net =
               Math.round((friendBalances[friend.id] ?? 0) * 100) / 100;
             const isSelected = selectedFriend?.id === friend.id;
+            const pending = pendingByFriend[friend.id];
+            const notes = [
+              pending?.sent ? `${formatINR(fromPaise(pending.sent))} sent` : null,
+              pending?.received ? `${formatINR(fromPaise(pending.received))} pending` : null,
+            ].filter(Boolean);
+            const status =
+              net > 0.01
+                ? "Owes you"
+                : net < -0.01
+                  ? "You owe"
+                  : waitingFriends.has(friend.id) && notes.length === 0
+                    ? "Waiting for confirmation"
+                    : waitingFriends.has(friend.id)
+                      ? null
+                      : "Settled up";
 
             return (
-              <motion.div
+              <motion.button
                 key={friend.id}
+                type="button"
+                onClick={() => onSelectFriend?.(friend)}
+                aria-pressed={isSelected}
                 initial={idx < 6 ? { opacity: 0, y: 8 } : false}
                 animate={{ opacity: 1, y: 0 }}
                 transition={
@@ -198,124 +209,36 @@ export function FriendsView({
                     ? { ...LIST_SPRING, delay: staggerDelay(idx) }
                     : { duration: 0 }
                 }
-                className="flex flex-col"
+                className={`flex w-full items-center gap-3 px-3.5 py-3 sm:px-4 min-h-16 text-left cursor-pointer transition-colors focus:outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-obsidian ${
+                  isSelected ? "bg-light-surface-subtle" : "hover:bg-light-surface-subtle"
+                }`}
               >
-                <article
-                  className={`flex-1 overflow-hidden bg-light-surface-card rounded-xl px-3.5 py-3 sm:px-4 flex items-center justify-between gap-3 transition-colors ${
-                    isSelected
-                      ? "border border-obsidian ring-1 ring-obsidian/15"
-                      : "border border-warm-stone hover:border-light-outline-strong"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectFriend?.(friend)}
-                    aria-pressed={isSelected}
-                    className="flex items-center gap-3 min-w-0 flex-1 rounded-lg text-left cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian"
-                  >
-                    <div className="w-10 h-10 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0">
-                      <span className="text-label-lg font-semibold text-light-on-surface">
-                        {getInitials(friend.name)}
-                      </span>
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-title-md font-semibold text-light-on-surface truncate">
-                        {friend.name}
-                      </h2>
-                      <p>
-                        {net > 0.01 ? (
-                          <span className="text-body-sm text-light-success">
-                            Owes you{" "}
-                            <span className="font-semibold whitespace-nowrap">
-                              {formatINR(net)}
-                            </span>
-                          </span>
-                        ) : net < -0.01 ? (
-                          <span className="text-body-sm text-light-error">
-                            You owe{" "}
-                            <span className="font-semibold whitespace-nowrap">
-                              {formatINR(Math.abs(net))}
-                            </span>
-                          </span>
-                        ) : (
-                          <span className="text-body-sm text-light-on-surface-muted">
-                            {waitingFriends.has(friend.id) ? "Waiting for confirmation" : "Settled up"}
-                          </span>
-                        )}
-                      </p>
-                      {(pendingByFriend[friend.id] ?? 0) > 0 && (
-                        <p className="text-caption text-on-amber-tint mt-0.5">
-                          <span>
-                            {formatINR(fromPaise(pendingByFriend[friend.id]))}
-                          </span>{" "}
-                          pending confirmation
-                        </p>
-                      )}
-                    </div>
-                  </button>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    {onAddPeopleWithFriend && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Add people with ${friend.name}`}
-                        title="Add people"
-                        disabled={!!splittingFriendId}
-                        onClick={() =>
-                          setConfirmAddForId((cur) =>
-                            cur === friend.id ? null : friend.id
-                          )
-                        }
-                        className="min-h-tap-lg md:min-h-control px-3"
-                      >
-                        <Icon name="person_add" size={16} />
-                      </Button>
-                    )}
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={!!splittingFriendId}
-                      loading={splittingFriendId === friend.id}
-                      loadingText="Opening..."
-                      onClick={() => onSplitWithFriend(friend)}
-                      className="min-h-tap-lg md:min-h-control px-4"
+                <span className="w-10 h-10 rounded-full bg-light-surface-subtle flex items-center justify-center shrink-0 text-label-lg font-semibold text-light-on-surface">
+                  {getInitials(friend.name)}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <h2 className="text-title-md font-semibold text-light-on-surface truncate">
+                    {displayName(friend.name)}
+                  </h2>
+                  {notes.length > 0 && (
+                    <span className="block text-label-sm text-on-amber-tint">
+                      <span className="inline-block w-1.5 h-1.5 mr-1 align-middle rounded-full bg-amber" aria-hidden="true" />
+                      {notes.join(" · ")}
+                    </span>
+                  )}
+                </span>
+                <span className="shrink-0 text-right">
+                  {Math.abs(net) > 0.01 && (
+                    <span
+                      className={`block text-mono-md font-semibold ${net > 0 ? "text-light-success" : "text-light-error"}`}
                     >
-                      Split
-                    </Button>
-                  </div>
-                </article>
-                {onAddPeopleWithFriend && confirmAddForId === friend.id && (
-                  <div
-                    role="alertdialog"
-                    aria-label={`Turn your 1:1 with ${friend.name} into a group`}
-                    className="mt-2 bg-light-surface-subtle rounded-xl p-3.5 space-y-3"
-                  >
-                    <p className="text-body-sm text-light-on-surface">
-                      {directLedgerConversionMessage(friend.name)}
-                    </p>
-                    <div className="flex items-center justify-end gap-2">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        onClick={() => setConfirmAddForId(null)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={() => {
-                          setConfirmAddForId(null);
-                          onAddPeopleWithFriend(friend);
-                        }}
-                      >
-                        Continue
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </motion.div>
+                      {formatINR(Math.abs(net))}
+                    </span>
+                  )}
+                  {status && <span className="block text-label-sm text-light-on-surface-muted">{status}</span>}
+                </span>
+                <Icon name="chevron_right" size={18} className="shrink-0 text-light-on-surface-muted" />
+              </motion.button>
             );
           })}
         </section>

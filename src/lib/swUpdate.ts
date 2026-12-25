@@ -27,10 +27,6 @@ export function hasPendingSwUpdate(): boolean {
   return pendingUpdateAvailable;
 }
 
-export function dismissPendingSwUpdate(): void {
-  pendingUpdateAvailable = false;
-}
-
 export function setUpdateBlocked(blocked: boolean): void {
   updateBlocked = blocked;
 }

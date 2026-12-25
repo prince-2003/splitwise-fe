@@ -1,0 +1,8 @@
+{
+  "name": "@splitr/pdf-writer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Small PDF writer with TrueType and WOFF font embedding, for the browser. No dependencies.",
+  "type": "module",
+  "exports": "./src/pdfWriter.ts"
+}

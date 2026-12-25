@@ -1,4 +1,4 @@
-import { render, renderHook, screen } from "@testing-library/react";
+import { render, renderHook, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildGroupStatement } from "@/domain/statement/statementModel";
 import { useReminderDebts } from "@/pages/activity/useReminderDebts";
@@ -10,7 +10,7 @@ import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 
 vi.mock("@/lib/useSplitrData", () => ({
-  useSplitrData: () => ({ groups: [], people: [], expenses: [], settlements: [] }),
+  useSharedSplitrData: () => ({ groups: [], people: [], expenses: [], settlements: [] }),
 }));
 
 const group = { id: "g1", name: "Rajasthan", category: "trip", memberIds: ["a", "t", "d", "v"] } as Group;
@@ -74,6 +74,32 @@ describe("a pending payment counts as sent when suggesting payments", () => {
     expect(container.textContent).not.toMatch(/You\s*→/);
     // Other people's payments are still listed on the group page.
     expect(container.textContent).toMatch(/Divyam\s*→/);
+  });
+
+  it("keeps the payment button on the same row as the details under the amount", () => {
+    useAppStore.setState({ currentUser: { id: "v", name: "Divyam", email: "v@example.com" }, activeNav: "dashboard",
+      tokens: { g1: { groupSecret: "s", keyRegistered: true, personId: "v" } } });
+    render(
+      <NetPositionAndSettlementsPanel groups={[group]} people={people} expenses={expenses} onSettleEdge={vi.fn()}
+        settlements={[]} />
+    );
+    for (const button of screen.getAllByRole("button", { name: "Settle up" })) {
+      expect(button.parentElement!.parentElement).toHaveTextContent("Rajasthan");
+      expect(button.parentElement!.parentElement).not.toHaveTextContent("→");
+    }
+  });
+
+  it("shows what you already sent beside the names", () => {
+    useAppStore.setState({ activeNav: "dashboard" });
+    useAppStore.setState({ currentUser: { id: "v", name: "Divyam", email: "v@example.com" },
+      tokens: { g1: { groupSecret: "s", keyRegistered: true, personId: "v" } } });
+    render(
+      <NetPositionAndSettlementsPanel groups={[group]} people={people} expenses={expenses} onSettleEdge={vi.fn()}
+        settlements={[{ id: "s3", groupId: "g1", from: "v", to: "t", amount: 10, date: "2026-12-02", status: "pending" } as Settlement]} />
+    );
+    const list = screen.getByRole("region", { name: "Actionable transfers" });
+    const note = within(list).getByText(/₹10(\.00)? sent/);
+    expect(note.closest("p")).toHaveTextContent("→");
   });
 
   it("lists your own payment first, and puts a payment you are waiting on below the list", () => {
@@ -159,7 +185,6 @@ describe("one payment plan on every screen", () => {
         expenses={e}
         settlements={s}
         onAddFriend={vi.fn()}
-        onSplitWithFriend={vi.fn()}
       />
     );
   const sidePanel = (friend: Person, s: Settlement[]) =>

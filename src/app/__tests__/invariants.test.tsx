@@ -6,6 +6,7 @@ import type { Expense, Group, Person } from "@/domain/types";
 import { DashboardView } from "@/pages/dashboard/DashboardView";
 import { ActivityView } from "@/pages/activity/ActivityView";
 import { FriendsView } from "@/pages/friends/FriendsView";
+import { FriendDetailModal } from "@/pages/friends/FriendDetailModal";
 import { GroupLedgerView } from "@/pages/group/GroupLedgerView";
 import { NetPositionAndSettlementsPanel } from "@/features/settlements/BalancePanel";
 import { Sidebar } from "@/app/shell/Sidebar";
@@ -187,23 +188,44 @@ describe("UI safety invariants", () => {
     expect(screen.queryByText("In your favour")).not.toBeInTheDocument();
     expect(screen.queryByText("Net Owed")).not.toBeInTheDocument();
 
-    // Only one "Suggested payments" heading/toggle label (no duplicate h2 inside drawer)
-    expect(screen.getAllByText("Suggested payments")).toHaveLength(1);
-    expect(screen.getAllByText("1 transfer")).toHaveLength(1);
-
-    const toggleBtn = screen.getByRole("button", {
-      name: /Suggested payments/i,
-    });
-    expect(toggleBtn).toHaveAttribute("aria-expanded", "false");
-
-    await act(async () => {
-      fireEvent.click(toggleBtn);
-    });
-
-    expect(toggleBtn).toHaveAttribute("aria-expanded", "true");
+    // A few payments are listed outright: nothing to open first.
+    expect(screen.queryByRole("button", { name: /Suggested payments/i })).not.toBeInTheDocument();
     expect(
-      screen.getByText("Fewer payments. You may pay someone you didn't split with.")
+      screen.getByRole("region", { name: "Actionable transfers" })
     ).toBeInTheDocument();
+  });
+
+  it("folds a long payment list behind one toggle", () => {
+    const people = ["u1", "u2", "u3", "u4", "u5"].map((id) => ({ id, name: id })) as Person[];
+    const groups: Group[] = [
+      { id: "g1", name: "Goa Trip", category: "trip", memberIds: people.map((p) => p.id) },
+    ];
+    const expenses = [
+      {
+        id: "e1", groupId: "g1", title: "Cab", amount: 500, paidBy: "u1", date: "2026-01-02",
+        category: "transport", splitMethod: "equal", createdAt: "2026-01-02T00:00:00Z",
+        splits: people.map((p) => ({ personId: p.id, share: 100 })),
+      },
+    ] as Expense[];
+    useAppStore.setState({ activeNav: "group", activeGroupId: "g1" });
+
+    render(
+      <NetPositionAndSettlementsPanel
+        groups={groups}
+        people={people}
+        expenses={expenses}
+        settlements={[]}
+        onSettleEdge={() => {}}
+        showSettlementsList={false}
+        compactTransfersToggle
+      />
+    );
+
+    expect(screen.queryByRole("region", { name: "Actionable transfers" })).not.toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: /Suggested payments.*4 transfers/i });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("region", { name: "Actionable transfers" })).toBeInTheDocument();
   });
 
   it("invokes onInspectExpense when clicking expenses in DashboardView and ActivityView", () => {
@@ -261,7 +283,7 @@ describe("UI safety invariants", () => {
     expect(onInspectActivity).toHaveBeenCalledWith(expense);
   });
 
-  it("shows Opening wait state and disables Split buttons in FriendsView when splittingFriendId is set", () => {
+  it("shows Opening wait state on the friend screen when splittingFriendId is set", () => {
     const people: Person[] = [
       { id: "u1", name: "Alice", email: "alice@example.com" },
       { id: "u2", name: "Bob", email: "bob@example.com" },
@@ -269,21 +291,21 @@ describe("UI safety invariants", () => {
     ];
 
     render(
-      <FriendsView
+      <FriendDetailModal
+        friend={people[1]}
         groups={[]}
-        people={people}
         expenses={[]}
         settlements={[]}
         splittingFriendId="u2"
-        onAddFriend={() => {}}
+        onClose={() => {}}
+        onSettleEdge={() => {}}
+        onOpenGroup={() => {}}
+        onInspectExpense={() => {}}
         onSplitWithFriend={() => {}}
       />
     );
 
-    const openingBtn = screen.getByRole("button", { name: /Opening\.\.\./i });
-    const splitBtn = screen.getByRole("button", { name: "Split" });
-    expect(openingBtn).toBeDisabled();
-    expect(splitBtn).toBeDisabled();
+    expect(screen.getByRole("button", { name: /Opening\.\.\./i })).toBeDisabled();
   });
 
   it("hides deleted accounts from FriendsView", () => {
@@ -300,7 +322,6 @@ describe("UI safety invariants", () => {
         expenses={[]}
         settlements={[]}
         onAddFriend={() => {}}
-        onSplitWithFriend={() => {}}
       />
     );
 

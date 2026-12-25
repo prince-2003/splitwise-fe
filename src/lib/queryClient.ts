@@ -264,14 +264,6 @@ export async function invalidateGroupQueries(groupId: string): Promise<void> {
       exact: true,
     }),
     queryClient.invalidateQueries({
-      queryKey: queryKeys.groupBalances(groupId),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({
-      queryKey: queryKeys.groupSettlements(groupId),
-      exact: true,
-    }),
-    queryClient.invalidateQueries({
       queryKey: queryKeys.groupSettlementsHistory(groupId),
       exact: true,
     }),

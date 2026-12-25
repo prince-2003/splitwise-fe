@@ -20,7 +20,7 @@ const clipboard = vi.hoisted(() => ({ copyToClipboard: vi.fn<(text: string) => P
 vi.mock("@/lib/clipboard", () => clipboard);
 
 vi.mock("@/lib/useSplitrData", () => ({
-  useSplitrData: () => ({
+  useSharedSplitrData: () => ({
     groups: mockHookState.groups,
     people: mockHookState.people,
     expenses: mockHookState.expenses,

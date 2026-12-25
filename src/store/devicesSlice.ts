@@ -51,51 +51,6 @@ export const createDevicesSlice: StateCreator<
     }
   },
 
-  generateDeviceLinkUrl: async (groupId) => {
-    const t = get().tokens[groupId];
-    const personId = t?.personId || get().currentUser?.id;
-    if (!t?.keyRegistered || !personId) {
-      throw new Error(
-        "Only verified group members can link another device."
-      );
-    }
-    const res = await api.createDeviceLink(
-      groupId,
-      personId,
-      generateNonce()
-    );
-    const inv = await api.getInviteSecret(
-      groupId,
-      personId,
-      generateNonce()
-    );
-    return `${window.location.origin}/?group=${groupId}&secret=${inv.groupSecret}&link=${res.linkToken}`;
-  },
-
-  fetchMyDevices: async (groupId) => {
-    const t = get().tokens[groupId];
-    const personId = t?.personId || get().currentUser?.id;
-    if (!t?.keyRegistered || !personId) return [];
-    return queryClient.fetchQuery({
-      queryKey: queryKeys.groupDevices(groupId),
-      queryFn: () => api.getMyDevices(groupId, personId, generateNonce()),
-    });
-  },
-
-  revokeDevice: async (groupId, kid) => {
-    const t = get().tokens[groupId];
-    const personId = t?.personId || get().currentUser?.id;
-    if (!t?.keyRegistered || !personId) {
-      throw new Error("Please join the group first.");
-    }
-    await api.revokeDevice(groupId, kid, personId, generateNonce());
-    await queryClient.invalidateQueries({
-      queryKey: queryKeys.groupDevices(groupId),
-      exact: true,
-    });
-    get().pushToast("Device revoked", "info");
-  },
-
   generateMemberRecoveryUrl: async (groupId, targetPersonId) => {
     const t = get().tokens[groupId];
     const ownerId = t?.personId || get().currentUser?.id;
@@ -362,15 +317,6 @@ export const createDevicesSlice: StateCreator<
     } catch {
       // Ignore transient poll errors
     }
-  },
-
-  checkIncomingApprovals: async () => {
-    const user = get().currentUser;
-    if (!user || !navigator.onLine) return;
-    await queryClient.invalidateQueries({
-      queryKey: queryKeys.accountApprovals(user.id),
-      exact: true,
-    });
   },
 
   handleDeviceRevoked: async (revokedKid, force = false, reason) => {

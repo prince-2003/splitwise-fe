@@ -70,6 +70,20 @@ vi.mock("@/lib/useSplitrData", () => ({
     isFetching: false,
     refreshAll: vi.fn(async () => {}),
   }),
+  SplitrDataProvider: ({ children }: { children: unknown }) => children,
+  useSharedSplitrData: () => ({
+    groups: mockData.groups,
+    people: mockData.people,
+    expenses: mockData.expenses,
+    settlements: [],
+    groupErrors: {},
+    hasMoreExpensesByGroup: {},
+    loadingOlderGroupId: null,
+    loadOlderExpenses: vi.fn(),
+    isLoading: false,
+    isFetching: false,
+    refreshAll: vi.fn(async () => {}),
+  }),
 }));
 
 function renderWithQuery(ui: React.ReactElement) {

@@ -1,31 +1,8 @@
-import { BetweenYouTwo } from "@/features/settlements/BetweenYouTwo";
-import { useMemo, useState } from "react";
-import { directLedgerConversionMessage } from "@/domain/directLedger";
-import {
-  pendingSettlementAmount,
-} from "@/domain/ledger/balances";
-import { friendBalance } from "@/domain/ledger/plan";
-import { isTokenForUser, useAppStore } from "@/store";
-import type {
-  DebtEdge,
-  Expense,
-  Group,
-  Person,
-  Settlement,
-} from "@/domain/types";
 import { BottomSheet } from "@/components/BottomSheet";
-import { Button } from "@/components/Button";
-import { CurrencyText } from "@/components/CurrencyText";
-import { Icon } from "@/components/Icon";
-import { PendingSettlementsList } from "@/features/settlements/PendingSettlements";
-
-function getInitials(name?: string | null): string {
-  const trimmed = (name || "").trim();
-  if (!trimmed) return "?";
-  const parts = trimmed.split(/\s+/);
-  if (parts.length === 1) return parts[0][0]?.toUpperCase() ?? "?";
-  return `${parts[0][0] ?? ""}${parts[parts.length - 1][0] ?? ""}`.toUpperCase();
-}
+import { displayName, getInitials } from "@/domain/sidebarUtils";
+import type { DebtEdge, Expense, Group, Person, Settlement } from "@/domain/types";
+import { FriendActions } from "@/features/settlements/FriendActions";
+import { FriendDetails } from "@/features/settlements/FriendDetails";
 
 export interface FriendDetailModalProps {
   friend: Person | null;
@@ -55,253 +32,60 @@ export function FriendDetailModal({
   onSplitWithFriend,
   onAddPeople,
 }: FriendDetailModalProps) {
-  const [confirmingAddPeople, setConfirmingAddPeople] = useState(false);
-  const [confirmFriendId, setConfirmFriendId] = useState<string | null>(null);
-  // Reset the confirmation whenever a different friend is shown (no effect needed).
-  if ((friend?.id ?? null) !== confirmFriendId) {
-    setConfirmFriendId(friend?.id ?? null);
-    setConfirmingAddPeople(false);
-  }
-  const currentUser = useAppStore((s) => s.currentUser);
-  const tokens = useAppStore((s) => s.tokens);
-  const currentUserId = currentUser?.id ?? "";
-
-  const { totalFriendNet, groupRows, sharedExpenses } = useMemo(() => {
-    if (!friend || !currentUserId) {
-      return { totalFriendNet: 0, groupRows: [], sharedExpenses: [] };
-    }
-
-    const sharedGroups = groups.filter(
-      (g) =>
-        isTokenForUser(tokens[g.id], currentUserId) &&
-        g.memberIds.includes(friend.id)
-    );
-    const sharedGroupIds = new Set(sharedGroups.map((g) => g.id));
-
-    let totalNet = 0;
-    const rows = sharedGroups.map((g) => {
-      const gExp = expenses.filter((e) => e.groupId === g.id);
-      const gSet = settlements.filter((s) => s.groupId === g.id);
-      const { net, waiting } = friendBalance(g, gExp, gSet, currentUserId, friend.id);
-      totalNet = Math.round((totalNet + net) * 100) / 100;
-      const hasWrite =
-        !g.archivedAt && isTokenForUser(tokens[g.id], currentUserId, true);
-      const pending = pendingSettlementAmount(settlements, g.id, currentUserId, friend.id);
-      const settleAmount = net < 0 ? Math.abs(net) : 0;
-      return {
-        group: g,
-        net,
-        settleAmount,
-        waiting: waiting && pending < 0.01,
-        canSettle: !friend.deleted && settleAmount >= 0.01 && hasWrite,
-      };
-    });
-
-    const sharedExpenses = expenses.filter((e) => sharedGroupIds.has(e.groupId));
-
-    return {
-      totalFriendNet: totalNet,
-      groupRows: rows,
-      sharedExpenses,
-    };
-  }, [friend, currentUserId, groups, tokens, expenses, settlements]);
-
-
   return (
     <BottomSheet
       isOpen={!!friend}
       onClose={onClose}
-      title={friend?.name ?? "Friend details"}
+      title={friend ? displayName(friend.name) : "Friend details"}
       subtitle={friend?.email || undefined}
       maxWidthClass="md:max-w-[500px]"
     >
       {friend && (
         <div className="p-4 sm:p-5 space-y-4">
-          {/* Friend Identity & 1-on-1 Net Hero Card */}
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-full bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold text-light-on-surface shrink-0">
-              {getInitials(friend.name)}
-            </div>
-            <div className="min-w-0 flex-1">
-              <span className="block text-label-sm text-light-on-surface-muted">
-                {Math.abs(totalFriendNet) < 0.01
-                  ? "Balance"
-                  : totalFriendNet > 0
-                    ? "Owes you"
-                    : "You owe"}
-              </span>
-              {Math.abs(totalFriendNet) < 0.01 ? (
-                <span className="block text-title-md font-semibold text-light-on-surface">
-                  {groupRows.some((r) => r.waiting) ? "Waiting for confirmation" : "Settled up"}
-                </span>
-              ) : (
-                <CurrencyText
-                  amount={Math.abs(totalFriendNet)}
-                  className={`block text-mono-lg font-semibold ${
-                    totalFriendNet > 0 ? "text-light-success" : "text-light-error"
-                  }`}
-                />
-              )}
-            </div>
-          </div>
-
-          {/* Per-Group balance Breakdown */}
-          <PendingSettlementsList
-            settlements={settlements}
-            people={[friend]}
-            groups={groups}
-            groupIds={new Set(groupRows.map((r) => r.group.id))}
-            withPersonId={friend.id}
-          />
-
-          <section aria-label="Balances by group" className="space-y-2">
-            <h3 className="text-label-sm font-semibold text-light-on-surface-muted">
-              By group
-            </h3>
-            {groupRows.length === 0 ? (
-              <p className="text-body-sm text-light-on-surface-muted bg-light-surface-subtle rounded-xl px-3.5 py-3">
-                No shared groups yet.
-              </p>
-            ) : (
-              <div className="bg-light-surface-subtle rounded-xl divide-y divide-warm-stone">
-                {groupRows.map(({ group, net, waiting, settleAmount, canSettle }) => (
-                  <div
-                    key={group.id}
-                    className="p-3 flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-body-sm font-semibold text-light-on-surface truncate">
-                        {group.name}
-                      </p>
-                      {Math.abs(net) < 0.01 ? (
-                        <span className="text-label-sm text-light-on-surface-muted">
-                          Settled
-                        </span>
-                      ) : (
-                        <CurrencyText
-                          amount={net}
-                          showSign
-                          semantic
-                          className="text-mono-sm font-semibold"
-                        />
-                      )}
-                      {waiting && (
-                        <p className="text-caption text-on-amber-tint">
-                          Waiting for confirmation
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {canSettle && (
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => {
-                            onClose();
-                            onSettleEdge(
-                              {
-                                from: currentUserId,
-                                to: friend.id,
-                                amount: settleAmount,
-                              },
-                              group.id
-                            );
-                          }}
-                          className="!min-h-tap md:!min-h-control-sm !px-3"
-                        >
-                          Settle
-                        </Button>
-                      )}
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => {
-                          onClose();
-                          onOpenGroup(group.id);
-                        }}
-                        className="!min-h-tap md:!min-h-control-sm !px-3"
-                      >
-                        Open
-                      </Button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <BetweenYouTwo
+          <FriendDetails
             key={friend.id}
-            expenses={sharedExpenses}
-            groups={groups}
-            currentUserId={currentUserId}
             friend={friend}
-            onInspectExpense={(e) => {
+            groups={groups}
+            expenses={expenses}
+            settlements={settlements}
+            onSettleEdge={(edge, groupId) => {
               onClose();
-              onInspectExpense(e);
+              onSettleEdge(edge, groupId);
             }}
-          />
-
-          {/* Primary Split expense CTA */}
-          <div className="pt-2 border-t border-warm-stone">
-            <Button
-              variant="primary"
-              onClick={() => {
-                onClose();
-                onSplitWithFriend(friend);
-              }}
-              disabled={!!splittingFriendId}
-              loading={splittingFriendId === friend.id}
-              loadingText="Opening..."
-              className="w-full min-h-tap-lg"
-            >
-              <Icon name="add" size={17} />
-              <span>Split expense</span>
-            </Button>
-            {onAddPeople && !confirmingAddPeople && (
-              <Button
-                variant="secondary"
-                onClick={() => setConfirmingAddPeople(true)}
-                disabled={!!splittingFriendId}
-                className="w-full min-h-tap-lg mt-2"
-              >
-                <Icon name="person_add" size={17} />
-                <span>Add people</span>
-              </Button>
-            )}
-            {onAddPeople && confirmingAddPeople && (
-              <div
-                role="alertdialog"
-                aria-label="Turn this 1:1 into a group"
-                className="mt-2 bg-light-surface-subtle rounded-xl p-3.5 space-y-3"
-              >
-                <p className="text-body-sm text-light-on-surface">
-                  {directLedgerConversionMessage(friend.name)}
-                </p>
-                <div className="flex items-center justify-end gap-2">
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setConfirmingAddPeople(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="primary"
-                    onClick={() => {
-                      setConfirmingAddPeople(false);
-                      onClose();
-                      onAddPeople(friend);
-                    }}
-                  >
-                    Continue
-                  </Button>
+            onOpenGroup={(groupId) => {
+              onClose();
+              onOpenGroup(groupId);
+            }}
+            onInspectExpense={(expense) => {
+              onClose();
+              onInspectExpense(expense);
+            }}
+            intro={(balance) => (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-11 h-11 rounded-full bg-light-surface-subtle flex items-center justify-center text-label-lg font-semibold text-light-on-surface shrink-0">
+                    {getInitials(friend.name)}
+                  </div>
+                  <div className="min-w-0 flex-1">{balance}</div>
                 </div>
+                <FriendActions
+                  friend={friend}
+                  splittingFriendId={splittingFriendId}
+                  onSplit={(f) => {
+                    onClose();
+                    onSplitWithFriend(f);
+                  }}
+                  onAddPeople={
+                    onAddPeople &&
+                    ((f) => {
+                      onClose();
+                      onAddPeople(f);
+                    })
+                  }
+                />
               </div>
             )}
-          </div>
+          />
         </div>
       )}
     </BottomSheet>

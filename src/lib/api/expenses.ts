@@ -29,36 +29,6 @@ export const expensesApi = {
     return handleJson<PaginatedResponse<RawExpense>>(res);
   },
 
-  async getGroupBalances(groupId: string, personId: string, nonce: string) {
-    const apiPath = `/groups/${groupId}/balances`;
-    const headers = await buildSignedGroupHeaders(
-      groupId,
-      "GET",
-      apiPath,
-      "",
-      personId,
-      nonce
-    );
-    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
-    return handleJson<
-      { person: { _id: string; name: string } | null; balance: number }[]
-    >(res);
-  },
-
-  async getGroupSettlements(groupId: string, personId: string, nonce: string) {
-    const apiPath = `/groups/${groupId}/settlements`;
-    const headers = await buildSignedGroupHeaders(
-      groupId,
-      "GET",
-      apiPath,
-      "",
-      personId,
-      nonce
-    );
-    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
-    return handleJson<unknown[]>(res);
-  },
-
   async addExpense(
     groupId: string,
     payload: {

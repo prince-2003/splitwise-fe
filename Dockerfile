@@ -4,6 +4,7 @@ FROM node:22-alpine AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
+COPY packages/pdf-writer/package.json packages/pdf-writer/
 RUN npm ci --no-audit --no-fund
 
 COPY . .

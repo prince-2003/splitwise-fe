@@ -86,7 +86,6 @@ function SectionView({
     selectedFriend,
     setSelectedFriend,
     setMobileFriendDetail,
-    splittingFriendId,
     focusedExpenseId,
     setFocusedExpenseId,
     setInspectingExpense,
@@ -101,7 +100,7 @@ function SectionView({
     setShareMembersState,
     setJoinGroupId,
   } = overlays;
-  const { handleOpenNewExpense, handleSplitWithFriend, handleAddPeopleWithFriend } =
+  const { handleOpenNewExpense } =
     actions;
   const {
     accountDevicesQuery,
@@ -136,19 +135,12 @@ function SectionView({
             expenses={expenses}
             settlements={settlements}
             selectedFriend={selectedFriend}
-            splittingFriendId={splittingFriendId}
             isLoading={isLoading}
             error={dataError}
             onRetry={() => void refreshAll()}
             onAddFriend={() => {
               setFriendTargetGroupId(null);
               setFriendModalOpen(true);
-            }}
-            onSplitWithFriend={(friend) => {
-              void handleSplitWithFriend(friend);
-            }}
-            onAddPeopleWithFriend={(friend) => {
-              void handleAddPeopleWithFriend(friend);
             }}
             onSelectFriend={(friend) => {
               if (isDesktop) {

@@ -482,11 +482,3 @@ export async function deliverStatementFile(
   triggerDownload(file, file.name);
   return "downloaded";
 }
-
-/** Prepare + deliver in one step. */
-export async function exportGroupStatementPdf(
-  options: ExportGroupStatementPdfOptions
-): Promise<StatementDelivery> {
-  const file = await prepareGroupStatementPdf(options);
-  return deliverStatementFile(file, options.group);
-}

@@ -18,7 +18,7 @@ const mockHookState = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/useSplitrData", () => ({
-  useSplitrData: () => ({
+  useSharedSplitrData: () => ({
     groups: mockHookState.groups,
     people: mockHookState.people,
     expenses: [],
@@ -260,7 +260,7 @@ describe("creditor-confirmed settlements", () => {
     // 200 owed, 150 pending → only 50 left to settle.
     fireEvent.click(screen.getByRole("button", { name: "Settle up" }));
     expect(onSettleEdge).toHaveBeenCalledWith({ from: "u1", to: "u2", amount: 50 }, "g1");
-    expect(document.body.textContent).toMatch(/After the ₹150(\.00)? you already sent/);
+    expect(document.body.textContent).toMatch(/₹150(\.00)? sent/);
   });
 
   it("inspector hides Settle up entirely when the full debt is pending", () => {

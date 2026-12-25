@@ -1,4 +1,4 @@
-import { type PdfPage, type RGB } from "@/domain/statement/pdf/pdfWriter";
+import { type PdfPage, type RGB } from "@splitr/pdf-writer";
 import { C } from "@/domain/statement/layout/theme";
 
 export function roundRect(

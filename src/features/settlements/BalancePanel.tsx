@@ -157,8 +157,11 @@ export function NetPositionAndSettlementsPanel({
     />
   );
 
+  // A few payments are listed outright; only a long list folds away.
+  const collapsible = compactTransfersToggle && !showSettlementsList && actionableDebts.length > 3;
   const showList =
-    showSettlementsList || (compactTransfersToggle && transfersExpanded);
+    showSettlementsList ||
+    (compactTransfersToggle && actionableDebts.length > 0 && (!collapsible || transfersExpanded));
   const modeTitle = !inGroup
     ? "Your settlements"
     : "Suggested payments";
@@ -243,7 +246,7 @@ export function NetPositionAndSettlementsPanel({
             </div>
           )}
 
-          {compactTransfersToggle && !showSettlementsList && actionableDebts.length > 0 && (
+          {collapsible && (
             <button
               type="button"
               aria-expanded={transfersExpanded}
@@ -353,6 +356,61 @@ export function NetPositionAndSettlementsPanel({
                     const isReminding = remindingKey === nudgeKey;
 
                     const hasActions = canSettle || canRecordReceived || canRemind;
+                    const actions = hasActions && (
+                      <div className="flex items-center justify-end gap-1.5 shrink-0 ml-auto">
+                      {canRemind && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={isReminded || isReminding}
+                          onClick={async () => {
+                            setRemindingKey(nudgeKey);
+                            try {
+                              await sendNudge(groupId, { to: edge.from });
+                            } finally {
+                              setRemindingKey((cur) =>
+                                cur === nudgeKey ? null : cur
+                              );
+                            }
+                          }}
+                          className="md:!min-h-control-sm !px-3 gap-1.5"
+                        >
+                          <Icon name="notifications" size={14} />
+                          <span>
+                            {isReminding
+                              ? "Sending..."
+                              : isReminded
+                                ? "Reminded"
+                                : "Remind"}
+                          </span>
+                        </Button>
+                      )}
+                      {canRecordReceived && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => onSettleEdge(edge, groupId)}
+                          className="md:!min-h-control-sm !px-3"
+                        >
+                          Mark received
+                        </Button>
+                      )}
+                      {canSettle && (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => onSettleEdge(edge, groupId)}
+                          className="md:!min-h-control-sm !px-3.5"
+                        >
+                          Settle up
+                        </Button>
+                      )}
+                      </div>
+                    );
+                    const showGroup = activeNav !== "group";
+                    // One button fits beside the amount; two need a row of their own.
+                    const inline =
+                      !showGroup && [canSettle, canRecordReceived, canRemind].filter(Boolean).length === 1;
 
                     return (
                       <motion.div
@@ -361,24 +419,27 @@ export function NetPositionAndSettlementsPanel({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
                         transition={FADE_TRANSITION}
-                        className="px-3.5 py-3 space-y-2"
+                        className="px-3.5 py-3 space-y-1"
                       >
-                        <div className="flex items-baseline justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="text-label-lg font-semibold text-light-on-surface truncate">
-                              {fromLabel}
-                              <span aria-hidden="true" className="text-light-on-surface-muted font-normal">
-                                {" → "}
+                        <div
+                          className={`flex justify-between gap-2 ${inline ? "items-center" : "items-baseline"}`}
+                        >
+                          <p className="min-w-0 flex-1 flex items-baseline text-label-lg font-semibold text-light-on-surface">
+                            <span className="truncate">
+                            {fromLabel}
+                            <span aria-hidden="true" className="text-light-on-surface-muted font-normal">
+                              {" → "}
+                            </span>
+                            <span className="sr-only"> to </span>
+                            {toLabel}
+                            </span>
+                            {pendingAmt >= 0.01 && (
+                              <span className="ml-2 shrink-0 text-label-sm font-normal text-on-amber-tint">
+                                <span className="inline-block w-1.5 h-1.5 mr-1 align-middle rounded-full bg-amber" aria-hidden="true" />
+                                {`${formatINR(pendingAmt)} ${fromYou ? "sent" : "pending"}`}
                               </span>
-                              <span className="sr-only"> to </span>
-                              {toLabel}
-                            </p>
-                            {activeNav !== "group" && (
-                              <p className="text-label-sm text-light-on-surface-muted mt-0.5 truncate">
-                                {groupName}
-                              </p>
                             )}
-                          </div>
+                          </p>
                           <CurrencyText
                             amount={edge.amount}
                             className={`text-mono-md font-semibold shrink-0 ${
@@ -389,6 +450,7 @@ export function NetPositionAndSettlementsPanel({
                                 : "text-light-on-surface"
                             }`}
                           />
+                          {inline && actions}
                         </div>
 
                         {payeeDeleted && (
@@ -396,67 +458,14 @@ export function NetPositionAndSettlementsPanel({
                             This person deleted their account, so they can&apos;t confirm a payment.
                           </p>
                         )}
-
-                        {pendingAmt >= 0.01 && (
-                          <p className="text-label-sm text-on-amber-tint inline-flex items-center gap-1.5">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber shrink-0" aria-hidden="true" />
-                            <span>
-                              {fromYou
-                                ? `After the ${formatINR(pendingAmt)} you already sent`
-                                : `${formatINR(pendingAmt)} pending confirmation`}
-                            </span>
-                          </p>
-                        )}
-
-                        {hasActions && (
-                          <div className="flex flex-wrap items-center justify-end gap-1.5">
-                            {canRemind && (
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                disabled={isReminded || isReminding}
-                                onClick={async () => {
-                                  setRemindingKey(nudgeKey);
-                                  try {
-                                    await sendNudge(groupId, { to: edge.from });
-                                  } finally {
-                                    setRemindingKey((cur) =>
-                                      cur === nudgeKey ? null : cur
-                                    );
-                                  }
-                                }}
-                                className="md:!min-h-control-sm !px-3 gap-1.5"
-                              >
-                                <Icon name="notifications" size={14} />
-                                <span>
-                                  {isReminding
-                                    ? "Sending..."
-                                    : isReminded
-                                      ? "Reminded"
-                                      : "Remind"}
-                                </span>
-                              </Button>
+                        {(showGroup || (!inline && actions)) && (
+                          <div className="flex items-center justify-between gap-2">
+                            {showGroup && (
+                              <p className="min-w-0 text-label-sm text-light-on-surface-muted truncate">
+                                {groupName}
+                              </p>
                             )}
-                            {canRecordReceived && (
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => onSettleEdge(edge, groupId)}
-                                className="md:!min-h-control-sm !px-3"
-                              >
-                                Mark received
-                              </Button>
-                            )}
-                            {canSettle && (
-                              <Button
-                                variant="primary"
-                                size="sm"
-                                onClick={() => onSettleEdge(edge, groupId)}
-                                className="md:!min-h-control-sm !px-3.5"
-                              >
-                                Settle up
-                              </Button>
-                            )}
+                            {!inline && actions}
                           </div>
                         )}
                       </motion.div>

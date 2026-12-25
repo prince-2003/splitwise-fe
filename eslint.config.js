@@ -18,6 +18,8 @@ const ban = (files, group) => ({
   },
 });
 const boundaries = [
+  // A package stands on its own: nothing from the app.
+  ban(["packages/**"], ["@/**"]),
   ban(
     ["src/{components,domain,lib,store,contract}/**"],
     ["@/features/**", "@/pages/**", "@/app/**"]

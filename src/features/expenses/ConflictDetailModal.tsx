@@ -3,7 +3,7 @@ import { CATEGORY_META } from "@/domain/categories";
 import { formatINR, formatShortDate } from "@/domain/ledger/format";
 import { useAppStore } from "@/store";
 import type { SyncConflict } from "@/domain/types";
-import { useSplitrData } from "@/lib/useSplitrData";
+import { useSharedSplitrData } from "@/lib/useSplitrData";
 import { Badge } from "@/components/Badge";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
@@ -57,7 +57,7 @@ export function ConflictDetailModal({
   onClose,
 }: ConflictDetailModalProps) {
   const { currentUser, resolveConflict } = useAppStore();
-  const { groups, people, expenses } = useSplitrData();
+  const { groups, people, expenses } = useSharedSplitrData();
 
   const [resolvingAction, setResolvingAction] = useState<
     "overwrite" | "recreate" | "discard" | null

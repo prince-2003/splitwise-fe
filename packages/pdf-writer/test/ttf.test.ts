@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { parseTrueType, woffToSfnt } from "@/domain/statement/pdf/ttf";
+import { parseTrueType, woffToSfnt } from "../src/ttf.ts";
 
 const dir = "node_modules/@fontsource/plus-jakarta-sans/files/";
 const load = (name: string) =>

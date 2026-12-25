@@ -38,7 +38,7 @@ describe("useSplitrData", () => {
     localStorage.clear();
     vi.spyOn(deviceAuth, "hasAccountKey").mockResolvedValue(true);
     const never = () => new Promise<never>(() => {});
-    for (const name of ["getUserGroups", "getGroup", "getGroupBalances", "getGroupSettlements", "getGroupTemplates", "getNudges", "getSettlementHistory"] as const) {
+    for (const name of ["getUserGroups", "getGroup", "getGroupTemplates", "getNudges", "getSettlementHistory"] as const) {
       vi.spyOn(api, name).mockImplementation(never);
     }
     vi.spyOn(api, "getGroupExpenses").mockRejectedValue(new ApiError(403, "no"));

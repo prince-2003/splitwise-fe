@@ -12,7 +12,7 @@ import {
 } from "@/features/expenses/ExpenseConfirmation";
 import { isTokenForUser, useAppStore } from "@/store";
 import type { Expense } from "@/domain/types";
-import { useSplitrData } from "@/lib/useSplitrData";
+import { useSharedSplitrData } from "@/lib/useSplitrData";
 import { StatusTag } from "@/components/StatusTag";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
@@ -42,7 +42,7 @@ export function ExpenseDetailModal({
     clearExpenseDispute,
     pushToast,
   } = useAppStore();
-  const { groups, people } = useSplitrData();
+  const { groups, people } = useSharedSplitrData();
 
   const [deleting, setDeleting] = useState(false);
   const [disputeOpen, setDisputeOpen] = useState(false);

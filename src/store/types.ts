@@ -186,9 +186,6 @@ export interface DevicesSlice {
    */
   withDeviceChoice: <T>(run: (choice: DeviceChoice) => Promise<T>) => Promise<T>;
 
-  generateDeviceLinkUrl: (groupId: string) => Promise<string>;
-  fetchMyDevices: (groupId: string) => Promise<LinkedDevice[]>;
-  revokeDevice: (groupId: string, kid: string) => Promise<void>;
   generateMemberRecoveryUrl: (
     groupId: string,
     targetPersonId: string
@@ -205,7 +202,6 @@ export interface DevicesSlice {
   ) => Promise<void>;
   handleApprovalOutcome: (status: "denied" | "expired") => void;
   setIncomingApprovals: (list: IncomingApproval[], replay?: boolean) => void;
-  checkIncomingApprovals: () => Promise<void>;
   respondIncomingApproval: (
     requestId: string,
     action: "approve" | "deny",

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useQueries, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import {
   api,
@@ -136,26 +136,6 @@ export function useGroupDetailQuery(groupId: string | null) {
   });
 }
 
-export function useGroupBalancesQuery(groupId: string | null) {
-  const { isVerified, personId } = useGroupAccess(groupId);
-
-  return useQuery({
-    queryKey: queryKeys.groupBalances(groupId || "__none__"),
-    enabled: !!groupId && isVerified && !!personId,
-    queryFn: () => api.getGroupBalances(groupId!, personId, generateNonce()),
-  });
-}
-
-export function useGroupSettlementsQuery(groupId: string | null) {
-  const { isVerified, personId } = useGroupAccess(groupId);
-
-  return useQuery({
-    queryKey: queryKeys.groupSettlements(groupId || "__none__"),
-    enabled: !!groupId && isVerified && !!personId,
-    queryFn: () => api.getGroupSettlements(groupId!, personId, generateNonce()),
-  });
-}
-
 export function useGroupTemplatesQuery(groupId: string | null) {
   const { isVerified, personId } = useGroupAccess(groupId);
 
@@ -188,26 +168,6 @@ export function useUserNudgesQuery() {
     enabled: !!userId && accountKeyReady && isTrusted,
     queryFn: () => api.getNudges(userId, generateNonce()),
     select,
-  });
-}
-
-export function useGroupInviteQuery(groupId: string | null) {
-  const { isVerified, personId } = useGroupAccess(groupId);
-
-  return useQuery({
-    queryKey: queryKeys.groupInvite(groupId || "__none__"),
-    enabled: !!groupId && isVerified && !!personId,
-    queryFn: () => api.getInviteSecret(groupId!, personId, generateNonce()),
-  });
-}
-
-export function useGroupDevicesQuery(groupId: string | null) {
-  const { isVerified, personId } = useGroupAccess(groupId);
-
-  return useQuery({
-    queryKey: queryKeys.groupDevices(groupId || "__none__"),
-    enabled: !!groupId && isVerified && !!personId,
-    queryFn: () => api.getMyDevices(groupId!, personId, generateNonce()),
   });
 }
 
@@ -302,9 +262,7 @@ export function useSplitrData() {
   // Active group detail (covers both verified active group member updates and pre-claim guest invite preview)
   const activeDetailGroupId = activeNav === "group" ? activeGroupId : null;
   const activeDetailQuery = useGroupDetailQuery(activeDetailGroupId);
-  // Keep balances, settlements, and recurring templates queries active for the active verified group so WS invalidations keep them fresh
-  useGroupBalancesQuery(activeDetailGroupId);
-  useGroupSettlementsQuery(activeDetailGroupId);
+  // Keep the open group's recurring templates active so WS invalidations keep them fresh
   const activeTemplatesQuery = useGroupTemplatesQuery(activeDetailGroupId);
 
   useUnlockInvitedGroups(
@@ -470,4 +428,14 @@ export function useSplitrData() {
       : null,
     refreshAll,
   };
+}
+
+// The app loads the data once; pop-ups read that copy instead of loading it again.
+const SplitrDataContext = createContext<ReturnType<typeof useSplitrData> | null>(null);
+export const SplitrDataProvider = SplitrDataContext.Provider;
+
+export function useSharedSplitrData() {
+  const data = useContext(SplitrDataContext);
+  if (!data) throw new Error("useSharedSplitrData needs a SplitrDataProvider above it.");
+  return data;
 }

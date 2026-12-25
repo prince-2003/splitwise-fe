@@ -198,7 +198,7 @@ export function PendingSettlementsList({
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
-                <p className="min-w-0 flex-1 basis-32 text-label-sm text-light-on-surface-muted truncate">
+                <p className="min-w-0 flex-1 basis-16 text-label-sm text-light-on-surface-muted">
                   {[
                     showGroupName && group ? group.name : null,
                     isReceiver ? null : `Waiting for ${nameOf(other)}`,

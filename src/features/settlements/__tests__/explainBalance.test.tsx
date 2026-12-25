@@ -8,7 +8,7 @@ import { useAppStore } from "@/store";
 import type { Expense, Group, Person, Settlement } from "@/domain/types";
 
 vi.mock("@/lib/useSplitrData", () => ({
-  useSplitrData: () => ({ groups: [], people: [], expenses: [], settlements: [] }),
+  useSharedSplitrData: () => ({ groups: [], people: [], expenses: [], settlements: [] }),
 }));
 
 const group = { id: "g1", name: "Goa", category: "trip", memberIds: ["me", "asha", "ravi"] } as Group;

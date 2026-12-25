@@ -1,4 +1,4 @@
-import { PdfDoc, type PdfFont, type PdfPage, type RGB } from "@/domain/statement/pdf/pdfWriter";
+import { PdfDoc, type PdfFont, type PdfPage, type RGB } from "@splitr/pdf-writer";
 import { C } from "@/domain/statement/layout/theme";
 
 interface Face {

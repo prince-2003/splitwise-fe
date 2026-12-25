@@ -15,7 +15,7 @@ const mockData = vi.hoisted(() => ({
 
 vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
-  useSplitrData: () => ({
+  useSharedSplitrData: () => ({
     groups: mockData.groups,
     people: mockData.people,
     expenses: [],

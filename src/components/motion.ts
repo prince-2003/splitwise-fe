@@ -39,12 +39,6 @@ export const SECTION_REVEAL_TRANSITION: Transition = {
   ease: EASE_TACTILE,
 };
 
-export const KINETIC_DOT_TRANSITION: Transition = {
-  duration: 0.92,
-  repeat: Infinity,
-  ease: EASE_TACTILE,
-};
-
 /** Enter-only section/page transition: short fade with a small upward slide. */
 export const VIEW_ENTER = {
   initial: { opacity: 0, y: 5 },
@@ -65,11 +59,6 @@ export const ROW_EXIT = {
 export const MAX_LAYOUT_ROWS = 60;
 
 export const MICRO_PRESS = {
-  scale: 0.96,
-  transition: { duration: 0.1, ease: EASE_TACTILE },
-} as const;
-
-export const CARD_TAP_SCALE = {
   scale: 0.96,
   transition: { duration: 0.1, ease: EASE_TACTILE },
 } as const;

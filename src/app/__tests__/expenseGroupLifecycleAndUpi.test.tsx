@@ -40,7 +40,7 @@ vi.mock("@/lib/useSplitrData", () => ({
     refetch: vi.fn(),
   }),
   useIncomingApprovalsQuery: () => ({ data: [], refetch: vi.fn() }),
-  useSplitrData: () => ({
+  useSharedSplitrData: () => ({
     groups: mockHookState.groups,
     people: mockHookState.people,
     expenses: mockHookState.expenses,

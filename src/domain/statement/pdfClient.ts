@@ -108,9 +108,3 @@ export async function renderStatementInWorker(
     return renderOnMainThread(statement);
   }
 }
-
-/** Test hook: drop the worker and any pending state. */
-export function disposeStatementWorker(): void {
-  stopWorker();
-  failAll(new Error("Statement worker disposed"));
-}

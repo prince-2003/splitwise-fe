@@ -9,8 +9,7 @@ import {
 import { invalidateGroupQueries } from "@/lib/queryClient";
 import { isTokenForUser, removedDeviceMessage, useAppStore } from "@/store";
 
-// Locked groups already asked about. Shared by every caller: the app and several modals mount this,
-// and one answer covers them all.
+// Locked groups already asked about. Kept outside the hook so a second mount never asks again.
 let attempted = new Set<string>();
 
 export function useUnlockInvitedGroups(

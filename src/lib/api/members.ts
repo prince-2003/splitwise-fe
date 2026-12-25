@@ -203,20 +203,6 @@ export const membersApi = {
     return handleJson<{ groupSecret: string; expiresAt?: string | null }>(res);
   },
 
-  async createDeviceLink(groupId: string, personId: string, nonce: string) {
-    const apiPath = `/groups/${groupId}/devices/link`;
-    const headers = await buildSignedGroupHeaders(
-      groupId,
-      "POST",
-      apiPath,
-      "",
-      personId,
-      nonce
-    );
-    const res = await fetch(`${BASE}${apiPath}`, { method: "POST", headers });
-    return handleJson<{ linkToken: string; expiresAt: string }>(res);
-  },
-
   async completeDeviceLink(
     groupId: string,
     linkToken: string,
@@ -238,39 +224,6 @@ export const membersApi = {
       trustedForAccount?: boolean;
       removedDevice?: string | null;
     }>(res);
-  },
-
-  async getMyDevices(groupId: string, personId: string, nonce: string) {
-    const apiPath = `/groups/${groupId}/devices`;
-    const headers = await buildSignedGroupHeaders(
-      groupId,
-      "GET",
-      apiPath,
-      "",
-      personId,
-      nonce
-    );
-    const res = await fetch(`${BASE}${apiPath}`, { method: "GET", headers });
-    return handleJson<{ kid: string; label: string; addedAt: string | null }[]>(res);
-  },
-
-  async revokeDevice(
-    groupId: string,
-    kid: string,
-    personId: string,
-    nonce: string
-  ) {
-    const apiPath = `/groups/${groupId}/devices/${kid}`;
-    const headers = await buildSignedGroupHeaders(
-      groupId,
-      "DELETE",
-      apiPath,
-      "",
-      personId,
-      nonce
-    );
-    const res = await fetch(`${BASE}${apiPath}`, { method: "DELETE", headers });
-    return handleJson<void>(res);
   },
 
   async recoverMemberDevice(

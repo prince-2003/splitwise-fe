@@ -1,5 +1,11 @@
 import type { ExpenseCategory } from "@/domain/types";
 
+/** The full name while it is short enough to fit a row, otherwise just the first name. */
+export function displayName(name: string): string {
+  const full = name.trim();
+  return full.length <= 16 ? full : full.split(/\s+/)[0];
+}
+
 export function getInitials(name?: string | null): string {
   const trimmed = (name || "").trim();
   if (!trimmed) return "?";

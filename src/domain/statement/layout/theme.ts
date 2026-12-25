@@ -1,4 +1,4 @@
-import { rgb, type RGB } from "@/domain/statement/pdf/pdfWriter";
+import { rgb, type RGB } from "@splitr/pdf-writer";
 
 // ---------------------------------------------------------------- palette
 

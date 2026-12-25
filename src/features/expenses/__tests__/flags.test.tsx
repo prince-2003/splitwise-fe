@@ -10,7 +10,7 @@ const people = [
   { id: "u4", name: "Dev Shah", email: "" },
 ];
 vi.mock("@/lib/useSplitrData", () => ({
-  useSplitrData: () => ({
+  useSharedSplitrData: () => ({
     groups: [{ id: "g1", name: "Trip", category: "trip", memberIds: ["u1", "u3"], owner: "u1" }],
     people,
   }),

@@ -1,7 +1,7 @@
 import { isDirectLedger } from "@/domain/directLedger";
 import { isTokenForUser, useAppStore } from "@/store";
 import { BottomSheet } from "@/components/BottomSheet";
-import { useSplitrData } from "@/lib/useSplitrData";
+import { useSharedSplitrData } from "@/lib/useSplitrData";
 import { GroupSettingsTab } from "@/features/groups/share/GroupSettingsTab";
 import { InviteSharePanel } from "@/features/groups/share/InviteSharePanel";
 import { MembersPanel } from "@/features/groups/share/MembersPanel";
@@ -31,7 +31,7 @@ export function GroupShareMembersModal({
   onRecoverMember,
 }: GroupShareMembersModalProps) {
   const { currentUser, tokens } = useAppStore();
-  const { groups, people, expenses, settlements } = useSplitrData();
+  const { groups, people, expenses, settlements } = useSharedSplitrData();
   const [activeTab, setActiveTab] = useState<ShareTab>(initialTab);
   const group = groups.find((g) => g.id === groupId);
 

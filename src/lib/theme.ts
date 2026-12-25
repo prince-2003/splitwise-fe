@@ -109,11 +109,3 @@ function subscribe(cb: () => void): () => void {
 export function useThemePreference(): ThemePreference {
   return useSyncExternalStore(subscribe, getThemePreference, () => "system");
 }
-
-export function useResolvedTheme(): ResolvedTheme {
-  return useSyncExternalStore(
-    subscribe,
-    () => resolveTheme(),
-    () => "light"
-  );
-}

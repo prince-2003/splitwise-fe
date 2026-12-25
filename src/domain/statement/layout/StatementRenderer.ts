@@ -1,4 +1,4 @@
-import { PdfDoc, type PdfPage, type RGB } from "@/domain/statement/pdf/pdfWriter";
+import { PdfDoc, type PdfPage, type RGB } from "@splitr/pdf-writer";
 import type { GroupStatement, StatementExpenseRow, StatementMember, StatementTransfer } from "@/domain/statement/statementModel";
 import { C, PAGE_W, PAGE_H, M, CW, FOOTER_RULE_Y, FOOTER_TEXT_Y, BOTTOM } from "@/domain/statement/layout/theme";
 import { money, dayMonth, fullDate, generatedLabel } from "@/domain/statement/layout/format";

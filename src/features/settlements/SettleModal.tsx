@@ -13,7 +13,7 @@ import {
 import { useAppStore } from "@/store";
 import { SW_APPLYING_EVENT } from "@/lib/swUpdate";
 import type { DebtEdge } from "@/domain/types";
-import { useSplitrData } from "@/lib/useSplitrData";
+import { useSharedSplitrData } from "@/lib/useSplitrData";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
 import { Icon } from "@/components/Icon";
@@ -40,7 +40,7 @@ const NOTE_CHIPS = ["Settled via GPay", "UPI", "Cash"] as const;
 
 export function SettleModal({ target, onClose }: SettleModalProps) {
   const { currentUser, recordSettlement, pushToast } = useAppStore();
-  const { people, groups } = useSplitrData();
+  const { people, groups } = useSharedSplitrData();
 
   const [note, setNote] = useState("");
   const [customAmt, setCustomAmt] = useState("");
