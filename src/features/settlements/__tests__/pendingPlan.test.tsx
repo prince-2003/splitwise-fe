@@ -76,6 +76,20 @@ describe("a pending payment counts as sent when suggesting payments", () => {
     expect(container.textContent).toMatch(/Divyam\s*→/);
   });
 
+  it("lists your own payment first, and puts a payment you are waiting on below the list", () => {
+    useAppStore.setState({ currentUser: { id: "v", name: "Divyam", email: "v@example.com" },
+      tokens: { g1: { groupSecret: "s", keyRegistered: true, personId: "v" } } });
+    const view = render(
+      <NetPositionAndSettlementsPanel groups={[group]} people={people} expenses={expenses} onSettleEdge={vi.fn()}
+        settlements={[{ id: "s2", groupId: "g1", from: "v", to: "t", amount: 10, date: "2026-12-02", status: "pending" } as Settlement]} />
+    );
+    const list = screen.getByRole("region", { name: "Actionable transfers" });
+    expect(list.textContent!.match(/(You|Ankit|Divyam|Dharjinder|Tanishk)\s*→/)![1]).toBe("You");
+    const waiting = screen.getByRole("region", { name: "Payments awaiting confirmation" });
+    expect(list.compareDocumentPosition(waiting) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    view.unmount();
+  });
+
   it("does not call the payer settled on their own dashboard", () => {
     useAppStore.setState({ activeNav: "dashboard", activeGroupId: null });
     panel();

@@ -131,6 +131,32 @@ export function NetPositionAndSettlementsPanel({
   const isGuestGroupView =
     !currentUser && activeNav === "group" && !!activeGroupId;
 
+  // The breakdown offers the same payments as the list below.
+  const canPay = (edge: DebtEdge, groupId: string) =>
+    edge.from === currentUserId &&
+    !groupBalancesById.get(groupId)?.["__archived__"] &&
+    isTokenForUser(tokens[groupId], currentUserId, true) &&
+    // A deleted account can never confirm a payment.
+    !personById(edge.to)?.deleted;
+  // Yours first: it is the one you came to act on.
+  const isMine = (e: DebtEdge) => Number(e.from === currentUserId || e.to === currentUserId);
+  actionableDebts.sort((a, b) => isMine(b.edge) - isMine(a.edge));
+
+  // A payment to confirm needs you, so it goes above the list. One you are only waiting on goes below.
+  const hasToConfirm = settlements.some(
+    (s) => s.to === currentUserId && s.status === "pending" && scopedGroups.some((g) => g.id === s.groupId),
+  );
+  const pendingList = currentUser && (
+    <PendingSettlementsList
+      settlements={settlements}
+      people={people}
+      groups={groups}
+      groupIds={new Set(scopedGroups.map((g) => g.id))}
+      showGroupName={activeNav !== "group"}
+      className="mt-5"
+    />
+  );
+
   const showList =
     showSettlementsList || (compactTransfersToggle && transfersExpanded);
   const modeTitle = !inGroup
@@ -211,6 +237,8 @@ export function NetPositionAndSettlementsPanel({
                 settlements={settlements.filter((s) => s.groupId === activeGroupId)}
                 currentUserId={currentUserId}
                 plan={actionableDebts.map((d) => d.edge)}
+                canPay={(edge) => canPay(edge, scopedGroups[0].id)}
+                onPay={(edge) => onSettleEdge(edge, scopedGroups[0].id)}
               />
             </div>
           )}
@@ -239,16 +267,7 @@ export function NetPositionAndSettlementsPanel({
         </article>
       )}
 
-      {currentUser && (
-        <PendingSettlementsList
-          settlements={settlements}
-          people={people}
-          groups={groups}
-          groupIds={new Set(scopedGroups.map((g) => g.id))}
-          showGroupName={activeNav !== "group"}
-          className="mt-5"
-        />
-      )}
+      {hasToConfirm && pendingList}
 
       <div
         className={`grid ${
@@ -304,10 +323,6 @@ export function NetPositionAndSettlementsPanel({
                     const toLabel = toYou
                       ? "You"
                       : toPerson?.name.split(" ")[0] ?? "?";
-                    const hasAccess =
-                      fromYou &&
-                      !groupBalancesById.get(groupId)?.["__archived__"] &&
-                      isTokenForUser(tokens[groupId], currentUserId, true);
                     // Amounts already recorded by the payer and awaiting the receiver's
                     // confirmation: don't prompt to pay them twice.
                     const pendingAmt = pendingSettlementAmount(
@@ -318,8 +333,7 @@ export function NetPositionAndSettlementsPanel({
                     );
                     // A deleted account can never confirm a payment.
                     const payeeDeleted = fromYou && Boolean(toPerson?.deleted);
-                    const canSettle =
-                      hasAccess && !payeeDeleted;
+                    const canSettle = canPay(edge, groupId);
                     // Receiver can record a payment they got outside Splitr (confirmed at once).
                     const canRecordReceived =
                       toYou &&
@@ -387,8 +401,9 @@ export function NetPositionAndSettlementsPanel({
                           <p className="text-label-sm text-on-amber-tint inline-flex items-center gap-1.5">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber shrink-0" aria-hidden="true" />
                             <span>
-                              <span>{formatINR(pendingAmt)}</span>{" "}
-                              pending confirmation
+                              {fromYou
+                                ? `After the ${formatINR(pendingAmt)} you already sent`
+                                : `${formatINR(pendingAmt)} pending confirmation`}
                             </span>
                           </p>
                         )}
@@ -462,6 +477,8 @@ export function NetPositionAndSettlementsPanel({
           </section>
         </div>
       </div>
+
+      {!hasToConfirm && pendingList}
     </div>
   );
 }

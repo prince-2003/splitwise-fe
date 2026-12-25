@@ -260,7 +260,7 @@ describe("creditor-confirmed settlements", () => {
     // 200 owed, 150 pending → only 50 left to settle.
     fireEvent.click(screen.getByRole("button", { name: "Settle up" }));
     expect(onSettleEdge).toHaveBeenCalledWith({ from: "u1", to: "u2", amount: 50 }, "g1");
-    expect(screen.getAllByText(/pending confirmation/i).length).toBeGreaterThan(0);
+    expect(document.body.textContent).toMatch(/After the ₹150(\.00)? you already sent/);
   });
 
   it("inspector hides Settle up entirely when the full debt is pending", () => {

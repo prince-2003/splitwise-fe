@@ -91,7 +91,6 @@ export function FriendDetailModal({
       return {
         group: g,
         net,
-        pending,
         settleAmount,
         waiting: waiting && pending < 0.01,
         canSettle: !friend.deleted && settleAmount >= 0.01 && hasWrite,
@@ -165,7 +164,7 @@ export function FriendDetailModal({
               </p>
             ) : (
               <div className="bg-light-surface-subtle rounded-xl divide-y divide-warm-stone">
-                {groupRows.map(({ group, net, pending, waiting, settleAmount, canSettle }) => (
+                {groupRows.map(({ group, net, waiting, settleAmount, canSettle }) => (
                   <div
                     key={group.id}
                     className="p-3 flex items-center justify-between gap-2"
@@ -185,12 +184,6 @@ export function FriendDetailModal({
                           semantic
                           className="text-mono-sm font-semibold"
                         />
-                      )}
-                      {pending >= 0.01 && (
-                        <p className="text-caption text-on-amber-tint">
-                          <CurrencyText amount={pending} className="text-caption" />{" "}
-                          pending confirmation
-                        </p>
                       )}
                       {waiting && (
                         <p className="text-caption text-on-amber-tint">

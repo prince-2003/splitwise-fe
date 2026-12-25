@@ -3,6 +3,7 @@ import { expensesBetween } from "@/domain/ledger/breakdown";
 import { formatINR, formatShortDate } from "@/domain/ledger/format";
 import type { Expense, Group, Person } from "@/domain/types";
 import { Button } from "@/components/Button";
+import { CategoryAvatar } from "@/components/Icon";
 
 const FIRST = 5;
 
@@ -21,10 +22,12 @@ export function BetweenYouTwo({ expenses, groups, currentUserId, friend, onInspe
   const items = expensesBetween(expenses, currentUserId, friend.id);
   if (items.length === 0) return null;
   const name = friend.name.split(" ")[0];
+  // The group name only helps when the rows come from more than one.
+  const severalGroups = new Set(items.map((i) => i.expense.groupId)).size > 1;
 
   return (
-    <section aria-label="Expenses between you two" className="space-y-2">
-      <h3 className="text-label-sm font-semibold text-light-on-surface-muted">Expenses between you two</h3>
+    <section aria-label={`Between you and ${name}`} className="space-y-2">
+      <h3 className="text-label-sm font-semibold text-light-on-surface-muted">Between you and {name}</h3>
       <ul className="bg-light-surface-card border border-warm-stone rounded-xl divide-y divide-warm-stone overflow-hidden">
         {(all ? items : items.slice(0, FIRST)).map(({ expense, youPaid, share }) => {
           const group = groups.find((g) => g.id === expense.groupId);
@@ -36,14 +39,20 @@ export function BetweenYouTwo({ expenses, groups, currentUserId, friend, onInspe
                 onClick={() => onInspectExpense?.(expense)}
                 className="w-full min-h-tap-lg text-left px-3 py-2.5 flex items-center justify-between gap-2.5 enabled:cursor-pointer enabled:hover:bg-alabaster/70 transition-colors"
               >
-                <span className="min-w-0">
+                <CategoryAvatar category={expense.category} />
+                <span className="min-w-0 flex-1">
                   <span className="block text-body-sm font-semibold text-light-on-surface truncate">{expense.title}</span>
                   <span className="block text-caption text-light-on-surface-muted truncate">
-                    {youPaid ? `You paid, ${name}'s share` : `${name} paid, your share`} · {formatShortDate(expense.date)}
-                    {group?.name ? ` · ${group.name}` : ""}
+                    {youPaid ? "You paid" : `${name} paid`} · {formatShortDate(expense.date)}
+                    {severalGroups && group?.name ? ` · ${group.name}` : ""}
                   </span>
                 </span>
-                <span className="text-mono-sm text-light-on-surface shrink-0">{formatINR(share)}</span>
+                <span className="text-right shrink-0">
+                  <span className="block text-mono-sm text-light-on-surface">{formatINR(share)}</span>
+                  <span className="block text-caption text-light-on-surface-muted">
+                    {youPaid ? `${name}'s share` : "your share"}
+                  </span>
+                </span>
               </button>
             </li>
           );
@@ -55,7 +64,7 @@ export function BetweenYouTwo({ expenses, groups, currentUserId, friend, onInspe
         </Button>
       )}
       <p className="px-0.5 text-label-sm text-light-on-surface-muted">
-        For reference only. What to pay comes from each group's suggested payments.
+        History only. Pay from each group's suggested payments.
       </p>
     </section>
   );

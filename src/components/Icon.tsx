@@ -595,6 +595,16 @@ export interface CategoryGlyphProps {
   filled?: boolean;
 }
 
+/** The round category mark that leads an expense row. */
+export function CategoryAvatar({ category }: { category: ExpenseCategory }) {
+  const meta = CATEGORY_META[category] ?? CATEGORY_META.other;
+  return (
+    <span className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 ${meta.tintClass}`}>
+      <CategoryGlyph category={category} size={18} />
+    </span>
+  );
+}
+
 export function CategoryGlyph({
   category,
   size = 20,

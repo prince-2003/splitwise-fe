@@ -189,7 +189,8 @@ export function GroupLedgerView({
       <GroupHeader
         activeGroup={activeGroup}
         totalSpend={totalSpend}
-        myBalance={myBalance}
+        // The balances tab says it in its own card.
+        myBalance={mobileTab === "balances" ? undefined : myBalance}
         spendShare={
           <SpendShare
             expenses={groupExpenses}

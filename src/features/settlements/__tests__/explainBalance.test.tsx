@@ -64,23 +64,54 @@ describe("how this adds up", () => {
     expect(b.items.map((i) => [i.expense.title, i.impact])).toEqual([["Hotel", -800], ["Cab", 200]]);
   });
 
-  it("opens from the group balance and says who the app asks you to pay", () => {
+  const panel = (list = expenses, onSettleEdge = vi.fn()) => {
     render(
       <NetPositionAndSettlementsPanel
         groups={[group]}
         people={people}
-        expenses={expenses}
+        expenses={list}
         settlements={settlements}
-        onSettleEdge={vi.fn()}
+        onSettleEdge={onSettleEdge}
       />
     );
-    fireEvent.click(screen.getByRole("button", { name: "How this adds up" }));
-    const sheet = screen.getByRole("dialog");
-    expect(within(sheet).getByText("Your share of expenses")).toBeInTheDocument();
-    expect(within(sheet).getByText("Hotel")).toBeInTheDocument();
-    expect(within(sheet).queryByText("Lunch")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "See the breakdown" }));
+    return screen.getByRole("dialog", { name: "Your balance" });
+  };
+
+  it("leads with the amount and a button that pays it", () => {
+    const onSettleEdge = vi.fn();
+    const sheet = panel(expenses, onSettleEdge);
+    expect(sheet.textContent).toMatch(/You owe₹500.*Pay Asha ₹460.*How it adds up/);
     expect(sheet.textContent).toMatch(/₹40(\.00)? you sent is waiting for confirmation/);
-    expect(sheet.textContent).toMatch(/You pay Asha/);
+    fireEvent.click(within(sheet).getByRole("button", { name: "Pay Asha ₹460" }));
+    expect(onSettleEdge).toHaveBeenCalledWith({ from: "me", to: "asha", amount: 460 }, "g1");
+  });
+
+  it("adds up to the amount without zero lines", () => {
+    const sheet = panel();
+    expect(sheet.textContent).toMatch(/Your share of spending₹900You paid− ₹300You sent− ₹100You owe₹500/);
+    expect(sheet.textContent).not.toMatch(/You received|kitty/);
+  });
+
+  it("shows who paid each expense and shortens a long list", () => {
+    const more = ["Fuel", "Snacks"].map((t, i) => expense(`x${i}`, t, "asha", [["me", 10]]));
+    const sheet = panel([...expenses, ...more]);
+    expect(sheet.textContent).toMatch(/Hotel.*Asha paid.*₹800.*you owe/);
+    expect(within(sheet).queryByText("Snacks")).not.toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Show all 4" }));
+    expect(within(sheet).getByText("Snacks")).toBeInTheDocument();
+    expect(within(sheet).queryByText("Lunch")).not.toBeInTheDocument();
+  });
+
+  it("turns the sum round for the person who is owed, with nothing to pay", () => {
+    useAppStore.setState({
+      currentUser: { id: "asha", name: "Asha", email: "a@example.com" },
+      tokens: { g1: { groupSecret: "s", keyRegistered: true, trustedForAccount: true, personId: "asha" } },
+    });
+    const sheet = panel();
+    expect(sheet.textContent).toMatch(/Owed to you₹550.*Meena pays you/);
+    expect(sheet.textContent).toMatch(/You paid₹1,600Your share of spending− ₹950You received− ₹100Owed to you₹550/);
+    expect(within(sheet).queryByRole("button", { name: /^Pay / })).not.toBeInTheDocument();
   });
 });
 
@@ -91,10 +122,10 @@ describe("expenses between you two", () => {
   });
 
   const check = () => {
-    const region = screen.getByRole("region", { name: "Expenses between you two" });
+    const region = screen.getByRole("region", { name: "Between you and Asha" });
     // Hotel: Asha paid, your share. Cab: you paid, Asha's share. Lunch had nothing between you.
-    expect(region.textContent).toMatch(/Hotel.*Asha paid, your share.*₹800/);
-    expect(region.textContent).toMatch(/Cab.*You paid, Asha's share.*₹100/);
+    expect(region.textContent).toMatch(/Hotel.*Asha paid.*₹800your share/);
+    expect(region.textContent).toMatch(/Cab.*You paid.*₹100Asha's share/);
     expect(region.textContent).not.toMatch(/Lunch|Rejected/);
     expect(within(region).queryByRole("button", { name: /Settle/ })).not.toBeInTheDocument();
   };
@@ -114,6 +145,8 @@ describe("expenses between you two", () => {
       />
     );
     check();
+    // The waiting payment has its own card, with Cancel; the group row does not repeat it.
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/pending confirmation/);
   });
 
   it("lists them in the desktop side panel too", () => {
