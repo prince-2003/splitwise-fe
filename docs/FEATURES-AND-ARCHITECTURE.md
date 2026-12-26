@@ -1,6 +1,6 @@
 # Splitr — Product Features, Architecture & Security Specification
 
-This document explains **why each feature in Splitr was created**, **what it is supposed to do**, and **how it works end-to-end** across the PWA frontend (`Splitr`) and Node/Express + MongoDB + WebSocket backend (`DevDynamics`).
+This document explains **why each feature in Splitr was created**, **what it is supposed to do**, and **how it works end-to-end** across the PWA frontend (`Splitr`) and Node/Express + MongoDB + WebSocket backend (`splitr-be`).
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TD
 
 **Primary files:**
 - Frontend: [`src/features/devices/AccountPairingCard.tsx`](../src/features/devices/AccountPairingCard.tsx), [`src/pages/devices/DevicesVaultView.tsx`](../src/pages/devices/DevicesVaultView.tsx), [`src/app/shell/RightInspector.tsx`](../src/app/shell/RightInspector.tsx), [`src/store/pairing.ts`](../src/store/pairing.ts), [`src/store/devicesSlice.ts`](../src/store/devicesSlice.ts)
-- Backend: `D:\Projects\DevDynamics\src\services\deviceAuth\accountLinks.ts`, `D:\Projects\DevDynamics\src\services\deviceAuth\devices.ts`, `D:\Projects\DevDynamics\src\services\deviceAuth\shared.ts`
+- Backend: `splitr-be/src/services/deviceAuth/accountLinks.ts`, `splitr-be/src/services/deviceAuth/devices.ts`, `splitr-be/src/services/deviceAuth/shared.ts`
 
 ### Why It Was Created
 Because browser WebCrypto ECDSA private keys are marked `extractable: false`, users cannot export a private key file when moving to a phone or second laptop. Before `AccountPairingCard` was introduced and extracted into its own dedicated component:
@@ -64,7 +64,6 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 `AccountPairingCard` gives an already-signed-in **trusted device** a frictionless way to authorize a second browser/phone via a scannable **QR code** or **one-time pairing URL** (`/?accountLink=<token>`) without transferring private keys:
 - A pairing link stays valid for **5 minutes (`300s`)**, displays a live countdown, and **does not regenerate** merely because the user switches views within the app.
 - Once the 5-minute window expires, it **automatically refreshes** to a fresh token; clicking the manual refresh icon forces an immediate rotation on demand.
-- Explanatory help text stays tucked behind compact info toggles (`InfoToggleButton` + `InfoDisclosure`) so mobile cards stay uncluttered.
 - Scanning or opening the link on another device mints a fresh non-extractable ECDSA P-256 keypair *on that target device* and registers its public key via `POST /users/device-auth/account-link/complete`.
 
 ### How It Works & Guardrails
@@ -77,7 +76,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 2. **5-Minute Cache, Auto-Refresh & Stale-Response Protection**
    - `PAIRING_LINK_TTL_MS = 5 * 60 * 1000` (`300s`) is enforced on both backend (`DeviceAuthRequest` with `kind: "account_link"`, storing `sha256Hex(token)`) and frontend `accountPairingCache` (`{ userId, url, expiresAt }`).
    - `fetchAccountPairingLink(forceRefresh)` in the store (`store/devicesSlice.ts`, cache helpers in `store/pairing.ts`) returns the cached URL if the logged-in `userId` matches and more than `1000ms` remains before `expiresAt`, preventing spurious regenerations during navigation.
-   - Concurrent requests for the same user are deduplicated via `pairingInFlight`; `clearPairingInFlight()` increments `pairingRequestSeq` on account switch, logout, or revocation so late responses cannot poison cache state.
+   - Concurrent requests for the same user are deduplicated via `pairing.inFlight`; `clearPairingInFlight()` increments `pairing.seq` on account switch, logout, or revocation so late responses cannot poison cache state.
    - Inside `AccountPairingCard`, a `1000ms` `setInterval` ticks `secondsLeft`. When `expiresAt <= Date.now()`, it stops the interval and silently triggers `loadAccountLink(true, false)`. A monotonic `requestIdRef` and `mountedRef` guard against StrictMode / unmount races.
    - External vault refreshes pass an incrementing `refreshTrigger` (`pairingRefreshKey`) so refreshing Devices & Security also rotates the pairing QR cleanly.
 
@@ -96,7 +95,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
 
 **Primary files:**
 - Frontend: [`src/features/auth/OnboardingCarousel.tsx`](../src/features/auth/OnboardingCarousel.tsx), [`src/features/auth/WelcomeEntryView.tsx`](../src/features/auth/WelcomeEntryView.tsx), [`src/features/auth/DeviceVerifyView.tsx`](../src/features/auth/DeviceVerifyView.tsx), [`src/features/auth/PasskeyPrompt.tsx`](../src/features/auth/PasskeyPrompt.tsx), [`src/pages/devices/SecurityRecoverySections.tsx`](../src/pages/devices/SecurityRecoverySections.tsx), [`src/features/groups/RecoverMemberModal.tsx`](../src/features/groups/RecoverMemberModal.tsx), [`src/lib/accountRecovery.ts`](../src/lib/accountRecovery.ts)
-- Backend: `D:\Projects\DevDynamics\src\services\deviceAuth\approvals.ts`, `D:\Projects\DevDynamics\src\services\passkey\{registration,authentication,config}.ts`, `D:\Projects\DevDynamics\src\services\recoveryCodes.ts`, `D:\Projects\DevDynamics\src\services\user.ts`
+- Backend: `splitr-be/src/services/deviceAuth/approvals.ts`, `splitr-be/src/services/passkey/{registration,authentication,config}.ts`, `splitr-be/src/services/recoveryCodes.ts`, `splitr-be/src/services/user.ts`
 
 ### 3.1 Onboarding Carousel & Welcome Entry
 - **Why It Was Created:** New users opening the PWA lacked context on how passwordless cryptographic splitting, settlement simplification, and offline drafts work, and earlier layouts overflowed `100dvh` or shifted layout vertically when recovery controls opened.
@@ -113,7 +112,7 @@ Because browser WebCrypto ECDSA private keys are marked `extractable: false`, us
   - `createPerson` (`POST /users`) only attaches a device key on an existing email if that `Person` record has zero prior keys, passkeys, recovery codes, balances, groups, or auth requests; otherwise it sets `keyRegistered: false` and keeps stored identity intact.
   - The frontend immediately triggers `POST /users/device-auth/request` and transitions to `DeviceVerifyView` (unauthenticated bypass options like `"Create New Group"` are intentionally excluded here).
   - **6-Digit OTP Approval:** Generates a 5-minute 6-digit confirmation code (`100000–999999`), capped at `MAX_PENDING_APPROVALS = 5`, `OTP_RESEND_COOLDOWN_MS = 30s`, and `MAX_OTP_REQUESTS_PER_EMAIL = 10` per `15 min` window. Existing trusted devices receive WS `device_auth:pending`; to **approve**, the user must type the 6-digit code shown on the new device (approving without it is rejected), or deny, atomically (`POST /users/device-auth/:requestId/respond`).
-  - **Anti-Enumeration:** Unknown emails or zero-device accounts return indistinguishable `createSyntheticApprovalResponse()` payloads cached in a bounded TTL map (`MAX_SYNTHETIC_APPROVALS = 10_000`). Both REST polling (`GET /users/device-auth/:requestId/status`) and WS (`watch_request`) validate `x-poll-token` via constant-time `safeStringEqual(sha256Hex(token), pollTokenHash)`.
+  - **Anti-Enumeration:** Unknown emails or zero-device accounts return indistinguishable synthetic approval payloads cached in a bounded TTL map (`MAX_SYNTHETIC_APPROVALS = 10_000`). Both REST polling (`GET /users/device-auth/:requestId/status`) and WS (`watch_request`) validate `x-poll-token` via constant-time `safeStringEqual(sha256Hex(token), pollTokenHash)`.
 
 ### 3.3 WebAuthn Passkeys
 - **Why It Was Created:** Relying only on device-to-device QR/OTP fails if a user loses or resets *all* existing devices at once.
@@ -182,7 +181,7 @@ The table with how each one gets in is in the backend's `docs/EMAIL_VERIFICATION
 
 ### Secret Hygiene, Logging & Infrastructure
 - **`groupSecret` Protection:** `sanitizeTokensForPersist` (`store/helpers.ts`) strips `groupSecret` from `localStorage`, routes pre-claim guest secrets strictly into `sessionStorage`, deletes guest secrets upon claim/auth, and scrubs sensitive query params (`?accountLink`, `?secret`, `?claim`, `?link`) immediately via `window.history.replaceState`.
-- **Privacy & Audit Logs:** `D:\Projects\DevDynamics\src\utils\logger.ts` recursively replaces keys matching secrets, tokens, codes, signatures, private JWK `d`, and `email` with `"[REDACTED]"` (and strips URL query strings). Client IPs (using the rightmost trusted `x-forwarded-for` entry) are logged via `hashIp(ip)`.
+- **Privacy & Audit Logs:** `splitr-be/src/utils/logger.ts` recursively replaces keys matching secrets, tokens, codes, signatures, private JWK `d`, and `email` with `"[REDACTED]"` (and strips URL query strings). Client IPs (using the rightmost trusted `x-forwarded-for` entry) are logged via `hashIp(ip)`.
 - **Security Headers & Docker:** [`vercel.json`](../vercel.json) enforces strict CSP (`script-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`), HSTS, `nosniff`, and restrictive `Permissions-Policy`. `docker-compose.yml` configures MongoDB 7 with `--replSet rs0 --auth --keyFile` and a least-privilege `readWrite` app user on an isolated `splitr-internal` bridge network.
 
 ---
@@ -207,9 +206,9 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
    - On reconnect (triggered by `online` event, focus/visibility sync, or `4s` `/health` polling paused when `document.hidden`), `flushQueue()` replays mutations sequentially while resolving `tempIdMap`. During active sync, `useSyncLifecycle` suppresses redundant WS invalidations for `syncingGroupIds`.
    - If the server rejects a stale edit/delete (`409 ConflictError` with `reason: "version_mismatch" | "deleted"`) or validation/not-found error (`400`/`404`), `flushQueue` preserves cleared fields (including `notes: ""` and `kind`/`source`) in a `SyncConflict` card so the user can choose **Keep Mine / Force Delete** (sending `currentVersion`), **Re-create as New**, **Retry**, or **Discard** in `ConflictDetailModal`.
 
-4. **Transactional Backend & Integer Paise Precision (`db.ts`, `money.ts`, `ledger.ts`, `backfillPaise.ts`)**
+4. **Transactional Backend & Integer Paise Precision (`db.ts`, `money.ts`, `balances.ts`, `backfillPaise.ts`)**
    - Multi-document backend mutations use `runInTransaction` (up to `4` attempts with exponential `40 * attempt` ms backoff on transient transaction/write-conflict errors) and emit WS invalidations **only after commit**.
-   - Both backend (`money.ts`) and frontend (`ledger.ts`) perform arithmetic strictly in integer paise (`Math.round(amount * 100)`), validating `totalSplitPaise === amountPaise`, dual-writing `amountPaise`/`sharePaise`, and providing idempotent cursor-batched migration in `backfillPaise.ts`. Frontend `computeGroupBalances`, `computeSimplifiedDebts`, `computeDirectDebts`, `GroupLedgerView`, and `FriendsView` accumulate solely in paise.
+   - Both backend (`money.ts`) and frontend (`domain/ledger/balances.ts`) perform arithmetic strictly in integer paise (`Math.round(amount * 100)`), validating `totalSplitPaise === amountPaise`, dual-writing `amountPaise`/`sharePaise`, and providing idempotent cursor-batched migration in `backfillPaise.ts`. Frontend `computeGroupBalances`, `computeSimplifiedDebts`, `GroupLedgerView`, and `FriendsView` accumulate solely in paise.
 
 ---
 
@@ -232,7 +231,8 @@ Mobile expense trackers frequently lose unsaved modal entries when a PWA Service
   - **Settings (`GroupShareMembersModal`):** Owners of non-direct, non-archived groups can edit `name`/`category` (`PATCH /groups/:groupId`), toggle Archive (`PATCH /groups/:groupId/archive`), transfer ownership (`PATCH /groups/:groupId/owner`, requiring destination member to hold a registered device key), or remove settled members (`DELETE /groups/:groupId/members/:personId`).
   - **Archive Mode:** Archived groups move into a collapsible sidebar section and enforce read-only locks on backend and UI across expenses, settlements, disputes, templates, nudges, and member additions.
   - **Settled Leave (`POST /groups/:groupId/leave`):** Allows non-owners with zero balance (`Math.abs(paise) < 1`) to exit cleanly while rotating `groupSecret`, clearing `Balance` device keys, and clearing `kittyHolder` if self.
-  - **Direct 1-on-1 Groups (`POST /groups/direct` & `FriendDetailModal`):** Deduplicated by sorted `directPairKey` with `friendEmail` or existing shared-group verification (preventing unshared friend-ID probing), accessible directly from desktop `FriendsView` and mobile `FriendDetailModal`.
+  - **Direct 1-on-1 Groups (`POST /groups/direct` & `FriendDetailModal`):** Deduplicated by sorted `directPairKey` with `friendEmail` or existing shared-group verification (preventing unshared friend-ID probing), opened from the friends list.
+  - **Friends screen (`FriendsView`):** one row per friend (amount, direction, any pending payment); tapping a row opens the friend. The phone sheet (`FriendDetailModal`) and the desktop side panel (`RightInspector`) both render `FriendDetails` (awaiting confirmation, balance per group, expenses between you two) with `FriendActions` ("Split expense", "Add people") under the balance. Names over 16 characters show as the first name (`displayName`).
 
 ### 6.4 UPI Payments, Cursor Pagination & Safe Exports
 - **UPI Assist:** Users can save or clear their UPI ID in `DevicesVaultView` (`PATCH /users/me/upi`, allowing valid `handle@provider` strings or empty/`null` to clear; propagated via `getMyGroups` and `formatSafeGroup`, and hydrated automatically on new devices via `useSplitrData`). When settling someone with a saved `upiId`, `SettleModal` offers one-tap `Copy UPI ID`, `Copy ₹Amount`, an on-demand `upi://` QR code (`<= ₹2,000` gallery-scan warning noted on mobile), and strict client/server `amount <= maxAmount` validation.
@@ -258,8 +258,8 @@ Every screen that says who should pay whom (group page, dashboard, friends list,
 ### 7.2 Zero-Dependency Web Push & Privacy Guards
 - **Why It Was Created:** Users wanted mobile/desktop OS reminders for nudges without relying on heavy third-party push SDKs or exposing financial figures on lock screens.
 - **What It Does:**
-  - `D:\Projects\DevDynamics\src\utils\webPush.ts` implements VAPID ES256 JWT signing and RFC 8291 (`aes128gcm` / P-256 ECDH / HKDF-SHA256) payload encryption using solely Node's built-in `crypto` and `fetch`, with automatic `404`/`410` endpoint pruning (`MAX_PUSH_SUBSCRIPTIONS = 5` per person).
-  - **SSRF Defense:** `isValidPushEndpointUrl` + `assertPushEndpointResolvesPublicly` block HTTP, embedded credentials, non-443 ports, raw IPs, `.localhost`/`.local`/`.internal` hostnames, and DNS-resolved private/loopback/CGNAT/link-local IPs (`redirect: 'error'`, `5s` timeout).
+  - `splitr-be/src/utils/webPush.ts` implements VAPID ES256 JWT signing and RFC 8291 (`aes128gcm` / P-256 ECDH / HKDF-SHA256) payload encryption using solely Node's built-in `crypto` and `fetch`, with automatic `404`/`410` endpoint pruning (`MAX_PUSH_SUBSCRIPTIONS = 5` per person).
+  - **SSRF Defense:** `isValidPushEndpointUrl` + `resolvePinnedPushAddress` block HTTP, embedded credentials, non-443 ports, raw IPs, `.localhost`/`.local`/`.internal` hostnames, and DNS-resolved private/loopback/CGNAT/link-local IPs (`redirect: 'error'`, `5s` timeout).
   - **Zero-PII Notifications:** Server payload contains only a fixed sentence per kind (such as `"You have a new payment reminder"`; no names, titles or amounts) + `/?group=<groupId>`, and [`public/sw-push.js`](../public/sw-push.js) enforces a secondary currency-stripping check plus same-origin relative URL validation (`startsWith("/") && !startsWith("//")`).
   - **PWA UX:** `DevicesVaultView` detects unpinned iOS Safari (`detectIosUnpinned`) to guide users to **Add to Home Screen**, handles disabled server VAPID gracefully, and avoids Service Worker hangs via `getRegistration()` + timeout guards.
 
@@ -306,8 +306,8 @@ Every screen that says who should pay whom (group page, dashboard, friends list,
 
 ## 9. Source Layout, Shared Contract & Operations
 
-- **Barrels over modules:** `src/store/index.ts` re-exports `src/store/*` (one Zustand slice per concern: `session`, `ui`, `devices`, `queue`, `nudges`, `ledger`, `groups`, `members`, plus `pairing.ts`, `helpers.ts`, `types.ts`). `src/lib/api/index.ts` composes `src/lib/api/*` (`users`, `groups`, `members`, `expenses`, `settlements`, `devices`, `auth`, `nudges`, `templates`, `account`, `http`, `types`) into the `api` object. Imports of `@/core/store` and `@/core/apiClient` keep working.
+- **Barrels over modules:** `src/store/index.ts` re-exports `src/store/*` (one Zustand slice per concern: `session`, `ui`, `devices`, `queue`, `nudges`, `ledger`, `groups`, `members`, plus `pairing.ts`, `helpers.ts`, `types.ts`). `useSharedSplitrData()` hands modals the one `useSplitrData` result that `App` provides. The statement PDF writer is the workspace package `packages/pdf-writer` (`@splitr/pdf-writer`, private). `src/lib/api/index.ts` composes `src/lib/api/*` (`users`, `groups`, `members`, `expenses`, `settlements`, `devices`, `auth`, `nudges`, `templates`, `account`, `http`, `types`) into the `api` object. Import them from `@/store` and `@/lib/api`.
 - **Folders under `src/`:** `app/` (routing, shell, app-wide lifecycle), `pages/` (one per screen), `features/` (account, auth, devices, expenses, groups, settlements), `components/` (design-system parts), `domain/` (ledger, types, statement, export), `lib/` (API client, device keys, query client, logging), `store/`, `contract/`. Imports only go `app` → `pages` → `features` → shared, and features and pages never import each other (`eslint.config.js` enforces this). Tests sit in a `__tests__/` folder beside what they test.
-- **Shared contract:** `src/contract/*` is a generated copy of the backend's top-level `contract/` (signing canonical string, money rules, WS event names, error messages, `vectors.json`, `CONTRACT_HASH`). Do not edit it here: change `../DevDynamics/contract`, then run `npm run contract:sync` there (`contract:check` verifies both sides; `src/contract/__tests__/contract.test.ts` checks the shared vectors).
+- **Shared contract:** `src/contract/*` is a generated copy of the backend's top-level `contract/` (signing canonical string, money rules, WS event names, error messages, `vectors.json`, `CONTRACT_HASH`). Do not edit it here: change `contract/` in the backend repo, then run `npm run contract:sync` there (`contract:check` verifies both sides; `src/contract/__tests__/contract.test.ts` checks the shared vectors).
 - **Scripts and CI:** `npm run dev | build (tsc -b && vite build) | lint | test (vitest)`. CI (`.github/workflows/ci.yml`) runs `tsc -b`, ESLint, vitest, `vite build`, `npm audit --omit=dev --audit-level=high`, and a Docker image build. The image serves the PWA with nginx and proxies `/api` and `/api/ws` to the backend.
 - **Deploy order:** deploy the backend before or with the frontend (the client relies on newer endpoints and on the contract version).

@@ -1,28 +1,28 @@
-# Splitr-fe — Greenfield Frontend Architecture & Build Plan
+# Splitr — Greenfield Frontend Architecture & Build Plan
 
 > **Status: implemented (this repo is `Splitr`).** All phases in section 5 are done, and the app has since gained features beyond this plan: confirmations, expiring links, kitty rules, recovery/passkeys UI, drafts and persisted-state versioning (see `docs/FEATURES-AND-ARCHITECTURE.md` for the current architecture). The directory tree and porting tables below are the original blueprint; where they differ from the code, section 2a below and the feature doc win.
 >
-> **Original scope:** Read-only audit of `DevDynamics-fe`, live `DevDynamics` backend contracts, and `splitr_design_system/` (`splitr_design_system.md` + 19 Stitch HTML screens) is complete. This document is the blueprint for building the brand-new `Splitr-fe` repository from scratch with **100% wire and storage compatibility** and **zero backend changes**.
+> **Original scope:** Read-only audit of `splitr-fe-old`, live `splitr-be` backend contracts, and `splitr_design_system/` (`splitr_design_system.md` + 19 Stitch HTML screens) is complete. This document is the blueprint for building the brand-new `Splitr` repository from scratch with **100% wire and storage compatibility** and **zero backend changes**.
 
 ---
 
 ## Executive Contract Clarifications (Verified Against Live Backend)
 
-Before scaffolding, these critical differences between older documentation and the **actual live code** in `DevDynamics` + `DevDynamics-fe` were verified directly and are locked into this plan:
+Before scaffolding, these critical differences between older documentation and the **actual live code** in `splitr-be` + `splitr-fe-old` were verified directly and are locked into this plan:
 
 1. **Canonical Signature Includes `timestamp` (`x-timestamp`):**
-   - `DevDynamics/src/middleware/auth/deviceSignature.ts` and the old `DevDynamics-fe/src/utils/deviceAuth.ts` actually sign (the canonical string and header names now live in the shared contract, `src/contract/signing.ts`, synced from `DevDynamics/contract` with `npm run contract:sync`):
+   - `splitr-be/src/middleware/auth/deviceSignature.ts` and the old `splitr-fe-old/src/utils/deviceAuth.ts` actually sign (the canonical string and header names now live in the shared contract, `src/contract/signing.ts`, synced from `splitr-be/contract` with `npm run contract:sync`):
      - **HTTP:** `` `${METHOD}:${apiPath}:${timestamp}:${nonce}:${sha256Hex(rawBody)}` `` (with `x-timestamp` header, ±5 min window).
      - **WebSocket:** `` `WS:/ws:${timestamp}:${nonce}:${sha256Hex("")}` ``.
    - `apiPath` strips trailing slashes (`rawPath.replace(/\/+$/, "") || "/"`) while **preserving query strings** (e.g., `?paginated=1&limit=50` or `?expectedVersion=3`).
-   - `Splitr-fe` MUST use this exact `timestamp`-inclusive format to stay 100% wire-compatible.
+   - `Splitr` MUST use this exact `timestamp`-inclusive format to stay 100% wire-compatible.
 
 2. **TanStack Query Cache Uses IndexedDB (`splitr-rq-cache`) With Legacy Cleanup:**
-   - `DevDynamics-fe/src/queries/queryClient.ts` persists snapshots to IndexedDB (`DB: "splitr-rq-cache"`, store `"snapshots"`, key `"cache-v1"`) with a `250ms` debounce and `7-day` (`604_800_000 ms`) `MAX_CACHE_AGE_MS`, and removes `localStorage.getItem("splitr-rq-cache-v1")` as `LEGACY_LOCALSTORAGE_KEY`.
-   - `Splitr-fe` will preserve `"splitr-rq-cache"` + legacy `"splitr-rq-cache-v1"` cleanup verbatim.
+   - `splitr-fe-old/src/queries/queryClient.ts` persists snapshots to IndexedDB (`DB: "splitr-rq-cache"`, store `"snapshots"`, key `"cache-v1"`) with a `250ms` debounce and `7-day` (`604_800_000 ms`) `MAX_CACHE_AGE_MS`, and removes `localStorage.getItem("splitr-rq-cache-v1")` as `LEGACY_LOCALSTORAGE_KEY`.
+   - `Splitr` will preserve `"splitr-rq-cache"` + legacy `"splitr-rq-cache-v1"` cleanup verbatim.
 
 3. **Idempotency Header:**
-   - `DevDynamics` `enforceIdempotency` reads `res.locals.signatureMeta?.nonce ?? res.locals.idempotencyKey ?? req.headers["x-nonce"]`. All signed mutations in `DevDynamics-fe` send `x-nonce` (reusing each queued item's `item.nonce` across retries) and omit a separate `Idempotency-Key` header (though `DevDynamics` CORS allows both). We will preserve `x-nonce` reuse byte-for-byte.
+   - `splitr-be` `enforceIdempotency` reads `res.locals.signatureMeta?.nonce ?? res.locals.idempotencyKey ?? req.headers["x-nonce"]`. All signed mutations in `splitr-fe-old` send `x-nonce` (reusing each queued item's `item.nonce` across retries) and omit a separate `Idempotency-Key` header (though `splitr-be` CORS allows both). We will preserve `x-nonce` reuse byte-for-byte.
 
 ---
 
@@ -44,7 +44,7 @@ Before scaffolding, these critical differences between older documentation and t
 
 > **Design Note on Icons & Routing:**
 > - **Icons:** All 19 Stitch screens use **Material Symbols Outlined** (`wght,FILL@100..700,0..1`), with inline SVG exclusively for the Splitr brand mark and `QRCodeSVG` for QR codes. Using Material Symbols Outlined directly eliminates icon drift from `lucide-react`.
-> - **Navigation:** `DevDynamics-fe` routes via Zustand `activeNav` + `activeGroupId` synchronized with `window.history` (`splitrNav`, `splitrModal`, `?group=...`) rather than `<Routes>` in `react-router-dom`. Dropping unused `react-router-dom` avoids dual-router history conflicts on mobile PWA Back gestures.
+> - **Navigation:** `splitr-fe-old` routes via Zustand `activeNav` + `activeGroupId` synchronized with `window.history` (`splitrNav`, `splitrModal`, `?group=...`) rather than `<Routes>` in `react-router-dom`. Dropping unused `react-router-dom` avoids dual-router history conflicts on mobile PWA Back gestures.
 
 ### 1.2 Font Import Ordering & Tailwind CSS v4 `@theme` Mapping
 
@@ -179,7 +179,7 @@ Additional utility rules in `src/index.css`:
 Separating protocol/cryptography/state (`src/core/`), headless React orchestration (`src/hooks/`), Stitch design primitives (`src/ui/`), and feature views (`src/features/`):
 
 ```text
-Splitr-fe/
+Splitr/
 ├── index.html
 ├── package.json
 ├── tsconfig.json / tsconfig.app.json / tsconfig.node.json
@@ -261,17 +261,17 @@ Splitr-fe/
 ### 2a. Current Layout Differences (as built)
 
 - `src/core/store.ts` and `src/core/apiClient.ts` are now **barrels**: the store is split into slices under `src/core/store/` (`session`, `ui`, `devices`, `queue`, `nudges`, `ledger`, `groups`, `members`, plus `pairing.ts`, `helpers.ts`, `types.ts`) and the REST client into per-domain modules under `src/core/api/` (`users`, `groups`, `members`, `expenses`, `settlements`, `devices`, `auth`, `nudges`, `templates`, `account`, `http`, `types`).
-- `src/contract/` holds the generated shared wire contract (signing, money, WS events, errors, test vectors); it is synced from `../DevDynamics/contract`, never edited here.
+- `src/contract/` holds the generated shared wire contract (signing, money, WS events, errors, test vectors); it is synced from `../splitr-be/contract`, never edited here.
 - Additional core files: `persistMigrations.ts`, `inviteExpiry.ts`, `directLedger.ts`, `exportLedger.ts`, `securityAlerts.ts`, `swUpdate.ts`, `closeGuard.ts`, `clipboard.ts`, `logger.ts`, `env.ts`; `hooks/useAccountRecoveryQueries.ts`; extra features: `onboarding/{OnboardingCarousel,RecoveryCodeModal}`, `group/ExpenseConfirmation`, `settlements/PendingSettlements`, `banners/SecurityAlertBanner`, `modals/{DeleteAccountModal,ExpenseDetailModal,FriendDetailModal}`, `devices/{AccountPairingCard,SecurityRecoverySections}`.
 - Tests live beside the code (`__tests__/`, vitest); CI runs `tsc -b`, ESLint, vitest, `vite build`, audit and a Docker build.
 
 ---
 
-## 3. Pattern Porting Manifest (`DevDynamics-fe` → `Splitr-fe`)
+## 3. Pattern Porting Manifest (`splitr-fe-old` → `Splitr`)
 
 ### 3.1 Exact Contract Ports (Byte-for-Byte Wire & Storage Equivalence)
 
-| Old File (`DevDynamics-fe`) | New File (`Splitr-fe`) | Invariants That Cannot Drift |
+| Old File (`splitr-fe-old`) | New File (`Splitr`) | Invariants That Cannot Drift |
 | :--- | :--- | :--- |
 | `src/utils/deviceAuth.ts` | `src/core/deviceAuth.ts` | IDB `"splitr-device-auth"` v1 store `"keypairs"`; slots `"__account__"` & `<groupId>`; `ECDSA P-256` with `extractable: false`; `SHA-256` IEEE P1363 Base64 sig; canonical `${METHOD}:${apiPath}:${timestamp}:${nonce}:${sha256Hex(body)}`; `kid` = first 16 hex chars of `SHA-256("${x}:${y}")`; `prepareGroupKeyForRegistration`, `bindAccountKeyToGroup`, `syncGroupKeyToAccount`, `clearAllDeviceKeys`. |
 | `src/api/client.ts` | `src/core/apiClient.ts` | `VITE_API_URL \|\| "http://localhost:3000"`; all 36 endpoint paths/methods/bodies; `DELETE` sends `""` body + `?expectedVersion=` query param; headers `x-person-id`, `x-nonce`, `x-timestamp`, `x-signature`, `x-group-secret`, `x-poll-token`; `ApiError` preserving `.status` & `.data` + `sanitizeApiMessage` regex; `unwrapPaginated`. |
@@ -305,7 +305,7 @@ All files in `src/ui/` and `src/features/` are written fresh from `splitr_design
 
 ### 4.1 Screen & Modal Mapping Matrix
 
-| Feature / State | Old Repo (`DevDynamics-fe`) | Stitch Asset (`splitr_design_system/`) | Gap / Resolution in `Splitr-fe` |
+| Feature / State | Old Repo (`splitr-fe-old`) | Stitch Asset (`splitr_design_system/`) | Gap / Resolution in `Splitr` |
 | :--- | :--- | :--- | :--- |
 | **Passwordless Entry** | `MainFeed` unauth card + `IdentityModal` | `welcome_passwordless_entry` + `desktop_*` | **Aligned.** Desktop uses 12-col hero + right card; mobile uses stacked entry card. Wire `Continue` to `loginUser(name, email)` and `Link existing device` / `Pair this browser` to recovery/device-link sheet. |
 | **Device Verification (Half-Login)** | `App.tsx` outgoing banner + unverified Dashboard card | `device_verification` + `desktop_*` | **Aligned + Enhanced.** Render Obsidian 6-digit code card (`482 915` formatted), live WS/poll indicator, `Resend`, `Switch account`, and inline recovery link paste form (`unlockWithLinkUrl`). Add explicit **`expired`**, **`denied`**, **`offline`**, and **`no_device`** states using `amber-tint`/`coral-tint` tokens. |
@@ -331,7 +331,7 @@ All files in `src/ui/` and `src/features/` are written fresh from `splitr_design
    - *Adjustment:* Keep `name` + `email` inputs, clarify helper copy as `"No password needed — your email links your groups, and this device holds your private key."`
 2. **Contradictory & Impossible Balance Figures in Stitch Mockups:**
    - *Observation:* `desktop_group_ledger_pune_flatmates` displays `You → Rohan ₹850.00` while `group_share_members` shows Rohan at `-₹850` (a debtor, so Rohan owes the group, not vice versa) and Aarav at `Settled` (`₹0`) despite a `Aarav → You ₹1,700` transfer card.
-   - *Adjustment:* All balances, net bars, and settlement edges in `Splitr-fe` will be computed strictly from `computeGroupBalances`, `computeSimplifiedDebts`, and `computeDirectDebts` in `src/core/ledger.ts`, guaranteeing mathematical consistency across Dashboard, Group Ledger, Members, and Settle modal.
+   - *Adjustment:* All balances, net bars, and settlement edges in `Splitr` will be computed strictly from `computeGroupBalances`, `computeSimplifiedDebts`, and `computeDirectDebts` in `src/core/ledger.ts`, guaranteeing mathematical consistency across Dashboard, Group Ledger, Members, and Settle modal.
 3. **Devices Tab & Untrusted Browser Isolation:**
    - *Observation:* Mobile Stitch routes the 5th bottom-dock tab (`Devices`) to `device_verification`, and `linked_devices_vault` assumes `Vault active` unconditionally.
    - *Adjustment:*
@@ -351,23 +351,23 @@ All files in `src/ui/` and `src/features/` are written fresh from `splitr_design
 
 ## 5. Phased Greenfield Implementation Roadmap
 
-> **Note:** Every phase below builds strictly inside the new `Splitr-fe/` directory; `DevDynamics-fe/` remains untouched.
+> **Note:** Every phase below builds strictly inside the new `Splitr/` directory; `splitr-fe-old/` remains untouched.
 
 ### [x] Phase 0: Repository Scaffold & `@theme` Design Tokens
-- **Create:** `package.json`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `vite.config.ts`, `index.html`, `src/index.css`, `public/{splitr.svg,pwa-192x192.png,pwa-512x512.png}` (copy icons from `DevDynamics-fe/public/`), `.env.example` (`VITE_API_URL=http://localhost:3000`).
-- **Consult:** `splitr_design_system/splitr_design_system.md`, `DevDynamics-fe/{package.json,vite.config.ts,index.html}`.
+- **Create:** `package.json`, `tsconfig.json`, `tsconfig.app.json`, `tsconfig.node.json`, `vite.config.ts`, `index.html`, `src/index.css`, `public/{splitr.svg,pwa-192x192.png,pwa-512x512.png}` (copy icons from `splitr-fe-old/public/`), `.env.example` (`VITE_API_URL=http://localhost:3000`).
+- **Consult:** `splitr_design_system/splitr_design_system.md`, `splitr-fe-old/{package.json,vite.config.ts,index.html}`.
 - **Verify:** `npm install` + `npm run build` succeeds with zero TypeScript errors; CSS `@theme` tokens (`bg-alabaster`, `bg-obsidian`, `font-mono`, `tabular-mono`) compile cleanly via `@tailwindcss/vite`.
 
 ### [x] Phase 1: Core Protocol, Cryptography, State & Query Cache
 - **Create:** `src/core/{types.ts,storageConstants.ts,deviceAuth.ts,apiClient.ts,deviceAuthWs.ts,queryKeys.ts,queryClient.ts,ledger.ts,categories.ts,store.ts}`.
-- **Consult:** `DevDynamics-fe/src/{types.ts,api/client.ts,utils/deviceAuth.ts,utils/deviceAuthWs.ts,utils/ledger.ts,utils/categories.ts,utils/store.ts,queries/queryKeys.ts,queries/queryClient.ts}`.
+- **Consult:** `splitr-fe-old/src/{types.ts,api/client.ts,utils/deviceAuth.ts,utils/deviceAuthWs.ts,utils/ledger.ts,utils/categories.ts,utils/store.ts,queries/queryKeys.ts,queries/queryClient.ts}`.
 - **Verify:**
   - `tsc -b` passes with zero errors under `strict: true`.
   - Unit verification script / tests for `ledger.ts` (`buildEvenExactMap`, `buildEvenPctMap`, `computeGroupBalances`, `computeSimplifiedDebts`, `computeDirectDebts`) and `deviceAuth.ts` canonical string + `sha256Hex` + `kid` calculation.
 
 ### [x] Phase 2: Headless Hooks & Lifecycle Orchestration
 - **Create:** `src/hooks/{useSplitrData.ts,useExpenseForm.ts,useModalFocusTrap.ts,usePwaBackStack.ts,useSyncLifecycle.ts}`.
-- **Consult:** `DevDynamics-fe/src/queries/useSplitrQueries.ts`, `DevDynamics-fe/src/components/{ModalShell.tsx,ExpenseFormModal.tsx}`, `DevDynamics-fe/src/App.tsx`.
+- **Consult:** `splitr-fe-old/src/queries/useSplitrQueries.ts`, `splitr-fe-old/src/components/{ModalShell.tsx,ExpenseFormModal.tsx}`, `splitr-fe-old/src/App.tsx`.
 - **Verify:**
   - `tsc -b` passes.
   - Verify `useSplitrData` applies FIFO offline overlay non-destructively, chains `tempIdMap` on flush, suppresses WS echoes for `syncingGroupIds`, auto-unlocks invited groups, and hides account queries when `trustedForAccount === false`.
@@ -387,7 +387,7 @@ All files in `src/ui/` and `src/features/` are written fresh from `splitr_design
   - `src/features/activity/ActivityView.tsx`
   - `src/features/friends/FriendsView.tsx`
   - `src/features/devices/DevicesVaultView.tsx`
-- **Consult:** All 19 HTML screens in `splitr_design_system/` + `DevDynamics-fe/src/components/{MainFeed.tsx,RightPanel.tsx,Sidebar.tsx}`.
+- **Consult:** All 19 HTML screens in `splitr_design_system/` + `splitr-fe-old/src/components/{MainFeed.tsx,RightPanel.tsx,Sidebar.tsx}`.
 - **Verify:**
   - All empty, loading skeleton, view-only, unverified-device, and pending-sync states render cleanly with `DESIGN.md` tokens.
   - Permission gates verified: `paid_by` locked, Edit/Delete gated to payer, `Linked Devices` hidden when untrusted.
@@ -397,25 +397,25 @@ All files in `src/ui/` and `src/features/` are written fresh from `splitr_design
   - `src/features/banners/{ApprovalBanners.tsx,ConflictBanner.tsx}`
   - `src/features/modals/{ExpenseFormModal.tsx,SettleModal.tsx,GroupShareMembersModal.tsx,CreateGroupModal.tsx,AddFriendModal.tsx,RecoverMemberModal.tsx,ConflictDetailModal.tsx,IdentityModals.tsx}`
   - `src/App.tsx`, `src/main.tsx`
-- **Consult:** `DevDynamics-fe/src/{App.tsx,main.tsx,components/ExpenseFormModal.tsx,components/QuickModals.tsx}` + `splitr_design_system/{group_share_members,record_settlement,linked_devices_vault,desktop_*}/code.html`.
+- **Consult:** `splitr-fe-old/src/{App.tsx,main.tsx,components/ExpenseFormModal.tsx,components/QuickModals.tsx}` + `splitr_design_system/{group_share_members,record_settlement,linked_devices_vault,desktop_*}/code.html`.
 - **Verify:**
   - 2-step confirmations work for Delete Expense, Void Settlement, Reset Link, Kick Member (blocked when net ≠ 0), Make Owner, and Revoke Device.
   - Conflict actions (`Keep Mine` / `Force Delete` / `Retry` / `Re-create as New` / `Discard`) route to `resolveConflict`.
 
 ### [x] Phase 6: PWA OTA Updates, Live Backend Parity & Full QA
-- **Configure & Verify (done; shipped with `registerType: "prompt"` so updates never interrupt unsaved forms):** `VitePWA` (`navigateFallbackDenylist: [/^\/api/]`, Google Fonts `CacheFirst`), `registerSW({ immediate: true })` + 30-min/visibility update check, production `npm run build` + `npm run lint` + `vite preview` tested live against `DevDynamics`.
+- **Configure & Verify (done; shipped with `registerType: "prompt"` so updates never interrupt unsaved forms):** `VitePWA` (`navigateFallbackDenylist: [/^\/api/]`, Google Fonts `CacheFirst`), `registerSW({ immediate: true })` + 30-min/visibility update check, production `npm run build` + `npm run lint` + `vite preview` tested live against `splitr-be`.
 
 ---
 
 ## 6. Zero-Breakage Cutover & Verification Checklist
 
 ### 6.1 Same-Origin Storage Continuity & CORS Setup
-- **Seamless Same-Origin Identity Preservation:** Because `Splitr-fe` preserves the exact storage identifiers:
+- **Seamless Same-Origin Identity Preservation:** Because `Splitr` preserves the exact storage identifiers:
   - IndexedDB `"splitr-device-auth"` (v1, `"keypairs"`, slots `"__account__"` and `<groupId>`)
   - IndexedDB `"splitr-rq-cache"` (v1, `"snapshots"`, key `"cache-v1"`) + `"splitr-rq-cache-v1"` legacy cleanup
   - `localStorage` `"splitr-backend-v1"` (Zustand persisted `currentUser`, `accountKeyTrusted`, `tokens`, `pendingQueue`, `conflicts`, `simplifyDebts`)
-  deploying `Splitr-fe` onto the same domain preserves every user's non-extractable ECDSA P-256 keypair, queued offline mutations, and cached groups with **zero re-login required**.
-- **Backend `CORS_ORIGINS` Reminder:** `DevDynamics` reads `CORS_ORIGINS` (`src/utils/env.ts`, shared by HTTP and the `/ws` origin check). When running `Splitr-fe` from a new port (e.g., `http://localhost:5174`, `vite preview` on `4173`, or a new production domain), add that origin to `CORS_ORIGINS` in `DevDynamics/.env` (comma-separated, no trailing slash; in production `CORS_ORIGINS`, `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGINS` are mandatory) so both REST and `/ws` `verifyClient` accept requests. Also set `VITE_API_URL` in `Splitr-fe/.env`.
+  deploying `Splitr` onto the same domain preserves every user's non-extractable ECDSA P-256 keypair, queued offline mutations, and cached groups with **zero re-login required**.
+- **Backend `CORS_ORIGINS` Reminder:** `splitr-be` reads `CORS_ORIGINS` (`src/utils/env.ts`, shared by HTTP and the `/ws` origin check). When running `Splitr` from a new port (e.g., `http://localhost:5174`, `vite preview` on `4173`, or a new production domain), add that origin to `CORS_ORIGINS` in `splitr-be/.env` (comma-separated, no trailing slash; in production `CORS_ORIGINS`, `WEBAUTHN_RP_ID` and `WEBAUTHN_ORIGINS` are mandatory) so both REST and `/ws` `verifyClient` accept requests. Also set `VITE_API_URL` in `Splitr/.env`.
 
 ### 6.2 End-to-End Verification Matrix
 
