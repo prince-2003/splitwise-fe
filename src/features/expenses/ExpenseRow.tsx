@@ -1,3 +1,4 @@
+import { LockedNote } from "@/features/expenses/LockedNote";
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
@@ -286,11 +287,7 @@ export function ExpenseRow({
                   />
                 </div>
               )}
-              {locked && (
-                <p className="w-full text-label-sm text-light-on-surface-muted">
-                  Locked. Involves someone who left or deleted their account.
-                </p>
-              )}
+              {locked && <LockedNote owner={isCreator && hasWriteAccess && !isArchived} />}
               {(canFlag || isDisputed) && (
                 <Button
                   variant="secondary"

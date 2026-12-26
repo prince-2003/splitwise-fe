@@ -23,6 +23,16 @@ export function computeKittyRemainingPaise(expenses: Expense[]): number {
   return remainingPaise;
 }
 
+/** How much of everything put into the pool is still there, 0 to 100. */
+export function kittyFillPct(expenses: Expense[]): number {
+  let inPaise = 0;
+  for (const exp of expenses) {
+    if (isActiveExpense(exp) && exp.kind === "kitty_topup") inPaise += toPaise(exp.amount);
+  }
+  if (inPaise === 0) return 0;
+  return Math.min(100, Math.max(0, Math.round((computeKittyRemainingPaise(expenses) / inPaise) * 100)));
+}
+
 export interface KittySetAside {
   setAsidePaise: number;
   holderId: string;

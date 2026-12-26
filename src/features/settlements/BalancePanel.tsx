@@ -24,6 +24,7 @@ import type {
 import { Button } from "@/components/Button";
 import { CurrencyText } from "@/components/CurrencyText";
 import { EmptyArt } from "@/components/EmptyArt";
+import { RingingBell } from "@/components/RingingBell";
 import { Icon } from "@/components/Icon";
 import { FADE_TRANSITION } from "@/components/motion";
 import {
@@ -375,7 +376,7 @@ export function NetPositionAndSettlementsPanel({
                           }}
                           className="md:!min-h-control-sm !px-3 gap-1.5"
                         >
-                          <Icon name="notifications" size={14} />
+                          <RingingBell rung={isReminded} />
                           <span>
                             {isReminding
                               ? "Sending..."

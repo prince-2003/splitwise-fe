@@ -250,7 +250,7 @@ export function AccountPairingCard({
               title="QR code to link a device"
               value={url}
               size={152}
-              className="w-full h-auto block"
+              className="splitr-qr-reveal w-full h-auto block"
               fgColor={QR_FG}
               bgColor={QR_BG}
             />

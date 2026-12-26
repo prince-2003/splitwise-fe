@@ -1,3 +1,4 @@
+import { LockedNote } from "@/features/expenses/LockedNote";
 import { useEffect, useState } from "react";
 import { CATEGORY_META } from "@/domain/categories";
 import {
@@ -460,9 +461,7 @@ export function ExpenseDetailModal({
                 <span>{disputeOpen ? "Hide flag" : "Flag"}</span>
               </Button>
             ) : locked ? (
-              <p className="text-label-sm text-light-on-surface-muted min-w-0 flex-1">
-                Locked. Involves someone who left or deleted their account.
-              </p>
+              <LockedNote owner={isOwner} />
             ) : (
               <div />
             )}

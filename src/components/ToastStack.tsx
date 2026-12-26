@@ -12,8 +12,13 @@ function durationFor(type: ToastMessage["type"]): number {
   return TOAST_DURATION_MS[type ?? "success"];
 }
 
+/** Cards visible in the stack, counting the front one. */
+const STACK_DEPTH = 3;
+
 interface ToastItemProps {
   toast: ToastMessage;
+  /** 0 is the newest, in front. */
+  depth: number;
   onDismiss: (id: string) => void;
 }
 
@@ -21,7 +26,7 @@ interface ToastItemProps {
  * One toast. Its timer pauses while the pointer is over it or focus is inside
  * it, so the message can't vanish while someone is reading or acting on it.
  */
-function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
+function ToastItem({ toast: t, depth, onDismiss }: ToastItemProps) {
   const [paused, setPaused] = useState(false);
   const remainingRef = useRef(durationFor(t.type));
   const hoverRef = useRef(false);
@@ -42,6 +47,10 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
 
   const sync = () => setPaused(hoverRef.current || focusRef.current);
 
+  const front = depth === 0;
+  // Behind the front card only its edge should show.
+  const hidden = front ? "" : "opacity-0";
+
   const dotClass =
     t.type === "error"
       ? "bg-coral"
@@ -51,12 +60,13 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
 
   return (
     <motion.div
-      layout
+      inert={!front}
       transition={SHEET_SPRING}
       initial={{ opacity: 0, y: -12 }}
-      animate={{ opacity: 1, y: 0 }}
+      animate={{ opacity: depth < STACK_DEPTH ? 1 : 0, y: depth * 8, scale: 1 - depth * 0.05 }}
       exit={{ opacity: 0, x: 40 }}
-      drag="x"
+      style={{ zIndex: STACK_DEPTH - depth }}
+      drag={front ? "x" : false}
       dragConstraints={{ left: -120, right: 200 }}
       dragElastic={0.3}
       onDragEnd={(_, info) => {
@@ -81,9 +91,9 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
         focusRef.current = false;
         sync();
       }}
-      className="pointer-events-auto w-full sm:w-auto max-w-sm bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2 border border-obsidian-inset shadow-(--shadow-overlay) will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
+      className="col-start-1 row-start-1 origin-bottom relative overflow-hidden pointer-events-auto w-full bg-obsidian text-on-obsidian rounded-2xl md:rounded-full px-4 py-2 border border-obsidian-inset shadow-(--shadow-overlay) will-change-transform flex items-center justify-between gap-3 cursor-grab active:cursor-grabbing touch-pan-y"
     >
-      <span className="flex items-center gap-2.5 min-w-0">
+      <span className={`flex items-center gap-2.5 min-w-0 ${hidden}`}>
         <span
           className={`w-2 h-2 rounded-full shrink-0 ${dotClass}`}
           aria-hidden="true"
@@ -100,10 +110,19 @@ function ToastItem({ toast: t, onDismiss }: ToastItemProps) {
         type="button"
         onClick={() => onDismiss(t.id)}
         aria-label={`Dismiss notification: ${t.message}`}
+        style={front ? undefined : { opacity: 0 }}
         className="relative min-w-tap min-h-tap flex items-center justify-center rounded-full text-warm-stone hover:text-on-obsidian focus-visible:outline-on-obsidian -mr-2 shrink-0 cursor-pointer transition-colors"
       >
         <Icon name="close" size={14} />
       </button>
+      <span
+        aria-hidden="true"
+        className={`splitr-drain absolute left-5 right-5 bottom-0 h-0.5 rounded-full ${dotClass} ${hidden}`}
+        style={{
+          animationDuration: `${durationFor(t.type)}ms`,
+          animationPlayState: paused ? "paused" : "running",
+        }}
+      />
     </motion.div>
   );
 }
@@ -136,10 +155,10 @@ export function ToastStack() {
         ))}
       </div>
 
-      <div className="fixed top-[calc(4rem+env(safe-area-inset-top))] right-4 left-4 md:top-auto md:bottom-6 md:right-6 md:left-auto z-[60] flex flex-col items-end gap-2 pointer-events-none max-w-sm ml-auto">
+      <div className="fixed top-[calc(4rem+env(safe-area-inset-top))] right-4 left-4 md:top-auto md:bottom-6 md:right-6 md:left-auto z-[60] grid md:w-96 pointer-events-none max-w-sm ml-auto">
         <AnimatePresence initial={false}>
-          {toasts.map((t) => (
-            <ToastItem key={t.id} toast={t} onDismiss={dismissToast} />
+          {toasts.map((t, i) => (
+            <ToastItem key={t.id} toast={t} depth={toasts.length - 1 - i} onDismiss={dismissToast} />
           ))}
         </AnimatePresence>
       </div>

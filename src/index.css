@@ -359,7 +359,65 @@
   will-change: transform;
 }
 
+@keyframes splitr-radar {
+  0% { transform: scale(0.85); opacity: 0.65; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+@keyframes splitr-upi-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in oklch, var(--color-emerald) 45%, transparent); }
+  100% { box-shadow: 0 0 0 10px transparent; }
+}
+@keyframes splitr-qr-reveal {
+  from { filter: blur(6px); transform: scale(0.95); opacity: 0.7; }
+}
+@keyframes splitr-wave {
+  to { transform: translateX(-50%); }
+}
+@keyframes splitr-slosh {
+  25% { transform: scaleY(1.07) skewX(-2.5deg); }
+  55% { transform: scaleY(0.97) skewX(2deg); }
+  80% { transform: scaleY(1.02) skewX(-0.8deg); }
+}
+
+@keyframes splitr-drain {
+  to { transform: scaleX(0); }
+}
+@keyframes splitr-wipe {
+  from { left: -35%; }
+  to { left: 100%; }
+}
+@keyframes splitr-burst {
+  from { transform: translate(0, 0) scale(1); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) scale(0.4); opacity: 0; }
+}
+.splitr-drain { transform-origin: left; animation: splitr-drain linear forwards; }
+.splitr-wipe {
+  position: absolute; top: 0; bottom: 0; width: 35%; pointer-events: none;
+  background: linear-gradient(90deg, transparent, color-mix(in oklch, var(--color-coral) 22%, transparent), transparent);
+  animation: splitr-wipe 900ms cubic-bezier(0.25, 1, 0.5, 1) infinite;
+}
+.splitr-burst { animation: splitr-burst 700ms cubic-bezier(0.25, 1, 0.5, 1) forwards; }
+.splitr-radar-ring { animation: splitr-radar 1.6s ease-out infinite; opacity: 0; }
+.splitr-upi-pulse { animation: splitr-upi-pulse 550ms ease-out; }
+.splitr-qr-reveal { animation: splitr-qr-reveal 280ms cubic-bezier(0.25, 1, 0.5, 1); }
+.splitr-wave-front { width: 200%; animation: splitr-wave 3.6s linear infinite; }
+.splitr-wave-back { width: 200%; animation: splitr-wave 5.4s linear infinite reverse; }
+.splitr-slosh { transform-origin: bottom center; animation: splitr-slosh 580ms cubic-bezier(0.25, 1, 0.5, 1); }
+
 @media (prefers-reduced-motion: reduce) {
+  .splitr-radar-ring,
+  .splitr-upi-pulse,
+  .splitr-qr-reveal,
+  .splitr-wave-front,
+  .splitr-wave-back,
+  .splitr-slosh {
+    animation: none !important;
+  }
+  .splitr-drain,
+  .splitr-wipe,
+  .splitr-burst {
+    display: none;
+  }
   .transition-transform,
   .transition-all {
     animation-duration: 0.01ms !important;

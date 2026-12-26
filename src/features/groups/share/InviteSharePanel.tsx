@@ -57,7 +57,8 @@ export function InviteSharePanel({
               size={152}
               fgColor={QR_FG}
               bgColor={QR_BG}
-            />
+              className="splitr-qr-reveal"
+              />
           )}
         </div>
       </div>

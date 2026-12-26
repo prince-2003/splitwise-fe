@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { motion } from "motion/react";
 import { settlementStatusOf } from "@/domain/ledger/balances";
 import { isTokenForUser, useAppStore } from "@/store";
 import type { Group, Person, Settlement } from "@/domain/types";
@@ -8,9 +9,45 @@ import { CurrencyText } from "@/components/CurrencyText";
 import { Icon } from "@/components/Icon";
 import { StatusTag } from "@/components/StatusTag";
 
-/** Status marker for any non-confirmed settlement (confirmed renders nothing). */
+/** True for a moment when a payment on screen goes from pending to confirmed. */
+function useJustConfirmed(status: string): boolean {
+  const previous = useRef(status);
+  const [just, setJust] = useState(false);
+  useEffect(() => {
+    if (previous.current === "pending" && status === "confirmed") setJust(true);
+    previous.current = status;
+  }, [status]);
+  useEffect(() => {
+    if (!just) return;
+    const id = window.setTimeout(() => setJust(false), 2500);
+    return () => window.clearTimeout(id);
+  }, [just]);
+  return just;
+}
+
+/** Status marker for a settlement; a confirmed one shows only as it gets confirmed. */
 export function SettlementStatusBadge({ settlement }: { settlement: Settlement }) {
   const status = settlementStatusOf(settlement);
+  const justConfirmed = useJustConfirmed(status);
+  if (justConfirmed) {
+    return (
+      <StatusTag tone="emerald">
+        <span className="inline-flex items-center gap-1 whitespace-nowrap">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} aria-hidden="true">
+          <motion.path
+            d="M5 13l4 4L19 7"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 0.32 }}
+          />
+        </svg>
+        Confirmed
+        </span>
+      </StatusTag>
+    );
+  }
   if (status === "pending") return <StatusTag tone="amber">Pending</StatusTag>;
   if (status === "rejected") return <StatusTag tone="coral">Rejected</StatusTag>;
   if (status === "cancelled") return <StatusTag>Cancelled</StatusTag>;

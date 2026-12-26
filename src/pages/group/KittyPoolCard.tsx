@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import {
   applyKittySetAside,
   computeKittyRemainingPaise,
+  kittyFillPct,
   kittyNoteFor,
 } from "@/domain/ledger/kitty";
 import { formatINR, formatShortDate } from "@/domain/ledger/format";
@@ -12,6 +13,7 @@ import type { ExpenseFormPrefill } from "@/features/expenses/useExpenseForm";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";
+import { KittyVessel } from "@/pages/group/KittyVessel";
 
 interface KittyPoolCardProps {
   activeGroup: Group;
@@ -101,27 +103,21 @@ export function KittyPoolCard({
       className="p-3.5 sm:p-4 space-y-3"
       aria-label="Trip Kitty Pool"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <div className="w-9 h-9 rounded-full bg-emerald-tint text-on-emerald-tint flex items-center justify-center shrink-0">
-            <Icon name="account_balance_wallet" size={18} />
-          </div>
-          <div className="min-w-0">
-            <h2 className="text-title-md font-semibold text-light-on-surface">
-              Kitty
-            </h2>
-            <p className="text-body-sm text-light-on-surface-muted truncate">
-              Held by {kittyHolderName}
-            </p>
-          </div>
-        </div>
-
-        <div className="text-right shrink-0">
-          <span className="block text-label-sm text-light-on-surface-muted">
-            Left
-          </span>
-          <span
-            className={`text-mono-md font-bold ${
+      <div className="flex items-center gap-3 min-w-0">
+        <KittyVessel
+          key={activeGroup.id}
+          remainingPaise={kittyRemainingPaise}
+          pct={kittyFillPct(groupExpenses)}
+        />
+        <div className="min-w-0">
+          <h2 className="text-title-md font-semibold text-light-on-surface">
+            Kitty
+          </h2>
+          <p className="text-body-sm text-light-on-surface-muted truncate">
+            Held by {kittyHolderName}
+          </p>
+          <p
+            className={`text-mono-md font-bold mt-1 ${
               kittyRemainingPaise > 0
                 ? "text-light-success"
                 : kittyRemainingPaise < 0
@@ -129,8 +125,8 @@ export function KittyPoolCard({
                   : "text-light-on-surface"
             }`}
           >
-            {formatINR(kittyRemaining)}
-          </span>
+            <span>{formatINR(kittyRemaining)}</span> left
+          </p>
         </div>
       </div>
 
@@ -141,7 +137,7 @@ export function KittyPoolCard({
       )}
 
       {hasWriteAccess && !isArchived && onPrefillExpense && kittyHolderId && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <Button
             type="button"
             variant="secondary"
@@ -157,7 +153,7 @@ export function KittyPoolCard({
                 split100ToPersonId: kittyHolderId,
               })
             }
-            className="!min-h-tap md:!min-h-control-sm !px-3"
+            className={`!min-h-tap md:!min-h-control-sm !px-3 ${isKittyHolder ? "" : "col-span-2"}`}
           >
             Top up Kitty
           </Button>
@@ -185,7 +181,7 @@ export function KittyPoolCard({
           {isKittyHolder && kittyRemainingPaise > 0 && (
             <Button
               type="button"
-              variant="ghost"
+              variant="secondary"
               size="sm"
               onClick={() =>
                 onPrefillExpense({
@@ -203,7 +199,7 @@ export function KittyPoolCard({
                   }),
                 })
               }
-              className="!min-h-tap md:!min-h-control-sm !px-3 ml-auto"
+              className="col-span-2 !min-h-tap md:!min-h-control-sm !px-3"
             >
               Return leftover ({formatINR(kittyRemaining)})
             </Button>

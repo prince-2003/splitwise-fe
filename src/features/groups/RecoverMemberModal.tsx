@@ -91,6 +91,7 @@ export function RecoverMemberModal({
                 size={152}
                 fgColor={QR_FG}
                 bgColor={QR_BG}
+                className="splitr-qr-reveal"
               />
             ) : (
               <div className="w-[152px] h-[152px] flex items-center justify-center text-body-sm text-light-on-surface-muted text-center">

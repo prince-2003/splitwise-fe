@@ -18,6 +18,7 @@ import {
   Sidebar,
 } from "@/app/shell/Sidebar";
 import { RightInspector } from "@/app/shell/RightInspector";
+import { useJustSynced } from "@/lib/useJustSynced";
 
 /** The mark over the selected tab; it slides to the next tab selected. */
 function TabIndicator() {
@@ -105,6 +106,7 @@ export function AppShell({
     pendingQueue,
     activeNav,
     activeGroupId,
+    conflicts,
     isSyncingQueue,
     isOnline,
     setActiveNav,
@@ -199,6 +201,8 @@ export function AppShell({
       (g) => !g.archivedAt && isTokenForUser(tokens[g.id], currentUserId, true)
     );
 
+  const justSynced = useJustSynced(isSyncingQueue, pendingQueue.length, conflicts.length);
+
   const renderMobileStatusPill = () => {
     if (!isOnline) {
       return (
@@ -257,6 +261,22 @@ export function AppShell({
             <span className="truncate">Not refreshed</span>
           </span>
         </button>
+      );
+    }
+
+    if (justSynced) {
+      return (
+        <span className="min-h-tap-lg min-w-0 inline-flex items-center">
+          <motion.span
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SNAPPY_SPRING}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-tint text-on-emerald-tint text-label-sm font-semibold"
+          >
+            <Icon name="check" size={12} />
+            Synced
+          </motion.span>
+        </span>
       );
     }
 

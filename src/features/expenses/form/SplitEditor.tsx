@@ -1,3 +1,4 @@
+import { motion } from "motion/react";
 import type { SplitMethod } from "@/domain/types";
 import { Badge } from "@/components/Badge";
 import { Icon } from "@/components/Icon";
@@ -60,12 +61,20 @@ export function SplitEditor({ form, currentUserId }: { form: UseExpenseFormResul
               type="button"
               aria-pressed={active}
               onClick={() => form.handleTabChange(tab.id)}
-              className={`min-h-tap md:min-h-control-sm px-1 sm:px-2 whitespace-nowrap rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
+              className={`relative isolate min-h-tap md:min-h-control-sm px-1 sm:px-2 whitespace-nowrap rounded-full text-label-sm font-semibold transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-obsidian ${
                 active
-                  ? "bg-obsidian text-on-obsidian"
+                  ? "text-on-obsidian"
                   : "text-light-on-surface-muted hover:text-light-on-surface"
               }`}
             >
+              {active && (
+                <motion.span
+                  aria-hidden="true"
+                  layoutId="split-method-pill"
+                  transition={{ type: "spring", stiffness: 440, damping: 32, mass: 0.85 }}
+                  className="absolute inset-0 -z-10 rounded-full bg-obsidian"
+                />
+              )}
               {tab.label}
             </button>
           );
@@ -83,7 +92,7 @@ export function SplitEditor({ form, currentUserId }: { form: UseExpenseFormResul
           return (
             <div
               key={m.id}
-              className={`px-3 sm:px-3.5 py-2.5 flex items-center justify-between gap-2 sm:gap-3 transition-opacity ${
+              className={`relative px-3 sm:px-3.5 py-2.5 flex items-center justify-between gap-2 sm:gap-3 transition-opacity ${
                 isInc ? "bg-light-surface-card" : "bg-alabaster opacity-65"
               }`}
             >
@@ -109,6 +118,13 @@ export function SplitEditor({ form, currentUserId }: { form: UseExpenseFormResul
 
               {isInc && (
                 <MemberShareControl form={form} member={m} computed={computed} />
+              )}
+              {isInc && form.amountNum > 0 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute left-0 bottom-0 h-[3px] rounded-r-full bg-obsidian/55 transition-[width] duration-300 motion-reduce:transition-none"
+                  style={{ width: `${Math.min(100, ((computed?.share ?? 0) / form.amountNum) * 100)}%` }}
+                />
               )}
             </div>
           );

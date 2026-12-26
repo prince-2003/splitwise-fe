@@ -5,7 +5,6 @@ import { Badge } from "@/components/Badge";
 import { Button } from "@/components/Button";
 import { Card } from "@/components/Card";
 import { Icon } from "@/components/Icon";
-import { SNAPPY_SPRING, staggerDelay } from "@/components/motion";
 
 /** The code to enter on a signed-in device, once those devices have been asked. */
 export function ApprovalCard({ asking = false }: { asking?: boolean }) {
@@ -59,7 +58,13 @@ export function ApprovalCard({ asking = false }: { asking?: boolean }) {
     <Card variant="obsidian" padding="lg" className="p-4 sm:p-6 flex flex-col gap-5">
       <header className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="inline-flex items-center justify-center w-6 h-6 shrink-0">
+          <span className="relative inline-flex items-center justify-center w-6 h-6 shrink-0">
+            {waiting && (
+              <>
+                <span aria-hidden="true" className="splitr-radar-ring absolute inset-0 rounded-full border-2 border-on-obsidian" />
+                <span aria-hidden="true" className="splitr-radar-ring [animation-delay:500ms] absolute inset-0 rounded-full border border-on-obsidian" />
+              </>
+            )}
             <Icon name="verified_user" size={20} className="text-on-obsidian" />
           </span>
           <span className="text-label-sm font-semibold text-warm-stone">Approval code</span>
@@ -72,23 +77,26 @@ export function ApprovalCard({ asking = false }: { asking?: boolean }) {
       </header>
 
       <div className="bg-light-secondary rounded-lg py-6 px-4 flex items-center justify-center">
-        <span
-          key={code}
-          className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest select-all inline-flex items-center whitespace-pre"
-        >
-          {code.length === 6
-            ? [code.slice(0, 3), " ", code.slice(3)].map((part, i) => (
-                <motion.span
-                  key={i}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ ...SNAPPY_SPRING, delay: staggerDelay(i, 0.04) }}
-                >
-                  {part}
-                </motion.span>
-              ))
-            : code || "••• •••"}
-        </span>
+        {code.length === 6 ? (
+          <span key={code} className="flex gap-1.5 select-all" role="text" aria-label={`${code.slice(0, 3)} ${code.slice(3)}`}>
+            {code.split("").map((char, i) => (
+              <motion.span
+                key={i}
+                aria-hidden="true"
+                initial={{ opacity: 0, y: 7, scale: 0.85 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ type: "spring", stiffness: 460, damping: 26, delay: i * 0.045 }}
+                className={`w-9 h-12 sm:w-11 sm:h-14 rounded-lg bg-obsidian font-mono text-mono-lg font-bold text-on-obsidian flex items-center justify-center ${i === 2 ? "mr-2" : ""}`}
+              >
+                {char}
+              </motion.span>
+            ))}
+          </span>
+        ) : (
+          <span className="font-mono text-mono-xl font-bold text-on-obsidian tracking-widest select-all">
+            {code || "••• •••"}
+          </span>
+        )}
       </div>
 
       <div className="min-h-control flex items-center justify-center gap-2" role="status" aria-live="polite">

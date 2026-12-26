@@ -189,8 +189,9 @@ export function SwitchAccountControl({ variant, onDone }: SwitchAccountControlPr
           cancel();
         }
       }}
-      className="rounded-xl border p-3 space-y-2.5 bg-light-surface-subtle border-warm-stone"
+      className="relative overflow-hidden rounded-xl border p-3 space-y-2.5 bg-light-surface-subtle border-warm-stone"
     >
+      {busy && sharedDevice && <span aria-hidden="true" className="splitr-wipe" />}
       <p className={`${textSize} font-semibold text-light-on-surface`}>
         Switch account
       </p>

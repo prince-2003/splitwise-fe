@@ -16,6 +16,7 @@ import type { DebtEdge } from "@/domain/types";
 import { useSharedSplitrData } from "@/lib/useSplitrData";
 import { BottomSheet } from "@/components/BottomSheet";
 import { Button } from "@/components/Button";
+import { SettleBurst } from "@/features/settlements/SettleBurst";
 import { Icon } from "@/components/Icon";
 import { EASE_TACTILE } from "@/components/motion";
 import { QR_BG, QR_FG } from "@/components/qrColors";
@@ -288,7 +289,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           closeTimerRef.current = null;
           onClose();
         },
-        status === "confirmed" ? 380 : 1600
+        status === "confirmed" ? 750 : 1600
       );
     } catch (err) {
       setError(
@@ -389,7 +390,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
                 variant="secondary"
                 size="sm"
                 onClick={() => void handleCopyUpi()}
-                className="flex-1 gap-1.5"
+                className={`flex-1 gap-1.5 ${copiedField === "upi" ? "splitr-upi-pulse" : ""}`}
               >
                 <Icon
                   name={copiedField === "upi" ? "check" : "content_copy"}
@@ -548,6 +549,8 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
         )}
 
         {/* Full-Width Primary CTA */}
+        <div className="relative">
+          {settledSuccess && resultStatus === "confirmed" && <SettleBurst />}
         <Button
           type="submit"
           disabled={payeeDeleted}
@@ -587,6 +590,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
             </>
           )}
         </Button>
+        </div>
         </form>
       )}
     </BottomSheet>

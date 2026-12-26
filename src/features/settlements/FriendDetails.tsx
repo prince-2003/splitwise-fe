@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { Button } from "@/components/Button";
+import { RingingBell } from "@/components/RingingBell";
 import { CurrencyText } from "@/components/CurrencyText";
 import { pendingSettlementAmount } from "@/domain/ledger/balances";
 import { friendBalance } from "@/domain/ledger/plan";
@@ -146,8 +147,9 @@ export function FriendDetails({
                           setRemindingKey((key) => (key === nudgeKey ? null : key));
                         }
                       }}
-                      className="!min-h-tap md:!min-h-control-sm !px-3"
+                      className="!min-h-tap md:!min-h-control-sm !px-3 gap-1.5"
                     >
+                      <RingingBell rung={reminded} />
                       {reminded ? "Reminded" : "Remind"}
                     </Button>
                   )}
