@@ -31,6 +31,19 @@ const mockHookState = vi.hoisted(() => ({
   settlements: [] as Settlement[],
 }));
 
+// Keeps the real QR code and exposes what it encodes.
+vi.mock("qrcode.react", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("qrcode.react")>();
+  return {
+    ...actual,
+    QRCodeSVG: (props: import("react").ComponentProps<typeof actual.QRCodeSVG>) => (
+      <span data-qr={String(props.value)}>
+        <actual.QRCodeSVG {...props} />
+      </span>
+    ),
+  };
+});
+
 vi.mock("@/lib/useSplitrData", () => ({
   useAccountKeyReady: () => true,
   useAccountDevicesQuery: () => ({
@@ -632,6 +645,14 @@ describe("Expense form, group lifecycle, settlements and UPI", () => {
     expect(screen.getByRole("button", { name: /Copy UPI ID/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy ₹500/i })).toBeInTheDocument();
     expect(document.querySelector('a[href^="upi://"]')).toBeNull();
+
+    // UPI apps read "+" literally, so spaces must travel as %20; the note is capped.
+    const note = screen.getByLabelText(/Payment note/i);
+    expect(note).toHaveAttribute("maxlength", "50");
+    fireEvent.change(note, { target: { value: "Goa trip +1" } });
+    const payload = document.querySelector("[data-qr^='upi://']")!.getAttribute("data-qr")!;
+    expect(payload).toContain("tn=Goa%20trip%20%2B1");
+    expect(payload).not.toContain("+");
 
     // Validation guard: amt <= maxAmount
     fireEvent.change(screen.getByLabelText(/Amount \(INR\)/i), {

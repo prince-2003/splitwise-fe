@@ -211,13 +211,14 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
 
   const upiQrPayload =
     recipientUpiId && amt > 0 && toPerson
-      ? `upi://pay?${new URLSearchParams({
+      ? // URLSearchParams writes spaces as "+", which some UPI apps show as-is.
+        `upi://pay?${new URLSearchParams({
           pa: recipientUpiId,
           pn: toPerson.name,
           am: amt.toFixed(2),
           cu: "INR",
           ...(note.trim() ? { tn: note.trim() } : {}),
-        }).toString()}`
+        }).toString().replace(/\+/g, "%20")}`
       : null;
 
   const handleCopyUpi = async () => {
@@ -488,6 +489,7 @@ export function SettleModal({ target, onClose }: SettleModalProps) {
           <input
             id="settlement-note"
             type="text"
+            maxLength={50}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="UPI ref or a note"
