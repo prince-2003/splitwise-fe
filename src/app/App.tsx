@@ -40,6 +40,7 @@ import { useIsDesktop } from "@/lib/useIsDesktop";
 import { useOverlayActions } from "@/app/useOverlayActions";
 import { useOverlays } from "@/app/useOverlays";
 import { useSwUpdate } from "@/app/lifecycle/useSwUpdate";
+import { useLandingVisibility } from "@/app/lifecycle/useLandingVisibility";
 
 export default function App() {
   const {
@@ -58,6 +59,9 @@ export default function App() {
     setPendingJoinGroupId,
   } = useAppStore();
 
+  useLandingVisibility(
+    !!currentUser || activeNav === "group" || window.location.pathname !== "/"
+  );
   const accountKeyReady = useAccountKeyReady();
   const hasTrustedAccountAccess = hasTrustedAccountToken(
     tokens,

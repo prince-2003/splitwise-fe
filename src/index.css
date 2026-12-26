@@ -488,3 +488,13 @@
 h1[tabindex="-1"]:focus {
   outline: none;
 }
+
+/* Landing text in index.html: not for signed-in people or the installed app. */
+.no-landing #landing {
+  display: none;
+}
+@media (display-mode: standalone) {
+  #landing {
+    display: none;
+  }
+}

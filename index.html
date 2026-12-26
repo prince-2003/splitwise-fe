@@ -14,12 +14,12 @@
     <script src="/theme-init.js"></script>
     <meta
       name="description"
-      content="Splitr is an offline-first, zero-password expense-splitting PWA for trips, flatmates, and shared bills in INR."
+      content="Split trips, rent and group bills for free. Splitr works offline, splits equally, by amount, percent or shares, and shows a UPI QR code to pay. No passwords."
     />
-    <meta property="og:title" content="Splitr — Tactile Expense Ledger" />
+    <meta property="og:title" content="Splitr — Free Expense Splitter &amp; UPI Bill Split App" />
     <meta
       property="og:description"
-      content="Split trips, rent, and dinners effortlessly. Works offline with instant device sync and zero passwords."
+      content="Split trips, rent and group bills for free. Splitr works offline, splits equally, by amount, percent or shares, and shows a UPI QR code to pay. No passwords."
     />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Splitr" />
@@ -33,17 +33,31 @@
       content="Splitr: split trips, rent and dinners. Works offline, no passwords."
     />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Splitr — Tactile Expense Ledger" />
+    <meta name="twitter:title" content="Splitr — Free Expense Splitter &amp; UPI Bill Split App" />
     <meta
       name="twitter:description"
-      content="Split trips, rent, and dinners effortlessly. Works offline with instant device sync and zero passwords."
+      content="Split trips, rent and group bills for free. Splitr works offline, splits equally, by amount, percent or shares, and shows a UPI QR code to pay. No passwords."
     />
     <meta name="twitter:image" content="https://splitr-gray.vercel.app/og-image.png" />
     <link rel="apple-touch-icon" href="/pwa-192x192.png" />
-    <title>Splitr — Expense Ledger</title>
+    <title>Splitr — Free Expense Splitter &amp; UPI Bill Split App</title>
   </head>
   <body class="bg-alabaster text-obsidian font-sans antialiased selection:bg-obsidian selection:text-on-obsidian">
     <div id="root"></div>
+    <!-- Plain HTML so search engines and AI crawlers can read it without running the app. -->
+    <section id="landing" class="mx-auto max-w-2xl px-5 py-10 border-t border-warm-stone">
+      <h2 class="text-headline-md font-semibold">Split trip, rent and group bills</h2>
+      <p class="mt-2 text-body-md text-light-on-surface-muted">Splitr keeps track of who paid and who owes, for trips, flatmates and dinners in rupees. Split equally, by exact amount, percent or shares, repeat monthly bills, pool money in a shared kitty, and settle up with fewer payments. Export a PDF statement or a spreadsheet whenever you like.</p>
+      <h3 class="mt-6 text-title-md font-semibold">Is Splitr a free alternative to Splitwise?</h3>
+      <p class="mt-1 text-body-md text-light-on-surface-muted">Yes. Splitr is free, has no ads and puts no daily limit on how many expenses you add.</p>
+      <h3 class="mt-6 text-title-md font-semibold">Does Splitr work offline during a trip?</h3>
+      <p class="mt-1 text-body-md text-light-on-surface-muted">Yes. Open it once with a connection, then add expenses with no signal. They are saved on your phone and sent when you are back online.</p>
+      <h3 class="mt-6 text-title-md font-semibold">How do UPI payments work?</h3>
+      <p class="mt-1 text-body-md text-light-on-surface-muted">Splitr shows the UPI ID of the person you owe and a QR code with the amount. You pay in your own UPI app, mark it as paid, and they confirm. Splitr never holds or moves your money.</p>
+      <h3 class="mt-6 text-title-md font-semibold">How do I sign in without a password?</h3>
+      <p class="mt-1 text-body-md text-light-on-surface-muted">With a passkey, a code sent to your email, approval from a device that is already signed in, or a QR code.</p>
+      <p class="mt-8 text-body-sm text-light-on-surface-muted"><a class="underline underline-offset-2" href="/privacy">Privacy policy</a> · <a class="underline underline-offset-2" href="/terms">Terms of service</a></p>
+    </section>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
